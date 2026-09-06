@@ -563,6 +563,12 @@ pub struct Sim {
     /// **hors état**, ni snapshot, ni hash, ni égalité.
     #[serde(skip)]
     job_paths: WorkCounter,
+    /// Cases examinées par les recherches qui visent un **élément fixe** de la
+    /// carte — poste de fabrication, forge, feu de camp, établi, lit, piège
+    /// déclenché — pour en dresser la liste des candidats. Même facture que
+    /// `haul_scans` : **hors état**, ni snapshot, ni hash, ni égalité.
+    #[serde(skip)]
+    station_scans: WorkCounter,
 }
 
 /// Compteur d'observation. Il compte du **travail**, jamais de l'état : il
@@ -665,6 +671,7 @@ impl Sim {
             bury_scans: WorkCounter::default(),
             firefight_paths: WorkCounter::default(),
             job_paths: WorkCounter::default(),
+            station_scans: WorkCounter::default(),
         };
         // La couche « intérieur » est prête avant le premier tick : lire une
         // température juste après la construction doit donner le bon chiffre.
@@ -1216,6 +1223,20 @@ impl Sim {
 
     pub(crate) fn count_job_path(&mut self, n: u64) {
         self.job_paths.add(n);
+    }
+
+    /// Cases examinées depuis le début de la partie par les recherches qui
+    /// visent un élément fixe de la carte (poste de fabrication, forge, feu de
+    /// camp, établi de recherche, lit, piège déclenché) pour dresser la liste
+    /// de leurs candidats. Même usage que `haul_scans`
+    /// (`tests/butcher_perf.rs`) : ce coût par appel doit être borné par le
+    /// **nombre** de ces éléments sur la carte, jamais par sa surface.
+    pub fn station_scans(&self) -> u64 {
+        self.station_scans.get()
+    }
+
+    pub(crate) fn count_station_scan(&mut self, n: u64) {
+        self.station_scans.add(n);
     }
 
     /// Recalculs de l'index de régions (`crate::regions`) depuis le début de

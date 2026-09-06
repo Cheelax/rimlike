@@ -554,23 +554,18 @@ impl Sim {
     /// Va dormir dans le lit libre le plus proche, sinon au sol sur place.
     fn start_sleep(&mut self, i: usize) {
         let from = self.pawns[i].tile();
-        let mut beds: Vec<(u32, u32, u32)> = Vec::new();
         if self.map.bed_count() == 0 {
             self.pawns[i].path.clear();
             self.pawns[i].job = Job::Sleep { in_bed: false };
             return;
         }
-        for y in 0..self.map.height() {
-            for x in 0..self.map.width() {
-                // Un lit réservé attend un blessé qu'on est en train de porter.
-                if self.map.feature(x, y) == Feature::Bed
-                    && !self.bed_occupied_by_other(i, (x, y))
-                    && !self.is_reserved(x, y)
-                {
-                    beds.push((chebyshev(from, (x, y)), x, y));
-                }
-            }
-        }
+        // Un lit réservé attend un blessé qu'on est en train de porter.
+        let mut beds: Vec<(u32, u32, u32)> = self
+            .free_stations(Feature::Bed)
+            .into_iter()
+            .filter(|&(x, y)| !self.bed_occupied_by_other(i, (x, y)))
+            .map(|(x, y)| (chebyshev(from, (x, y)), x, y))
+            .collect();
         beds.sort_unstable();
         for &(_, x, y) in beds.iter().take(PATH_ATTEMPTS) {
             if let Some(p) = self.colonist_path(from, (x, y)) {
@@ -605,24 +600,26 @@ impl Sim {
 
     /// Lit libre le plus proche de `near`, atteignable depuis là. Réservé pour
     /// un blessé donné : le lit où il gît déjà ne compte pas comme occupé.
+    ///
+    /// Lu dans `Map::feature_tiles`, comme `free_stations`, mais sans passer
+    /// par le compteur : la recherche est en lecture seule.
     fn find_free_bed(&self, near: (u32, u32), patient: u32) -> Option<(u32, u32)> {
-        let mut beds: Vec<(u32, u32, u32)> = Vec::new();
-        for y in 0..self.map.height() {
-            for x in 0..self.map.width() {
-                if self.map.feature(x, y) != Feature::Bed || self.is_reserved(x, y) {
-                    continue;
-                }
-                let taken = self.pawns.iter().any(|p| {
-                    p.id != patient
-                        && p.tile() == (x, y)
-                        && (p.is_downed()
-                            || matches!(p.job, Job::Sleep { in_bed: true }) && !p.is_moving())
-                });
-                if !taken {
-                    beds.push((chebyshev(near, (x, y)), x, y));
-                }
-            }
-        }
+        let mut beds: Vec<(u32, u32, u32)> = self
+            .map
+            .feature_tiles(Feature::Bed)
+            .iter()
+            .copied()
+            .filter(|&(x, y)| {
+                !self.is_reserved(x, y)
+                    && !self.pawns.iter().any(|p| {
+                        p.id != patient
+                            && p.tile() == (x, y)
+                            && (p.is_downed()
+                                || matches!(p.job, Job::Sleep { in_bed: true }) && !p.is_moving())
+                    })
+            })
+            .map(|(x, y)| (chebyshev(near, (x, y)), x, y))
+            .collect();
         beds.sort_unstable();
         beds.iter()
             .take(PATH_ATTEMPTS)
@@ -1075,6 +1072,24 @@ impl Sim {
         neighbours
             .iter()
             .find_map(|&(_, x, y)| path::find_path_for(&self.map, from, (x, y), walker))
+    }
+
+    /// Les cases qui portent l'élément `f` et qu'aucun colon n'a réservées :
+    /// le domaine d'une recherche de poste. Lu dans la liste que `Map` tient
+    /// (`Map::feature_tiles`), jamais dans la carte — c'était le dernier
+    /// balayage de carte des recherches de travail, 4 096 lectures par appel
+    /// sur 64×64 pour trouver un poste ou deux (voir `tests/butcher_perf.rs`).
+    /// `Sim::station_scans` compte ce que l'appel a lu.
+    fn free_stations(&mut self, f: Feature) -> Vec<(u32, u32)> {
+        let tiles = self.map.feature_tiles(f);
+        let examined = tiles.len() as u64;
+        let free: Vec<(u32, u32)> = tiles
+            .iter()
+            .copied()
+            .filter(|&(x, y)| !self.is_reserved(x, y))
+            .collect();
+        self.count_station_scan(examined);
+        free
     }
 
     /// La case `to` est-elle **démontrée** hors de la région `home` du
@@ -1938,14 +1953,11 @@ impl Sim {
             return false;
         }
         let from = self.pawns[i].tile();
-        let mut traps: Vec<(u32, u32, u32)> = Vec::new();
-        for y in 0..self.map.height() {
-            for x in 0..self.map.width() {
-                if self.map.feature(x, y) == Feature::SpikeTrapSprung && !self.is_reserved(x, y) {
-                    traps.push((chebyshev(from, (x, y)), x, y));
-                }
-            }
-        }
+        let mut traps: Vec<(u32, u32, u32)> = self
+            .free_stations(Feature::SpikeTrapSprung)
+            .into_iter()
+            .map(|(x, y)| (chebyshev(from, (x, y)), x, y))
+            .collect();
         traps.sort_unstable();
         let mut budget = PATH_ATTEMPTS;
         for &(_, x, y) in traps.iter().take(PATH_ATTEMPTS) {
@@ -2028,14 +2040,7 @@ impl Sim {
         if meals >= farm::MEALS_TARGET {
             return false;
         }
-        let mut fires: Vec<(u32, u32)> = Vec::new();
-        for y in 0..self.map.height() {
-            for x in 0..self.map.width() {
-                if self.map.feature(x, y) == Feature::Campfire && !self.is_reserved(x, y) {
-                    fires.push((x, y));
-                }
-            }
-        }
+        let fires = self.free_stations(Feature::Campfire);
         if fires.is_empty() {
             return false;
         }
@@ -2266,15 +2271,7 @@ impl Sim {
         let Some((recipe, picks)) = self.wanted_craft(from) else {
             return false;
         };
-        let station = recipe.station;
-        let mut spots: Vec<(u32, u32)> = Vec::new();
-        for y in 0..self.map.height() {
-            for x in 0..self.map.width() {
-                if self.map.feature(x, y) == station && !self.is_reserved(x, y) {
-                    spots.push((x, y));
-                }
-            }
-        }
+        let spots = self.free_stations(recipe.station);
         let mut budget = PATH_ATTEMPTS;
         let mut blocked: Vec<(u32, u32)> = Vec::new();
         // L'atelier le plus proche du colon : c'est lui qui va y retourner
@@ -2696,14 +2693,7 @@ impl Sim {
         {
             return false;
         }
-        let mut spots: Vec<(u32, u32)> = Vec::new();
-        for y in 0..self.map.height() {
-            for x in 0..self.map.width() {
-                if self.map.feature(x, y) == Feature::CraftingSpot && !self.is_reserved(x, y) {
-                    spots.push((x, y));
-                }
-            }
-        }
+        let spots = self.free_stations(Feature::CraftingSpot);
         if spots.is_empty() {
             return false;
         }
@@ -2856,14 +2846,7 @@ impl Sim {
             return false;
         }
         let from = self.pawns[i].tile();
-        let mut benches: Vec<(u32, u32)> = Vec::new();
-        for y in 0..self.map.height() {
-            for x in 0..self.map.width() {
-                if self.map.feature(x, y) == Feature::ResearchBench && !self.is_reserved(x, y) {
-                    benches.push((x, y));
-                }
-            }
-        }
+        let benches = self.free_stations(Feature::ResearchBench);
         let mut budget = PATH_ATTEMPTS;
         let mut blocked: Vec<(u32, u32)> = Vec::new();
         let Some(((bx, by), p)) =

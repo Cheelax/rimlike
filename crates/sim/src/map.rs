@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use crate::noise;
@@ -157,6 +159,23 @@ impl Feature {
 
     pub fn is_wall(self) -> bool {
         matches!(self, Feature::WallWood | Feature::WallStone)
+    }
+
+    /// Élément dont `Map` tient la **liste** des cases (`Map::feature_tiles`) :
+    /// ceux qu'un colon cherche comme destination de travail ou de repos — lit,
+    /// feu de camp, poste de fabrication, établi de recherche, forge, piège
+    /// déclenché. Tout ce qu'une recherche voulait trouver en parcourant la
+    /// carte, et qui ne s'y trouve qu'à quelques exemplaires.
+    pub fn is_listed(self) -> bool {
+        matches!(
+            self,
+            Feature::Bed
+                | Feature::Campfire
+                | Feature::CraftingSpot
+                | Feature::ResearchBench
+                | Feature::SpikeTrapSprung
+                | Feature::Forge
+        )
     }
 
     /// L'élément ferme-t-il une pièce ? Les murs, les portes (qu'on traverse,
@@ -374,6 +393,31 @@ pub struct Map {
     /// de structure** : un vieux snapshot est refusé net plutôt que relu de
     /// travers.
     forge_count: u32,
+    /// **Listes** de cases par élément **recherché** (`Feature::is_listed` :
+    /// lit, feu de camp, poste de fabrication, établi, forge, piège
+    /// déclenché), indexées par la valeur `u8` de l'élément, chacune triée par
+    /// `(x, y)` et tenue à jour par `set_feature`. Même patron que
+    /// `stockpile_tiles` et `grave_tiles`, pour la même raison : les compteurs
+    /// (`bed_count`, `campfire_count`…) disent s'il y a quelque chose à
+    /// trouver, ces listes disent **où**, pour qu'aucune recherche de poste ne
+    /// parcoure plus la carte — 4 096 lectures par appel sur 64×64, 16 384 sur
+    /// 128×128, à chaque tick et pour chaque colon qui cherchait du travail
+    /// (voir `tests/butcher_perf.rs`). Un élément se pose ou se retire à la
+    /// commande du joueur ou à la fin d'un chantier, jamais par tick :
+    /// l'insertion triée coûte un `memmove` sur une liste courte.
+    ///
+    /// **Forme canonique** : une liste vidée est **retirée** de l'index, pour
+    /// qu'une carte qui a perdu son dernier lit soit égale — et se sérialise
+    /// octet pour octet comme — une carte qui n'en a jamais eu. Sans cela deux
+    /// sims au même état auraient deux hashes.
+    ///
+    /// **Sérialisées comme le reste** : elles décident de l'avenir (c'est là
+    /// qu'un colon va dépecer, cuire, dormir), donc elles ne peuvent pas être
+    /// un cache reconstruit à la relecture. Elles restent une fonction
+    /// **canonique** de la couche `features` — même carte, mêmes listes.
+    /// **Champ ajouté en fin de structure** : un vieux snapshot est refusé net
+    /// plutôt que relu de travers.
+    feature_tiles: BTreeMap<u8, Vec<(u32, u32)>>,
     /// Index des composantes connexes de cases franchissables (voir
     /// `crate::regions`). Il ne sert qu'à **démontrer qu'un A\* échouerait**,
     /// donc à ne pas le lancer.
@@ -525,6 +569,20 @@ impl Map {
             .iter()
             .filter(|&&f| f == Feature::SpikeTrapSprung as u8)
             .count() as u32;
+        // Un seul passage pour toutes les listes, dans l'ordre `(y, x)` de la
+        // couche ; le tri `(x, y)` que `binary_search` attend vient après.
+        let mut feature_tiles: BTreeMap<u8, Vec<(u32, u32)>> = BTreeMap::new();
+        for (i, &f) in features.iter().enumerate() {
+            if Feature::from_u8(f).is_listed() {
+                feature_tiles
+                    .entry(f)
+                    .or_default()
+                    .push((i as u32 % width, i as u32 / width));
+            }
+        }
+        for tiles in feature_tiles.values_mut() {
+            tiles.sort_unstable();
+        }
         Map {
             width,
             height,
@@ -555,6 +613,7 @@ impl Map {
             stockpile_tiles: Vec::new(),
             grave_tiles,
             forge_count,
+            feature_tiles,
             // Périmé par défaut : la première question le fera calculer.
             regions: Regions::default(),
         }
@@ -642,6 +701,12 @@ impl Map {
                 Feature::SpikeTrapSprung => self.sprung_trap_count += 1,
                 Feature::Forge => self.forge_count += 1,
                 _ => {}
+            }
+            if old.is_listed() {
+                self.unlist_tile(old, x, y);
+            }
+            if f.is_listed() {
+                self.list_tile(f, x, y);
             }
             if old.room_key() != f.room_key() {
                 self.indoor_dirty = true;
@@ -827,6 +892,37 @@ impl Map {
     /// recherche de sépulture : jamais la carte entière.
     pub fn grave_tiles(&self) -> &[(u32, u32)] {
         &self.grave_tiles
+    }
+
+    /// Les cases qui portent l'élément `f`, triées par `(x, y)` — vide si
+    /// `Map` n'en tient pas la liste (`Feature::is_listed`). C'est le domaine
+    /// de toute recherche de poste, de lit ou de piège à réarmer : jamais la
+    /// carte entière.
+    pub fn feature_tiles(&self, f: Feature) -> &[(u32, u32)] {
+        self.feature_tiles
+            .get(&(f as u8))
+            .map_or(&[], Vec::as_slice)
+    }
+
+    fn list_tile(&mut self, f: Feature, x: u32, y: u32) {
+        let tiles = self.feature_tiles.entry(f as u8).or_default();
+        if let Err(k) = tiles.binary_search(&(x, y)) {
+            tiles.insert(k, (x, y));
+        }
+    }
+
+    /// Retire la case, et la liste elle-même dès qu'elle est vide : c'est ce
+    /// qui garde l'index canonique (voir `feature_tiles`).
+    fn unlist_tile(&mut self, f: Feature, x: u32, y: u32) {
+        let Some(tiles) = self.feature_tiles.get_mut(&(f as u8)) else {
+            return;
+        };
+        if let Ok(k) = tiles.binary_search(&(x, y)) {
+            tiles.remove(k);
+        }
+        if tiles.is_empty() {
+            self.feature_tiles.remove(&(f as u8));
+        }
     }
 
     /// Pièges à pointes armés (`Feature::SpikeTrap`).
@@ -1138,4 +1234,65 @@ impl Map {
 /// Distance de Tchebychev entre deux cases.
 pub fn chebyshev(a: (u32, u32), b: (u32, u32)) -> u32 {
     a.0.abs_diff(b.0).max(a.1.abs_diff(b.1))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn flat(width: u32, height: u32) -> Map {
+        let n = (width * height) as usize;
+        Map::from_tiles(width, height, vec![Terrain::Dirt as u8; n])
+    }
+
+    #[test]
+    fn les_listes_suivent_set_feature_et_restent_triees() {
+        let mut m = flat(8, 8);
+        assert!(m.feature_tiles(Feature::Bed).is_empty());
+        // Posés dans le désordre : la liste est triée par `(x, y)`.
+        m.set_feature(5, 1, Feature::Bed);
+        m.set_feature(2, 6, Feature::Bed);
+        m.set_feature(2, 3, Feature::Bed);
+        assert_eq!(m.feature_tiles(Feature::Bed), &[(2, 3), (2, 6), (5, 1)]);
+        assert_eq!(m.bed_count(), 3);
+        // Remplacer un lit par un feu de camp le change de liste.
+        m.set_feature(2, 6, Feature::Campfire);
+        assert_eq!(m.feature_tiles(Feature::Bed), &[(2, 3), (5, 1)]);
+        assert_eq!(m.feature_tiles(Feature::Campfire), &[(2, 6)]);
+        // Un élément qui n'est pas listé n'a pas de liste, même présent.
+        m.set_feature(0, 0, Feature::Tree);
+        assert!(m.feature_tiles(Feature::Tree).is_empty());
+    }
+
+    #[test]
+    fn from_layers_liste_les_elements_deja_poses() {
+        let (w, h) = (6u32, 4u32);
+        let mut features = vec![Feature::None as u8; (w * h) as usize];
+        // Rangée 3 d'abord dans la couche, colonne 1 d'abord dans la liste.
+        features[(3 * w + 4) as usize] = Feature::CraftingSpot as u8;
+        features[(w + 1) as usize] = Feature::CraftingSpot as u8;
+        features[(2 * w + 5) as usize] = Feature::Forge as u8;
+        let m = Map::from_layers(w, h, vec![Terrain::Dirt as u8; (w * h) as usize], features);
+        assert_eq!(m.feature_tiles(Feature::CraftingSpot), &[(1, 1), (4, 3)]);
+        assert_eq!(m.feature_tiles(Feature::Forge), &[(5, 2)]);
+        assert_eq!(m.crafting_spot_count(), 2);
+    }
+
+    #[test]
+    fn une_carte_qui_a_perdu_ses_lits_egale_une_carte_qui_nen_a_jamais_eu() {
+        // La forme canonique : la liste vidée disparaît, et la carte redevient
+        // égale — donc de même snapshot — à une carte neuve de même contenu.
+        let mut m = flat(8, 8);
+        m.set_feature(3, 3, Feature::Bed);
+        m.set_feature(3, 3, Feature::None);
+        let mut fresh = flat(8, 8);
+        // `set_feature` a incrémenté la version : on l'aligne pour ne comparer
+        // que ce qui compte.
+        fresh.version = m.version;
+        assert_eq!(m, fresh);
+        assert_eq!(
+            postcard::to_allocvec(&m).unwrap(),
+            postcard::to_allocvec(&fresh).unwrap()
+        );
+    }
 }

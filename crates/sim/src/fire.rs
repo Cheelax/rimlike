@@ -692,14 +692,12 @@ impl Sim {
         {
             return;
         }
-        let mut fires: Vec<(u32, u32)> = Vec::new();
-        for y in 0..self.map.height() {
-            for x in 0..self.map.width() {
-                if self.map.feature(x, y) == Feature::Campfire {
-                    fires.push((x, y));
-                }
-            }
-        }
+        // La liste que `Map` tient, pas un balayage de carte. Remise dans
+        // l'ordre `(y, x)` du balayage qu'elle remplace : le tirage ci-dessous
+        // désigne un **index**, et changer l'ordre changerait le feu tiré —
+        // donc le hash de toute partie où deux feux brûlent.
+        let mut fires: Vec<(u32, u32)> = self.map.feature_tiles(Feature::Campfire).to_vec();
+        fires.sort_unstable_by_key(|&(x, y)| (y, x));
         if fires.is_empty() {
             return;
         }

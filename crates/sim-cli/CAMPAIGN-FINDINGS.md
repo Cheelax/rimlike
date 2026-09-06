@@ -199,6 +199,16 @@ chaque correction et son effet mesuré, et le §2 pour le tableau d'arrivée.
    normale, concentrés sur **cinq** colonies sur trente, faute d'atteindre à
    la fois le seuil de −40 et les 80 bois qu'il exige. Reste ouvert, pour
    trancher son utilité : compter en face la réputation **perdue** par raid.
+6. **La graine 3 tourne deux fois moins vite que la graine 1, sans A\* en
+   cause.** Mesuré le soir du 2026-09-06 (§12) en cherchant le point chaud du
+   dépeçage du §3, qui n'existe plus : `find_job` y prend les deux tiers du
+   temps du sim, partagés entre le relevé des piles du rangement
+   (`is_stored`, quadratique en piles), le balayage des désignations
+   (`try_start_work`, la carte entière) et celui des cases de culture
+   (`try_start_farm`, `can_sow` relit les piles pour chaque case). Rien de
+   pathologique — quelques microsecondes par recherche, bornées — mais trois
+   candidats au même patron que les listes de `Map`. À mesurer chacun avec son
+   banc avant d'y toucher.
 
 ---
 
@@ -2398,3 +2408,164 @@ n'est pas abaissé par une mort), `l_apprivoisement_repose_sa_marque_sur_une_aut
 - n°4 (apprivoisement) : **corrigé**, §11.3 — et il ouvre un constat neuf, sur
   le sim cette fois : le bétail paît hors des murs et se fait tuer.
 - n°5 (réputation et tribut) : mesurés, §10.2. Inchangé.
+
+## 12. Le dépeçage revisité (2026-09-06, soir)
+
+### Ce qu'on cherchait
+
+Le point chaud du §3 : une colonie à **2 600 ticks/s** au lieu de 340 000,
+**88 % des piles** dans `do_butcher` → `path_adjacent_for` →
+`path::find_path_for`, la dépouille ramassée puis reposée à chaque tick faute
+de chemin vers le poste. Reproduction proposée : la graine 3 de la campagne,
+20 jours sur 64×64, dès que le joueur scripté vise une troisième technologie
+(288 000 ticks en 108 s au lieu de 850 ms).
+
+```bash
+cargo run -p sim-cli --release -- campaign --seeds 1 --seed 3 --days 20 --size 64
+```
+
+### Ce qu'on a trouvé à la place
+
+**La boucle n'existe plus sur la révision mesurée** (`6e8e5d0`). Trois
+correctifs du même jour l'ont éteinte, dans l'ordre : le poste vérifié au
+démarrage (`c1ac571`, §3 « le poste hors d'atteinte »), l'index de régions
+(`8fc5135`, §3 « la vraie correction ») et le poste demandé avant la charge
+(`6995231`, §10.1). Le chiffre de 108 s est celui du profil du §3 avant ces
+commits : 288 000 ticks à 2 600 ticks/s font 110 s.
+
+Mesuré sur la graine 3, 288 000 ticks, avec un compteur posé le temps de la
+mesure dans `path::find_path_for` (appels, échecs, nœuds explorés) et un
+échantillonnage de pile d'appels un appel sur seize (`sample` n'a pas le droit
+d'attacher un processus depuis cet environnement) :
+
+| | graine 3 |
+|---|---|
+| A\* lancés | 201 329 |
+| dont refusés **gratuitement** par l'index de régions | 186 193 (92 %) |
+| nœuds explorés, toute la partie | **231 467** |
+| `do_butcher` dans le profil par site d'appel | **absent** |
+| `Sim::job_paths` (recherches bornées) | 1 175 |
+
+Deux cent mille nœuds pour trois cent mille ticks : l'A\* n'est plus le
+sujet. Le chronomètre le confirme, avec toute la réserve qu'il mérite sur une
+machine partagée (la même campagne a pris 9,5 s puis 2,5 s à dix minutes
+d'intervalle, même binaire, même travail — on ne conclut donc que sur les
+proportions et les compteurs) :
+
+| campagne 20 jours, 64×64, binaire propre | ms | ticks/s |
+|---|---|---|
+| graine 1 | 873 | 329 889 |
+| graine 3, trois essais | 1 300 / 1 835 / 2 083 | 221 502 / 156 926 / 138 218 |
+
+La graine 3 est **deux fois** plus lente que la graine 1, pas cent fois. Et la
+« troisième technologie » n'y est pour rien : sans elle (métallurgie retirée du
+joueur scripté le temps d'un essai), la colonie meurt au jour 12 au lieu du 17
+et la campagne dure encore 3,9 s sur la même machine chargée — une colonie qui
+vit plus longtemps travaille, et cherche, plus longtemps.
+
+### Où va le temps maintenant
+
+Chronométrage par site, posé le temps de la mesure (`Instant` autour de
+`update`, `tick_pawn`, `find_job` et chaque `try_start_*` ; retiré ensuite,
+`clippy.toml` interdit l'horloge dans le sim). Proportions d'une même passe :
+
+| site | part de `update` | appels | par appel |
+|---|---|---|---|
+| `find_job` | **64 %** | 32 173 | ≈ 45 µs |
+| — `try_start_haul` | 29 % | 31 005 | ≈ 21 µs, dont le relevé des candidats (`is_stored`, quadratique en piles) |
+| — `try_start_work` | 18 % | 31 641 | ≈ 13 µs, le balayage des 4 096 désignations |
+| — `try_start_farm` | 10 % | 31 623 | ≈ 7 µs, le balayage des cases de culture, `can_sow` relisant les piles |
+| — `try_start_research` | 3 % | 31 110 | ≈ 2,4 µs, le balayage des 4 096 cases pour un établi |
+| — `try_start_cook`, `try_start_butcher`, `try_start_craft` | < 1 % chacun | ≈ 31 700 | ≈ 0,6 µs, freinés par `RETRY_TICKS` |
+| `tick_pawn` hors recherche (confort, santé, besoins, défense) | 9 % | 2 570 178 | < 0,1 µs |
+
+Aucun de ces sites n'est pathologique : ce sont des recherches bornées qui
+coûtent quelques microsecondes chacune, trente-deux mille fois. Elles font la
+différence entre 330 000 et 150 000 ticks/s, pas entre 340 000 et 2 600. Elles
+sont notées au constat ouvert n°6, à mesurer chacune avant d'y toucher.
+
+### Le balayage des postes, mesuré puis retiré
+
+Ce qui restait bien du §3, et qui tenait de l'invariant « pas de balayage de
+carte sans court-circuit » : `try_start_butcher` dressait la liste des postes
+de fabrication en lisant **toutes** les cases de la carte, à chaque appel — et
+`try_start_cook`, `try_start_craft`, `try_start_research`, `try_start_rearm`,
+`start_sleep`, `find_free_bed` et `fire::spark_from_campfire` faisaient de
+même pour les feux, les établis, les pièges et les lits. Le compteur de `Map`
+(`crafting_spot_count`…) servait de garde à l'entrée, pas de domaine à la
+recherche.
+
+Banc : `crates/sim/tests/butcher_perf.rs`, la scène du constat — une dépouille
+sur un îlot d'eau profonde, le poste dans un réduit de roche, trois colons
+entre les deux, **rien ne communique**. Six cents ticks, compteur
+`Sim::station_scans` (cases examinées pour dresser la liste des postes) :
+
+| scène | A\* lancés | cases examinées avant | après |
+|---|---|---|---|
+| 64×64, poste et dépouille murés | **0** | 151 552 (4 096 × 37 appels) | **37** |
+| 128×128, même scène | **0** | 606 208 (16 384 × 37) | **37** |
+| 64×64, poste muré, dépouilles sous la main | **0** | — | — |
+| 64×64, poste à portée, dépouilles sur l'îlot | **0** | — | — |
+
+Zéro A\* dans les trois dispositions murées : la démonstration de §10.1 tient
+(poste interrogé à l'index de régions avant toute recherche, dépouille
+ensuite, poste vérifié avant d'envoyer le colon). Et le coût de la liste ne
+dépend plus que du nombre de postes.
+
+La correction, sur le modèle de `stockpile_tiles` et `grave_tiles` :
+`Map::feature_tiles(f)`, une liste triée par `(x, y)` par élément
+« recherché » (`Feature::is_listed` : lit, feu de camp, poste, établi, forge,
+piège déclenché), tenue par `set_feature`, **sérialisée** — elle décide où un
+colon va — et **canonique** : une liste vidée disparaît de l'index, pour
+qu'une carte qui a perdu son dernier lit ait le même snapshot qu'une carte qui
+n'en a jamais eu. `Sim::free_stations(f)` la lit et écarte les cases réservées
+pour les quatre recherches de poste ; lits et pièges la lisent avec leurs
+propres filtres. Le tirage du feu de camp qui étincelle (`spark_from_campfire`)
+désigne un **index** dans la liste : elle est remise dans l'ordre `(y, x)` du
+balayage qu'elle remplace, sans quoi le feu tiré — et le hash de toute partie
+à deux feux — aurait changé.
+
+### Aucune décision n'a changé
+
+Vérifié de quatre façons, comme pour l'index de régions — à une différence
+près, annoncée : le **format du snapshot change** (la liste est un champ de
+`Map`, ajouté en fin de structure), donc le hash d'état d'une même partie
+change aussi sans qu'une décision ait bougé. Les comparaisons portent sur ce
+que le hash résume, pas sur le hash :
+
+- la campagne de **cinq** graines × 20 jours (`--json`) rend un JSON identique
+  **octet pour octet** hors `elapsed_ms`, binaire d'avant contre binaire
+  d'après ;
+- `run --seed 1 --size 64 --ticks 10000 --scenario demo` rend les mêmes
+  colons, pillards, objets et chantiers tous les mille ticks et les mêmes
+  événements ; le snapshot pèse un octet de plus (26 099 → 26 100, l'index
+  vide) et le hash final passe de `5fdc5754c55cc434` à `51c6ee6a3e1e8b90` ;
+- `verify --seed 1 --size 64 --ticks 10000 --scenario demo` : **OK** ;
+- `fuzz --seed 1 --size 24 --ticks 20000 --runs 4 --commands-per-tick 6` :
+  quatre runs **OK**, mêmes colons, objets et chantiers qu'avant, seuls les
+  hashes diffèrent ;
+- `cargo test --workspace` (29 binaires, dont le nouveau banc) et
+  `cargo clippy --workspace --all-targets -- -D warnings` passent.
+
+### Et le chronomètre
+
+Machine calme, binaires d'avant et d'après en alternance :
+
+| campagne 20 jours, 64×64 | avant (ms) | après (ms) |
+|---|---|---|
+| graine 3, trois essais | 2 607 / 1 889 / 1 672 | 1 847 / 1 608 / 2 446 |
+| graine 1 | 964 | 780 |
+
+| `bench --size 128 --ticks 20000`, deux passes (ticks/s) | avant | après |
+|---|---|---|
+| à vide | 1 101 397 / 930 408 | 1 027 754 / 1 047 520 |
+| `demo` | 208 686 / 191 460 | 264 177 / 150 545 |
+| `demo+12` (quinze colons) | 54 000 / 35 407 | 48 803 / 45 599 |
+
+Le bruit de la machine dépasse l'effet, et c'est attendu : les balayages
+retirés pesaient moins de 1 % du temps de cette graine (« Où va le temps
+maintenant »). Ce que la correction achète est une **borne** — le coût d'une
+recherche de poste ne dépend plus de la surface de la carte — pas des
+millisecondes sur 64×64 ; sur 128×128, chaque appel lisait quatre fois plus.
+La graine 3 reste deux fois plus lente que la graine 1 pour les raisons du
+constat ouvert n°6.

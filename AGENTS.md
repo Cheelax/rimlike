@@ -94,8 +94,11 @@ Ils sont imposés par les lints là où c'est possible, et par le test de déter
   chemins dans cet ordre. Jamais « le premier trouvé » d'un ordre non maîtrisé.
 - **Pas de balayage de carte sans court-circuit** : toute recherche qui parcourt les 16 384
   cases doit d'abord tester un compteur maintenu par `Map` (`designation_count`,
-  `stockpile_count`, `growing_count`, `bed_count`, `campfire_count`). Un colon inactif
-  relance sa recherche à chaque tick.
+  `stockpile_count`, `growing_count`, `bed_count`, `campfire_count`). Et quand `Map` tient
+  la **liste** des cases visées (`stockpile_tiles`, `grave_tiles`, `feature_tiles` pour les
+  lits, feux de camp, postes, établis, forges et pièges déclenchés), c'est elle que la
+  recherche parcourt, jamais la carte : le compteur dit s'il y a quelque chose à trouver, la
+  liste dit où. Un colon inactif relance sa recherche à chaque tick.
 - **Tout l'état est dans `Sim`** et sérialisé par serde/postcard. Pas de cache non
   sérialisé qui influence le futur. Un nouveau champ = pensé pour le snapshot. Seule
   exception admise : un cache **dérivé** qui ne décide rien (`map::regions`, `indoor`) : sa

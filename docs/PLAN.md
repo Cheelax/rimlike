@@ -536,11 +536,30 @@ détails dans `crates/sim-cli/CAMPAIGN-FINDINGS.md`.
 | Perf JS pour des centaines de pawns | ECS en arrays typés, pathfinding avec cache de régions (flow fields / HPA*) en phase 2 si besoin, sim dans un Worker |
 | Pipeline d'assets 3D coûteux | Style voxel, packs CC0 au départ, contenu générique (couleurs par matériau) |
 | Le multi monde est un gouffre | Phases 1-2 donnent un jeu solo complet et autonome. Le multi se greffe dessus, pas l'inverse |
-| Recherche de travail : chaque colon inactif balaie toute la carte à chaque tick | Compteurs dans `Map` (désignations, zones, lits, feux) qui court-circuitent les balayages ; l'oubli des lits et des feux coûtait un facteur 30 à vide, mesuré par `sim-cli bench` le 2026-09-05. À indexer (listes de cases) si la carte grossit |
+| Recherche de travail : chaque colon inactif balaie toute la carte à chaque tick | Compteurs dans `Map` (désignations, zones, lits, feux) qui court-circuitent les balayages ; l'oubli des lits et des feux coûtait un facteur 30 à vide, mesuré par `sim-cli bench` le 2026-09-05. Indexés depuis en listes de cases : entrepôt (`stockpile_tiles`), tombes (`grave_tiles`), lits, feux, postes, établis, forges et pièges déclenchés (`feature_tiles`, 2026-09-06). Restent balayées : désignations et cases de culture |
 | Onglet en arrière-plan : le navigateur bride `requestAnimationFrame` à ~2/s, le client décroche du lockstep | Réglé le 2026-09-05 : sim et lockstep dans un Web Worker cadencé par timer, le thread principal ne fait que rendre. Mesuré : 60 ticks/s onglet masqué |
 | Horloge globale sans pause frustrante | Vitesse de jeu monde lente (1 jour de jeu ≈ 20-30 min réel) ; automatisation forte (priorités, zones) pour ne pas exiger du micro-management |
 
 ## 8. Journal des décisions
+
+- 2026-09-06 : le point chaud du dépeçage n'existait plus — mesurer avant de régler l'a dit.
+  La colonie à 2 600 ticks/s du §3 du rapport de campagne (dépouille ramassée puis reposée à
+  chaque tick faute de chemin vers le poste) ne se reproduit pas sur la révision courante : les
+  trois correctifs du matin l'avaient éteinte (graine 3 : 201 329 A\*, 92 % refusés gratuitement
+  par l'index de régions, 231 467 nœuds explorés en tout, `do_butcher` absent du profil). Ce qui
+  restait relevait de l'invariant « pas de balayage de carte sans court-circuit » : huit
+  recherches (postes, feux de camp, établis, forges, lits, pièges déclenchés) dressaient leur
+  liste de candidats en lisant toute la carte, 4 096 lectures par appel sur 64×64, 16 384 sur
+  128×128. `Map::feature_tiles` tient désormais ces listes — triées, sérialisées et
+  **canoniques** (une liste vidée disparaît, sinon deux sims au même état auraient deux
+  hashes) — sur le modèle de `stockpile_tiles` et `grave_tiles` ; banc `tests/butcher_perf.rs`
+  (dépouille sur un îlot, poste dans un réduit, rien ne communique) : 151 552 → 37 cases
+  examinées en 600 ticks, zéro A\* dans les trois dispositions murées, même chiffre sur 128×128.
+  Aucune décision ne change (cinq campagnes identiques octet pour octet hors durée, `demo` et
+  fuzz mêmes colonnes) ; le format du snapshot change, donc les hashes de référence aussi. Le
+  vrai coût de la graine 3 — deux fois plus lente que la graine 1, pas cent fois — est dans
+  `find_job` : relevé des piles du rangement quadratique en piles, balayage des désignations et
+  des cases de culture. Constat ouvert n°6 du rapport, à mesurer chacun avant d'y toucher.
 
 - 2026-09-06 : l'instrument avant le jeu. Le joueur scripté ne forgeait jamais (forge proposée
   sur des cases d'entrepôt occupées, refus silencieux de `Build`), ne minait pas (rayon fixe),
