@@ -1081,7 +1081,7 @@ impl Sim {
     /// marcheur ? Faux dès qu'on ne sait pas — région de départ inconnue
     /// (case infranchissable : l'A\* n'y teste jamais la case de départ) ou
     /// index périmé —, auquel cas la candidate est gardée et l'A\* tranche.
-    fn other_region(&self, home: Option<u16>, to: (u32, u32), walker: Walker) -> bool {
+    pub(crate) fn other_region(&self, home: Option<u16>, to: (u32, u32), walker: Walker) -> bool {
         match (home, self.map.region_of_for(to.0, to.1, walker)) {
             (Some(a), Some(b)) => a != b,
             _ => false,

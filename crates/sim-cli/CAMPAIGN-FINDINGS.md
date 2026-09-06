@@ -1431,6 +1431,90 @@ mais c'est encore onze fois la version enclose, et surtout l'enclos n'est pas
 qu'une commodité de vitesse : il garantit que personne ne vient éteindre, donc
 que la distribution mesurée est bien celle du feu et pas celle des colons.
 
+### Ce qui restait — l'index muet au tick où le feu consume (corrigé le 2026-09-06)
+
+Le banc ci-dessus mesure un réduit **muré** : ses foyers sont hors d'atteinte
+une fois pour toutes, et l'index de régions (§3, « la vraie correction »)
+devait rendre leur rejet gratuit. Il ne le faisait pas sur un vrai incendie.
+Reproduit sur la scène de `tests/balance_fire.rs` sans l'enclos — bosquet de
+20×20 arbres, trois colons à quatorze cases de son bord (carte 70×28), plein
+été, temps clair, laissé brûler jusqu'au bout — profil `sample` en `release` :
+**93 % des échantillons** dans `tick_pawn` → `fire_to_fight` →
+`find_path_for`, la même pile qu'au constat d'origine.
+
+Deux causes, l'une de calendrier, l'autre de comptage :
+
+1. **L'index se taisait exactement quand la lutte parlait.** Le feu consume
+   ses arbres au tick `% FIRE_INTERVAL == 0` ; la lutte est réévaluée au tick
+   `% FIREFIGHT_RETRY == 0` ; les deux constantes sont égales (10). Un arbre
+   consumé change la franchissabilité d'une case, donc périme l'index, et
+   l'index périmé répond « je ne sais pas » : les six A\* de chacun des colons
+   exploraient toute la carte, précisément aux salves qui suivaient une
+   consommation. Mesuré sur 60 graines du bosquet : **5 661 salves sur
+   49 544** (11 %) tombaient sur un index périmé. Un bosquet qui brûle, ce
+   sont des poches de terre nue qui s'ouvrent au milieu des arbres —
+   franchissables, ne brûlant pas, jouxtant les flammes, murées par les arbres
+   qui restent : les voisines idéales de `path_beside_fire`, et aucune n'est
+   atteignable.
+2. **`path_beside_fire` comptait ses candidats, pas ses A\*.** Elle appelait
+   `find_path_for` sur chaque voisine — qui rejetait bien en O(1) par l'index
+   quand il était frais — mais chaque appel consommait un essai du budget de
+   six. Un colon dont les six foyers les plus proches bordaient des poches
+   épuisait son budget en rejets gratuits et ne trouvait jamais le septième,
+   atteignable.
+
+Deux changements, dans `crates/sim/src/lib.rs` et `fire.rs` :
+
+- `Sim::update` rafraîchit l'index une **seconde fois**, après `tick_fire` et
+  avant les colons. Le rafraîchissement ne coûte que si une case a changé de
+  franchissabilité depuis le début du tick — un passage sur la carte, le prix
+  d'un seul des A\* qu'il évite — et il ne change aucune décision : l'index
+  frais répond ce que l'A\* aurait trouvé (vérifié sur 1 251 345 comparaisons
+  index / remplissage indépendant, toutes d'accord, sur le bosquet). Le compte
+  des recalculs ne bouge pas : celui qui aurait eu lieu en tête du tick
+  suivant a lieu au milieu de celui-ci.
+- `path_beside_fire` raye les voisines d'une autre région **avant** de lancer
+  quoi que ce soit, comme `reach_adjacent` : `Sim::firefight_paths` compte
+  désormais des A\* lancés, plus des candidats examinés, et une voisine
+  rejetée ne coûte ni A\* ni budget.
+
+Mesure (après), même scène, `release` :
+
+| | avant | après |
+|---|---|---|
+| bosquet combattu, graine 1 (ticks/s) | 94 004 | **932 675** |
+| graine 2 | 249 707 | **1 037 271** |
+| graine 3 | 95 265 | **1 031 774** |
+| salves sur index périmé (60 graines) | 5 661 / 49 544 | **0** / 48 806 |
+| A\* comptés → lancés (60 graines) | 136 684 | **706**, pour 706 luttes engagées |
+| réduit muré du banc, 600 ticks | 461 candidats | **5** A\* : les cinq luttes du bosquet libre |
+
+La graine 3 diverge (12 240 → 8 758 ticks d'incendie, 29 luttes engagées) :
+c'est la seconde cause, corrigée — le budget n'est plus mangé par des rejets
+gratuits, un colon trouve un foyer atteignable qu'il ratait. Le scénario
+`demo` du `sim-cli`, qui n'a pas de feu, reste bit-identique
+(`5fdc5754c55cc434`).
+
+Sur les cinq campagnes de référence (§9, mêmes commandes, un binaire de base
+bâti depuis la révision précédente pour comparer graine par graine) :
+**4 graines sur 150 divergent**, toutes par une lutte contre le feu engagée
+différemment, et les 146 autres sont identiques colonne par colonne. Normale :
+graines 8 et 15 (12 → 13 colonies éteintes, 72 → 75 feux, 1 446 → 1 452 cases
+brûlées) ; difficile : graine 8 (17 → 18 éteintes, feux et cases brûlées
+inchangés) ; froide : graine 18 (mêmes fin, feux et cases, autre réputation) ;
+chaude et automne-hiver : **aucune**. C'est l'ampleur du bruit de graine mesuré
+au §2 (6 à 15 éteintes pour le même code selon le bloc), pas un réglage : la
+lutte fait ce qu'elle devait déjà faire, elle ne coûte plus la carte.
+
+Le banc : `tests/firefight_perf.rs`, deux tests de plus — le réduit muré
+allumé en deux vagues (la première se consume pendant que la seconde brûle)
+ne coûte **aucun** A\*, et le bosquet combattu ne lance que des A\* qui
+engagent une lutte — et `tests/regions.rs` vérifie qu'au tick où un arbre
+disparaît, l'index a été rebâti avant la fin du tick. Le compteur
+`firefight_paths` ayant changé de sens, le plafond du banc (1 080) est
+désormais très large : ce qu'il tient, c'est que le compte ne dépende ni des
+foyers, ni de la surface, ni de ce que le feu consume.
+
 ---
 
 ---

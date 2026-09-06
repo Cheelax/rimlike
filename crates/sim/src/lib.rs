@@ -978,6 +978,17 @@ impl Sim {
         // comptent dans leur santé. Un tick sur `fire::FIRE_INTERVAL`, et rien
         // du tout sans case en feu, sans orage et sans feu de camp au sec.
         self.tick_fire(outdoor);
+        // L'index de régions, une seconde fois : le feu vient peut-être de
+        // consumer un arbre, et il le fait au tick même où la lutte est
+        // réévaluée (`fire::FIREFIGHT_RETRY` = `FIRE_INTERVAL`). Un index
+        // périmé ne ment pas, il se tait — et chaque A\* que la lutte lançait
+        // alors vers un foyer hors d'atteinte explorait toute la région du
+        // colon avant de rendre `None`, exactement ce que l'index est là pour
+        // éviter. Un passage sur la carte ici coûte autant qu'un seul de ces
+        // A\*, et il n'a lieu que si une case a changé de franchissabilité
+        // depuis le début du tick. Mesuré : 93 % du temps d'un incendie de
+        // bosquet combattu (voir `tests/firefight_perf.rs`).
+        self.map.refresh_regions();
         // Un seul comptage par tick, partagé par tous les colons (comme
         // `outdoor`) : voir `Pawn::corpses_on_map`.
         let corpses = self.corpse_count();
@@ -1180,6 +1191,11 @@ impl Sim {
     /// Même usage que `haul_scans` (`tests/firefight_perf.rs`) : le coût de la
     /// lutte par tick doit rester borné par le nombre de colons, jamais par le
     /// nombre de foyers ni par la surface de la carte.
+    ///
+    /// Comme `job_paths`, ce sont des **A\* lancés**, pas des candidats
+    /// examinés : une voisine de foyer que l'index de régions démontre hors
+    /// d'atteinte ne compte pas (voir `fire::Sim::path_beside_fire`). C'est ce
+    /// qui permet au banc d'attendre **zéro** sur un incendie muré.
     pub fn firefight_paths(&self) -> u64 {
         self.firefight_paths.get()
     }

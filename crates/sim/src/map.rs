@@ -1017,11 +1017,13 @@ impl Map {
     ///
     /// Appelé au début de `Sim::update`, juste après `refresh_indoor` et pour
     /// la même raison : la carte y est celle que le tick précédent a laissée,
-    /// et tout ce qui suit l'interroge. Une carte qui change **pendant** un
-    /// tick — un rocher miné, un mur bâti, un arbre consumé — périme l'index
-    /// pour le reste de ce tick : les questions suivantes rendent « je ne sais
-    /// pas » et l'A\* tranche, comme avant l'index. C'est ce qui garantit
-    /// qu'aucune décision ne change.
+    /// et tout ce qui suit l'interroge. Rappelé une seconde fois après le feu
+    /// (`Sim::tick_fire`), avant que les colons ne cherchent : un arbre
+    /// consumé change la franchissabilité au tick même où la lutte est
+    /// réévaluée. Une carte qui change **pendant** un tick — un rocher miné,
+    /// un mur bâti — périme l'index pour le reste de ce tick : les questions
+    /// suivantes rendent « je ne sais pas » et l'A\* tranche, comme avant
+    /// l'index. C'est ce qui garantit qu'aucune décision ne change.
     pub fn refresh_regions(&mut self) {
         self.regions.refresh(
             self.width,

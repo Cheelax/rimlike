@@ -542,6 +542,19 @@ détails dans `crates/sim-cli/CAMPAIGN-FINDINGS.md`.
 
 ## 8. Journal des décisions
 
+- 2026-09-06 : l'index de régions se taisait quand la lutte parlait. Le feu consume ses arbres
+  au tick `% 10 == 0`, la lutte contre le feu est réévaluée au même tick, et un index périmé
+  répond « je ne sais pas » : sur un bosquet combattu, 11 % des salves relançaient six A* par
+  colon qui exploraient toute la carte — 93 % du temps de l'incendie. `Sim::update` rafraîchit
+  l'index une seconde fois après le feu, avant les colons ; `path_beside_fire` raye par l'index
+  avant de lancer, et `firefight_paths` compte des A* lancés (plus des candidats). Mesuré :
+  94 000 → 930 000 ticks/s sur le bosquet, 706 A* pour 706 luttes engagées sur 60 graines,
+  1 251 345 comparaisons index / remplissage indépendant toutes d'accord, `demo` bit-identique,
+  4 graines de campagne sur 150 divergentes (une lutte engagée différemment), chaude et
+  automne-hiver identiques. Règle retenue : un cache dérivé qui se périme **pendant** le tick se rafraîchit avant ceux qui
+  l'interrogent dans ce tick, pas au tick suivant — un passage sur la carte vaut un seul des A*
+  qu'il évite.
+
 - 2026-09-06 : l'instrument avant le jeu. Le joueur scripté ne forgeait jamais (forge proposée
   sur des cases d'entrepôt occupées, refus silencieux de `Build`), ne minait pas (rayon fixe),
   désarmait sa colonie en automne (tuniques avant les arcs, objectif d'arcs abaissé à chaque

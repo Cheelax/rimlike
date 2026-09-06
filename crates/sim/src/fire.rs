@@ -860,11 +860,21 @@ impl Sim {
     /// fonction ne peut pas être `path_adjacent_for` : celle-là accepterait
     /// une voisine en feu, franchissable mais intenable.
     ///
-    /// Chaque A\* lancé retire un essai à `budget` et s'ajoute à
-    /// `Sim::firefight_paths`. La distinction entre `Unreachable` et
-    /// `OutOfBudget` n'est pas cosmétique : seule la première autorise à
-    /// inscrire le foyer au tableau des inatteignables de la salve.
+    /// Même court-circuit que `jobs::Sim::reach_adjacent` : les voisines qui
+    /// ne communiquent pas avec le colon (index de régions, voir
+    /// `crate::regions`) ne sont pas essayées, et un foyer dont aucune voisine
+    /// ne communique est démontré hors d'atteinte **sans un seul A\***. C'est
+    /// le cas ordinaire d'un incendie de bosquet : les poches de terre nue que
+    /// le feu ouvre au milieu des arbres sont franchissables, ne brûlent pas,
+    /// jouxtent les flammes — et sont murées par les arbres qui restent.
+    ///
+    /// Chaque A\* **lancé** retire un essai à `budget` et s'ajoute à
+    /// `Sim::firefight_paths` ; une voisine rayée par l'index ne coûte ni l'un
+    /// ni l'autre. La distinction entre `Unreachable` et `OutOfBudget` n'est
+    /// pas cosmétique : seule la première autorise à inscrire le foyer au
+    /// tableau des inatteignables de la salve.
     fn path_beside_fire(&mut self, from: (u32, u32), at: (u32, u32), budget: &mut usize) -> Beside {
+        let home = self.map.region_of_for(from.0, from.1, Walker::COLONIST);
         let mut neighbours: Vec<(u32, u32, u32)> = Vec::new();
         for dy in -1i32..=1 {
             for dx in -1i32..=1 {
@@ -876,7 +886,9 @@ impl Sim {
                     continue;
                 }
                 let (nx, ny) = (nx as u32, ny as u32);
-                if self.map.fire_at(nx, ny) != 0 || !self.map.passable_for(nx, ny, Walker::COLONIST)
+                if self.map.fire_at(nx, ny) != 0
+                    || !self.map.passable_for(nx, ny, Walker::COLONIST)
+                    || self.other_region(home, (nx, ny), Walker::COLONIST)
                 {
                     continue;
                 }
@@ -894,9 +906,9 @@ impl Sim {
                 return Beside::Path(p);
             }
         }
-        // Aucune voisine tenable, ou toutes essayées en vain : le foyer est
-        // hors d'atteinte pour ce colon, et donc pour ses camarades — ils
-        // partent du même bout de carte.
+        // Aucune voisine tenable, aucune qui communique, ou toutes essayées
+        // en vain : le foyer est hors d'atteinte pour ce colon, et donc pour
+        // ses camarades — ils partent du même bout de carte.
         Beside::Unreachable
     }
 

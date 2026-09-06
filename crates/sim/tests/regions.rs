@@ -27,7 +27,7 @@
 use sim::map::Feature;
 use sim::path;
 use sim::testmap::map_from;
-use sim::{Command, ItemKind, Job, Sim};
+use sim::{Command, ItemKind, Job, Sim, Weather};
 
 /// Cinq secondes de jeu : assez pour que les trois colons relancent leur
 /// recherche des centaines de fois.
@@ -379,6 +379,55 @@ fn index_is_rebuilt_only_on_map_changes() {
         s.region_rebuilds(),
         2,
         "un lit et un sol ne changent aucune franchissabilité"
+    );
+}
+
+#[test]
+fn a_tree_burnt_down_does_not_leave_the_index_stale_for_the_colonists() {
+    // Le feu consume ses arbres au tick `% FIRE_INTERVAL == 0`, et c'est aussi
+    // le tick où la lutte est réévaluée (`fire::FIREFIGHT_RETRY`, la même
+    // constante). Rafraîchi seulement en tête de tick, l'index restait donc
+    // périmé — muet — pendant toute la salve qui suivait une consommation :
+    // chaque A\* de lutte vers un foyer hors d'atteinte explorait la carte
+    // entière. `Sim::update` le rafraîchit maintenant une seconde fois après
+    // le feu ; observé d'ici : au tick où l'arbre disparaît, l'index a été
+    // rebâti et n'est **pas** périmé en sortie de tick.
+    let mut s = flat(64);
+    // Un arbre isolé sur la terre nue, hors du rayon de lutte (25) : personne
+    // ne viendra l'éteindre, il brûle jusqu'au bout. Temps sec et stable.
+    s.force_weather(Weather::Clear, u64::MAX);
+    s.map_mut().set_feature(2, 2, Feature::Tree);
+    s.step(&[]);
+    let center = s.colony_center().expect("colonie éteinte");
+    assert!(
+        sim::map::chebyshev(center, (2, 2)) > sim::fire::FIREFIGHT_RADIUS,
+        "l'arbre est à portée des colons : {center:?}"
+    );
+    s.step(&[Command::Ignite { x: 2, y: 2 }]);
+    assert_eq!(s.map().fire_count(), 1, "l'arbre n'a pas pris");
+    let rebuilds = s.region_rebuilds();
+    let mut consumed = false;
+    for _ in 0..(sim::fire::FIRE_BURN_TICKS as u64 + 100) {
+        s.step(&[]);
+        if s.map().feature(2, 2) != Feature::Tree {
+            consumed = true;
+            break;
+        }
+        assert_eq!(
+            s.region_rebuilds(),
+            rebuilds,
+            "rebâti sans qu'aucune case ne change"
+        );
+    }
+    assert!(consumed, "l'arbre n'a pas brûlé jusqu'au bout");
+    assert_eq!(
+        s.region_rebuilds(),
+        rebuilds + 1,
+        "un arbre consumé, un recalcul"
+    );
+    assert!(
+        !s.map().regions_dirty(),
+        "l'index est resté périmé après la consommation : les colons ont cherché sans lui"
     );
 }
 
