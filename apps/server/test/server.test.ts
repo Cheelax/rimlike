@@ -374,6 +374,13 @@ describe("erreurs", () => {
     expect(error.code).toBe("version_mismatch");
   });
 
+  it("refuse un join sans version de protocole", async () => {
+    const client = await connect();
+    client.sendRaw(JSON.stringify({ type: "join", room: "demo", name: "alice" }));
+    const error = await client.next("error");
+    expect(error.code).toBe("version_mismatch");
+  });
+
   it("refuse un second join sur la même connexion", async () => {
     const client = await connect();
     client.send({ type: "join", room: "demo", name: "alice" });

@@ -603,7 +603,13 @@ export class LockstepClient {
       }
       while (this.nextTick <= bundle.to && executed < maxTicks) {
         for (const command of commandsAt(bundle, this.nextTick)) {
-          sim.applyEncoded(command.payload);
+          // Tous les clients reçoivent les mêmes octets et les ignorent tous :
+          // le lockstep reste cohérent, le Worker ne s'arrête pas.
+          try {
+            sim.applyEncoded(command.payload);
+          } catch (e) {
+            this.fail("bad_command", `commande illisible ignorée au tick ${this.nextTick} : ${String(e)}`);
+          }
         }
         sim.step(1);
         this.nextTick += 1;

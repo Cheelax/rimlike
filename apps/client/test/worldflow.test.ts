@@ -363,7 +363,7 @@ describe("écran Monde contre le vrai serveur", () => {
     await waitFor("lobby", () => first.client.state.phase === "lobby");
     first.client.startGame(1, 16, 16);
     await waitFor("sim créé", () => first.sim() !== null);
-    first.client.issue(new Uint8Array([0xaa, 0xbb]));
+    first.client.issue(new Uint8Array([0, 0xaa, 0xbb]));
     await pumpUntil(first.client, "commande appliquée", () => first.sim()!.trace().length === 1);
     await pumpUntil(
       first.client,

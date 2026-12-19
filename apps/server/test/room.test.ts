@@ -205,6 +205,17 @@ describe("lockstep", () => {
     expect(bundles[1]!.ticks[0]!.tick).toBe(3);
   });
 
+  it("refuse une commande dont la variante n'existe pas, sans la relayer", () => {
+    const alice = new Recorder();
+    const id = room.join("alice", alice.send)!;
+    room.handle(id, { type: "start", seed: 1, width: 32, height: 32 });
+    room.handle(id, { type: "command", payload: bytes(0xff) });
+    room.handle(id, { type: "command", payload: bytes(200, 1) });
+    clock.tick();
+    expect(alice.ofType("error").map((e) => e.code)).toEqual(["bad_command", "bad_command"]);
+    expect(alice.ofType("bundle").flatMap((b) => b.ticks)).toEqual([]);
+  });
+
   it("ordonne par instant d'arrivée puis par playerId", () => {
     const alice = new Recorder();
     const bob = new Recorder();

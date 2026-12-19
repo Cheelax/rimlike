@@ -36,6 +36,7 @@ import {
   TICK_RATE,
   encodeMessage,
   isDayScale,
+  isWellFormedCommand,
   type ClientMessage,
   type ErrorCode,
   type PlayerId,
@@ -506,6 +507,11 @@ export class Room {
       case "command":
         if (!this.isRunning()) {
           this.fail(player, "not_running", "la salle n'a pas démarré");
+          return;
+        }
+        // Relayée, une trame illisible arriverait chez tous les clients.
+        if (!isWellFormedCommand(message.payload)) {
+          this.fail(player, "bad_command", "commande illisible, non relayée");
           return;
         }
         this.scheduler.submit(player.id, message.payload, this.now());
