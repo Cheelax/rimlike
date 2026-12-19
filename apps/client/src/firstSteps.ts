@@ -90,6 +90,20 @@ export const FIRST_STEPS: readonly FirstStep[] = [
   },
 ];
 
+/**
+ * Après ces premiers travaux, le guide propose de passer à ×2 (le joueur
+ * choisit, rien ne change seul). Le premier raid tombe entre 3 et 3,5 jours
+ * (`combat::GRACE_DAYS`), 12 à 14 min à ×1 en partie rapide : passé à ×2
+ * vers la première minute, il arrive vers 6-7 min.
+ */
+export const SPEED_UP_AFTER: FirstStepId = "chop";
+export const SUGGESTED_SPEED = 2;
+
+/** Vrai tant que la proposition de ×2 a lieu d'être : étape franchie, partie encore plus lente. */
+export function suggestSpeedUp(completed: readonly FirstStepId[], speed: number): boolean {
+  return completed.includes(SPEED_UP_AFTER) && speed < SUGGESTED_SPEED;
+}
+
 /** Première condition non remplie, dans l'ordre. Les coches de la session
  * peuvent être fournies pour ne pas revenir en arrière quand le bois est consommé. */
 export function nextStep(frame: FirstStepsFrame, mapLayers: FirstStepsMapLayers, completed: readonly FirstStepId[] = []): FirstStep | null {

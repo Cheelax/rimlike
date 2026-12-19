@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { FIRST_STEPS, loadFirstSteps, nextStep, saveFirstSteps, type FirstStepId, type FirstStepsFrame, type FirstStepsMapLayers } from "../src/firstSteps";
+import { FIRST_STEPS, loadFirstSteps, nextStep, saveFirstSteps, SPEED_UP_AFTER, suggestSpeedUp, type FirstStepId, type FirstStepsFrame, type FirstStepsMapLayers } from "../src/firstSteps";
 import { ANIMAL_STRIDE, BLUEPRINT_STRIDE, BUILD_KIND, DESIGNATION, FACTION, FEATURE, ZONE } from "../src/render/terrain";
 import { PAWN_STRIDE } from "../src/render/Renderer";
 import { TOOLS } from "../src/tools";
@@ -183,5 +183,16 @@ describe("persistance tolérante des premiers pas", () => {
     vi.stubGlobal("localStorage", undefined);
     expect(loadFirstSteps()).toBeNull();
     expect(() => saveFirstSteps("terminé")).not.toThrow();
+  });
+});
+
+describe("proposition de passer à ×2", () => {
+  it("vient après les premiers travaux et s'efface dès ×2 ou plus", () => {
+    expect(SPEED_UP_AFTER).toBe("chop");
+    expect(suggestSpeedUp([], 1)).toBe(false);
+    expect(suggestSpeedUp(["stockpile"], 1)).toBe(false);
+    expect(suggestSpeedUp(["stockpile", "chop"], 1)).toBe(true);
+    expect(suggestSpeedUp(["stockpile", "chop"], 2)).toBe(false);
+    expect(suggestSpeedUp(["stockpile", "chop", "campfire"], 10)).toBe(false);
   });
 });

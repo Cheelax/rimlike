@@ -53,6 +53,16 @@ export const ITEM_STRIDE = 5;
 export const PAWN_FLAGS = { MOVING: 1, SLEEPING: 2, WORKING: 4, STARVING: 8, CARRYING: 16, DOWNED: 32 } as const;
 /** Caméra à ce niveau de zoom ou plus : les étiquettes de nom deviennent visibles. */
 const NAME_LABEL_MIN_ZOOM = 1.6;
+/** Cases visibles verticalement au zoom 1 (`resize`). */
+const VIEW_HEIGHT = 48;
+/**
+ * Repère au sol sous chaque pawn, coloré par faction : lecture tactique d'un
+ * raid même dézoomé. Le colon sélectionné garde en plus son anneau jaune.
+ */
+const MARKER_COLORS = { colony: 0x5fd06a, raider: 0xe5483c, animal: 0xd9cfae, trader: 0xf0b53c } as const;
+const MARKER_RADIUS = 0.3;
+/** Rayon à l'écran sous lequel le repère ne descend plus quand on dézoome, en pixels. */
+const MARKER_MIN_PX = 6;
 /** Contrat avec `sim::Weather` (3 : la pluie qui gèle). */
 const WEATHER = { Clear: 0, Rain: 1, Storm: 2, Snow: 3 } as const;
 /** Gouttes de pluie instanciées. Purement décoratif : `Math.random` est permis ici. */
@@ -242,6 +252,17 @@ export class Renderer {
     opacity: 0.9,
     depthWrite: false,
   });
+  /** Repères au sol, un par pawn, hors du groupe du pawn (il bascule quand le pawn se couche). */
+  private readonly markers = new Map<number, THREE.Mesh>();
+  private readonly markerGeometry = new THREE.CircleGeometry(MARKER_RADIUS, 20).rotateX(-Math.PI / 2);
+  private readonly markerMaterials = Object.fromEntries(
+    Object.entries(MARKER_COLORS).map(([key, color]) => [
+      key,
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, depthWrite: false }),
+    ]),
+  ) as Record<keyof typeof MARKER_COLORS, THREE.MeshBasicMaterial>;
+  /** Hauteur du canevas en pixels CSS, relevée par `resize` : taille minimale des repères. */
+  private viewportHeight = 1;
   private readonly dragRect: THREE.Mesh;
   private readonly placementTexture = placementTexture();
   private readonly placementGrid = new THREE.Mesh(
@@ -1009,6 +1030,13 @@ export class Renderer {
     this.applyCameraOrbit();
   }
 
+  /** Comme `focusOn`, en imposant le zoom : cadrage à l'ouverture d'une partie. */
+  frameOn(x: number, z: number, zoom: number): void {
+    this.camera.zoom = THREE.MathUtils.clamp(zoom, this.controls.minZoom, this.controls.maxZoom);
+    this.camera.updateProjectionMatrix();
+    this.focusOn(x, z);
+  }
+
   /**
    * Synchronise les pawns depuis deux instantanés du tampon sim (tick
    * précédent et courant) interpolés par `alpha` dans `[0, 1]`.
@@ -1018,6 +1046,9 @@ export class Renderer {
     const count = Math.floor(cur.length / PAWN_STRIDE);
     // Un seul calcul par frame : les étiquettes de nom n'encombrent pas la vue large.
     const showNames = this.camera.zoom >= NAME_LABEL_MIN_ZOOM;
+    // Pixels par case à l'écran : le repère grossit en dézoomant pour rester visible.
+    const pxPerTile = (this.camera.zoom * this.viewportHeight) / VIEW_HEIGHT;
+    const markerScale = Math.max(1, MARKER_MIN_PX / (MARKER_RADIUS * pxPerTile));
     // Anneaux de sélection : un par id de `selectedIds` encore vivant, repris
     // du pool dans l'ordre où on les croise ; le reste du pool est caché à la
     // fin, sans jamais désallouer (voir `ringAt`).
@@ -1045,6 +1076,19 @@ export class Renderer {
       const dz = z - g.position.z;
       if (dx * dx + dz * dz > 1e-6) g.rotation.y = Math.atan2(dx, dz);
       g.position.set(x, 0, z);
+      let marker = this.markers.get(id);
+      if (!marker) {
+        marker = new THREE.Mesh(this.markerGeometry);
+        marker.renderOrder = 1;
+        this.markers.set(id, marker);
+        this.pawnRoot.add(marker);
+      }
+      // Recalculé à chaque frame : une bête apprivoisée change de faction sans nouveau `PawnView`.
+      marker.material = this.markerMaterials[
+        view.animal ? "animal" : faction === FACTION.Raider ? "raider" : faction === FACTION.Trader ? "trader" : "colony"
+      ];
+      marker.position.set(x, 0.025, z);
+      marker.scale.setScalar(markerScale);
       const sleeping = (flags & PAWN_FLAGS.SLEEPING) !== 0;
       const downed = (flags & PAWN_FLAGS.DOWNED) !== 0;
       view.zz.visible = sleeping;
@@ -1115,6 +1159,10 @@ export class Renderer {
     for (const [id, view] of this.pawns) {
       if (!seen.has(id)) {
         this.pawnRoot.remove(view.group);
+        // Géométrie et matériaux du repère sont partagés : retiré, jamais libéré ici.
+        const marker = this.markers.get(id);
+        if (marker) this.pawnRoot.remove(marker);
+        this.markers.delete(id);
         // Chaque colon a ses propres géométries et matériaux (seules les
         // textures d'étiquette sont mutualisées, et `disposeTree` n'y touche
         // pas) : sans ce rendu, les compteurs de `renderer.info.memory`
@@ -1594,12 +1642,12 @@ export class Renderer {
   resize(width?: number, height?: number): void {
     const w = width ?? this.host.clientWidth;
     const h = height ?? this.host.clientHeight;
-    const viewHeight = 48; // cases visibles verticalement au zoom 1
     const aspect = (w || 1) / (h || 1);
-    this.camera.left = (-viewHeight * aspect) / 2;
-    this.camera.right = (viewHeight * aspect) / 2;
-    this.camera.top = viewHeight / 2;
-    this.camera.bottom = -viewHeight / 2;
+    this.viewportHeight = h || 1;
+    this.camera.left = (-VIEW_HEIGHT * aspect) / 2;
+    this.camera.right = (VIEW_HEIGHT * aspect) / 2;
+    this.camera.top = VIEW_HEIGHT / 2;
+    this.camera.bottom = -VIEW_HEIGHT / 2;
     this.camera.updateProjectionMatrix();
   }
 
@@ -1651,6 +1699,7 @@ export class Renderer {
     disposeTree(this.scene);
     this.scene.clear();
     this.pawns.clear();
+    this.markers.clear();
     this.featureProps.dispose();
     this.floorProps.dispose();
     this.itemProps.dispose();
