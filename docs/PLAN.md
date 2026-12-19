@@ -670,6 +670,13 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-19 — **Rendu fluide**. Le client conserve le sol instancié à dimensions
+  constantes et met à jour les plages modifiées. La sphère englobante inclut les
+  deux profondeurs d’eau. Les ombres 2048² du soleil sont réutilisées entre deux
+  états fixes, avec invalidation pendant les déplacements interpolés. Sur RTX
+  5070 Ti, alternance de deux cartes 128 × 128, le p95 du dessin avec lecture GPU
+  passe de 12,8 à 3,1 ms (120 images par version, hors HUD et cadence écran).
+
 - 2026-12-19 — **Dix minutes qui tiennent**. À K = 1 (y compris les salles configurées
   ainsi), la première annonce naturelle passe de 12–14 à 8–10 minutes à ×1. En facile
   et normal, un seul pillard avec 60 points au maximum. Difficile conserve son plafond

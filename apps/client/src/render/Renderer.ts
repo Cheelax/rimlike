@@ -1,3 +1,4 @@
+import { Ground } from "./ground";
 import * as THREE from "three";
 import { MapControls } from "three/addons/controls/MapControls.js";
 import {
@@ -9,8 +10,6 @@ import {
   FACTION,
   FEATURE,
   ITEM_COLORS,
-  TERRAIN,
-  TERRAIN_COLORS,
   ZONE,
 } from "./terrain";
 
@@ -88,8 +87,6 @@ const IDENTITY_QUAT = new THREE.Quaternion();
 const FLASH_FRAMES = 2;
 /** Teinte vers laquelle le fond tire par mauvais temps. */
 const OVERCAST = new THREE.Color(0x2a3038);
-/** Mélange du sol vers le blanc quand il neige (60 %, `docs` mission climat). */
-const SNOW_GROUND_MIX = 0.6;
 /**
  * Bornes d'affichage du mode chaleur, en dixièmes de degré (-30 °C à 40 °C).
  * Exportées pour que la légende du HUD (`App.tsx`) affiche les mêmes bornes
@@ -280,15 +277,11 @@ export class Renderer {
   private readonly blueprintProps = new PropBatch(this.props, true);
   private readonly groundTexture = surfaceTexture(true);
   private tileFeatures: Uint8Array = new Uint8Array(0);
-  private readonly floorDetails: PropInstance[] = [];
+  private ground?: Ground;
   private readonly rain: THREE.InstancedMesh;
   private readonly rainPos = new Float32Array(RAIN_DROPS * 3);
-  private mapMeshes: THREE.Object3D[] = [];
+  private mapLights: THREE.Object3D[] = [];
   private overlayMeshes: THREE.Object3D[] = [];
-  /** Sol instancié, gardé à part de `mapMeshes` : `updateSnowCover` le recolore sans le reconstruire. */
-  private floorMesh: THREE.InstancedMesh | null = null;
-  /** Terrain de chaque case (`sim::map::Terrain`), gardé pour recolorer le sol au dégel. */
-  private tileTerrain: Uint8Array = new Uint8Array(0);
   /** Dernière couche « intérieur » reçue (0 dehors, sinon numéro de pièce). */
   private indoorCells: Uint8Array = new Uint8Array(0);
   /** Quads d'assombrissement des pièces, reconstruits quand `indoor_version` change. */
@@ -335,7 +328,7 @@ export class Renderer {
    * joints de sol), `basse` ne garde que les éléments porteurs de sens
    * (arbres, murs, portes, mobilier, constructions, objets, chantiers) — voir
    * `isFeatureVisible`. Change à la volée via `setPropDensity`, sans nouveau
-   * tampon depuis le sim : reconstruction depuis `tileFeatures`/`floorDetails`
+   * tampon depuis le sim : reconstruction depuis `tileFeatures`/`ground.details`
    * déjà en mémoire, le même chemin qu'un changement de `map_version`.
    */
   private propDensity: PropDensity = "haute";
@@ -369,6 +362,7 @@ export class Renderer {
     this.sky = new THREE.HemisphereLight(0xbfd4ff, 0x6b5a3a, 0.6);
     this.sun = new THREE.DirectionalLight(0xfff2dd, 2.2);
     this.sun.castShadow = true;
+    this.sun.shadow.autoUpdate = false;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0005;
     this.scene.add(this.sky, this.sun, this.sun.target, this.pawnRoot);
@@ -411,7 +405,6 @@ export class Renderer {
 
   /** (Re)construit les instances uniquement quand la carte change. */
   setMap(width: number, height: number, tiles: Uint8Array, features: Uint8Array): void {
-    this.clearMeshes(this.mapMeshes);
     this.clearMeshes(this.indoorMeshes);
     this.clearMeshes(this.heatMeshes);
     this.clearMeshes(this.fireMeshes);
@@ -419,48 +412,36 @@ export class Renderer {
     this.fireOuter = null;
     this.fireInner = null;
     this.fireGlow = null;
-    this.mapW = width;
-    this.mapH = height;
-    this.tileTerrain = tiles;
+    if (!this.ground || width !== this.mapW || height !== this.mapH) {
+      if (this.ground) this.clearMeshes([this.ground.mesh]);
+      this.ground = new Ground(width, height, this.groundTexture);
+      this.scene.add(this.ground.mesh);
+      this.mapW = width;
+      this.mapH = height;
+      this.tileFeatures = new Uint8Array();
+    }
+    if (this.ground.update(this.snowing, this.indoorCells, tiles)) this.syncFloorProps();
+    if (features.length === this.tileFeatures.length && features.every((f, i) => f === this.tileFeatures[i])) return;
+    this.clearMeshes(this.mapLights);
     this.tileFeatures = features;
-    this.floorDetails.length = 0;
-    const floor = new THREE.InstancedMesh(
-      new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
-      new THREE.MeshLambertMaterial({ map: this.groundTexture }), width * height,
-    );
-    floor.receiveShadow = true;
-    this.floorMesh = floor;
-    const entries: PropInstance[] = [];
+    this.syncFeatureProps();
     const lights: THREE.PointLight[] = [];
-    const matrix = new THREE.Matrix4();
-    const isWall = (i: number) => features[i] === FEATURE.WallWood || features[i] === FEATURE.WallStone;
     for (let z = 0; z < height; z++) for (let x = 0; x < width; x++) {
-      const i = z * width + x, t = tiles[i], f = features[i];
-      const y = t === TERRAIN.DeepWater ? -0.12 : t === TERRAIN.ShallowWater ? -0.06 : 0;
-      floor.setMatrixAt(i, matrix.makeTranslation(x + 0.5, y, z + 0.5));
-      if (t === TERRAIN.WoodFloor || t === TERRAIN.StoneFloor) this.floorDetails.push({ key: `floor:${t}`, x: x + 0.5, z: z + 0.5 });
-      const entry = this.featureEntry(x, z, width, height, features, isWall);
-      if (entry) entries.push(entry);
+      const f = features[z * width + x];
       if (f === FEATURE.Campfire && lights.length < 8) {
         const light = new THREE.PointLight(0xff9a40, 6, 9, 2);
         light.position.set(x + 0.5, 1.1, z + 0.5);
         lights.push(light);
       }
     }
-    floor.instanceMatrix.needsUpdate = true;
-    this.featureProps.sync(entries);
-    this.mapMeshes = [floor, ...lights];
-    this.scene.add(...this.mapMeshes);
-    this.updateSnowCover();
+    this.mapLights = lights;
+    if (lights.length) this.scene.add(...lights);
     if (!this.framed) { this.frame(); this.framed = true; }
   }
 
   /**
    * Entrée de prop pour la feature en `(x, z)`, ou `null` si la case est vide
    * (`FEATURE.None`) ou masquée par la densité courante (`isFeatureVisible`).
-   * Partagée par `setMap` (une seule case de la boucle carte) et
-   * `syncFeatureProps` (reconstruction sur simple changement de densité,
-   * sans nouveau tampon depuis le sim).
    */
   private featureEntry(
     x: number,
@@ -498,12 +479,13 @@ export class Renderer {
       if (entry) entries.push(entry);
     }
     this.featureProps.sync(entries);
+    this.sun.shadow.needsUpdate = true;
   }
 
   /**
    * Densité des props (menu Options → Graphismes), appliquée à la volée :
    * reconstruit les props et les détails de sol depuis les tampons déjà en
-   * mémoire (`tileFeatures`, `floorDetails`), le même chemin qu'un
+   * mémoire (`tileFeatures`, `ground.details`), le même chemin qu'un
    * changement de `map_version` mais sans redemander la carte au sim. Sans
    * effet avant le premier `setMap`, ou si la densité ne change pas.
    */
@@ -704,20 +686,7 @@ export class Renderer {
    * l'instance existante, ne reconstruit jamais le mesh (`docs` mission climat).
    */
   private updateSnowCover(): void {
-    const floor = this.floorMesh;
-    if (!floor) return;
-    const color = new THREE.Color();
-    for (let i = 0; i < this.tileTerrain.length; i++) {
-      color.setHex(TERRAIN_COLORS[this.tileTerrain[i]] ?? 0xff00ff);
-      const seed = visualSeed(i % this.mapW, Math.floor(i / this.mapW));
-      color.multiplyScalar(0.985 + seed % 4 / 100);
-      if (this.snowing && !this.isIndoorAt(i)) {
-        color.lerp(WHITE, SNOW_GROUND_MIX);
-      }
-      floor.setColorAt(i, color);
-    }
-    if (floor.instanceColor) floor.instanceColor.needsUpdate = true;
-    this.syncFloorProps();
+    if (this.ground?.update(this.snowing, this.indoorCells)) this.syncFloorProps();
   }
 
   /**
@@ -729,7 +698,7 @@ export class Renderer {
   private syncFloorProps(): void {
     this.floorProps.sync(
       this.propDensity === "haute"
-        ? this.floorDetails.filter((entry) => !this.snowing || this.isIndoorAt(Math.floor(entry.z) * this.mapW + Math.floor(entry.x)))
+        ? (this.ground?.details ?? []).filter((entry) => !this.snowing || this.isIndoorAt(Math.floor(entry.z) * this.mapW + Math.floor(entry.x)))
         : [],
     );
   }
@@ -802,6 +771,7 @@ export class Renderer {
       });
     }
     this.itemProps.sync(entries);
+    this.sun.shadow.needsUpdate = true;
   }
 
   /** Même modèle et orientation que l'objet fini ; bleu livré plus tard, ocre prêt. */
@@ -1074,6 +1044,8 @@ export class Renderer {
       const g = view.group;
       const dx = x - g.position.x;
       const dz = z - g.position.z;
+      // Entre deux états reçus, les déplacements sont interpolés.
+      if (dx !== 0 || dz !== 0) this.sun.shadow.needsUpdate = true;
       if (dx * dx + dz * dz > 1e-6) g.rotation.y = Math.atan2(dx, dz);
       g.position.set(x, 0, z);
       let marker = this.markers.get(id);
@@ -1613,6 +1585,7 @@ export class Renderer {
     // La nuit, la lumière directionnelle devient une lune haute et bleutée :
     // la scène reste lisible et garde ses ombres.
     const lightEl = THREE.MathUtils.lerp(0.6, Math.max(el, 0.03), day);
+    this.sun.shadow.needsUpdate = true;
     this.sun.position.set(cx - Math.cos(phi) * R, lightEl * R, cz + 0.45 * R);
     this.sun.intensity = 0.8 + 1.8 * day;
     this.sun.color
@@ -1675,6 +1648,7 @@ export class Renderer {
    */
   private onContextRestored(): void {
     this.groundTexture.needsUpdate = true;
+    this.sun.shadow.needsUpdate = true;
     this.placementTexture.needsUpdate = true;
     for (const texture of this.nameTextures.values()) texture.needsUpdate = true;
   }
@@ -1688,7 +1662,7 @@ export class Renderer {
     for (const off of this.offGl) off();
     this.offGl.length = 0;
     this.controls.dispose();
-    this.mapMeshes.length = 0;
+    this.mapLights.length = 0;
     this.overlayMeshes.length = 0;
     this.indoorMeshes.length = 0;
     this.heatMeshes.length = 0;
