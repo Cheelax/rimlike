@@ -71,3 +71,30 @@ export function saveGraphics(settings: GraphicsSettings): void {
 export function effectivePixelRatio(setting: GraphicsSettings["pixelRatio"], devicePixelRatio: number): number {
   return setting === "auto" ? Math.min(devicePixelRatio, 2) : setting;
 }
+
+export interface SoundSettings {
+  volume: number;
+  muted: boolean;
+}
+
+const SOUND_KEY = "rimlike.sound.v1";
+
+export function loadSound(): SoundSettings {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SOUND_KEY) ?? "{}");
+    return {
+      volume: Number.isInteger(saved.volume) && saved.volume >= 0 && saved.volume <= 100 ? saved.volume : 35,
+      muted: saved.muted === true,
+    };
+  } catch {
+    return { volume: 35, muted: false };
+  }
+}
+
+export function saveSound(value: SoundSettings): void {
+  try {
+    localStorage.setItem(SOUND_KEY, JSON.stringify(value));
+  } catch {
+    // Les réglages restent actifs pour cette session.
+  }
+}
