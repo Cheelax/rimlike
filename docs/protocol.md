@@ -197,8 +197,8 @@ Cache-Control: no-store
 ### 3.1 Client → serveur
 
 **`join`** — premier message de la connexion. Crée la salle si elle n'existe
-pas. `protocol` est facultatif ; s'il est présent et différent de
-`PROTOCOL_VERSION`, le serveur répond `error version_mismatch` et ferme.
+pas. `protocol` est obligatoire (comme dans `world_join`) : absent ou différent
+de `PROTOCOL_VERSION`, le serveur répond `error version_mismatch` et ferme.
 
 ```json
 { "type": "join", "room": "demo", "name": "alice", "protocol": 1 }
@@ -461,7 +461,9 @@ d'appartenir à cette liste) : `bad_message`, `version_mismatch`, `not_joined`,
 `already_joined`, `room_full`, `not_host`, `already_running`, `not_running`,
 `history_gap`, `no_host`, `host_cannot_resync` (§7 : l'hôte ne peut pas se
 resynchroniser sur lui-même), `resync_cooldown` (§7 : resynchronisation déjà
-déclenchée récemment pour ce joueur).
+déclenchée récemment pour ce joueur), `bad_command` (commande dont le premier
+octet ne désigne aucune variante de `sim::Command` : non relayée, le client
+ignore de même, en le signalant, une commande que son sim ne sait pas relire).
 
 ## 4. Cycle de vie d'une salle
 

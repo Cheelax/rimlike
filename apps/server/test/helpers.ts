@@ -8,6 +8,7 @@ import { expect } from "vitest";
 import { WebSocket } from "ws";
 
 import {
+  PROTOCOL_VERSION,
   decodeServerMessage,
   encodeMessage,
   type ClientMessage,
@@ -47,8 +48,13 @@ export class TestClient {
     return client;
   }
 
+  /** Annonce la version de protocole d'un `join` ou `world_join` qui l'omet, comme un vrai client. */
   send(message: ClientMessage): void {
-    this.socket.send(encodeMessage(message));
+    const versioned =
+      (message.type === "join" || message.type === "world_join") && message.protocol === undefined
+        ? { ...message, protocol: PROTOCOL_VERSION }
+        : message;
+    this.socket.send(encodeMessage(versioned));
   }
 
   /** Envoie une trame brute, pour tester la validation du serveur. */

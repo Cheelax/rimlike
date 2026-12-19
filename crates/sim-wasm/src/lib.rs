@@ -2102,4 +2102,30 @@ mod tests {
             );
         }
     }
+
+    /// Le serveur filtre les commandes sur leur premier octet
+    /// (`packages/protocol` : `COMMAND_VARIANT_COUNT`) : ce nombre doit rester
+    /// celui des variantes de `sim::Command`.
+    #[test]
+    fn le_nombre_de_variantes_est_celui_du_protocole() {
+        let codec = include_str!("../../../packages/protocol/src/codec.ts");
+        let count: u8 = codec
+            .split("export const COMMAND_VARIANT_COUNT = ")
+            .nth(1)
+            .and_then(|rest| rest.split(';').next())
+            .and_then(|n| n.parse().ok())
+            .expect("COMMAND_VARIANT_COUNT introuvable dans codec.ts");
+        let bad_variant = |bytes: &[u8]| {
+            matches!(
+                decode_command(bytes),
+                Err(CommandError::Decode(postcard::Error::SerdeDeCustom))
+            )
+        };
+        // Dernière variante : existe (relue ou tronquée), la suivante non.
+        assert!(
+            !bad_variant(&[count - 1]),
+            "COMMAND_VARIANT_COUNT trop grand"
+        );
+        assert!(bad_variant(&[count]), "COMMAND_VARIANT_COUNT trop petit");
+    }
 }

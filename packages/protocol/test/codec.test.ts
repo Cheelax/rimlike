@@ -28,6 +28,8 @@ import {
   decodeServerMessage,
   encodeMessage,
   isCompatibleProtocol,
+  isWellFormedCommand,
+  COMMAND_VARIANT_COUNT,
   NO_PLAYER,
   PROTOCOL_VERSION,
   TICKS_PER_DAY,
@@ -541,10 +543,19 @@ describe("validation", () => {
   });
 
   it("valide la version de protocole", () => {
-    expect(isCompatibleProtocol(undefined)).toBe(true);
+    // Un message sans version est refusé, comme une version différente.
+    expect(isCompatibleProtocol(undefined)).toBe(false);
     expect(isCompatibleProtocol(PROTOCOL_VERSION)).toBe(true);
     expect(isCompatibleProtocol(PROTOCOL_VERSION + 1)).toBe(false);
     expect(isCompatibleProtocol(3)).toBe(false);
+  });
+
+  it("ne laisse passer qu'une commande dont la variante existe", () => {
+    expect(isWellFormedCommand(new Uint8Array([0]))).toBe(true);
+    expect(isWellFormedCommand(new Uint8Array([COMMAND_VARIANT_COUNT - 1, 1, 2]))).toBe(true);
+    expect(isWellFormedCommand(new Uint8Array([COMMAND_VARIANT_COUNT]))).toBe(false);
+    expect(isWellFormedCommand(new Uint8Array([0xff]))).toBe(false);
+    expect(isWellFormedCommand(new Uint8Array([]))).toBe(false);
   });
 });
 

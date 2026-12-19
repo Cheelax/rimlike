@@ -1136,6 +1136,8 @@ export const ERROR_CODES = [
   "host_cannot_resync",
   /** `resync` refusé : une resynchronisation vient déjà d'être déclenchée pour ce joueur. */
   "resync_cooldown",
+  /** Commande dont la trame ne désigne aucune variante de `sim::Command` : non relayée. */
+  "bad_command",
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

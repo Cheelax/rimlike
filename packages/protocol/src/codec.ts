@@ -976,7 +976,28 @@ export function validateServerMessage(value: unknown): ServerMessage | null {
   }
 }
 
-/** Vrai si la version annoncée par un client est compatible. */
+/**
+ * Vrai si la version annoncée par un client est compatible. Une version
+ * absente est refusée : un client qui ne l'annonce pas est trop vieux pour
+ * qu'on sache relire ses commandes.
+ */
 export function isCompatibleProtocol(version: number | undefined): boolean {
-  return version === undefined || version === PROTOCOL_VERSION;
+  return version === PROTOCOL_VERSION;
+}
+
+/**
+ * Nombre de variantes de `sim::Command`. Contrat avec le Rust : vérifié par
+ * `crates/sim-wasm` (test `le_nombre_de_variantes_est_celui_du_protocole`),
+ * à augmenter à chaque variante ajoutée en fin d'enum.
+ */
+export const COMMAND_VARIANT_COUNT = 26;
+
+/**
+ * Contrôle d'une commande que le serveur peut faire sans la décoder : postcard
+ * ouvre la trame sur l'index de variante (varint d'un octet tant qu'il reste
+ * sous 128), qui doit désigner une variante existante. Une trame qui passe
+ * peut encore être illisible (champs tronqués) : le client l'ignore alors.
+ */
+export function isWellFormedCommand(payload: Uint8Array): boolean {
+  return payload.length > 0 && payload[0]! < COMMAND_VARIANT_COUNT;
 }
