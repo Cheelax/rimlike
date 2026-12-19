@@ -927,11 +927,8 @@ export interface ServerSnapshotMessage {
  * Premier écart de hash constaté. Les clés de `hashes` sont des identifiants
  * de joueur (chaînes après passage par JSON).
  *
- * `outliers` liste les joueurs déviants au sens de `HashLedger.outliers` : la
- * valeur majoritaire à ce tick fait référence, les autres sont les déviants.
- * Absent (jamais un tableau vide sur le fil) quand aucune majorité n'est
- * connue — il faut au moins trois hashes pour ce tick, donc systématiquement
- * absent à deux joueurs, faute de pouvoir départager qui a raison. Facultatif
+ * À deux, `outliers` désigne l'invité en écart avec l'hôte. Au-delà,
+ * la majorité stricte fait référence si elle existe. Champ facultatif
  * pour la compatibilité d'un ancien serveur ou d'un ancien client
  * (`docs/protocol.md` §7).
  */

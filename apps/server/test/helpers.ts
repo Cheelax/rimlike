@@ -119,12 +119,12 @@ export class TestClient {
   }
 }
 
-/** Suite plate `[player, premier octet]` des commandes reçues, dans l'ordre. */
+/** Suite plate `[player, jour de SetCalendar]` des commandes reçues, dans l'ordre. */
 export function commandOrder(client: TestClient): Array<[number, number]> {
   return client
     .ofType("bundle")
     .flatMap((b) => b.ticks)
-    .flatMap((t) => t.commands.map((c): [number, number] => [c.player, c.payload[0]!]));
+    .flatMap((t) => t.commands.map((c): [number, number] => [c.player, c.payload[1]!]));
 }
 
 /** Les bundles doivent se suivre sans trou ni recouvrement. */

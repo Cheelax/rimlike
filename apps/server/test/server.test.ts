@@ -238,11 +238,11 @@ describe("lobby et lockstep", () => {
     });
     expect(bob.ofType("start")[0]).toEqual(alice.ofType("start")[0]);
 
-    alice.send({ type: "command", payload: bytes(11) });
-    bob.send({ type: "command", payload: bytes(21) });
+    alice.send({ type: "command", payload: bytes(17, 11) });
+    bob.send({ type: "command", payload: bytes(17, 21) });
     await new Promise((resolve) => setTimeout(resolve, 60));
-    bob.send({ type: "command", payload: bytes(22) });
-    alice.send({ type: "command", payload: bytes(12) });
+    bob.send({ type: "command", payload: bytes(17, 22) });
+    alice.send({ type: "command", payload: bytes(17, 12) });
 
     const total = (client: TestClient): number => commandOrder(client).length;
     await alice.waitUntil("4 commandes chez alice", () => total(alice) === 4);
@@ -286,7 +286,7 @@ describe("rejoindre en cours", () => {
 
     alice.send({ type: "start", seed: 99, width: 64, height: 64 });
     await alice.next("start");
-    alice.send({ type: "command", payload: bytes(11) });
+    alice.send({ type: "command", payload: bytes(17, 11) });
     await alice.waitUntil("une commande relayée", () => commandOrder(alice).length === 1);
 
     const carol = await connect();
@@ -362,7 +362,7 @@ describe("erreurs", () => {
     const first = await client.next("error");
     expect(first.code).toBe("bad_message");
 
-    client.send({ type: "command", payload: bytes(1) });
+    client.send({ type: "command", payload: bytes(17, 1) });
     await client.waitUntil("deux erreurs", () => client.ofType("error").length === 2);
     expect(client.ofType("error")[1]!.code).toBe("not_joined");
   });
@@ -379,6 +379,12 @@ describe("erreurs", () => {
     client.sendRaw(JSON.stringify({ type: "join", room: "demo", name: "alice" }));
     const error = await client.next("error");
     expect(error.code).toBe("version_mismatch");
+  });
+
+  it("refuse aussi world_join sans version de protocole", async () => {
+    const client = await connect();
+    client.sendRaw(JSON.stringify({ type: "world_join", name: "alice" }));
+    expect((await client.next("error")).code).toBe("version_mismatch");
   });
 
   it("refuse un second join sur la même connexion", async () => {

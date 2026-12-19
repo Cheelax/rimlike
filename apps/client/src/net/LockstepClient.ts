@@ -41,10 +41,8 @@ export interface DesyncInfo {
   readonly tick: number;
   readonly hashes: Readonly<Record<PlayerId, string>>;
   /**
-   * Joueurs déviants au sens de la majorité, à l'instant de l'alarme (§7).
-   * Absent quand aucune majorité n'était connue (moins de trois hashes pour ce
-   * tick, ou cas systématique à deux joueurs) : record figé de la première et
-   * unique diffusion `desync` d'une salle, jamais réémis ensuite.
+   * Joueurs en écart avec la référence lors de la dernière alarme (§7).
+   * À deux joueurs, la référence est l’hôte.
    */
   readonly outliers?: readonly PlayerId[];
 }
@@ -752,12 +750,9 @@ export class LockstepClient {
           hashes: Object.freeze({ ...message.hashes }),
           ...(message.outliers ? { outliers: Object.freeze([...message.outliers]) } : {}),
         });
-        // `desync` n'est diffusé qu'une fois pour la vie de la salle (§7) :
-        // c'est ici, et seulement ici, que `deviating` se peuple.
-        if (message.outliers) {
-          this.outliersKnown = true;
-          this.deviating = new Set(message.outliers);
-        }
+        // Un nouvel épisode remplace le diagnostic précédent.
+        this.outliersKnown = message.outliers !== undefined;
+        this.deviating = new Set(message.outliers ?? []);
         this.emit();
         return;
       case "resynced":

@@ -23,8 +23,8 @@ multijoueur sur un globe partagé. Trois couches indépendantes :
 - `packages/protocol` : types de messages, codec et logique lockstep pure (sans I/O),
   partagés entre serveur et client. Zéro dépendance runtime.
 - `apps/server` : relais WebSocket (salles, horloge par bundles, ordre des commandes,
-  hashes, snapshots pour les rejoignants). Il ne simule pas et ne décode jamais les
-  commandes. Voir `docs/protocol.md`.
+  hashes, snapshots pour les rejoignants). Il valide les commandes postcard
+  sans les exécuter. Voir `docs/protocol.md`.
 - `packages/world` : géométrie du globe (géodésique → cases hexagonales), biomes,
   itinéraires de caravanes, sérialisation. Pur, sans I/O ; les flottants y sont permis
   (autorité serveur, pas de lockstep). Voir `docs/world.md`.

@@ -20,8 +20,11 @@ devenir celle du joueur, sur tout le globe.
 - Le sim est **déterministe** et tourne à 60 ticks/s **chez chaque client**.
 - Le serveur **ne simule pas**. Il est autorité sur deux choses seulement :
   la **numérotation des ticks** et l'**ordre des commandes**. Il relaie.
-- Une commande de joueur est une suite d'**octets opaques** produite par le sim
-  (encodage postcard d'une `Command`). Le serveur ne la décode jamais.
+- Le relais vérifie chaque commande postcard avant de la planifier. Le décodeur
+  de `packages/protocol/src/command.ts` vérifie la taille (65 536 octets au plus),
+  les entiers canoniques, les domaines des champs, les coordonnées de la salle,
+  les vecteurs et les manifestes d’arrivée. Aucun octet résiduel n’est admis.
+  Le sim reste responsable des conditions de jeu (stock, cible, terrain).
 - Le serveur **n'attend personne** : son horloge est continue, il n'y a pas de
   pause en multi (décision du plan, `docs/PLAN.md` §3). Un client en retard
   rattrape plusieurs ticks d'un coup.
@@ -211,10 +214,10 @@ la carte pour tout le monde.
 { "type": "start", "seed": 12345, "width": 128, "height": 128 }
 ```
 
-**`command`** — une commande du joueur, en octets opaques (base64).
+**`command`** — une commande du joueur, en postcard (base64).
 
 ```json
-{ "type": "command", "payload": "AQAAAAAFAAAABwAAAA==" }
+{ "type": "command", "payload": "AQAFBw==" }
 ```
 
 **`hash`** — hash d'état, tous les `HASH_EVERY_TICKS` ticks. `tick` est le
@@ -432,9 +435,7 @@ dit.
 
 **`desync`** — premier écart de hash constaté. Les clés de `hashes` sont des
 identifiants de joueur (chaînes, JSON oblige). `outliers` (§7) liste les
-joueurs déviants au sens de la majorité ; absent quand aucune majorité n'est
-connue (moins de trois hashes pour ce tick, ou pas de valeur majoritaire —
-systématique à deux joueurs).
+joueurs en écart avec la référence, si elle est connue.
 
 ```json
 { "type": "desync", "tick": 600, "hashes": { "1": "3f0a1c77b2e94d10", "2": "aa19f0b3c4d55e21" } }
@@ -461,8 +462,8 @@ d'appartenir à cette liste) : `bad_message`, `version_mismatch`, `not_joined`,
 `already_joined`, `room_full`, `not_host`, `already_running`, `not_running`,
 `history_gap`, `no_host`, `host_cannot_resync` (§7 : l'hôte ne peut pas se
 resynchroniser sur lui-même), `resync_cooldown` (§7 : resynchronisation déjà
-déclenchée récemment pour ce joueur), `bad_command` (commande dont le premier
-octet ne désigne aucune variante de `sim::Command` : non relayée, le client
+déclenchée récemment pour ce joueur), `bad_command` (commande postcard
+illisible ou hors bornes : non relayée, le client
 ignore de même, en le signalant, une commande que son sim ne sait pas relire).
 
 ## 4. Cycle de vie d'une salle
@@ -578,7 +579,7 @@ retour visuel non simulé (surbrillance, curseur, aperçu de rectangle).
   avec la valeur de `WasmSim.hash()` **avant** d'exécuter ce tick.
 - Le serveur compare **par tick**, entre les seuls joueurs qui ont annoncé ce
   tick : un joueur en retard n'invente pas un écart, il arrive plus tard.
-- Au **premier** écart jamais constaté dans la salle, le serveur diffuse
+- Au **premier** écart de chaque épisode, le serveur diffuse
   `desync { tick, hashes }` à tous et passe la salle en `desynced`. Les écarts
   suivants ne redéclenchent pas cette diffusion : `desync` est un signal
   d'alarme, pas un journal (`HashLedger.report`, `packages/protocol/src/lockstep.ts`).
@@ -612,7 +613,7 @@ d'une notion de **majorité** :
   autres joueurs sont les « déviants » de ce tick. Sans majorité (moins de
   trois hashes connus, ou aucune valeur majoritaire — le cas systématique à
   deux joueurs, faute de pouvoir départager qui a raison), `outliers` est vide.
-  Le champ `desync.outliers` reprend ce calcul au moment de la diffusion ;
+  À partir de trois joueurs, le champ `desync.outliers` reprend ce calcul ;
   absent du fil quand il est vide (pas de `[]` explicite).
 - **Auto-réparation** : à chaque hash reçu (pas seulement le premier écart
   jamais vu), le serveur recalcule la majorité du tick annoncé. Un joueur qui y
@@ -643,12 +644,12 @@ d'une notion de **majorité** :
     v2 pourrait faire voter la majorité (n'importe quel joueur majoritaire
     devient la source d'un snapshot), mais cela suppose que les clients
     sachent produire un snapshot sur demande, pas seulement l'hôte.
-  - **À deux joueurs, pas de majorité possible** : `outliers` est toujours
-    vide et l'auto-réparation ne se déclenche jamais (il faut au moins trois
-    hashes pour départager qui a raison). Seule la resynchronisation manuelle
-    reste disponible, et elle suppose qu'on **sache** qui des deux dévie —
-    l'un des deux joueurs peut toujours demander `resync` par précaution, le
-    pire cas est un rattrapage inutile depuis un état déjà bon.
+  - **À deux joueurs**, la salle compare les deux hashes du même tick et
+    prend l’hôte comme référence. En cas d’écart, elle signale l’invité
+    dans `outliers` et demande automatiquement un snapshot à l’hôte.
+    Un contrôle ultérieur concordant réarme l’alerte pour le prochain écart.
+    Les contrôles déjà traités sont ignorés. Cette convention suppose
+    un hôte fiable, sans moyen de déterminer lequel des deux a raison.
   - Un joueur en cours de resynchronisation ne reçoit plus de bundles
     (`synced = false`, exactement comme un rejoignant) jusqu'à ce que le
     snapshot et le rejeu soient reçus : un déviant qui reste longtemps sans
@@ -673,7 +674,7 @@ d'une notion de **majorité** :
   bundles seraient rejoués sur le nouvel état.
 - Retirer le bandeau de désynchronisation dès réception d'un `resynced` dont
   `player` est son propre `playerId`. Si la salle reste `desynced` (hôte
-  déviant, ou deux joueurs sans majorité), garder le bandeau et proposer le
+  déviant, ou égalité à quatre), garder le bandeau et proposer le
   bouton manuel plutôt que de le retirer sur la seule foi du temps qui passe.
 - Traiter `host_cannot_resync` et `resync_cooldown` comme des refus muets ou
   quasi muets (griser le bouton un instant), pas des erreurs bloquantes.
@@ -1508,8 +1509,8 @@ entre dans une autre carte. Trois couches s'y croisent, chacune dans son rôle :
   l'affichage) et sait faire entrer un convoi sur une carte
   (`Command::ArriveCaravan { manifest }`) ;
 - le **serveur monde** possède le voyage : itinéraire, horloge, arrivée. Il ne
-  décode **jamais** le manifeste, exactement comme il ne décode jamais une
-  commande de lockstep (§1) ;
+  décode pas le manifeste pendant le voyage. Le relais le valide dans
+  la commande d’arrivée (§1) ;
 - les **clients** font le lien : l'hôte de la case de départ envoie le
   manifeste que son sim a produit, l'hôte de la case d'arrivée le réinjecte
   en lockstep.

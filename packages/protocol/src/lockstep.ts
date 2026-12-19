@@ -121,7 +121,7 @@ export interface HashLedgerOptions {
  * n'est jugé qu'entre les joueurs qui l'ont annoncé : un joueur en retard
  * n'invente pas un écart, il arrive simplement plus tard.
  *
- * v1 : on ne signale que le **premier** écart, on ne répare pas.
+ * Un signal par épisode, réarmé par la salle après réparation.
  */
 export class HashLedger {
   private readonly keepTicks: number;
@@ -163,6 +163,11 @@ export class HashLedger {
       }
     }
     return null;
+  }
+
+  /** Préserve les hashes déjà arrivés pour les prochains contrôles. */
+  rearm(): void {
+    this.firstDesync = null;
   }
 
   /** Hashes annoncés pour un tick, pour l'inspection et les tests. */

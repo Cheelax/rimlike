@@ -992,12 +992,4 @@ export function isCompatibleProtocol(version: number | undefined): boolean {
  */
 export const COMMAND_VARIANT_COUNT = 26;
 
-/**
- * Contrôle d'une commande que le serveur peut faire sans la décoder : postcard
- * ouvre la trame sur l'index de variante (varint d'un octet tant qu'il reste
- * sous 128), qui doit désigner une variante existante. Une trame qui passe
- * peut encore être illisible (champs tronqués) : le client l'ignore alors.
- */
-export function isWellFormedCommand(payload: Uint8Array): boolean {
-  return payload.length > 0 && payload[0]! < COMMAND_VARIANT_COUNT;
-}
+export { isWellFormedCommand } from "./command.js";

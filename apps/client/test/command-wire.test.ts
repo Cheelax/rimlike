@@ -1,0 +1,35 @@
+import { readFileSync } from "node:fs";
+import { expect, it } from "vitest";
+import { COMMAND_VARIANT_COUNT, isWellFormedCommand } from "@rimlike/protocol";
+import { initSync, WasmSim as W } from "../src/wasm/sim.js";
+
+it("accepte chaque variante WASM et refuse toute troncature ou suffixe", () => {
+  initSync({ module: readFileSync(new URL("../src/wasm/sim_bg.wasm", import.meta.url)) });
+  const sim = new W(42n, 64, 64);
+  sim.step(500);
+  const form = W.encode_form_caravan(Uint32Array.of(1), Uint8Array.of(1), Uint32Array.of(200));
+  sim.apply_encoded(form);
+  sim.step(1);
+  expect(sim.departures_count()).toBe(1);
+  const manifest = sim.departure(0);
+  sim.free();
+  const commands = [
+    W.encode_nop(), W.encode_move_to(0xffffffff, 2, 1), W.encode_designate(3, 0, 0, 4, 5),
+    W.encode_set_zone(2, 5, 6, 8, 9), W.encode_build(9, 1, 0, 1, 2, 3),
+    W.encode_cancel_build(2, 3, 4, 5), W.encode_attack(1, 2), W.encode_set_priority(1, 6, 4),
+    W.encode_trigger_raid(), form, W.encode_clear_departures(1), W.encode_arrive_caravan(manifest),
+    W.encode_fast_forward(864000), W.encode_set_craft_target(18, 123), W.encode_set_climate(-2000, 1000),
+    W.encode_hunt(12, true), W.encode_set_difficulty(3), W.encode_set_calendar(59),
+    W.encode_trade(18, 1, 17, 3), W.encode_trigger_trader_visit(), W.encode_set_research(255),
+    W.encode_ignite(1, 2), W.encode_tame(12, false), W.encode_slaughter(13),
+    W.encode_gift(2, 18, 100), W.encode_set_goodwill(-100, 0, 100),
+  ];
+  expect(commands).toHaveLength(COMMAND_VARIANT_COUNT);
+  commands.forEach((bytes, index) => {
+    expect(bytes[0]).toBe(index);
+    expect(isWellFormedCommand(bytes), "variante " + index).toBe(true);
+    for (let i = 0; i < bytes.length; i++) expect(isWellFormedCommand(bytes.subarray(0, i))).toBe(false);
+    expect(isWellFormedCommand(Uint8Array.of(...bytes, 0))).toBe(false);
+  });
+  expect(isWellFormedCommand(W.encode_arrive_caravan(manifest.slice(0, -1)))).toBe(false);
+});

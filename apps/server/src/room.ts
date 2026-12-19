@@ -1,7 +1,7 @@
 /**
  * Une salle : un groupe de joueurs sur une carte, une horloge, un ordre de
  * commandes. Le serveur **ne simule pas** : il numérote les ticks, ordonne les
- * commandes et relaie. Les charges des commandes sont des octets opaques.
+ * commandes et relaie. Il valide le format postcard sans exécuter les ordres.
  *
  * Aucune dépendance au transport : une salle ne connaît que des fonctions
  * d'envoi (`Sender`) et un démarreur d'horloge (`ClockStarter`), tous deux
@@ -235,6 +235,7 @@ export class Room {
   private readonly players: RoomPlayer[] = [];
   private readonly history: BundleHistory;
   private readonly ledger = new HashLedger();
+  private lastPairTick = -1;
   private scheduler: Scheduler;
 
   private nextPlayerId: PlayerId = 1;
@@ -484,6 +485,7 @@ export class Room {
     // alors de `desynced` sans qu'un `resynced` ait de sens pour lui.
     if (this.deviating.size === 0 && this.roomState === "desynced") {
       this.roomState = "running";
+      this.ledger.rearm();
     }
     if (this.isEmpty) {
       this.stop();
@@ -510,7 +512,7 @@ export class Room {
           return;
         }
         // Relayée, une trame illisible arriverait chez tous les clients.
-        if (!isWellFormedCommand(message.payload)) {
+        if (!isWellFormedCommand(message.payload, this.width!, this.height!, this.dayScaleValue)) {
           this.fail(player, "bad_command", "commande illisible, non relayée");
           return;
         }
@@ -677,10 +679,19 @@ export class Room {
   }
 
   private handleHash(id: PlayerId, tick: number, hash: string): void {
+    const pair = this.players.length === 2;
+    if (pair && tick <= this.lastPairTick) return;
     const report = this.ledger.report(id, tick, hash);
+    const hashes = this.ledger.hashesAt(tick);
+    // À deux, l'hôte est la seule source de snapshot. Attendre les deux
+    // valeurs, quel que soit leur ordre et sans anticiper un vote à trois.
+    const reference = pair && this.hostId !== null && Object.keys(hashes).length === 2
+      ? hashes[this.hostId] : undefined;
+    if (reference !== undefined) this.lastPairTick = tick;
     if (report !== null) {
       this.roomState = "desynced";
-      const outliers = this.ledger.outliers(report.tick);
+      const outliers = reference === undefined ? this.ledger.outliers(report.tick)
+        : this.players.filter(p => hashes[p.id] !== reference).map(p => p.id);
       this.broadcast({
         type: "desync",
         tick: report.tick,
@@ -693,10 +704,10 @@ export class Room {
       this.log(`[${this.name}] DÉSYNC au tick ${tick} — ${detail}`);
     }
     // Indépendant du signalement « premier écart » ci-dessus (qui ne se
-    // produit qu'une fois pour la vie de la salle) : à chaque hash reçu, on
+    // produit qu'une fois par épisode) : à chaque hash reçu, on
     // regarde si une majorité se dégage pour ce tick, pour réparer les
     // déviants et détecter un retour à la normale (docs/protocol.md §7).
-    this.reconcileHashMajority(tick);
+    this.reconcileHashMajority(tick, reference);
   }
 
   /**
@@ -707,8 +718,8 @@ export class Room {
    * dont le hash concorde de nouveau émet `resynced` et peut sortir la salle
    * de `desynced` si plus personne ne dévie.
    */
-  private reconcileHashMajority(tick: number): void {
-    const majority = this.ledger.majorityHash(tick);
+  private reconcileHashMajority(tick: number, reference?: string): void {
+    const majority = reference ?? this.ledger.majorityHash(tick);
     if (majority === null) {
       return;
     }
@@ -728,6 +739,7 @@ export class Room {
     }
     if (this.deviating.size === 0 && this.roomState === "desynced") {
       this.roomState = "running";
+      this.ledger.rearm();
       this.log(`[${this.name}] plus aucun déviant connu — sortie de l'état desynced`);
     }
   }
