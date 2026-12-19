@@ -56,12 +56,12 @@ class ManualClock {
   }
 }
 
-/** Suite plate `[player, premier octet]` de toutes les commandes reçues. */
+/** Suite plate `[player, jour de SetCalendar]` de toutes les commandes reçues. */
 function commandOrder(recorder: Recorder): Array<[number, number]> {
   return recorder
     .ofType("bundle")
     .flatMap((b) => b.ticks)
-    .flatMap((t) => t.commands.map((c): [number, number] => [c.player, c.payload[0]!]));
+    .flatMap((t) => t.commands.map((c): [number, number] => [c.player, c.payload[1]!]));
 }
 
 const bytes = (...values: number[]): Uint8Array => new Uint8Array(values);
@@ -125,7 +125,7 @@ describe("lobby", () => {
   it("refuse commandes et hashes avant le démarrage", () => {
     const alice = new Recorder();
     const id = room.join("alice", alice.send)!;
-    room.handle(id, { type: "command", payload: bytes(1) });
+    room.handle(id, { type: "command", payload: bytes(17, 1) });
     room.handle(id, { type: "hash", tick: 0, hash: "aaaa" });
     expect(alice.ofType("error").map((e) => e.code)).toEqual(["not_running", "not_running"]);
   });
@@ -168,8 +168,8 @@ describe("lockstep", () => {
     }
 
     clock.tick(); // bundle 0-2, vide
-    room.handle(bobId, { type: "command", payload: bytes(20) });
-    room.handle(aliceId, { type: "command", payload: bytes(10) });
+    room.handle(bobId, { type: "command", payload: bytes(17, 20) });
+    room.handle(aliceId, { type: "command", payload: bytes(17, 10) });
     clock.tick(); // bundle 3-5, porte les deux commandes
     clock.tick(); // bundle 6-8, vide
 
@@ -197,7 +197,7 @@ describe("lockstep", () => {
     const id = room.join("alice", alice.send)!;
     room.handle(id, { type: "start", seed: 1, width: 32, height: 32 });
     clock.tick(); // 0-2
-    room.handle(id, { type: "command", payload: bytes(1) });
+    room.handle(id, { type: "command", payload: bytes(17, 1) });
     clock.tick(); // 3-5
     const bundles = alice.ofType("bundle");
     expect(bundles[0]!.ticks).toEqual([]);
@@ -205,14 +205,16 @@ describe("lockstep", () => {
     expect(bundles[1]!.ticks[0]!.tick).toBe(3);
   });
 
-  it("refuse une commande dont la variante n'existe pas, sans la relayer", () => {
+  it("refuse une variante inconnue, un ordre tronqué et une case hors carte sans les relayer", () => {
     const alice = new Recorder();
     const id = room.join("alice", alice.send)!;
     room.handle(id, { type: "start", seed: 1, width: 32, height: 32 });
     room.handle(id, { type: "command", payload: bytes(0xff) });
     room.handle(id, { type: "command", payload: bytes(200, 1) });
+    room.handle(id, { type: "command", payload: bytes(1, 2, 3) });
+    room.handle(id, { type: "command", payload: bytes(21, 32, 0) });
     clock.tick();
-    expect(alice.ofType("error").map((e) => e.code)).toEqual(["bad_command", "bad_command"]);
+    expect(alice.ofType("error").map((e) => e.code)).toEqual(Array(4).fill("bad_command"));
     expect(alice.ofType("bundle").flatMap((b) => b.ticks)).toEqual([]);
   });
 
@@ -223,10 +225,10 @@ describe("lockstep", () => {
     const bobId = room.join("bob", bob.send)!;
     room.handle(aliceId, { type: "start", seed: 1, width: 32, height: 32 });
 
-    room.handle(bobId, { type: "command", payload: bytes(21) }); // t+0
+    room.handle(bobId, { type: "command", payload: bytes(17, 21) }); // t+0
     now += 5;
-    room.handle(aliceId, { type: "command", payload: bytes(11) }); // t+5
-    room.handle(bobId, { type: "command", payload: bytes(22) }); // t+5, après alice
+    room.handle(aliceId, { type: "command", payload: bytes(17, 11) }); // t+5
+    room.handle(bobId, { type: "command", payload: bytes(17, 22) }); // t+5, après alice
     clock.tick();
 
     expect(commandOrder(alice)).toEqual([
@@ -246,7 +248,7 @@ describe("rejoindre en cours", () => {
     room.join("bob", bob.send);
     room.handle(aliceId, { type: "start", seed: 3, width: 48, height: 48 });
     clock.tick(); // 0-2
-    room.handle(aliceId, { type: "command", payload: bytes(10) });
+    room.handle(aliceId, { type: "command", payload: bytes(17, 10) });
     clock.tick(); // 3-5, porte la commande
     alice.clear();
 
@@ -347,12 +349,12 @@ describe("désync", () => {
     room.handle(aliceId, { type: "hash", tick: 600, hash: "aaaa" });
     room.handle(bobId, { type: "hash", tick: 600, hash: "bbbb" });
 
-    const expected = { type: "desync", tick: 600, hashes: { 1: "aaaa", 2: "bbbb" } };
+    const expected = { type: "desync", tick: 600, hashes: { 1: "aaaa", 2: "bbbb" }, outliers: [bobId] };
     expect(alice.ofType("desync")).toEqual([expected]);
     expect(bob.ofType("desync")).toEqual([expected]);
     expect(room.state).toBe("desynced");
 
-    // L'horloge continue : en v1 on signale, on ne répare pas.
+    // L'horloge continue : la réparation ne bloque pas la salle.
     clock.tick();
     expect(alice.ofType("bundle").at(-1)!.from).toBeGreaterThanOrEqual(0);
     expect(clock.running).toBe(true);
@@ -363,7 +365,7 @@ describe("désync", () => {
     expect(alice.ofType("desync")).toHaveLength(1);
   });
 
-  it("ne calcule aucune majorité à deux joueurs : pas d'outliers, pas d'auto-réparation", () => {
+  it("répare l’invité depuis l’hôte à deux joueurs", () => {
     const alice = new Recorder();
     const bob = new Recorder();
     const aliceId = room.join("alice", alice.send)!;
@@ -374,11 +376,22 @@ describe("désync", () => {
     room.handle(bobId, { type: "hash", tick: 300, hash: "bbbb" });
 
     const desync = alice.ofType("desync")[0]!;
-    expect(desync.outliers).toBeUndefined();
+    expect(desync.outliers).toEqual([bobId]);
     expect(room.state).toBe("desynced");
-    // Impossible de départager qui a raison à deux : personne n'est sollicité.
-    expect(alice.ofType("request_snapshot")).toEqual([]);
+    expect(alice.ofType("request_snapshot")).toEqual([{ type: "request_snapshot", forPlayer: bobId }]);
     expect(bob.ofType("request_snapshot")).toEqual([]);
+    room.handle(aliceId, { type: "snapshot", tick: room.tick, data: bytes(9), forPlayer: bobId });
+    room.handle(bobId, { type: "hash", tick: 600, hash: "cccc" });
+    room.handle(aliceId, { type: "hash", tick: 600, hash: "cccc" });
+    expect(room.state).toBe("running");
+    expect(bob.ofType("resynced")).toEqual([{ type: "resynced", player: bobId, tick: 600 }]);
+    // Un ancien hash ne doit pas rouvrir l'incident. Un nouvel écart, si.
+    room.handle(bobId, { type: "hash", tick: 600, hash: "dddd" });
+    expect(room.state).toBe("running");
+    room.handle(bobId, { type: "hash", tick: 2400, hash: "dddd" });
+    room.handle(aliceId, { type: "hash", tick: 2400, hash: "eeee" });
+    expect(alice.ofType("desync")).toHaveLength(2);
+    expect(alice.ofType("request_snapshot")).toHaveLength(2);
   });
 });
 
@@ -729,8 +742,8 @@ describe("départs", () => {
     const aliceId = room.join("alice", alice.send)!;
     const bobId = room.join("bob", bob.send)!;
     room.handle(aliceId, { type: "start", seed: 1, width: 32, height: 32 });
-    room.handle(bobId, { type: "command", payload: bytes(20) });
-    room.handle(aliceId, { type: "command", payload: bytes(10) });
+    room.handle(bobId, { type: "command", payload: bytes(17, 20) });
+    room.handle(aliceId, { type: "command", payload: bytes(17, 10) });
     room.leave(bobId);
     clock.tick();
     expect(commandOrder(alice)).toEqual([[1, 10]]);

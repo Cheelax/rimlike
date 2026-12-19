@@ -204,7 +204,7 @@ describe("lockstep contre le vrai serveur", () => {
     expect(alice.client.state.seed).toBe(4242);
 
     // Une commande n'est pas appliquée au clic : elle repasse par le serveur.
-    alice.client.issue(bytes(0, 0xa1));
+    alice.client.issue(bytes(23, 0xa1, 1));
     expect(alice.fake().trace()).toEqual([]);
 
     const both = [alice, bob] as const;
@@ -212,10 +212,10 @@ describe("lockstep contre le vrai serveur", () => {
     expect(bob.fake().trace().length).toBe(1);
 
     // Puis chacun joue, à des moments différents.
-    bob.client.issue(bytes(0, 0xb1));
+    bob.client.issue(bytes(23, 0xb1, 1));
     await pumpUntil(both, "tick 15 atteint", reachedTick(both, 15));
-    bob.client.issue(bytes(0, 0xb2));
-    alice.client.issue(bytes(0, 0xa2));
+    bob.client.issue(bytes(23, 0xb2, 1));
+    alice.client.issue(bytes(23, 0xa2, 1));
 
     await pumpUntil(
       both,
@@ -240,7 +240,7 @@ describe("lockstep contre le vrai serveur", () => {
     alice.client.startGame(7, 32, 32);
     await waitFor("les deux sims créés", () => alice.client.sim !== null && bob.client.sim !== null);
 
-    alice.client.issue(bytes(0, 0xa1));
+    alice.client.issue(bytes(23, 0xa1, 1));
     const pair = [alice, bob] as const;
     await pumpUntil(pair, "tick 30 atteint", reachedTick(pair, 30));
 
@@ -255,7 +255,7 @@ describe("lockstep contre le vrai serveur", () => {
     // Le rejeu part de l'état du host : la suite des commandes est déjà là.
     expect(carol.fake().trace()).toEqual(alice.fake().trace());
 
-    bob.client.issue(bytes(0, 0xb1));
+    bob.client.issue(bytes(23, 0xb1, 1));
     const all = [alice, bob, carol] as const;
     await pumpUntil(
       all,
@@ -289,7 +289,7 @@ describe("lockstep contre le vrai serveur", () => {
     await waitFor("les deux sims créés", () => alice.client.sim !== null && bob.client.sim !== null);
 
     const both = [alice, bob] as const;
-    alice.client.issue(bytes(0, 0xa1));
+    alice.client.issue(bytes(23, 0xa1, 1));
     await pumpUntil(both, "tick 30 atteint", reachedTick(both, 30));
 
     // Aucun écart de hash ici : c'est une resynchronisation **manuelle**,
@@ -305,7 +305,7 @@ describe("lockstep contre le vrai serveur", () => {
 
     // La partie continue normalement après coup : pas de trou signalé, et les
     // deux convergent toujours vers la même suite de commandes.
-    bob.client.issue(bytes(0, 0xb1));
+    bob.client.issue(bytes(23, 0xb1, 1));
     const target = Math.max(alice.client.tick, bob.client.tick) + 30;
     await pumpUntil(both, `tick ${target} atteint`, reachedTick(both, target));
 
@@ -421,7 +421,7 @@ describe("lockstep contre le vrai serveur", () => {
       () => carol.restoreCount() > restoresBefore,
     );
 
-    bob.client.issue(bytes(0, 0xb1));
+    bob.client.issue(bytes(23, 0xb1, 1));
     // Un point de contrôle de plus, pour laisser carol annoncer un hash vrai.
     const target = Math.max(...all.map((s) => s.client.tick)) + 300;
     await pumpUntil(all, `tick ${target} atteint (point de contrôle suivant)`, reachedTick(all, target), 15000);
@@ -494,7 +494,7 @@ describe("lockstep contre le vrai serveur", () => {
     await waitFor("les deux sims créés", () => alice.client.sim !== null && bob.client.sim !== null);
 
     const both = [alice, bob] as const;
-    alice.client.issue(bytes(0, 0xa1));
+    alice.client.issue(bytes(23, 0xa1, 1));
     await pumpUntil(both, "tick 30 atteint", reachedTick(both, 30));
 
     // La coupure : ni un `resync` ni un `leave`, une vraie perte de socket.
@@ -514,7 +514,7 @@ describe("lockstep contre le vrai serveur", () => {
     expect(bob.client.state.reconnecting).toBe(false);
     expect(bob.client.state.lastReconnectAt).not.toBeNull();
 
-    bob.client.issue(bytes(0, 0xb1));
+    bob.client.issue(bytes(23, 0xb1, 1));
     const target = Math.max(alice.client.tick, bob.client.tick) + 30;
     await pumpUntil(both, `tick ${target} atteint`, reachedTick(both, target));
 
@@ -803,7 +803,7 @@ describe("file de bundles", () => {
   });
 
   it("un `desync` sans `outliers` (pas de majorité) garde `roomDesynced` vrai indéfiniment", async () => {
-    // Cas systématique à deux joueurs (`docs/protocol.md` §7) : sans majorité
+    // Cas d'une égalité à quatre joueurs (`docs/protocol.md` §7) : sans majorité
     // jamais connue, impossible de prouver que la salle s'est rétablie.
     const { transport, client } = await ready();
     transport.deliver({ type: "desync", tick: 300, hashes: { 1: "aaaa", 2: "zzzz" } });

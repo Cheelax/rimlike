@@ -552,7 +552,7 @@ describe("validation", () => {
 
   it("ne laisse passer qu'une commande dont la variante existe", () => {
     expect(isWellFormedCommand(new Uint8Array([0]))).toBe(true);
-    expect(isWellFormedCommand(new Uint8Array([COMMAND_VARIANT_COUNT - 1, 1, 2]))).toBe(true);
+    expect(isWellFormedCommand(new Uint8Array([COMMAND_VARIANT_COUNT - 1, 1, 2, 3]))).toBe(true);
     expect(isWellFormedCommand(new Uint8Array([COMMAND_VARIANT_COUNT]))).toBe(false);
     expect(isWellFormedCommand(new Uint8Array([0xff]))).toBe(false);
     expect(isWellFormedCommand(new Uint8Array([]))).toBe(false);
@@ -948,5 +948,25 @@ describe("réputation partagée (§14)", () => {
     );
     expect(snapshot?.type === "snapshot" ? snapshot.goodwill : null).toEqual([40, -60, 0]);
     expect(snapshot?.type === "snapshot" ? snapshot.frozenTicks : null).toBe(3000);
+  });
+});
+
+describe("domaines des champs postcard", () => {
+  it("rejette les entiers non canoniques, les bornes dépassées et les listes invalides", () => {
+    const invalid = [
+      [0, 0], [23, 128, 0], [23, 255, 255, 255, 255, 16], [1, 1, 32, 0],
+      [2, 4, 0, 0, 0, 0], [3, 0, 1, 0, 0, 0], [4, 0, 2, 0, 0, 0, 0],
+      [7, 0, 7, 1], [7, 0, 0, 5], [9, 0, 0], [9, 2, 1, 1, 0],
+      [9, 1, 0, 2, 1, 2, 1, 3], [11, 2, 1, 0], [13, 19, 1], [14, 0, 1],
+      [15, 1, 2], [16, 4], [17, 60], [18, 1, 0, 2, 1], [20, 6], [21, 0, 16],
+      [24, 3, 1, 1], [25, 202, 1, 0, 0],
+    ];
+    for (const bytes of invalid) {
+      expect(isWellFormedCommand(Uint8Array.from(bytes), 32, 16), String(bytes)).toBe(false);
+    }
+    expect(isWellFormedCommand(new Uint8Array(65537))).toBe(false);
+    const million = Uint8Array.of(12, 192, 132, 61);
+    expect(isWellFormedCommand(million, 32, 16, 1)).toBe(false);
+    expect(isWellFormedCommand(million, 32, 16, 30)).toBe(true);
   });
 });

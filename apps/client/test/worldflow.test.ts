@@ -7,11 +7,13 @@
  * d'une colonie depuis un snapshot de conservation (`docs/protocol.md` §11.6) —
  * deux chemins qu'aucun transport factice ne peut vérifier honnêtement.
  *
- * Le sim est un `FakeSim` déterministe, comme dans `lockstep.test.ts` : ce qui
- * est éprouvé ici est le réseau, pas le gameplay.
+ * Le parcours de dix minutes utilise le vrai WASM. Les scénarios réseau
+ * isolés emploient un FakeSim déterministe.
  */
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { initSync, WasmSim } from "../src/wasm/sim.js";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { DEFAULT_BIOME, type CaravanArriveMessage, type SettledMessage } from "@rimlike/protocol";
 import { findRoute, movementCost, tileCount, type World } from "@rimlike/world";
 
@@ -212,6 +214,10 @@ async function pumpUntil(client: LockstepClient, label: string, done: () => bool
   }
 }
 
+beforeAll(() => {
+  initSync({ module: readFileSync(new URL("../src/wasm/sim_bg.wasm", import.meta.url)) });
+});
+
 beforeEach(() => {
   (globalThis as { localStorage?: Storage }).localStorage = new FakeStorage() as unknown as Storage;
 });
@@ -241,6 +247,78 @@ afterEach(async () => {
 });
 
 describe("écran Monde contre le vrai serveur", () => {
+  it("tient dix minutes à deux sur la même case puis répare une divergence réelle", async () => {
+    await server.close();
+    let emit!: () => void;
+    server = await startServer({
+      port: 0, worldSeed: WORLD_SEED, worldSubdivisions: SUBDIVISIONS,
+      log: () => {}, maxMessagesPerSecond: 1000,
+      roomOptions: { startClock: (tick) => { emit = tick; return () => {}; } },
+    });
+    const { world } = await fetchWorld(server.url);
+    const land = world.tiles.find(t => movementCost(t.biome) !== null)!;
+    const alice = await enterWorld(world, "alice");
+    const bob = await enterWorld(world, "bob");
+    alice.client.settle(land.id);
+    await waitFor("colonie commune", () => alice.settled.length === 1 && !!bob.client.settlementAt(land.id));
+    const room = alice.settled[0].room;
+    const errors: LockstepError[] = [];
+    let restores = 0;
+    async function join(name: string) {
+      let sim: WasmSim;
+      function adapt(next: WasmSim): SimLike {
+        sim?.free();
+        sim = next;
+        return {
+          tick: () => next.tick(), step: n => next.step(n), hash: () => next.hash(),
+          snapshot: () => next.snapshot(), applyEncoded: bytes => next.apply_encoded(bytes),
+        };
+      }
+      const client = new LockstepClient({
+        transport: await WsTransport.connect(server.url),
+        createSim: async (seed, w, h, biome, scale) =>
+          adapt(WasmSim.new_scaled(BigInt(seed), w, h, biome ?? DEFAULT_BIOME, scale ?? 1)),
+        restoreSim: async data => { restores++; return adapt(WasmSim.restore(data)); },
+        onError: error => errors.push(error),
+      });
+      closers.push(() => { client.close(); sim?.free(); });
+      client.join(room, name);
+      await waitFor("lobby", () => client.state.phase === "lobby");
+      return client;
+    }
+    const a = await join("alice");
+    const b = await join("bob");
+    await waitFor("invité", () => a.state.players.length === 2);
+    a.startGame(0, 64, 64);
+    await waitFor("deux simulations", () => !!a.sim && !!b.sim);
+    async function checkpoint(tick: number) {
+      for (let i = 0; i < 100; i++) emit();
+      await waitFor("point de contrôle " + tick, () => {
+        a.pump(300);
+        b.pump(300);
+        return a.tick === tick && b.tick === tick;
+      });
+    }
+    a.issue(WasmSim.encode_set_zone(1, 12, 12, 15, 15));
+    b.issue(WasmSim.encode_designate(1, 8, 8, 40, 40));
+    for (let tick = 300; tick <= 60 * 600; tick += 300) {
+      await checkpoint(tick);
+      expect(b.sim!.hash()).toBe(a.sim!.hash());
+    }
+    expect(restores).toBe(0);
+    expect([a.state.desync, b.state.desync]).toEqual([null, null]);
+    // Modifier uniquement le sim invité, sans mentir sur le hash envoyé.
+    b.sim!.applyEncoded(WasmSim.encode_set_goodwill(93, 94, 95));
+    await checkpoint(36300);
+    await waitFor("snapshot de réparation", () => restores === 1 && b.sim !== null);
+    await checkpoint(36600);
+    await waitFor("retour au vert", () => b.state.lastResyncTick === 36600 && !a.state.roomDesynced);
+    expect(b.state.roomDesynced).toBe(false);
+    expect(b.sim!.hash()).toBe(a.sim!.hash());
+    expect(server.room(room)?.state).toBe("running");
+    expect([...errors, ...alice.errors, ...bob.errors]).toEqual([]);
+  }, 30000);
+
   it("télécharge le globe par GET /world et le désérialise", async () => {
     const { world, payload } = await fetchWorld(server.url);
 
@@ -363,7 +441,7 @@ describe("écran Monde contre le vrai serveur", () => {
     await waitFor("lobby", () => first.client.state.phase === "lobby");
     first.client.startGame(1, 16, 16);
     await waitFor("sim créé", () => first.sim() !== null);
-    first.client.issue(new Uint8Array([0, 0xaa, 0xbb]));
+    first.client.issue(new Uint8Array([23, 0xaa, 1]));
     await pumpUntil(first.client, "commande appliquée", () => first.sim()!.trace().length === 1);
     await pumpUntil(
       first.client,
@@ -471,7 +549,11 @@ describe("caravanes contre le vrai serveur", () => {
   it("expédie une caravane, fonde la colonie d'arrivée, puis la livre", async () => {
     const { world } = await fetchWorld(server.url);
     const { from, to } = landPair(world, "nearest");
-    const manifest = new Uint8Array([1, 2, 3, 4]);
+    const source = new WasmSim(42n, 64, 64);
+    source.form_caravan(Uint32Array.of(1), new Uint8Array(), new Uint32Array());
+    source.step(1);
+    const manifest = source.departure(0);
+    source.free();
 
     const alice = await enterWorld(world, "alice");
     alice.client.settle(from);
@@ -487,7 +569,7 @@ describe("caravanes contre le vrai serveur", () => {
       fromTile: from,
       toTile: to,
       manifest,
-      summary: { pawns: 1, items: [[0, 20]] },
+      summary: { pawns: 1, items: [] },
     });
 
     // Le globe apprend la caravane par la connexion monde, elle.
@@ -521,12 +603,13 @@ describe("caravanes contre le vrai serveur", () => {
 
     // On injecte en lockstep (connexion de salle, qui possède le sim), **puis**
     // on confirme (connexion monde) : c'est l'ordre du protocole.
-    arrival.client.issue(new Uint8Array([0x0c, ...manifest]));
+    arrival.client.issue(WasmSim.encode_arrive_caravan(alice.arrivals[0].manifest));
     alice.client.deliverCaravan(alice.arrivals[0].id);
     await waitFor(
       "caravane livrée",
       () => alice.client.caravanById(caravan.id)?.status === "delivered",
     );
+    await pumpUntil(arrival.client, "manifeste appliqué", () => arrival.sim()!.trace().length === 1);
     expect(arrival.errors).toEqual([]);
     expect(alice.errors).toEqual([]);
   });

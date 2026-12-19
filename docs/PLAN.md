@@ -681,6 +681,15 @@ est un joueur de plus, présent partout.
   conservent leur échéance. Le client synthétise le son par Web Audio à partir des
   événements et tampons existants, sans nouvelle commande ni donnée de simulation.
 
+- 2026-12-19 — Phase 3, multi solide. Une variante connue mais tronquée
+  franchissait le relais. Il contrôle maintenant toute la trame postcard,
+  y compris le manifeste d’arrivée, avant planification. Les encodeurs WASM
+  éprouvent les 26 variantes dans `command-wire.test.ts`. À deux joueurs,
+  attendre une majorité empêchait toute réparation automatique. L’hôte,
+  déjà source des snapshots, fait référence pour ce duo. À partir de trois
+  joueurs, le vote reste inchangé. Essai sur le globe à 36 000 ticks,
+  puis divergence réelle de l’invité et retour au même hash par snapshot.
+
 - 2026-11-09 (fin) : **le jeu reste un bac à sable, sans fin ni objectif imposé** (Thomas).
   Le bilan de jeu proposait de donner un objectif au solo (jalons, cap de l'hiver ou fin par
   un comptoir) ; refusé : on ne fixe pas de but à la partie. Ce qui tire le joueur en avant
