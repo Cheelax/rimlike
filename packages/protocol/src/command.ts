@@ -3,6 +3,12 @@ import {
   GOODWILL_MIN, GOODWILL_MAX, YEAR_DAYS, DAY_SCALE_MAX, maxFrozenTicks,
 } from "./messages.js";
 
+// API commune à Node et aux navigateurs. Le protocole ne charge que les
+// types ES2022, donc on déclare ici la seule opération utilisée.
+declare const TextDecoder: new (label: "utf-8", options: { fatal: true }) => {
+  decode(input: Uint8Array): string;
+};
+
 const INVALID = Symbol();
 const utf8 = new TextDecoder("utf-8", { fatal: true });
 
