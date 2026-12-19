@@ -47,7 +47,9 @@ import {
 } from "./render/Renderer";
 import { acquireGl, type SharedGl } from "./render/gl";
 import { AUTO_PAUSE_EVENTS, loadAutoPause, saveAutoPause, shouldAutoPause, type AutoPauseSettings } from "./autoPause";
-import { DEFAULT_GRAPHICS, effectivePixelRatio, loadGraphics, saveGraphics, type GraphicsSettings } from "./settings";
+import { Soundscape } from "./audio/Soundscape";
+import { newInjury, workSounds } from "./audio/cues";
+import { loadSound, saveSound, type SoundSettings, DEFAULT_GRAPHICS, effectivePixelRatio, loadGraphics, saveGraphics, type GraphicsSettings } from "./settings";
 import { isSoloBiome, loadSoloBiome, saveSoloBiome, SOLO_BIOMES, type SoloBiome } from "./soloBiome";
 import {
   isSoloDayScale,
@@ -685,6 +687,43 @@ export function App() {
   const showHelp = activePanel === "help";
   const setShowHelp = (value: PanelToggle) => setPanel("help", value);
   const [journalFilter, setJournalFilter] = useState<JournalFilter>("all");
+  const [sound, setSound] = useState(loadSound);
+  const soundRef = useRef(sound);
+  const audio = useRef<Soundscape | null>(null);
+  const updateSound = (next: SoundSettings) => {
+    soundRef.current = next;
+    setSound(next);
+    saveSound(next);
+    audio.current?.configure(next);
+  };
+
+  // Écouter dès l'accueil pour profiter du geste qui ouvre la partie.
+  useEffect(() => {
+    const configure = () => audio.current?.configure(soundRef.current);
+    const unlock = () => {
+      if (document.hidden || typeof AudioContext === "undefined") return;
+      if (!audio.current) {
+        try {
+          audio.current = new Soundscape(new AudioContext());
+          configure();
+        } catch {
+          return; // La partie reste jouable sans périphérique sonore.
+        }
+      }
+      audio.current.resume();
+    };
+    window.addEventListener("click", unlock, true);
+    window.addEventListener("keydown", unlock, true);
+    document.addEventListener("visibilitychange", configure);
+    return () => {
+      window.removeEventListener("click", unlock, true);
+      window.removeEventListener("keydown", unlock, true);
+      document.removeEventListener("visibilitychange", configure);
+      audio.current?.close();
+      audio.current = null;
+    };
+  }, []);
+
   /**
    * Réglages graphiques (menu Options → Graphismes, §settings.ts) : relus au
    * premier rendu, sauvés à chaque changement. `pixelRatio` et `propDensity`
@@ -1281,6 +1320,7 @@ export function App() {
         lastEventSeq = seq;
         const tick = events[o + 1];
         const kind = events[o + 2];
+        audio.current?.event(kind);
         const arg = events[o + 3];
         let text = eventLabel(kind, arg, names, goodwill);
         // L'annonce de raid (21) ne porte que la manière d'aborder la colonie
@@ -1428,6 +1468,7 @@ export function App() {
         }
         lastFrameAt = now;
         curPawns = f.pawns;
+        const previous = freshSim ? null : lastFrame;
         lastFrame = f;
         if (!framedOnColony) {
           const center = colonyCenter(f.pawns, f.animals);
@@ -1448,6 +1489,15 @@ export function App() {
         renderer.setAnimals(f.animals);
         confirmPriorities(f.priorities);
         notifyEvents(f.events, f.names, freshSim, f.goodwill, f.lastRaidFaction);
+        const player = audio.current;
+        if (player && !document.hidden) {
+          player.ambience(f.weather, f.timeOfDay / f.ticksPerDay);
+          if (newInjury(previous?.health, f)) player.play("hurt");
+          if (!paused && previous && previous.tick !== f.tick) {
+            const view = renderer.viewBounds();
+            if (view) workSounds(f.pawns, view, player.play);
+          }
+        }
         freshSim = false;
         // Vider la file des départs est le travail de l'hôte de la case, et de
         // lui seul (docs/protocol.md §12.7). Hors de ce cas, `pump(0)` ne coûte
@@ -2482,6 +2532,7 @@ export function App() {
 
     return () => {
       disposed = true;
+      audio.current?.stop();
       cancelAnimationFrame(raf);
       clearInterval(interval);
       for (const t of toastTimers) clearTimeout(t);
@@ -2834,7 +2885,7 @@ export function App() {
     ...(inWorld ? [{ id: "back", group: "world" as const, label: "Retour au monde", hint: "Retrouver le globe partagé", run: backToWorld }] : []),
     { id: "save", group: "game", label: "Sauvegarder", hint: "Enregistrer la partie dans ce navigateur", disabledReason: multi ? "Sauvegarde gérée par le serveur" : undefined, run: () => actionsRef.current?.save() },
     { id: "load", group: "game", label: "Charger", hint: "Reprendre la sauvegarde locale", disabledReason: multi ? "Chargement géré par le serveur" : undefined, run: () => actionsRef.current?.load() },
-    { id: "options", group: "game", label: "Options", hint: "Difficulté, graphismes et performances", active: showOptions, run: () => setShowOptions((v) => !v) },
+    { id: "options", group: "game", label: "Options", hint: "Son, difficulté, graphismes et performances", active: showOptions, run: () => setShowOptions((v) => !v) },
     { id: "help", group: "game", label: "Aide", key: "?", hint: "Commandes de la souris et raccourcis", active: showHelp, run: () => setShowHelp((v) => !v) },
     ...(import.meta.env.DEV ? [
       { id: "raid", group: "game" as const, label: "Déclencher un raid", hint: "Outil de développement", run: () => actionsRef.current?.triggerRaid() },
@@ -3280,6 +3331,17 @@ export function App() {
           {showOptions && (
             <div className="options-panel" onContextMenu={(e) => e.preventDefault()}>
               <div className="panel-title">Options<button className="panel-close" aria-label="Fermer les options" onClick={closePanel}><Icon name="close" size={18} /></button></div>
+              <div className="panel-section">Son · {sound.muted ? 0 : sound.volume} %</div>
+              <div className="options-row">
+                <input type="range" min="0" max="100" aria-label="Volume sonore"
+                  style={{ accentColor: "var(--ui-accent)", width: "58%" }}
+                  value={sound.muted ? 0 : sound.volume}
+                  onChange={(e) => updateSound({ volume: e.currentTarget.valueAsNumber, muted: false })} />
+                <button onClick={() => updateSound(sound.muted || !sound.volume
+                  ? { volume: sound.volume || 35, muted: false } : { ...sound, muted: true })}>
+                  {sound.muted || !sound.volume ? "Activer le son" : "Couper le son"}
+                </button>
+              </div>
               <div className="panel-section">Dose de menace</div>
               {!multi || (net?.isHost ?? false) ? (
                 <div className="options-row">
