@@ -17,7 +17,7 @@
 //! Les messages d'échec portent les chiffres mesurés : c'est ce qui sert à
 //! régler, pas seulement à constater.
 
-use sim::combat::{GRACE_DAYS, MAX_RAIDERS};
+use sim::combat::{MAX_RAIDERS, QUICK_GRACE_DAYS};
 use sim::health::SEVERITY_MAX;
 use sim::map::Feature;
 use sim::pawn::NEED_MAX;
@@ -250,7 +250,7 @@ fn first_natural_raid(seed: u64, difficulty: Difficulty, max_days: u64) -> Optio
 fn le_premier_raid_en_difficile_reste_a_deux_tetes() {
     const SEEDS: u64 = 12;
     /// Le délai de grâce, le même à toutes les difficultés.
-    const MIN_DAYS: u64 = GRACE_DAYS as u64;
+    const MIN_DAYS: u64 = QUICK_GRACE_DAYS as u64;
 
     let mut sizes = Vec::new();
     let mut earliest = u64::MAX;
@@ -280,10 +280,9 @@ fn le_premier_raid_en_difficile_reste_a_deux_tetes() {
         "premier raid en difficile au tick {earliest} (jour {}), avant le jour {MIN_DAYS}",
         earliest / DAY
     );
-    // Le témoin : en normal, la même bande fait deux têtes elle aussi. Si ce
-    // n'était plus vrai, l'égalité ci-dessus ne dirait plus rien.
+    // Le témoin : en normal rapide la bande est réduite à un éclaireur.
     let normal = first_natural_raid(1, Difficulty::Normal, 8).expect("aucun raid en normal");
-    assert_eq!(normal.1, 2, "témoin normal : {} têtes", normal.1);
+    assert_eq!(normal.1, 1, "témoin normal : {} têtes", normal.1);
     assert_eq!(
         mean_hundredths(&sizes),
         200,
@@ -499,4 +498,64 @@ fn measure_le_seuil_de_la_decision_tactique() {
          la décision n'en est plus une",
         sim::combat::HOLD_RATIO_PERCENT
     );
+}
+
+/// Partie rapide normale, sans défense ni ordres. Les baies isolent le combat
+/// de la famine. On laisse une journée aux blessures pour faire effet.
+#[test]
+fn quick_opening() {
+    let (mut raids, mut intact, mut repelled, mut losses) = (0, 0, 0, 0);
+    let (mut first, mut last) = (u64::MAX, 0);
+    for seed in 1..=24 {
+        let mut s = Sim::new(seed, SIZE, SIZE);
+        let (x, y) = center(&s);
+        s.spawn_item(ItemKind::Berries, 100, x, y);
+        while s.tick() < 4 * DAY && raiders(&s) == 0 {
+            s.step(&[]);
+        }
+        if raiders(&s) == 0 {
+            continue;
+        }
+        assert_eq!(raiders(&s), 1);
+        raids += 1;
+        first = first.min(s.tick());
+        last = last.max(s.tick());
+        let before = colonists(&s);
+        let mut won = false;
+        for _ in 0..DAY {
+            s.step(&[]);
+            won |= s.events().iter().any(|e| e.kind == EventKind::RaidRepelled);
+        }
+        let after = colonists(&s);
+        losses += before.saturating_sub(after);
+        if after > 0 && won {
+            repelled += 1;
+            if after == 3 {
+                intact += 1;
+            }
+        }
+    }
+    assert!(first >= 2 * DAY && last <= 5 * DAY / 2);
+    assert!(raids >= 22 && repelled >= 20 && intact >= 15 && losses <= 8);
+    eprintln!(
+        "{first}..{last} : {raids} raids, {repelled} repoussés, {intact} sans perte, {losses} morts"
+    );
+}
+
+#[test]
+fn world_pace_keeps_two_raiders_and_three_days_of_grace() {
+    // K = 2 pour jouer les trois jours sans les coûts d'une campagne à K = 30.
+    let mut s = Sim::new_scaled(1, SIZE, SIZE, sim::Biome::default(), 2);
+    let day = u64::from(s.ticks_per_day());
+    while s.tick() < 4 * day && raiders(&s) == 0 {
+        if s.tick() % 600 == 0 {
+            feed(&mut s);
+        }
+        s.step(&[]);
+    }
+    assert!((3 * day..=7 * day / 2).contains(&s.tick()));
+    assert_eq!(raiders(&s), 2);
+
+    let mut world = Sim::new_scaled(1, SIZE, SIZE, sim::Biome::default(), 30);
+    assert_eq!(world.spawn_raid(), 2);
 }

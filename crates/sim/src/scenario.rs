@@ -49,7 +49,9 @@ pub const FAST_FORWARD_TICKS: u32 = 3_000;
 /// 2026-09-19 : 524b9f04c307cf21 après le pillage extérieur. Les pillards
 /// sans cible atteignable prennent une charge et repartent avec ; leur trajet,
 /// les piles et le journal changent. La génération et TUNDRA_IDLE_HASH restent identiques.
-pub const DEMO_HASH: u64 = 0x524b_9f04_c307_cf21;
+/// 2026-12-19 : l'échéance initiale sérialisée avance d'un jour en rapide.
+/// En toundra, les six jours incluent aussi la nouvelle bande réduite.
+pub const DEMO_HASH: u64 = 0x560b_67aa_e40b_e809;
 /// Graine de la partie décrite par `DEMO_HASH`.
 pub const DEMO_SEED: u64 = 1;
 /// Côté de la carte carrée de `DEMO_HASH`.
@@ -67,7 +69,7 @@ pub const DEMO_TICKS: u64 = 10_000;
 /// biome froid, la neige, le gel, et une colonie livrée à elle-même sur la
 /// durée. Même règle qu'au-dessus : elle change avec le sim, dans le commit
 /// qui change le sim.
-pub const TUNDRA_IDLE_HASH: u64 = 0xae9d_b4a0_1cb9_98d6;
+pub const TUNDRA_IDLE_HASH: u64 = 0xd4fe_2700_44ae_b546;
 /// Graine de la partie décrite par `TUNDRA_IDLE_HASH`.
 pub const TUNDRA_IDLE_SEED: u64 = 5;
 /// Côté de la carte carrée de `TUNDRA_IDLE_HASH`.

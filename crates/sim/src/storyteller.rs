@@ -17,7 +17,8 @@
 //!    (`RAIDER_COST`) puis leur équipement.
 //!
 //! Avec une exception, mesurée puis posée en règle : la **toute première**
-//! bande d'une colonie est plafonnée à `FIRST_RAID_POINTS`, deux têtes. Elle
+//! bande d'une colonie est plafonnée à `FIRST_RAID_POINTS`, deux têtes au plus.
+//! En rapide facile ou normal, un seul éclaireur vient. La bande
 //! vient tâter le terrain, pas régler la partie — sans quoi une colonie riche
 //! de son bois coupé, ou une difficulté à 120 %, décidait de l'issue avant que
 //! quiconque ait eu le temps de tailler un arc (voir
@@ -519,13 +520,18 @@ impl Sim {
     // ------------------------------------------------------------------
 
     /// Programme le premier raid, après quelques jours de répit. Le délai de
-    /// grâce est le même à toutes les difficultés (`combat::GRACE_DAYS`) : ce
+    /// grâce est le même à toutes les difficultés pour une même échelle : ce
     /// qui protège l'ouverture, c'est le plafond de la première bande
     /// (`FIRST_RAID_POINTS`), pas un sursis — un sursis laisse la colonie
     /// grossir, donc la bande aussi (mesuré : voir `CAMPAIGN-FINDINGS.md` §4).
     pub(crate) fn schedule_first_raid(&mut self) {
         let day = self.ticks_per_day();
-        let grace = u64::from(day) * u64::from(crate::combat::GRACE_DAYS);
+        let days = if self.day_scale() == 1 {
+            crate::combat::QUICK_GRACE_DAYS
+        } else {
+            crate::combat::GRACE_DAYS
+        };
+        let grace = u64::from(day) * u64::from(days);
         self.next_raid_at = grace + u64::from(self.rng.below(day / 2));
     }
 
@@ -772,15 +778,20 @@ impl Sim {
         let Some(led_by) = self.draw_raid_faction(forced) else {
             return 0;
         };
-        // La première bande d'une colonie est plafonnée : deux têtes, quelle
-        // que soit la difficulté et quoi que la colonie ait déjà amassé
+        // La première bande d'une colonie est plafonnée : un éclaireur en rapide
+        // facile ou normal, sinon deux, quelle que soit la richesse
         // (`FIRST_RAID_POINTS`). `last_raid_faction` vaut `u8::MAX` tant
         // qu'aucune n'est venue. Un raid **forcé** l'ignore, comme il ignore
         // les alliances : `Command::TriggerRaid` est un outil de débogage, il
         // doit montrer ce que la colonie vaut vraiment.
         let mut points = self.threat_points();
         if !forced && self.last_raid_faction == u8::MAX {
-            points = points.min(FIRST_RAID_POINTS);
+            let cap = if self.day_scale() == 1 && self.difficulty != Difficulty::Hard {
+                POINTS_PER_RAIDER
+            } else {
+                FIRST_RAID_POINTS
+            };
+            points = points.min(cap);
         }
         // En hiver, ou par n'importe quel temps où un colon aurait froid, les
         // pillards arrivent couverts : leur tunique ne change ni leurs coups ni

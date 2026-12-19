@@ -661,19 +661,17 @@ fn measure_floor_impact() {
 /// Le seul changement d'état de la tranche est l'octet de biome, ajouté **en
 /// fin** de `Sim`.
 ///
-/// La preuve : pour les cartes tempérées que le plancher de ressources ne
-/// touche pas, le snapshot d'aujourd'hui privé de son dernier octet a
-/// exactement le hash relevé avant la tranche. Rien d'autre n'a bougé dans
-/// l'état — ni un champ, ni un ordre, ni un tirage.
+/// Le 2026-12-19, les empreintes hors biome sont relevées à nouveau en WASM
+/// pour la nouvelle échéance sérialisée du premier raid rapide.
 #[test]
-fn only_the_biome_byte_was_added_to_the_state() {
-    // (graine, largeur, hauteur, hash d'état relevé avant la tranche)
+fn initial_state_without_biome_byte_is_pinned() {
+    // (graine, largeur, hauteur, hash d'état hors biome)
     for (seed, w, h, before) in [
-        (3u64, 32u32, 32u32, 0xb5c9_796d_d239_6660u64),
-        (7, 64, 64, 0x33b3_ebbc_818c_7d61),
-        (42, 64, 64, 0xe766_8422_3d11_0ed7),
-        (11, 96, 96, 0xf25c_9cd2_2aa1_d1d1),
-        (1, 1, 1, 0xad54_5a7d_3cb5_cd96),
+        (3u64, 32u32, 32u32, 0xde21_f0dc_c015_4794u64),
+        (7, 64, 64, 0xab2a_d071_e550_94f1),
+        (42, 64, 64, 0xa02a_1db2_0075_2f8e),
+        (11, 96, 96, 0xa11c_e166_63ab_e565),
+        (1, 1, 1, 0x11fe_a1a0_f722_7e57),
     ] {
         let s = Sim::new(seed, w, h);
         let bytes = s.snapshot();
@@ -686,7 +684,7 @@ fn only_the_biome_byte_was_added_to_the_state() {
         assert_eq!(
             sim::hash::fnv1a64(head),
             before,
-            "l'état a changé ailleurs que dans l'octet de biome (graine {seed}, {w}x{h})"
+            "l'état hors biome a changé (graine {seed}, {w}x{h})"
         );
     }
 }
@@ -701,7 +699,8 @@ fn only_the_biome_byte_was_added_to_the_state() {
 /// `BiomeTable::game_density` met à l'échelle passe donc dedans, et l'empreinte
 /// le dirait.
 ///
-/// Les valeurs sont relevées le 2026-09-09 sur `main` à `656c2c0`, **avant** la
+/// Valeurs actualisées le 2026-12-19 pour le premier raid rapide.
+/// Les valeurs initiales ont été relevées le 2026-09-09 sur `main` à `656c2c0`, **avant** la
 /// tranche du gibier de la banquise : c'est la preuve que l'entrée nouvelle de
 /// la table, à 1000 partout ailleurs, ne change ni le nombre ni l'ordre des
 /// tirages des autres biomes.
@@ -712,7 +711,7 @@ fn only_the_biome_byte_was_added_to_the_state() {
 #[test]
 fn the_other_biomes_draw_the_same_herds() {
     for (biome, seed, want) in [
-        (Biome::TemperateForest, 5u64, 0x2cfd_cf37_5ca7_51cau64),
+        (Biome::TemperateForest, 5u64, 0xa728_aa34_dfb0_305cu64),
         (
             Biome::Tundra,
             sim::scenario::TUNDRA_IDLE_SEED,
