@@ -1,4 +1,4 @@
-import { FIRST_STEPS, type FirstStepId } from "./firstSteps";
+import { FIRST_STEPS, SUGGESTED_SPEED, suggestSpeedUp, type FirstStepId } from "./firstSteps";
 import { KEY, SHORTCUTS } from "./shortcuts";
 import { TOOLS, type Tool } from "./tools";
 
@@ -7,9 +7,12 @@ interface FirstStepsPanelProps {
   readonly onHide: () => void;
   readonly onTool: (tool: Tool) => void;
   readonly onCraft: () => void;
+  /** Vitesse courante de la partie solo, pour proposer ×2 après les premiers travaux. */
+  readonly speed: number;
+  readonly onSpeed: (speed: number) => void;
 }
 
-export function FirstStepsPanel({ completed, onHide, onTool, onCraft }: FirstStepsPanelProps) {
+export function FirstStepsPanel({ completed, onHide, onTool, onCraft, speed, onSpeed }: FirstStepsPanelProps) {
   const step = FIRST_STEPS.find((entry) => !completed.includes(entry.id));
   const craftShortcut = SHORTCUTS.find((entry) => entry.group === "panneaux" && entry.keys === KEY.craft);
   return (
@@ -32,6 +35,12 @@ export function FirstStepsPanel({ completed, onHide, onTool, onCraft }: FirstSte
           })}
           {step.craft && craftShortcut && <button onClick={onCraft}>{craftShortcut.action} <kbd>{craftShortcut.keys}</kbd></button>}
         </div>
+      )}
+      {suggestSpeedUp(completed, speed) && (
+        <p className="first-steps-speed">
+          Les premiers travaux sont lancés : passez à ×{SUGGESTED_SPEED} pour ne pas attendre.
+          <button onClick={() => onSpeed(SUGGESTED_SPEED)}>Vitesse ×{SUGGESTED_SPEED}</button>
+        </p>
       )}
       {completed.length > 0 && (
         <details><summary>Étapes franchies ({completed.length})</summary>

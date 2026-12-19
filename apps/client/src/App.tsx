@@ -14,6 +14,8 @@ import { FactionsPanel } from "./FactionsPanel";
 import { HelpPanel } from "./HelpPanel";
 import { FirstStepsPanel } from "./FirstStepsPanel";
 import { raidNotice } from "./raidStatus";
+import { colonyCenter, START_ZOOM } from "./framing";
+import { addToast, pruneToasts, toastLabel, visibleToasts, type QueuedToast } from "./toastQueue";
 import { FIRST_STEPS, loadFirstSteps, nextStep, saveFirstSteps, type FirstStepId } from "./firstSteps";
 import { JournalPanel, type JournalEntry, type JournalFilter } from "./JournalPanel";
 import { Minimap, type MinimapHandle } from "./Minimap";
@@ -536,17 +538,13 @@ interface Actions {
   activateTarget(target: EventTarget): void;
 }
 
-interface Toast {
-  id: number;
-  text: string;
-  /**
-   * Cible figée à la réception, comme `text` (`JournalPanel.tsx`) : un toast
-   * vit quelques secondes, la fraîcheur n'y est pas un enjeu comme pour le
-   * Journal. `null` pour les toasts hors sim (réseau, monde) et les genres
-   * sans lieu.
-   */
-  target: EventTarget;
-}
+/**
+ * Cible figée à la réception, comme `text` (`JournalPanel.tsx`) : un toast
+ * vit quelques secondes, la fraîcheur n'y est pas un enjeu comme pour le
+ * Journal. `null` pour les toasts hors sim (réseau, monde) et les genres
+ * sans lieu. Doublons et repli : `toastQueue.ts`.
+ */
+type Toast = QueuedToast<EventTarget>;
 
 /**
  * Mode de jeu choisi à l'accueil. Rien ne démarre avant ce choix. La
@@ -765,7 +763,13 @@ export function App() {
    * plus déviant ou que la demande est refusée (`docs/protocol.md` §7).
    */
   const [resyncPending, setResyncPending] = useState(false);
-  const [toasts, setToasts] = useState<Toast[]>([]);
+  const [toasts, setToasts] = useState<readonly Toast[]>([]);
+  const toastView = visibleToasts(toasts);
+  /** Ajoute (ou fusionne) une notification et programme son retrait ; rend le minuteur. */
+  const postToast = (id: number, text: string, target: EventTarget): number => {
+    setToasts((prev) => addToast(prev, { id, text, target }, performance.now(), TOAST_MS));
+    return window.setTimeout(() => setToasts((prev) => pruneToasts(prev, performance.now())), TOAST_MS + 50);
+  };
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState<JoinForm>(() => joinFromUrl() ?? { server: DEFAULT_SERVER, room: "demo", name: "joueur" });
   const [worldSession, setWorldSession] = useState<WorldSession | null>(() => worldFromUrl());
@@ -842,9 +846,7 @@ export function App() {
 
   /** Une notification de monde, hors de la plage des `seq` du sim. */
   const worldToast = (text: string) => {
-    const id = worldToastId.current--;
-    setToasts((prev) => [...prev, { id, text, target: null }]);
-    window.setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), TOAST_MS);
+    postToast(worldToastId.current--, text, null);
   };
 
   const setTool = (t: Tool) => {
@@ -877,9 +879,7 @@ export function App() {
     setGlobeLoad({ kind: "loading", progress: null });
 
     const toast = (text: string) => {
-      const id = worldToastId.current--;
-      setToasts((prev) => [...prev, { id, text, target: null }]);
-      timers.push(window.setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), TOAST_MS));
+      timers.push(postToast(worldToastId.current--, text, null));
     };
     /**
      * Arrivées déjà injectées depuis cette connexion monde. Le serveur réémet
@@ -1117,6 +1117,8 @@ export function App() {
     let selected: number | null = null;
     /** Dernier `frame` reçu : seule source de l'état affiché. */
     let lastFrame: FrameMessage | null = null;
+    /** Vrai dès que la caméra a été cadrée sur les colons, une fois par partie ouverte. */
+    let framedOnColony = false;
     let firstStepsFeatures: Uint8Array | null = null;
     let firstStepsOverlays: { zones: Uint8Array; designations: Uint8Array } | null = null;
     firstStepsCompletedRef.current = [];
@@ -1215,9 +1217,7 @@ export function App() {
     let windowStart = lastRenderAt;
 
     const pushToast = (text: string) => {
-      const id = netToastId--;
-      setToasts((prev) => [...prev, { id, text, target: null }]);
-      toastTimers.push(window.setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), TOAST_MS));
+      toastTimers.push(postToast(netToastId--, text, null));
     };
     const flash = (msg: string) => {
       setNotice(msg);
@@ -1297,10 +1297,7 @@ export function App() {
           pauseTriggered = true;
         }
         const target = eventTarget(kind, arg, buildEventFocusCtx());
-        setToasts((prev) => [...prev, { id: seq, text, target }]);
-        toastTimers.push(
-          window.setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== seq)), TOAST_MS),
-        );
+        toastTimers.push(postToast(seq, text, target));
         // Journal : même texte que le toast, figé avec les `names` de l'instant
         // (voir l'en-tête de `JournalPanel.tsx`) — pas un second lecteur d'événements.
         // `arg` voyage aussi : `JournalPanel` recalcule sa cible à chaque rendu
@@ -1432,6 +1429,13 @@ export function App() {
         lastFrameAt = now;
         curPawns = f.pawns;
         lastFrame = f;
+        if (!framedOnColony) {
+          const center = colonyCenter(f.pawns, f.animals);
+          if (center) {
+            renderer.frameOn(center.x, center.z, START_ZOOM);
+            framedOnColony = true;
+          }
+        }
         refreshFirstSteps();
         if (f.hash !== null) lastHash = f.hash;
         renderer.syncItems(f.items);
@@ -2966,7 +2970,7 @@ export function App() {
           {activePanel === "stock" && <StockPanel stored={stats.stored} freshness={stats.foodFreshness} onClose={closePanel} />}
 
           {session?.mode === "solo" && worldSession === null && firstStepsVisible && (
-            <FirstStepsPanel completed={firstStepsCompleted} onHide={hideFirstSteps} onTool={setTool} onCraft={() => setShowCraft(true)} />
+            <FirstStepsPanel completed={firstStepsCompleted} onHide={hideFirstSteps} onTool={setTool} onCraft={() => setShowCraft(true)} speed={stats.speed} onSpeed={(value) => actionsRef.current?.changeSpeed(value)} />
           )}
 
           <ColonistBar
@@ -3431,8 +3435,8 @@ export function App() {
           </div>
         ))}
       {toasts.length > 0 && (
-        <div className="toasts">
-          {toasts.map((t) => {
+        <div className="toasts" aria-live="polite">
+          {toastView.shown.map((t) => {
             const activate = () => {
               if (!t.target) return;
               actionsRef.current?.activateTarget(t.target);
@@ -3453,10 +3457,11 @@ export function App() {
                     : undefined
                 }
               >
-                {t.text}
+                {toastLabel(t)}
               </div>
             );
           })}
+          {toastView.folded > 0 && <div className="toast toast-folded">+{toastView.folded} plus anciennes · Journal</div>}
         </div>
       )}
       {notice && <div className="notice">{notice}</div>}

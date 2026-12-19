@@ -143,10 +143,15 @@ body:has(.command-drawer) .tool-hint, body:has(.has-panel) .tool-hint { display:
 .minimap { right: 16px; bottom: 96px; z-index: 1; padding: 6px; background: #202721bb; border: 1px solid #71795a55; border-radius: 9px; }
 body:has(.has-panel) .minimap { visibility: hidden; }
 .minimap-canvas { border-color: #81896766; }
-.toasts { top: 205px; z-index: 7; max-width: min(460px, calc(100% - 32px)); }
-.toast { max-width: 100%; background: #4c302bef; border-color: #bb765944; line-height: 1.5; }
+/* Notifications : une colonne à droite, sous l'en-tête, jamais au centre de la vue.
+   Un panneau ouvert occupe la droite : la colonne se range à sa gauche. */
+.toasts { top: 92px; right: 16px; left: auto; transform: none; align-items: flex-end; z-index: 7; width: min(340px, calc(100% - 32px)); max-width: none; }
+@media (min-width: 761px) { body:has(.has-panel) .toasts { right: 412px; } }
+.toast { max-width: 100%; background: #4c302bef; border-color: #bb765944; line-height: 1.5; text-align: right; }
+.toast-folded { padding: 3px 10px; background: #202721cc; border-color: #64705255; color: var(--ui-muted); font-size: 11px; }
 .banner { bottom: 88px; z-index: 12; }
-.notice { z-index: 14; max-width: calc(100% - 32px); background: var(--ui-panel); color: var(--ui-accent); }
+/* Sous le centre : la caméra s'ouvre centrée sur les colons, le rappel ne doit pas les couvrir. */
+.notice { top: 68%; z-index: 14; max-width: calc(100% - 32px); background: var(--ui-panel); color: var(--ui-accent); }
 /* Accueil et monde : même famille visuelle, formulaires toujours défilables. */
 .overlay { overflow-y: auto; padding: 24px 16px; background: radial-gradient(ellipse at 30% 20%, #3e4a31, #17231f 55%, #111a19); }
 .card { width: min(440px, 100%); margin: auto; padding: 26px; gap: 12px; background: #202a22f5; border: 1px solid var(--ui-line); border-radius: 16px; box-shadow: var(--ui-shadow); }
@@ -239,6 +244,8 @@ body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-hei
 .first-steps-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .first-steps kbd { color: var(--ui-accent); margin-left: 4px; }
 .first-steps-success { color: var(--ui-accent); }
+.first-steps-speed { display: flex; align-items: center; gap: 8px; margin-top: 10px !important; padding-top: 8px; border-top: 1px solid var(--ui-line); }
+.first-steps-speed button { flex: none; color: var(--ui-accent); border-color: var(--ui-accent); }
 .first-steps details { margin-top: 10px; color: var(--ui-muted); font-size: 11px; }
 .first-steps summary { cursor: pointer; }
 .first-steps ul { list-style: none; padding: 0; margin: 6px 0 0; }

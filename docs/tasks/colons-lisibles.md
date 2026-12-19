@@ -1,8 +1,8 @@
 ---
 slug: colons-lisibles
-status: open
-claimed_by:
-claimed_at:
+status: claimed
+claimed_by: dragonfish (Orca)
+claimed_at: 2026-12-19
 layer: client
 scope:
   - apps/client/src/render/Renderer.ts (taille et repère au sol des pawns, seuil des noms, cadrage de départ)
