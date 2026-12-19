@@ -165,6 +165,8 @@ pub const HEAL_INTERVAL_BED: u64 = 30;
 const _: () = assert!(HEAL_INTERVAL % HEAL_INTERVAL_BED == 0);
 /// Jours de tranquillité avant le premier raid.
 pub const GRACE_DAYS: u32 = 3;
+/// En partie rapide, huit minutes avant la fenêtre du premier raid.
+pub const QUICK_GRACE_DAYS: u32 = 2;
 /// Durée du deuil après la mort d'un colon.
 pub const GRIEF_TICKS: u32 = TICKS_PER_DAY * 2;
 /// Taille maximale d'un raid. Relevée de 6 à 12 le 2026-09-05 : la taille

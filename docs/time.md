@@ -97,7 +97,7 @@ entière, et l'identité à K = 1 puisque `tick % 1 == 0` est toujours vrai.
 | `HEAL_INTERVAL` = 60, `HEAL_INTERVAL_BED` = 30 | **travail** | la convalescence est la maturation type : elle se compte en jours de lit |
 | `ATTACK_COOLDOWN` = 60, `RANGED_COOLDOWN` = 90 | physique | un coup par seconde : la cadence du combat est ce qui se voit |
 | `REARM_TICKS` = 100 | **travail** | remettre les pointes d'un piège en place |
-| `GRACE_DAYS` = 3 | jours | trois jours de répit avant le premier raid |
+| `GRACE_DAYS` = 3, `QUICK_GRACE_DAYS` = 2 | jours | deux jours à K = 1, trois ailleurs, puis jusqu’à une demi-journée de délai aléatoire |
 | `GRIEF_TICKS` = `TICKS_PER_DAY × 2` | jours | deux jours de deuil |
 | `MAX_RAIDERS`, `FLEE_HP`, `TRAP_SEVERITY`, dégâts, portées | — | pas des durées |
 

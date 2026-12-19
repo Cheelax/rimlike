@@ -670,6 +670,17 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-19 — **Dix minutes qui tiennent**. À K = 1 (y compris les salles configurées
+  ainsi), la première annonce naturelle passe de 12–14 à 8–10 minutes à ×1. En facile
+  et normal, un seul pillard avec 60 points au maximum. Difficile conserve son plafond
+  de deux. Les autres échelles, raids forcés et bandes suivantes gardent leurs règles.
+  Sur 24 graines tempérées 48×48 avec baies sans ordres (`quick_opening`), 23 premières
+  bandes observées avant quatre jours dans chaque série. Un jour après, 23 repoussées
+  avec survivants contre 22, dont 18 avec les trois colons contre 9. L'échéance fait
+  partie du snapshot, donc les empreintes de référence changent. Les sauvegardes
+  conservent leur échéance. Le client synthétise le son par Web Audio à partir des
+  événements et tampons existants, sans nouvelle commande ni donnée de simulation.
+
 - 2026-11-09 (fin) : **le jeu reste un bac à sable, sans fin ni objectif imposé** (Thomas).
   Le bilan de jeu proposait de donner un objectif au solo (jalons, cap de l'hiver ou fin par
   un comptoir) ; refusé : on ne fixe pas de but à la partie. Ce qui tire le joueur en avant

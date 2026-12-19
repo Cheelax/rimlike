@@ -299,6 +299,9 @@ fn run_seed_in(seed: u64, species: Option<Species>, enclosed: bool) -> Tally {
                 })
                 .count() as u32;
             s.trigger_raid_of(RaidKind::Rush);
+            // Mesurer uniquement cette bande normale. Sinon le premier raid
+            // naturel rapide entre avant la fin des deux jours d'observation.
+            s.set_difficulty(sim::Difficulty::Peaceful);
         }
         s.step(&[]);
         // Ce qui a disparu depuis le relevé : mort, et pour quelle raison.

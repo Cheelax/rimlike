@@ -697,7 +697,7 @@ fn attack_order_targets_enemy() {
 fn first_raid_waits_for_grace_period() {
     let mut s = clearing();
     s.spawn_item(ItemKind::Berries, 200, 6, 6);
-    for _ in 0..3 * DAY - 1 {
+    for _ in 0..2 * DAY - 1 {
         s.step(&[]);
         assert!(
             !has_event(&s, EventKind::Raid),
