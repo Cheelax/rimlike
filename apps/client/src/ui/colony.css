@@ -24,6 +24,11 @@ button { -webkit-tap-highlight-color: transparent; }
 .colony-heading { display: flex; align-items: center; gap: 12px; min-width: 155px; }
 .colony-emblem { color: var(--ui-accent); background: #ddbb7510; border: 1px solid #ddbb7533; border-radius: 10px; width: 42px; height: 42px; display: grid; place-items: center; }
 .colony-heading h1 { margin: 3px 0 0; font-size: 18px; font-weight: 650; letter-spacing: -.03em; }
+.temperature-notice { color: var(--ui-accent); font-size: 11px; font-weight: 600; }
+@media (max-width: 760px) {
+  .colony-calendar:has(.temperature-notice) { flex-wrap: wrap; }
+  .temperature-notice { flex-basis: 100%; text-align: right; }
+}
 .colony-calendar { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; font-size: 12px; color: var(--ui-muted); }
 .colony-calendar strong { font-size: 15px; color: var(--ui-text); font-variant-numeric: tabular-nums; }
 .colony-calendar strong span { padding-left: 16px; color: var(--ui-accent); }
