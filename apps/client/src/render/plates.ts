@@ -7,6 +7,8 @@ export interface Plate {
   index: number;
   size: number;
   anchor?: number;
+  /** Rang du chiffre en partant de la droite, absent pour une illustration. */
+  digit?: number;
 }
 
 /** Une planche illustrée par couche, une seule passe quel que soit le nombre de motifs.
@@ -22,32 +24,44 @@ export class Plates {
     const material = new THREE.ShaderMaterial({
       uniforms: {
         sheet: { value: this.texture },
+        pixel: { value: 0 },
         grid: { value: new THREE.Vector2(columns, rows) },
         light: { value: new THREE.Color() },
       },
       vertexShader: `
         attribute vec4 placement;
-        attribute float motif;
+        attribute vec2 motif;
+        uniform float pixel;
+        varying float digit;
         uniform vec2 grid;
         varying vec2 coord;
         void main() {
-          vec2 cell = vec2(mod(motif, grid.x), grid.y - 1.0 - floor(motif / grid.x));
+          vec2 cell = vec2(mod(motif.x, grid.x), grid.y - 1.0 - floor(motif.x / grid.x));
           coord = (cell + uv * 0.99 + 0.005) / grid;
           vec4 foot = modelViewMatrix * vec4(placement.x, 0.04, placement.y, 1.);
-          foot.xy += vec2(position.x, uv.y - placement.w) * placement.z;
+          digit = motif.y;
+          vec2 offset = vec2(position.x, uv.y - placement.w) * placement.z;
+          if (digit >= 0.) {
+            // Le chiffre reste lisible au dézoom sans déborder sur la pile voisine.
+            float size = clamp(19. * pixel, 0.22 * placement.z, 0.62 * placement.z);
+            offset = vec2(0.44, -0.37) * placement.z +
+                     (position.xy + vec2(-0.25 - digit * 0.48, 0.33)) * size;
+          }
+          foot.xy += offset;
           // Le bas s'étend sur le sol vers la caméra (inclinaison de 55°).
           // Sans cette correction, le test de profondeur coupe les racines.
-          foot.z += max(placement.w - uv.y, 0.) * placement.z * 0.701;
+          foot.z += max(-offset.y, 0.) * 0.701;
           gl_Position = projectionMatrix * foot;
         }`,
       fragmentShader: `
         uniform sampler2D sheet;
         uniform vec3 light;
+        varying float digit;
         varying vec2 coord;
         void main() {
           vec4 paint = texture2D(sheet, coord);
           if (paint.a < 0.03) discard;
-          gl_FragColor = vec4(paint.rgb * light, paint.a);
+          gl_FragColor = vec4(paint.rgb * (digit < 0. ? light : vec3(1.)), paint.a);
           #include <colorspace_fragment>
         }`,
       transparent: true,
@@ -70,7 +84,7 @@ export class Plates {
       geometry.setAttribute("position", plane.attributes.position);
       geometry.setAttribute("uv", plane.attributes.uv);
       geometry.setAttribute("placement", new THREE.InstancedBufferAttribute(new Float32Array(this.capacity * 4), 4));
-      geometry.setAttribute("motif", new THREE.InstancedBufferAttribute(new Float32Array(this.capacity), 1));
+      geometry.setAttribute("motif", new THREE.InstancedBufferAttribute(new Float32Array(this.capacity * 2), 2));
       this.mesh.geometry.dispose();
       this.mesh.geometry = geometry;
     }
@@ -78,10 +92,14 @@ export class Plates {
     for (let i = 0; i < entries.length; i++) {
       const e = entries[i];
       placement.setXYZW(i, e.x, e.z, e.size, e.anchor ?? 0.5);
-      motif.setX(i, e.index);
+      motif.setXY(i, e.index, e.digit ?? -1);
     }
     placement.needsUpdate = motif.needsUpdate = true;
     this.mesh.geometry.instanceCount = entries.length;
+  }
+
+  setPixelSize(units: number): void {
+    this.mesh.material.uniforms.pixel.value = units;
   }
 
   setLight(day: number): void {
