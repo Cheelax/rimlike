@@ -5,6 +5,7 @@ import { stackPlates } from "./stacks";
 import groveUrl from "./grove.webp";
 import soilUrl from "./soil.webp";
 import { Portraits, portraitIndex, Structures } from "./illustrations";
+import { hatch, NOTE_HEIGHT, NOTE_WIDTH, paintNote, placeNote, type Side } from "./annotations";
 import { Ground } from "./ground";
 import * as THREE from "three";
 import { MapControls } from "three/addons/controls/MapControls.js";
@@ -17,6 +18,7 @@ import {
   FACTION,
   FEATURE,
   ITEM_COLORS,
+  JOB_LABELS,
   ZONE,
 } from "./terrain";
 
@@ -58,7 +60,7 @@ export const PAWN_STRIDE = 12;
 export { ITEM_STRIDE } from "./stacks";
 export { PAWN_FLAGS };
 /** Caméra à ce niveau de zoom ou plus : les étiquettes de nom deviennent visibles. */
-const NAME_LABEL_MIN_ZOOM = 1.6;
+const NAME_LABEL_MIN_ZOOM = 1;
 /** Cases visibles verticalement au zoom 1 (`resize`). */
 const VIEW_HEIGHT = 48;
 /**
@@ -164,6 +166,7 @@ const VIEW_CORNERS: readonly (readonly [number, number])[] = [
 interface PawnView {
   gestures?: Gestures;
   action?: string;
+  side?: Side;
   group: THREE.Group;
   carry: THREE.Mesh;
   carryMat: THREE.MeshLambertMaterial;
@@ -265,6 +268,14 @@ export class Renderer {
   ) as Record<keyof typeof MARKER_COLORS, THREE.MeshBasicMaterial>;
   /** Hauteur du canevas en pixels CSS, relevée par `resize` : taille minimale des repères. */
   private viewportHeight = 1;
+  private viewportWidth = 1;
+  private readonly notePoint = new THREE.Vector3();
+  private readonly stockHatch = hatch(false);
+  private readonly cropHatch = hatch(true);
+
+  get northRotation(): number {
+    return this.azimuth;
+  }
   private readonly dragRect: THREE.Mesh;
   private readonly placementTexture = placementTexture();
   private readonly placementGrid = new THREE.Mesh(
@@ -537,13 +548,13 @@ export class Renderer {
   setOverlays(zones: Uint8Array, designations: Uint8Array): void {
     this.workMarks = designations;
     this.clearMeshes(this.overlayMeshes);
-    const build = (pick: (i: number) => boolean, color: number, opacity: number, y: number) => {
+    const build = (pick: (i: number) => boolean, color: number, opacity: number, y: number, map: THREE.Texture | null = null) => {
       let n = 0;
       for (let i = 0; i < zones.length; i++) if (pick(i)) n++;
       if (n === 0) return;
       const mesh = new THREE.InstancedMesh(
         new THREE.PlaneGeometry(0.96, 0.96).rotateX(-Math.PI / 2),
-        new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }),
+        new THREE.MeshBasicMaterial({ color, map, transparent: true, opacity, depthWrite: false }),
         n,
       );
       const mat = new THREE.Matrix4();
@@ -557,8 +568,8 @@ export class Renderer {
       mesh.instanceMatrix.needsUpdate = true;
       this.overlayMeshes.push(mesh);
     };
-    build((i) => zones[i] === ZONE.Stockpile, 0x9cacb5, 0.18, 0.012);
-    build((i) => zones[i] === ZONE.Growing, 0x57402d, 0.5, 0.012);
+    build((i) => zones[i] === ZONE.Stockpile, 0xffffff, 1, 0.012, this.stockHatch);
+    build((i) => zones[i] === ZONE.Growing, 0xffffff, 1, 0.012, this.cropHatch);
     build((i) => designations[i] !== DESIGNATION.None, 0xff9a2e, 0.45, 0.014);
     if (this.overlayMeshes.length) this.scene.add(...this.overlayMeshes);
   }
@@ -831,41 +842,13 @@ export class Renderer {
     }
   }
 
-  /**
-   * Texture d'étiquette de nom, mise en cache par nom (et couleur, hostile ou
-   * non) : le canvas ne se redessine jamais deux fois pour le même texte.
-   */
-  private nameTexture(name: string, hostile: boolean, action: string): THREE.CanvasTexture {
-    const key = `${hostile ? "r" : "c"}:${name}:${action}`;
-    const cached = this.nameTextures.get(key);
-    if (cached) return cached;
-    const canvas = document.createElement("canvas");
-    canvas.width = 160;
-    canvas.height = action ? 70 : 40;
-    const ctx = canvas.getContext("2d");
-    if (ctx) {
-      ctx.font = "bold 26px system-ui, sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.lineJoin = "round";
-      ctx.lineWidth = 6;
-      ctx.strokeStyle = "rgba(0, 0, 0, 0.85)";
-      ctx.strokeText(name, 80, 20);
-      ctx.fillStyle = hostile ? "#ff6b6b" : "#ffffff";
-      ctx.fillText(name, 80, 20);
-      if (action) {
-        ctx.font = "bold 22px system-ui, sans-serif";
-        const width = ctx.measureText(action).width + 20;
-        ctx.fillStyle = "#142820ed";
-        ctx.beginPath();
-        ctx.roundRect(80 - width / 2, 36, width, 32, 10);
-        ctx.fill();
-        ctx.fillStyle = "#ffe096";
-        ctx.fillText(action, 80, 51);
-      }
+  private nameTexture(name: string, hostile: boolean, action: string, side: Side): THREE.CanvasTexture {
+    const key = `${hostile}:${name}:${action}:${side}`;
+    let texture = this.nameTextures.get(key);
+    if (!texture) {
+      texture = paintNote(name, action, hostile, side);
+      this.nameTextures.set(key, texture);
     }
-    const texture = new THREE.CanvasTexture(canvas);
-    this.nameTextures.set(key, texture);
     return texture;
   }
 
@@ -1025,10 +1008,21 @@ export class Renderer {
    * précédent et courant) interpolés par `alpha` dans `[0, 1]`.
    */
   syncPawns(cur: Int32Array, prev: Int32Array | null, alpha: number, time = this.clock): void {
+    // Une colonie prolongée cumule beaucoup de couples nom/activité.
+    // Ne jamais évincer une texture utilisée par un personnage de la scène.
+    if (this.nameTextures.size > 96) {
+      const current = new Set([...this.pawns.values()].map(view => view.nameMat.map));
+      for (const [key, texture] of this.nameTextures) {
+        if (current.has(texture)) continue;
+        texture.dispose();
+        this.nameTextures.delete(key);
+      }
+    }
     const seen = new Set<number>();
     const count = Math.floor(cur.length / PAWN_STRIDE);
     // Un seul calcul par frame : les étiquettes de nom n'encombrent pas la vue large.
     const showNames = this.camera.zoom >= NAME_LABEL_MIN_ZOOM;
+    const used: { x: number; y: number }[] = [];
     // Pixels par case à l'écran : le repère grossit en dézoomant pour rester visible.
     const pxPerTile = (this.camera.zoom * this.viewportHeight) / VIEW_HEIGHT;
     const markerScale = Math.max(1, MARKER_MIN_PX / (MARKER_RADIUS * pxPerTile));
@@ -1135,18 +1129,29 @@ export class Renderer {
       view.bow.visible = weapon === WEAPON_KIND.Bow;
       const held = view.club.visible ? view.club : view.spear.visible ? view.spear : view.bow.visible ? view.bow : undefined;
       const action = view.gestures?.update(time, cur[o + 7], flags, cur[o + 4], view.carry, held) ?? "";
-      // Étiquette de nom : jamais pour une bête (pas de prénom), sinon cachée
-      // de loin ou rafraîchie seulement si le nom a changé.
       const name = this.names[id];
-      view.nameSprite.visible = !view.animal && showNames && !!name;
-      if (view.nameSprite.visible && name && (view.nameShown !== name || view.action !== action)) {
-        view.action = action;
-        view.nameSprite.scale.set(1.4, action ? 0.61 : 0.35, 1);
-        if (lyingDown) view.nameSprite.position.set(0.87, 0.45, 0);
-        else view.nameSprite.position.set(0, action ? 1.68 : 1.49, 0);
-        view.nameMat.map = this.nameTexture(name, view.hostile, action);
-        view.nameMat.needsUpdate = true;
-        view.nameShown = name;
+      view.nameSprite.visible = false;
+      if (!view.animal && showNames && name) {
+        const point = this.notePoint.set(x, lyingDown ? 0.35 : 0.6, z).project(this.camera);
+        const gap = Math.min(0.21 * pxPerTile, 26);
+        const side = placeNote((point.x + 1) * this.viewportWidth / 2,
+          (1 - point.y) * this.viewportHeight / 2, this.viewportWidth, this.viewportHeight, used, gap);
+        if (side) {
+          const caption = action || JOB_LABELS[cur[o + 7]] || "Au repos";
+          const note = view.nameSprite;
+          note.visible = true;
+          note.scale.set(NOTE_WIDTH / pxPerTile, NOTE_HEIGHT / pxPerTile, 1);
+          note.center.set(side.startsWith("left") ? 1 + gap / NOTE_WIDTH : -gap / NOTE_WIDTH, side.endsWith("Below") ? 1 : 0);
+          if (lyingDown) note.position.set(0.1, 0, 0);
+          else note.position.set(0, 0.6, 0);
+          if (view.nameShown !== name || view.action !== caption || view.side !== side) {
+            view.action = caption;
+            view.side = side;
+            view.nameShown = name;
+            view.nameMat.map = this.nameTexture(name, view.hostile, caption, side);
+            view.nameMat.needsUpdate = true;
+          }
+        }
       }
       // Barre de vie : visible seulement quand le pawn est blessé. Pas pour
       // une bête, dont le plafond de PV dépend de l'espèce (`Species::max_hp`),
@@ -1276,6 +1281,7 @@ export class Renderer {
     // Étiquette de nom : sa texture arrive plus tard, dès que `syncPawns` connaît le nom.
     const nameMat = new THREE.SpriteMaterial({ transparent: true, depthWrite: false });
     const nameSprite = new THREE.Sprite(nameMat);
+    nameMat.depthTest = false;
     nameSprite.renderOrder = 3;
     nameSprite.scale.set(1.4, 0.35, 1);
     nameSprite.position.set(0, 1.24, 0);
@@ -1640,6 +1646,7 @@ export class Renderer {
     const w = width ?? this.host.clientWidth;
     const h = height ?? this.host.clientHeight;
     const aspect = (w || 1) / (h || 1);
+    this.viewportWidth = w || 1;
     this.viewportHeight = h || 1;
     this.camera.left = (-VIEW_HEIGHT * aspect) / 2;
     this.camera.right = (VIEW_HEIGHT * aspect) / 2;
@@ -1707,6 +1714,8 @@ export class Renderer {
     this.itemProps.dispose();
     this.blueprintProps.dispose();
     this.props.dispose();
+    this.stockHatch.dispose();
+    this.cropHatch.dispose();
     this.groundTexture.dispose();
     this.placementTexture.dispose();
     for (const texture of this.nameTextures.values()) texture.dispose();
