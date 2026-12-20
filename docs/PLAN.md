@@ -670,6 +670,11 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-20 — Les gestes des colons restent dans le rendu. Le client lit le
+  métier, les drapeaux et la faim du tampon existant. Les bras et jambes
+  pivotent sans recalcul des ombres du terrain. Les trois pièces de la tête
+  partagent un seul dessin. Voir [la coupe en solo](gestes/coupe.gif).
+
 - 2026-12-19 — **Rendu fluide**. Le client conserve le sol instancié à dimensions
   constantes et met à jour les plages modifiées. La sphère englobante inclut les
   deux profondeurs d’eau. Les ombres 2048² du soleil sont réutilisées entre deux
