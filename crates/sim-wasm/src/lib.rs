@@ -886,6 +886,31 @@ impl WasmSim {
             })
     }
 
+    /// Colon qui a réservé une pile (transport, repas, livraison) ; −1 si
+    /// personne ou si l'id est inconnu. Lecture seule, pour le panneau
+    /// d'inspection : `ITEM_STRIDE` ne bouge pas.
+    pub fn item_reserved_by(&self, id: u32) -> i32 {
+        self.inner
+            .items()
+            .iter()
+            .find(|s| s.id == id)
+            .and_then(|s| s.reserved_by)
+            .map_or(-1, |p| p as i32)
+    }
+
+    /// Avancement d'un plant vers la maturité, en ‰ (`farm::GROW_TICKS` mis à
+    /// l'échelle du jour) ; −1 sans plant sur la case. Lecture seule.
+    pub fn crop_growth(&self, x: u32, y: u32) -> i32 {
+        let ripe = u64::from(sim::farm::GROW_TICKS) * u64::from(self.inner.day_scale());
+        self.inner
+            .crops()
+            .iter()
+            .find(|c| c.x == x && c.y == y)
+            .map_or(-1, |c| {
+                (u64::from(c.growth) * 1000 / ripe.max(1)).min(1000) as i32
+            })
+    }
+
     /// Arme équipée d'un pawn, suivant `sim::ItemKind`. -1 : à mains nues, ou
     /// id inconnu. Hors du tampon des pawns : `PAWN_STRIDE` ne bouge pas.
     pub fn pawn_weapon(&self, id: u32) -> i32 {

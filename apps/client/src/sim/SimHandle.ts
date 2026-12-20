@@ -654,6 +654,16 @@ export class SimHandle implements SimLike {
     return this.inner.item_freshness(id);
   }
 
+  /** Colon qui a réservé la pile `id`, −1 si personne (`sim-wasm::item_reserved_by`). */
+  itemReservedBy(id: number): number {
+    return this.inner.item_reserved_by(id);
+  }
+
+  /** Maturité du plant de la case en ‰, −1 sans plant (`sim-wasm::crop_growth`). */
+  cropGrowth(x: number, y: number): number {
+    return this.inner.crop_growth(x, y);
+  }
+
   snapshot(): Uint8Array {
     return this.inner.snapshot();
   }

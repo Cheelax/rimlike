@@ -205,6 +205,14 @@ Contrats ajoutés le 2026-09-19 :
 - Protocole réseau **4** : v3 ne peut pas relire ces nouveaux jobs. IPC natif **1**,
   checkpoint natif **1** : versions distinctes, voir `docs/native-sim.md`.
 
+Contrats ajoutés le 2026-12-20 (panneau d'inspection, `apps/client/src/inspect.ts`) :
+- `WasmSim.item_reserved_by(id)` (colon qui a réservé la pile, −1 sinon) et
+  `crop_growth(x, y)` (maturité du plant en ‰, −1 sans plant) : lectures seules, aucun
+  tampon ni hash ne change. Exposées par `SimHandle.itemReservedBy` / `cropGrowth`.
+- Le panneau ne lit que les couches et tampons déjà reçus plus ces accesseurs ; il
+  n'émet aucune commande. Les constantes de rendement affichées (20 bois, 15 pierre,
+  8 baies, 6 légumes) recopient `jobs.rs::yield_of` et `farm::CROP_YIELD`.
+
 ## Conventions côté client
 
 - `Renderer.ts` ne connaît que des tampons plats et ne décide rien.

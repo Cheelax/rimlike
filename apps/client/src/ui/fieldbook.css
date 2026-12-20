@@ -15,7 +15,7 @@
   width: 76px;
   filter: drop-shadow(1px 3px 3px #24180244);
 }
-.colony-header, .resource-strip, .colonist-bar, .first-steps, .colony-status, .dock-bar, .minimap {
+.colony-header, .resource-strip, .colonist-bar, .first-steps, .colony-status, .dock-bar, .minimap, .panel {
   --ui-muted: #514934;
   --ui-text: #29261c;
   --ui-line: #625636;
@@ -25,13 +25,13 @@
   --ui-shadow: 2px 3px 5px #23170536;
   color: var(--ui-text);
 }
-.colony-header, .dock-bar, .resource-strip button, .colonist-badge, .colonist-priorities, .minimap, .first-steps, .colony-status > :not(.danger) {
+.colony-header, .dock-bar, .resource-strip button, .colonist-badge, .colonist-priorities, .minimap, .first-steps, .colony-status > :not(.danger), .panel {
   border-radius: 2px;
   background: linear-gradient(110deg, #fff5dc, #f3e5c4);
   border: 1px solid var(--ui-line);
   box-shadow: var(--ui-shadow);
 }
-.colony-heading h1, .colony-calendar strong, .first-steps h2, .colonist-name, .colonist-priorities, .dock-bar button {
+.colony-heading h1, .colony-calendar strong, .first-steps h2, .colonist-name, .colonist-priorities, .dock-bar button, .panel .panel-title {
   font-family: Georgia, "Times New Roman", serif;
   font-weight: bold;
   letter-spacing: 0;
@@ -62,6 +62,14 @@
 .dock-bar button { border-radius: 1px; font-size: 15px; }
 .dock-bar button:hover, .resource-strip button:hover, .colonist-badge:hover, .colonist-priorities:hover, .time-controls button:hover,
 .first-steps button:hover, .header-menu:hover { color: #5b2e13; background: #ecd39c; border-color: #7d531e; }
+/* Fiches de la sélection (colon, bête, objet, case) : une page du carnet. */
+.panel .panel-title { background: #fbf0d7; }
+.panel .bar-track { background: #d9c79f; }
+.inspect-kind { display: block; color: var(--ui-accent); font: 600 10px "Segoe UI", sans-serif; text-transform: uppercase; letter-spacing: .09em; }
+.inspect-facts { margin: 0; }
+.inspect-facts > div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 4px; border-bottom: 1px dotted #9c8a62; }
+.inspect-facts dt { color: var(--ui-muted); }
+.inspect-facts dd { margin: 0; text-align: right; font-family: Georgia, "Times New Roman", serif; font-style: italic; }
 @media (min-width: 1000px) {
   .colony-header { right: auto; gap: 18px; width: max-content; max-width: calc(100% - 135px); }
   .colony-calendar { align-items: flex-start; padding-left: 18px; border-left: 1px solid #b39868; }

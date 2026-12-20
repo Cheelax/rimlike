@@ -237,6 +237,8 @@ export class Renderer {
   private readonly viewCornerNdc = new THREE.Vector2();
   private readonly viewCornerHit = new THREE.Vector3();
   private readonly hover: THREE.Mesh;
+  /** Case inspectée hors pawn (`inspect.ts`), teintée comme une note au crayon rouge. */
+  private readonly inspectMark: THREE.Mesh;
   /**
    * Sélection courante (ids), réutilisé (jamais réalloué) par `setSelection` :
    * un colon seul comme plusieurs partagent le même mécanisme. Positionnée en
@@ -401,7 +403,12 @@ export class Renderer {
     this.dragRect.visible = false;
     this.placementGrid.visible = false;
     // Les anneaux de sélection eux-mêmes s'ajoutent à la demande (`ringAt`), pas ici.
-    this.scene.add(this.hover, this.dragRect, this.placementGrid);
+    this.inspectMark = new THREE.Mesh(
+      flat(),
+      new THREE.MeshBasicMaterial({ color: 0x893b1c, transparent: true, opacity: 0.35, depthWrite: false }),
+    );
+    this.inspectMark.visible = false;
+    this.scene.add(this.hover, this.dragRect, this.placementGrid, this.inspectMark);
 
     // Les piles restent lisibles sous une couronne ou sur un buisson récolté.
     this.itemProps.mesh.renderOrder = 0.75;
@@ -1505,6 +1512,12 @@ export class Renderer {
     }
     this.hover.visible = true;
     this.hover.position.set(tile.x + 0.5, 0.02, tile.y + 0.5);
+  }
+
+  /** Marque la case de l'élément inspecté, ou l'efface (`null`). */
+  setInspected(tile: TilePos | null): void {
+    this.inspectMark.visible = tile !== null;
+    if (tile) this.inspectMark.position.set(tile.x + 0.5, 0.023, tile.y + 0.5);
   }
 
   private updatePlacementGrid(rect?: TileRect): void {
