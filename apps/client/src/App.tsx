@@ -82,7 +82,6 @@ import {
   hKeyAction,
   HEALTH_STRIDE,
   ITEM_NAMES,
-  ITEM_COLORS,
   JOB_LABELS,
   MATERIAL,
   MATERIAL_NAMES,
@@ -637,6 +636,7 @@ export function App() {
   const toolRef = useRef<Tool>("select");
   const materialRef = useRef<number>(0);
   const rendererRef = useRef<Renderer | null>(null);
+  const compassRef = useRef<SVGSVGElement>(null);
   /** Contexte WebGL partagé de la partie en cours (`render/gl.ts`), pour le menu Options → Graphismes (`setPixelRatio`). */
   const glRef = useRef<SharedGl | null>(null);
   const actionsRef = useRef<Actions | null>(null);
@@ -1637,6 +1637,10 @@ export function App() {
       if (!paused) gestureTime += dt / 1000;
       renderer.syncPawns(curPawns, prevPawns, alpha, gestureTime);
       renderer.render(dt / 1000);
+      if (compassRef.current) {
+        const transform = `rotate(${renderer.northRotation}rad)`;
+        if (compassRef.current.style.transform !== transform) compassRef.current.style.transform = transform;
+      }
     };
     const loop = (now: number) => {
       try {
@@ -3000,6 +3004,17 @@ export function App() {
           le HUD de colonie et sa barre d'outils passeraient par-dessus. */}
       {running && !caravanPicking && (
         <>
+          <div className="field-frame" aria-hidden="true">
+            <svg ref={compassRef} className="field-compass" viewBox="0 0 100 100">
+              <circle cx="50" cy="50" r="48" fill="#faf0d6" stroke="currentColor" strokeWidth="2" />
+              <circle cx="50" cy="50" r="36" fill="none" stroke="currentColor" />
+              {[0, 45, 90, 135, 180, 225, 270, 315].map(angle => (
+                <path key={angle} d={angle % 90 ? "M46 50 L50 23 L54 50Z" : "M44 50 L50 14 L56 50Z"}
+                  transform={`rotate(${angle} 50 50)`} fill={angle === 0 ? "#b1371f" : "currentColor"} />
+              ))}
+              <text x="50" y="13" textAnchor="middle" fontFamily="Georgia" fontWeight="bold" fontSize="12">N</text>
+            </svg>
+          </div>
           <header className="colony-header">
             <div className="colony-heading"><span className="colony-emblem"><Icon name="colony" size={26} /></span><div><span className="eyebrow">{multi ? `Salle ${net?.room ?? ""}` : "Partie solo"}</span><h1>La colonie</h1></div></div>
             {/* Le biome vient du sim courant, y compris après « Charger ». */}
@@ -3011,7 +3026,7 @@ export function App() {
             <button className="header-menu icon-button" aria-label="Ouvrir les options" onClick={() => setShowOptions((v) => !v)}><Icon name="menu" /></button>
           </header>
           <div className="resource-strip" aria-label="Ressources principales">
-            {[0, 1, 2, 3, 4].map((kind) => <button key={kind} onClick={() => setPanel("stock", true)} title="Voir toutes les réserves"><span className="resource-dot" style={{ background: `#${ITEM_COLORS[kind].toString(16).padStart(6, "0")}` }} /><span>{ITEM_NAMES[kind]}</span><b>{stats.stored[kind] ?? 0}</b></button>)}
+            {[0, 1, 2, 3, 4].map((kind) => <button key={kind} onClick={() => setPanel("stock", true)} title="Voir toutes les réserves"><span aria-hidden="true" className="resource-art" style={{ backgroundPositionX: `${kind * 25}%` }} /><span>{ITEM_NAMES[kind]}</span><b>{stats.stored[kind] ?? 0}</b></button>)}
             <button className="all-stock" aria-expanded={activePanel === "stock"} onClick={() => setPanel("stock", (v) => !v)}><Icon name="box" size={16} /><span>Toutes les réserves</span></button>
           </div>
           <div className="colony-status">
