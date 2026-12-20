@@ -126,6 +126,7 @@ import {
 } from "./sim/commands";
 import { initSim, SimHandle } from "./sim/SimHandle";
 import { selectInRect, spreadTargets, toggle, type RectPawn } from "./selection";
+import { describeTarget, nextTarget, targetKey, targetsAt, type InspectExtras, type InspectTarget, type InspectView } from "./inspect";
 import { hasSeenHelp, KEY, markHelpSeen } from "./shortcuts";
 import { tradeOffers } from "./trade";
 import { TOOLS, type Tool } from "./tools";
@@ -368,6 +369,8 @@ interface Stats {
    * sélectionnés » quand elle en compte plusieurs.
    */
   selection: number[];
+  /** Fiche de l'élément inspecté hors pawn (objet, plante, construction, zone, sol), voir `inspect.ts`. */
+  inspect: InspectView | null;
   /** Copie du tampon des priorités : `[id, p0..p5]` par colon. */
   priorities: number[];
   /** Nom de chaque pawn vivant, par id (voir `FrameMessage.names`). */
@@ -473,6 +476,7 @@ const INITIAL: Stats = {
   beasts: 0,
   selected: null,
   selection: [],
+  inspect: null,
   priorities: [],
   names: {},
   colonistList: [],
@@ -1157,6 +1161,15 @@ export function App() {
      */
     let selection: number[] = [];
     let selected: number | null = null;
+    /**
+     * Élément inspecté qui n'est pas un pawn (`inspect.ts`) : exclusif de
+     * `selection`, remis à `null` par `applySelection`.
+     */
+    let inspected: InspectTarget | null = null;
+    /** Valeurs lues par RPC pour `inspected` (fraîcheur, réservation, croissance, température). */
+    let inspectExtras: { key: string; values: InspectExtras } = { key: "", values: {} };
+    /** Dernière couche « intérieur » reçue, pour la fiche d'une case. */
+    let lastIndoor: Uint8Array | null = null;
     /** Dernier `frame` reçu : seule source de l'état affiché. */
     let lastFrame: FrameMessage | null = null;
     /** Vrai dès que la caméra a été cadrée sur les colons, une fois par partie ouverte. */
@@ -1279,7 +1292,32 @@ export function App() {
       if (ids.length > 0) closePanel();
       selection = ids;
       selected = ids.length > 0 ? ids[0] : null;
+      inspected = null;
+      renderer.setInspected(null);
       renderer.setSelection(selection);
+    };
+    /**
+     * Clic gauche simple en mode Sélection sur la case `tile` : élément
+     * suivant de sa pile (`inspect.ts::nextTarget`), pawn compris. Rien
+     * n'est émis vers le sim.
+     */
+    const inspectClick = (tile: { x: number; y: number } | null, picked: number | null) => {
+      const map = lastMapRef.current;
+      if (!map || !lastFrame || !tile) {
+        applySelection(picked === null ? [] : [picked]);
+        return;
+      }
+      const layers = { ...map, zones: firstStepsOverlays?.zones ?? null, designations: firstStepsOverlays?.designations ?? null, indoor: lastIndoor, fire: lastFire };
+      const current: InspectTarget | null = inspected ?? (selection.length === 1 && selected !== null ? { kind: "pawn", id: selected } : null);
+      const next = nextTarget(targetsAt(tile.x, tile.y, layers, lastFrame, picked), current);
+      if (next === null || next.kind === "pawn") {
+        applySelection(next === null ? [] : [next.id]);
+        return;
+      }
+      applySelection([]);
+      closePanel();
+      inspected = next;
+      renderer.setInspected(tile);
     };
 
     /** Oublie une priorité cliquée dès que le sim la renvoie. */
@@ -1447,7 +1485,10 @@ export function App() {
         firstStepsOverlays = m;
         renderer.setOverlays(m.zones, m.designations);
       },
-      onIndoor: (m) => renderer.setIndoor(m.indoor),
+      onIndoor: (m) => {
+        renderer.setIndoor(m.indoor);
+        lastIndoor = m.indoor;
+      },
       onFire: (m) => {
         renderer.setFire(m.fire);
         // Seulement mémorisé : la mini-carte ne le peint qu'à la cadence du
@@ -1993,7 +2034,7 @@ export function App() {
           // pas la sélection en cours.
           if (picked !== null) applySelection(toggle(selection, picked));
         } else {
-          applySelection(picked === null ? [] : [picked]);
+          inspectClick(renderer.pickTile(e.clientX, e.clientY), picked);
         }
       } else if (start.button === 2 && selection.length > 0 && selected !== null) {
         const colonists = selection.filter((id) => factionOf(id) === FACTION_COLONY && !isLivestockId(id));
@@ -2191,6 +2232,10 @@ export function App() {
         },
         set selection(ids: number[]) {
           applySelection(ids.slice());
+        },
+        /** Même chose qu'un clic gauche en mode Sélection sur la case `(x, y)` (captures, tests). */
+        inspectTile(x: number, y: number) {
+          inspectClick({ x, y }, null);
         },
         /** Copie du Journal des événements accumulé depuis le début de la session. */
         eventLog: () => eventLogRef.current.slice(),
@@ -2460,6 +2505,37 @@ export function App() {
         selectedRelationsId = null;
         selectedRelations = [];
       }
+      // Fiche d'inspection (`inspect.ts`) : relue à la cadence du HUD depuis
+      // les couches reçues, plus quelques accesseurs en lecture seule par RPC,
+      // affichés à la passe suivante comme ceux du colon sélectionné.
+      let inspectView: InspectView | null = null;
+      const map = lastMapRef.current;
+      if (inspected !== null && map) {
+        const target = inspected;
+        const key = targetKey(target);
+        if (inspectExtras.key !== key) inspectExtras = { key, values: {} };
+        const layers = { ...map, zones: firstStepsOverlays?.zones ?? null, designations: firstStepsOverlays?.designations ?? null, indoor: lastIndoor, fire: lastFire };
+        inspectView = describeTarget(target, layers, f, inspectExtras.values);
+        // Pile emportée, arbre abattu, chantier fini : la fiche se referme.
+        if (inspectView === null) {
+          inspected = null;
+          renderer.setInspected(null);
+        }
+        const remember = (field: keyof InspectExtras) => (raw: unknown) => {
+          if (inspectExtras.key !== key) return; // cible changée entre-temps
+          inspectExtras = { key, values: { ...inspectExtras.values, [field]: raw as number } };
+        };
+        const ignore = () => {
+          /* cible disparue entre-temps : la fiche garde sa dernière valeur */
+        };
+        if (inspectView !== null && target.kind === "item") {
+          void bridge.rpc("itemFreshness", target.id).then(remember("freshness")).catch(ignore);
+          void bridge.rpc("itemReservedBy", target.id).then(remember("reservedBy")).catch(ignore);
+        } else if (inspectView !== null && "x" in target) {
+          void bridge.rpc("tileTemperature", target.x, target.y).then(remember("temperature")).catch(ignore);
+          if (target.kind === "feature") void bridge.rpc("cropGrowth", target.x, target.y).then(remember("growth")).catch(ignore);
+        }
+      }
       // Pastille « malade » de la barre des colons : un `pawnSick` par colon
       // vivant, comme les autres accesseurs ponctuels ci-dessus (pas dans le
       // tampon `pawns`, `PAWN_STRIDE` ne bouge pas). Rafraîchi ici, affiché à
@@ -2514,6 +2590,7 @@ export function App() {
         beasts,
         selected: info,
         selection: selection.slice(),
+        inspect: inspectView,
         priorities: Array.from(f.priorities),
         names: f.names,
         colonistList,
@@ -2910,7 +2987,7 @@ export function App() {
       if (isTextEntry(event.target) || (event.key.startsWith("Arrow") && event.target instanceof HTMLElement && event.target.closest("button, [tabindex]"))) event.stopPropagation();
     }}>
       <div ref={sceneHostRef} className="scene" />
-      {running && <div className={`ui-layout-marker${activePanel || stats.selected || multiSelection ? " has-panel" : ""}`} aria-hidden="true" />}
+      {running && <div className={`ui-layout-marker${activePanel || stats.selected || stats.inspect || multiSelection ? " has-panel" : ""}`} aria-hidden="true" />}
       {/* Hors du bloc `running` exprès : l'aide (touche `?`/`F1`) doit rester
           consultable depuis l'accueil ou le lobby, pas seulement en partie. */}
       {showHelp && <HelpPanel onClose={() => setShowHelp(false)} />}
@@ -3058,6 +3135,17 @@ export function App() {
 
           <Minimap ref={minimapRef} onFocus={(x, y) => rendererRef.current?.focusOn(x, y)} />
 
+          {activePanel === null && stats.inspect && (
+            <section className="panel inspect-panel" aria-label="Inspection">
+              <div className="panel-title"><span><small className="inspect-kind">{stats.inspect.subtitle}</small>{stats.inspect.title}</span>{selectionClose}</div>
+              <dl className="inspect-facts">
+                {stats.inspect.facts.map(([label, value]) => (
+                  <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+                ))}
+              </dl>
+              <div className="help">cliquer à nouveau sur la case : élément suivant</div>
+            </section>
+          )}
           {activePanel === null && multiSelection && (
             <div className="panel">
               <div className="panel-title"><span>{stats.selection.length} colons sélectionnés</span>{selectionClose}</div>
@@ -3071,7 +3159,7 @@ export function App() {
           )}
           {activePanel === null && !multiSelection && sel && sel.animal && (
             <div className="panel">
-              <div className="panel-title"><span>
+              <div className="panel-title"><span><small className="inspect-kind">Faune sauvage</small>
                 {SPECIES_LABELS[sel.species]
                   ? SPECIES_LABELS[sel.species].charAt(0).toUpperCase() + SPECIES_LABELS[sel.species].slice(1)
                   : "Bête"}{" "}
@@ -3102,7 +3190,7 @@ export function App() {
           )}
           {activePanel === null && !multiSelection && sel && sel.livestock && (
             <div className="panel">
-              <div className="panel-title"><span>
+              <div className="panel-title"><span><small className="inspect-kind">Bétail</small>
                 {SPECIES_LABELS[sel.species]
                   ? SPECIES_LABELS[sel.species].charAt(0).toUpperCase() + SPECIES_LABELS[sel.species].slice(1)
                   : "Bête"}{" "}
@@ -3126,7 +3214,7 @@ export function App() {
           )}
           {activePanel === null && !multiSelection && sel && !sel.animal && !sel.livestock && (
             <div className="panel">
-              <div className="panel-title"><span>
+              <div className="panel-title"><span><small className="inspect-kind">{sel.hostile ? "Pillard" : sel.trader ? "Visiteur" : "Colon"}</small>
                 {sel.hostile
                   ? `Ennemi ${sel.name || "inconnu"}`
                   : sel.trader

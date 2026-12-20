@@ -108,6 +108,10 @@ const SIM_API: ReadonlySet<string> = new Set([
   "items",
   // Fraîcheur des piles (`crates/sim/src/items.rs`) : voir `foodFreshnessOf`.
   "itemFreshness",
+  // Panneau d'inspection (`inspect.ts`) : lectures seules, jamais une commande.
+  "itemReservedBy",
+  "cropGrowth",
+  "tileTemperature",
   "blueprints",
   "events",
   "priorities",
