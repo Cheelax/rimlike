@@ -31,12 +31,12 @@ export const TERRAIN = {
 } as const;
 
 export const TERRAIN_COLORS: readonly number[] = [
-  0x365761, // eau profonde
-  0x688581, // eau peu profonde
-  0xbaac7e, // sable
-  0x78834d, // herbe
-  0x887254, // terre
-  0x8b8c7c, // gravier
+  0x417c89, // eau profonde
+  0x7db8b5, // eau peu profonde
+  0xedd49c, // sable
+  0xb6c574, // herbe
+  0xcd9e64, // terre
+  0xbcbba7, // gravier
   0x66543e, // plancher
   0x6b6e64, // dallage
   0xe6ebef, // neige
