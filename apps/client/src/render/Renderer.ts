@@ -1,5 +1,7 @@
 import { Gestures, PAWN_FLAGS } from "./gestures";
 import { Plates, type Plate } from "./plates";
+import suppliesUrl from "./supplies.webp";
+import { stackPlates } from "./stacks";
 import groveUrl from "./grove.webp";
 import soilUrl from "./soil.webp";
 import { Ground } from "./ground";
@@ -52,7 +54,7 @@ const COAT_COLLAR_COLOR = 0x2a1c12;
 
 const FX_ONE = 256;
 export const PAWN_STRIDE = 12;
-export const ITEM_STRIDE = 5;
+export { ITEM_STRIDE } from "./stacks";
 export { PAWN_FLAGS };
 /** Caméra à ce niveau de zoom ou plus : les étiquettes de nom deviennent visibles. */
 const NAME_LABEL_MIN_ZOOM = 1.6;
@@ -279,7 +281,7 @@ export class Renderer {
   private readonly props = new PropLibrary();
   private readonly featureProps = new PropBatch(this.props);
   private readonly floorProps = new PropBatch(this.props);
-  private readonly itemProps = new PropBatch(this.props);
+  private readonly itemProps = new Plates(suppliesUrl, 5, 6);
   private readonly blueprintProps = new PropBatch(this.props, true);
   private readonly groundTexture = new THREE.TextureLoader().load(soilUrl);
   private readonly grove = new Plates(groveUrl, 3, 3);
@@ -391,7 +393,9 @@ export class Renderer {
     // Les anneaux de sélection eux-mêmes s'ajoutent à la demande (`ringAt`), pas ici.
     this.scene.add(this.hover, this.dragRect, this.placementGrid);
 
-    this.scene.add(this.grove.mesh, this.featureProps.group, this.floorProps.group, this.itemProps.group, this.blueprintProps.group);
+    // Les piles restent lisibles sous une couronne ou sur un buisson récolté.
+    this.itemProps.mesh.renderOrder = 0.75;
+    this.scene.add(this.grove.mesh, this.featureProps.group, this.floorProps.group, this.itemProps.mesh, this.blueprintProps.group);
 
     this.rain = new THREE.InstancedMesh(
       new THREE.BoxGeometry(0.02, 0.5, 0.02),
@@ -768,30 +772,8 @@ export class Renderer {
     this.scene.add(mesh);
   }
 
-  /** Piles reconnaissables ; la quantité module la taille dans une seule case. */
   syncItems(buf: Int32Array): void {
-    const entries: PropInstance[] = [];
-    // Plusieurs genres peuvent cohabiter sur une case : les répartir sans les masquer.
-    const counts = new Map<string, number>();
-    for (let o = 0; o + ITEM_STRIDE <= buf.length; o += ITEM_STRIDE) {
-      const cell = `${buf[o + 3]},${buf[o + 4]}`;
-      counts.set(cell, (counts.get(cell) ?? 0) + 1);
-    }
-    const slots = new Map<string, number>();
-    for (let o = 0; o + ITEM_STRIDE <= buf.length; o += ITEM_STRIDE) {
-      const kind = buf[o + 1], count = buf[o + 2];
-      const cell = `${buf[o + 3]},${buf[o + 4]}`;
-      const side = Math.ceil(Math.sqrt(counts.get(cell)!));
-      const slot = slots.get(cell) ?? 0;
-      slots.set(cell, slot + 1);
-      entries.push({ key: `item:${kind}`,
-        x: buf[o + 3] + (slot % side + 0.5) / side,
-        z: buf[o + 4] + (Math.floor(slot / side) + 0.5) / side,
-        y: 0.018, scale: (0.66 + 0.34 * Math.min(count, 75) / 75) / side,
-      });
-    }
-    this.itemProps.sync(entries);
-    this.sun.shadow.needsUpdate = true;
+    this.itemProps.sync(stackPlates(buf, this.mapW));
   }
 
   /** Même modèle et orientation que l'objet fini ; bleu livré plus tard, ocre prêt. */
@@ -1277,6 +1259,7 @@ export class Renderer {
     // Étiquette de nom : sa texture arrive plus tard, dès que `syncPawns` connaît le nom.
     const nameMat = new THREE.SpriteMaterial({ transparent: true, depthWrite: false });
     const nameSprite = new THREE.Sprite(nameMat);
+    nameSprite.renderOrder = 3;
     nameSprite.scale.set(1.4, 0.35, 1);
     nameSprite.position.set(0, 1.24, 0);
     nameSprite.visible = false;
@@ -1650,6 +1633,7 @@ export class Renderer {
       .lerp(new THREE.Color(0xfff4e6), high);
 
     this.grove.setLight(day);
+    this.itemProps.setLight(day);
     this.sky.intensity = 0.72 + 0.61 * day;
     this.sky.color.setHex(0x55679a).lerp(new THREE.Color(0xbfd4ff), day);
     this.sky.groundColor.setHex(0x2b3140).lerp(new THREE.Color(0x6b5a3a), day);
@@ -1695,6 +1679,7 @@ export class Renderer {
     } else {
       this.controls.update();
     }
+    this.itemProps.setPixelSize(VIEW_HEIGHT / (this.camera.zoom * this.viewportHeight));
     this.gl.renderer.render(this.scene, this.camera);
   }
 
