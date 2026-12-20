@@ -131,6 +131,7 @@ import { hasSeenHelp, KEY, markHelpSeen } from "./shortcuts";
 import { tradeOffers } from "./trade";
 import { TOOLS, type Tool } from "./tools";
 import { SimBridge } from "./worker/SimBridge";
+import { TemperatureNotice } from "./temperature";
 import type { FrameMessage } from "./worker/protocol";
 
 const CLICK_TOLERANCE_PX = 5;
@@ -294,7 +295,7 @@ interface PawnInfo {
   rangedLevel: number;
   rangedXp: number;
   /** Température ressentie, en dixièmes de degré, rafraîchie par `rpc("pawnComfort", id)` au même rythme. */
-  comfort: number;
+  comfort: number | null;
   /**
    * Vrai pour une bête **sauvage** (`pawn::Faction::Animal`, lue dans
    * `frame.animals`) : le panneau se réduit à PV/sang/chasse/apprivoisement.
@@ -352,7 +353,8 @@ interface Stats {
   /** Jours d'une année de jeu (quatre saisons), constant. */
   yearDays: number;
   /** Température extérieure, en dixièmes de degré (`frame.temperature`). */
-  temperature: number;
+  temperature: number | null;
+  temperatureNotice: string;
   stored: number[];
   blueprints: number;
   colonists: number;
@@ -463,7 +465,8 @@ const INITIAL: Stats = {
   biome: DEFAULT_BIOME,
   dayOfYear: 0,
   yearDays: 60,
-  temperature: 120,
+  temperature: null,
+  temperatureNotice: "",
   stored: new Array(ITEM_NAMES.length).fill(0),
   blueprints: 0,
   colonists: 0,
@@ -1209,6 +1212,7 @@ export function App() {
      * interpoler depuis l'état d'avant, et ses événements sont du passé.
      */
     let freshSim = true;
+    let thermometer = new TemperatureNotice();
     /** Priorités cliquées, en attente de confirmation par un `frame`. */
     const pendingPriority = new Map<string, number>();
     /**
@@ -1226,7 +1230,7 @@ export function App() {
     let selectedCombat = { meleeLevel: 0, meleeXp: 0, rangedLevel: 0, rangedXp: 0 };
     let selectedCombatId: number | null = null;
     /** Ressenti du colon sélectionné, rafraîchi par `rpc("pawnComfort", id)` au même rythme. */
-    let selectedComfort = 0;
+    let selectedComfort: number | null = null;
     let selectedComfortId: number | null = null;
     /** Ticks de maladie restants du colon sélectionné, rafraîchis au même rythme. */
     let selectedSick = 0;
@@ -1453,6 +1457,7 @@ export function App() {
       onFrame: (f) => {
         const now = performance.now();
         if (freshSim) {
+          thermometer = new TemperatureNotice();
           // Les pawns d'avant ne sont pas ceux d'après : aucune interpolation,
           // et les priorités cliquées sur l'ancienne colonie n'ont plus cours.
           prevPawns = null;
@@ -2344,7 +2349,7 @@ export function App() {
           ...(selectedCombatId === id
             ? selectedCombat
             : { meleeLevel: 0, meleeXp: 0, rangedLevel: 0, rangedXp: 0 }),
-          comfort: selectedComfortId === id ? selectedComfort : 0,
+          comfort: selectedComfortId === id ? selectedComfort : null,
           sickHours: selectedSickId === id ? sickHoursRemaining(selectedSick, f.ticksPerDay) : 0,
           animal: isAnimal,
           species,
@@ -2370,7 +2375,7 @@ export function App() {
         }
         if (selectedComfortId !== info.id) {
           selectedComfortId = info.id;
-          selectedComfort = 0;
+          selectedComfort = null;
         }
         if (selectedSickId !== info.id) {
           selectedSickId = info.id;
@@ -2495,6 +2500,7 @@ export function App() {
         dayOfYear: f.dayOfYear,
         yearDays: f.yearDays,
         temperature: f.temperature,
+        temperatureNotice: thermometer.read(f, now),
         stored: Array.from(f.stored),
         blueprints: f.blueprints.length / BLUEPRINT_STRIDE,
         colonists,
@@ -2995,7 +3001,7 @@ export function App() {
           <header className="colony-header">
             <div className="colony-heading"><span className="colony-emblem"><Icon name="colony" size={26} /></span><div><span className="eyebrow">{multi ? `Salle ${net?.room ?? ""}` : "Partie solo"}</span><h1>La colonie</h1></div></div>
             {/* Le biome vient du sim courant, y compris après « Charger ». */}
-            <div className="colony-calendar"><strong>Jour {stats.day}<span>{stats.hour}</span></strong><span>{SEASON_LABELS[stats.season] ?? "?"} · {dayInSeason}/{seasonDays} · {formatTemperature(stats.temperature)} · {WEATHER_LABELS[stats.weather] ?? "?"} · {BIOME_NAMES[stats.biome as keyof typeof BIOME_NAMES] ?? "?"}</span></div>
+            <div className="colony-calendar"><strong>Jour {stats.day}<span>{stats.hour}</span></strong><span>{SEASON_LABELS[stats.season] ?? "?"} · {dayInSeason}/{seasonDays} · <span title="Température extérieure selon la saison, l’heure, la météo et les épisodes de froid ou de chaleur">{stats.temperature === null ? "…" : formatTemperature(stats.temperature)}</span> · {WEATHER_LABELS[stats.weather] ?? "?"} · {BIOME_NAMES[stats.biome as keyof typeof BIOME_NAMES] ?? "?"}</span>{stats.temperatureNotice && <small className="temperature-notice" role="status">{stats.temperatureNotice}</small>}</div>
             <div className="time-controls" aria-label="Vitesse de la partie">
               <button className={stats.paused ? "active" : ""} aria-label={stats.paused ? "Reprendre la partie" : "Mettre en pause"} title={multi ? "Le temps est partagé en multijoueur" : "Pause / reprise · Espace"} disabled={multi} onClick={() => actionsRef.current?.togglePause()}><Icon name={stats.paused ? "play" : "pause"} size={17} /></button>
               {SOLO_SPEEDS.map((speed) => <button key={speed} aria-label={`Vitesse ×${speed}`} aria-pressed={!stats.paused && stats.speed === speed} disabled={multi} onClick={() => actionsRef.current?.changeSpeed(speed)}>×{speed}</button>)}
@@ -3129,8 +3135,8 @@ export function App() {
                   ))}
                 </div>
               )}
-              <div className={`panel-comfort${sel.comfort < 50 ? " cold" : ""}`}>
-                Ressenti : {formatTemperature(sel.comfort)}
+              <div className={`panel-comfort${sel.comfort !== null && sel.comfort < 50 ? " cold" : ""}`}>
+                Ressenti : {sel.comfort === null ? "…" : formatTemperature(sel.comfort)}
               </div>
 
               {!sel.hostile && (
