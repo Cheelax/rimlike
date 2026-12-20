@@ -6,6 +6,7 @@
  */
 
 import { moodIcon, TRAIT_LABELS } from "./render/terrain";
+import { KEY } from "./shortcuts";
 
 export interface ColonistBadge {
   readonly id: number;
@@ -41,9 +42,12 @@ export interface ColonistBarProps {
   readonly onSelect: (id: number, additive: boolean) => void;
   /** Double clic : centre la caméra sur lui (`Renderer.focusOn`). */
   readonly onFocus: (id: number) => void;
+  /** Ouvre le panneau Travail (priorités par colon), comme la touche J. */
+  readonly onPriorities?: () => void;
+  readonly prioritiesOpen?: boolean;
 }
 
-export function ColonistBar({ colonists, selection, onSelect, onFocus }: ColonistBarProps) {
+export function ColonistBar({ colonists, selection, onSelect, onFocus, onPriorities, prioritiesOpen }: ColonistBarProps) {
   if (colonists.length === 0) return null;
   return (
     <div className="colonist-bar">
@@ -71,6 +75,11 @@ export function ColonistBar({ colonists, selection, onSelect, onFocus }: Colonis
           </span>
         </button>
       ))}
+      {onPriorities && (
+        <button className="colonist-priorities" aria-pressed={prioritiesOpen ?? false} onClick={onPriorities} title={`Priorités de travail de chaque colon · ${KEY.work}`}>
+          Priorités · {KEY.work}
+        </button>
+      )}
     </div>
   );
 }

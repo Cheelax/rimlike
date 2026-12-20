@@ -3052,6 +3052,8 @@ export function App() {
             selection={stats.selection}
             onSelect={(id, additive) => actionsRef.current?.selectPawn(id, additive)}
             onFocus={(id) => actionsRef.current?.focusPawn(id)}
+            onPriorities={() => setShowWork((v) => !v)}
+            prioritiesOpen={showWork}
           />
 
           <Minimap ref={minimapRef} onFocus={(x, y) => rendererRef.current?.focusOn(x, y)} />
