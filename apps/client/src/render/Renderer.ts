@@ -4,6 +4,7 @@ import suppliesUrl from "./supplies.webp";
 import { stackPlates } from "./stacks";
 import groveUrl from "./grove.webp";
 import soilUrl from "./soil.webp";
+import { Portraits, portraitIndex, Structures } from "./illustrations";
 import { Ground } from "./ground";
 import * as THREE from "three";
 import { MapControls } from "three/addons/controls/MapControls.js";
@@ -64,7 +65,7 @@ const VIEW_HEIGHT = 48;
  * Repère au sol sous chaque pawn, coloré par faction : lecture tactique d'un
  * raid même dézoomé. Le colon sélectionné garde en plus son anneau jaune.
  */
-const MARKER_COLORS = { colony: 0x5fd06a, raider: 0xe5483c, animal: 0xd9cfae, trader: 0xf0b53c } as const;
+const MARKER_COLORS = { colony: 0xffda8b, raider: 0xe5483c, animal: 0xd9cfae, trader: 0xf0b53c } as const;
 const MARKER_RADIUS = 0.3;
 /** Rayon à l'écran sous lequel le repère ne descend plus quand on dézoome, en pixels. */
 const MARKER_MIN_PX = 6;
@@ -103,7 +104,6 @@ export const HEAT_HOT = 400;
 
 /** Palette par id, indexée `id % PAWN_COLORS.length` : exportée pour que la barre des colons (`App.tsx`) reprenne la même couleur. */
 export const PAWN_COLORS = [0xa85340, 0x527f98, 0xb59a4e, 0x8c718b, 0x6f8557, 0xb07845];
-const SKIN = 0xf1c9a5;
 /** Contrat avec `pawn::HP_MAX` (colons et pillards ; les bêtes ont leur propre plafond, hors rendu). */
 const PAWN_HP_MAX = 1000;
 /** Exporté : réutilisé par `Minimap.tsx` pour peindre les pillards de la même couleur qu'en 3D. */
@@ -115,12 +115,6 @@ export const RAIDER_COLOR = 0x7a1f1f;
 export const TRADER_COLOR = 0xb8863a;
 /** Couleur du ballot porté sur le dos par un marchand, un cuir plus sombre que sa teinte. */
 const TRADER_PACK_COLOR = 0x6b4a26;
-/** Couleur du corps par espèce (`animals::Species` : 0 cerf, 1 lapin, 2 sanglier). */
-const ANIMAL_COLORS = [0xc2a878, 0xb0b0b0, 0x3a3128];
-/** Couleur des pattes du cerf, plus sombre que le corps. */
-const DEER_LEG_COLOR = 0x8a6a4a;
-/** Couleur du groin du sanglier. */
-const BOAR_SNOUT_COLOR = 0x241c14;
 /** Marqueur de chasse : petit cône rouge flottant au-dessus d'une bête marquée gibier. */
 const HUNT_MARKER_COLOR = 0xff3030;
 /**
@@ -178,7 +172,10 @@ interface PawnView {
   hpFill: THREE.Mesh;
   hpMat: THREE.MeshBasicMaterial;
   /** Matériau du corps : sa couleur se pâlit quand le pawn est à terre. */
-  bodyMat: THREE.MeshLambertMaterial;
+  bodyMat: THREE.MeshLambertMaterial | THREE.SpriteMaterial;
+  portrait: THREE.Sprite;
+  portraitIndex: number;
+  belt?: THREE.Mesh;
   baseColor: THREE.Color;
   hostile: boolean;
   /** Étiquette de nom, cachée sous le seuil de zoom. */
@@ -259,7 +256,7 @@ export class Renderer {
   });
   /** Repères au sol, un par pawn, hors du groupe du pawn (il bascule quand le pawn se couche). */
   private readonly markers = new Map<number, THREE.Mesh>();
-  private readonly markerGeometry = new THREE.CircleGeometry(MARKER_RADIUS, 20).rotateX(-Math.PI / 2);
+  private readonly markerGeometry = new THREE.RingGeometry(MARKER_RADIUS * 0.79, MARKER_RADIUS, 28).rotateX(-Math.PI / 2);
   private readonly markerMaterials = Object.fromEntries(
     Object.entries(MARKER_COLORS).map(([key, color]) => [
       key,
@@ -279,7 +276,9 @@ export class Renderer {
   private readonly pawnRoot = new THREE.Group();
   private readonly pawns = new Map<number, PawnView>();
   private readonly props = new PropLibrary();
-  private readonly featureProps = new PropBatch(this.props);
+  private readonly portraits = new Portraits();
+  private readonly structures = new Structures();
+  private readonly featureProps = new PropBatch(this.structures);
   private readonly floorProps = new PropBatch(this.props);
   private readonly itemProps = new Plates(suppliesUrl, 5, 6);
   private readonly blueprintProps = new PropBatch(this.props, true);
@@ -1098,6 +1097,16 @@ export class Renderer {
       if (sleeping) view.zz.position.set(0.39 + Math.sin(time * 3) * 0.06, 0.78, 0);
       // À terre comme endormi : couché au sol. Seul le sommeil affiche les « zzz ».
       const lyingDown = sleeping || downed;
+      const portrait = view.portrait;
+      // Sous 40 px par case, garder les silhouettes et les animations.
+      if (view.belt) view.belt.visible = pxPerTile >= 40;
+      const profileLeft = Math.sin(g.rotation.y - this.azimuth) < 0;
+      portrait.material.map = this.portraits.region(view.portraitIndex, profileLeft);
+      portrait.material.rotation = lyingDown ? Math.PI / 2 : 0;
+      if (view.animal) {
+        const bounce = flags & PAWN_FLAGS.MOVING ? Math.abs(Math.sin(time * 8 + id)) * 0.06 : 0;
+        portrait.position.y = (view.portraitIndex === 10 ? 0.26 : 0.38) + bounce;
+      }
       g.rotation.z = lyingDown ? Math.PI / 2 : 0;
       g.position.y = lyingDown ? 0.25 : 0;
       // Habit porté : teinte le corps (cuir clair/sombre), sinon la couleur de
@@ -1134,7 +1143,7 @@ export class Renderer {
         view.action = action;
         view.nameSprite.scale.set(1.4, action ? 0.61 : 0.35, 1);
         if (lyingDown) view.nameSprite.position.set(0.87, 0.45, 0);
-        else view.nameSprite.position.set(0, action ? 1.42 : 1.24, 0);
+        else view.nameSprite.position.set(0, action ? 1.68 : 1.49, 0);
         view.nameMat.map = this.nameTexture(name, view.hostile, action);
         view.nameMat.needsUpdate = true;
         view.nameShown = name;
@@ -1217,20 +1226,28 @@ export class Renderer {
     const bodyMat = new THREE.MeshLambertMaterial({ color });
     const body = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.19, 0.34, 8), bodyMat);
     body.position.y = 0.48;
-    // Une seule géométrie pour les trois pièces fixes libère deux appels de dessin.
-    const face = new Model();
-    face.add(new THREE.SphereGeometry(0.15, 12, 10), SKIN, 0, 0.78);
-    face.add(new THREE.SphereGeometry(0.153, 8, 5, 0, Math.PI * 2, 0, Math.PI * 0.55), 0x514331, 0, 0.8);
-    face.box(0.06, 0.06, 0.08, SKIN, 0, 0.76, 0.16);
-    const head = new THREE.Mesh(face.finish(), new THREE.MeshLambertMaterial({ vertexColors: true }));
+    // La tête reste lisible dans les quatre directions. La ceinture et la
+    // boucle suivent le tronc, tandis que les bras gardent leur articulation.
+    const index = portraitIndex(id, hostile, isTrader);
+    const head = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.portraits.region(index), alphaTest: 0.25 }));
+    head.position.y = 0.86;
+    head.scale.setScalar(0.61);
+    head.renderOrder = 2;
+    const leather = new Model();
+    leather.rod(0, 0.382, 0, 0.201, 0.067, 0x452817);
+    leather.box(0.105, 0.065, 0.035, 0xe7b462, 0, 0.382, 0.184);
+    const belt = new THREE.Mesh(leather.finish(), new THREE.MeshLambertMaterial({ vertexColors: true }));
     const limbs: THREE.Mesh[] = [];
     for (const x of [-0.085, 0.085]) {
-      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.3, 0.13), new THREE.MeshLambertMaterial({ color: 0x575447 }));
+      const boot = new Model();
+      boot.rod(0, 0.04, 0, 0.069, 0.22, 0x453531);
+      boot.add(new THREE.SphereGeometry(0.084, 8, 6).scale(0.91, 0.85, 1.28), 0x492b18, 0, -0.084, 0.022);
+      const leg = new THREE.Mesh(boot.finish(), new THREE.MeshLambertMaterial({ vertexColors: true }));
       leg.position.set(x, 0.15, 0);
       limbs.push(leg);
     }
     for (const x of [-0.2, 0.2]) {
-      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.045, 0.28, 6), bodyMat);
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.055, 0.28, 8), bodyMat);
       arm.position.set(x, 0.45, 0.03);
       arm.rotation.z = x > 0 ? 0.12 : -0.12;
       limbs.push(arm);
@@ -1320,7 +1337,7 @@ export class Renderer {
     pack.position.set(0, 0.55, -0.22);
     pack.visible = isTrader;
 
-    for (const m of [body, head, ...limbs, carry, club, spearShaft, spearTip, bow, collar, pack]) {
+    for (const m of [body, head, belt, ...limbs, carry, club, spearShaft, spearTip, bow, collar, pack]) {
       m.castShadow = true;
       m.userData.pawnId = id;
     }
@@ -1329,10 +1346,13 @@ export class Renderer {
     // ajouté au groupe — juste un objet détaché pour garder `PawnView` uniforme.
     const huntMarker = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.16, 6), new THREE.MeshBasicMaterial());
     huntMarker.visible = false;
-    group.add(body, head, ...limbs, carry, zz, hpBack, hpFill, nameSprite, club, spear, bow, collar, pack);
+    group.add(body, head, belt, ...limbs, carry, zz, hpBack, hpFill, nameSprite, club, spear, bow, collar, pack);
     this.pawnRoot.add(group);
     return {
       group,
+      portrait: head,
+      belt,
+      portraitIndex: index,
       gestures: new Gestures(limbs, id),
       carry,
       carryMat,
@@ -1367,51 +1387,13 @@ export class Renderer {
   private createAnimalPawn(id: number): PawnView {
     const species = this.animalByPawn.get(id)?.species ?? 0;
     const group = new THREE.Group();
-    const color = ANIMAL_COLORS[species] ?? 0xffffff;
-    const bodyMat = new THREE.MeshLambertMaterial({ color });
-    const parts: THREE.Object3D[] = [];
-    if (species === 1) {
-      // Lapin : petite sphère grise, deux oreilles.
-      const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), bodyMat);
-      sphere.position.y = 0.18;
-      const earGeo = new THREE.CylinderGeometry(0.02, 0.03, 0.18, 6);
-      const earL = new THREE.Mesh(earGeo, bodyMat);
-      earL.position.set(-0.06, 0.34, 0);
-      earL.rotation.x = -0.2;
-      const earR = new THREE.Mesh(earGeo, bodyMat);
-      earR.position.set(0.06, 0.34, 0);
-      earR.rotation.x = -0.2;
-      parts.push(sphere, earL, earR);
-    } else if (species === 2) {
-      // Sanglier : boîte sombre, un groin.
-      const box = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.45, 0.4), bodyMat);
-      box.position.y = 0.225;
-      const snout = new THREE.Mesh(
-        new THREE.BoxGeometry(0.14, 0.12, 0.14),
-        new THREE.MeshLambertMaterial({ color: BOAR_SNOUT_COLOR }),
-      );
-      snout.position.set(0, 0.2, 0.36);
-      parts.push(box, snout);
-    } else {
-      // Cerf (par défaut) : corps allongé, tête cubique, quatre pattes fines.
-      const box = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.4, 0.35), bodyMat);
-      box.position.y = 0.35;
-      const head = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.2), bodyMat);
-      head.position.set(0, 0.5, 0.4);
-      parts.push(box, head);
-      const legMat = new THREE.MeshLambertMaterial({ color: DEER_LEG_COLOR });
-      const legGeo = new THREE.CylinderGeometry(0.03, 0.03, 0.35, 6);
-      for (const [lx, lz] of [
-        [-0.22, -0.12],
-        [0.22, -0.12],
-        [-0.22, 0.12],
-        [0.22, 0.12],
-      ] as const) {
-        const leg = new THREE.Mesh(legGeo, legMat);
-        leg.position.set(lx, 0.175, lz);
-        parts.push(leg);
-      }
-    }
+    const index = portraitIndex(id, false, false, species);
+    const bodyMat = new THREE.SpriteMaterial({ map: this.portraits.region(index), alphaTest: 0.22 });
+    const portrait = new THREE.Sprite(bodyMat);
+    portrait.scale.setScalar(species === 1 ? 0.71 : 1);
+    portrait.position.y = species === 1 ? 0.26 : 0.38;
+    portrait.renderOrder = 2;
+    portrait.userData.pawnId = id;
     const huntMarker = new THREE.Mesh(
       new THREE.ConeGeometry(0.08, 0.16, 6),
       new THREE.MeshBasicMaterial({ color: HUNT_MARKER_COLOR }),
@@ -1427,16 +1409,15 @@ export class Renderer {
       new THREE.BoxGeometry(0.32, 0.07, 0.07),
       new THREE.MeshLambertMaterial({ color: LIVESTOCK_COLLAR_COLOR }),
     );
-    collar.position.set(0, 0.3, 0.16);
+    collar.position.set(0, 0.2, 0.16);
+    collar.renderOrder = 3;
+    collar.material.transparent = true;
+    collar.material.depthTest = false;
     collar.castShadow = true;
     collar.visible = false;
-    for (const m of parts) {
-      (m as THREE.Mesh).castShadow = true;
-      m.userData.pawnId = id;
-    }
     huntMarker.userData.pawnId = id;
     collar.userData.pawnId = id;
-    group.add(...parts, huntMarker, collar);
+    group.add(portrait, huntMarker, collar);
     this.pawnRoot.add(group);
 
     // Accessoires humains : jamais ajoutés au groupe (voir la note ci-dessus).
@@ -1471,7 +1452,9 @@ export class Renderer {
       hpFill,
       hpMat,
       bodyMat,
-      baseColor: new THREE.Color(color),
+      portrait,
+      portraitIndex: index,
+      baseColor: new THREE.Color(0xffffff),
       hostile: false,
       nameSprite,
       nameMat,
@@ -1716,6 +1699,8 @@ export class Renderer {
     this.scene.clear();
     this.pawns.clear();
     this.markers.clear();
+    this.portraits.dispose();
+    this.structures.dispose();
     this.grove.dispose();
     this.featureProps.dispose();
     this.floorProps.dispose();
