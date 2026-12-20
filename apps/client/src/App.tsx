@@ -1186,6 +1186,7 @@ export function App() {
     let curPawns: Int32Array = new Int32Array(0);
     /** Instant de réception du dernier `frame`, pour l'interpolation. */
     let lastFrameAt: number | null = null;
+    let gestureTime = 0;
     /** Écart réel entre deux `frame`, lissé : dénominateur de l'interpolation. */
     let frameIntervalMs = 0;
     /** Dernier hash reçu : un `frame` sur trente le porte. */
@@ -1633,7 +1634,8 @@ export function App() {
         paused || lastFrameAt === null
           ? 1
           : Math.min((now - lastFrameAt) / Math.max(frameIntervalMs, 1), 1);
-      renderer.syncPawns(curPawns, prevPawns, alpha);
+      if (!paused) gestureTime += dt / 1000;
+      renderer.syncPawns(curPawns, prevPawns, alpha, gestureTime);
       renderer.render(dt / 1000);
     };
     const loop = (now: number) => {

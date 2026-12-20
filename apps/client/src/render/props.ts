@@ -54,7 +54,7 @@ export function placementTexture(): THREE.DataTexture {
 }
 
 /** Assemble les pièces en UNE géométrie colorée : pas un draw call par brique/feuille. */
-class Model {
+export class Model {
   private parts: THREE.BufferGeometry[] = [];
   add(g: THREE.BufferGeometry, color: number, x = 0, y = 0, z = 0): void {
     g.translate(x, y, z);

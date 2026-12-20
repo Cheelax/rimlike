@@ -1,3 +1,4 @@
+import { Gestures, PAWN_FLAGS } from "./gestures";
 import { Ground } from "./ground";
 import * as THREE from "three";
 import { MapControls } from "three/addons/controls/MapControls.js";
@@ -14,6 +15,7 @@ import {
 } from "./terrain";
 
 import {
+  Model,
   PropBatch,
   PropLibrary,
   blueprintKey,
@@ -49,7 +51,7 @@ const COAT_COLLAR_COLOR = 0x2a1c12;
 const FX_ONE = 256;
 export const PAWN_STRIDE = 12;
 export const ITEM_STRIDE = 5;
-export const PAWN_FLAGS = { MOVING: 1, SLEEPING: 2, WORKING: 4, STARVING: 8, CARRYING: 16, DOWNED: 32 } as const;
+export { PAWN_FLAGS };
 /** Caméra à ce niveau de zoom ou plus : les étiquettes de nom deviennent visibles. */
 const NAME_LABEL_MIN_ZOOM = 1.6;
 /** Cases visibles verticalement au zoom 1 (`resize`). */
@@ -162,6 +164,8 @@ const VIEW_CORNERS: readonly (readonly [number, number])[] = [
 ];
 
 interface PawnView {
+  gestures?: Gestures;
+  action?: string;
   group: THREE.Group;
   carry: THREE.Mesh;
   carryMat: THREE.MeshLambertMaterial;
@@ -276,6 +280,8 @@ export class Renderer {
   private readonly itemProps = new PropBatch(this.props);
   private readonly blueprintProps = new PropBatch(this.props, true);
   private readonly groundTexture = surfaceTexture(true);
+  private workMarks: Uint8Array = new Uint8Array();
+  private sites = new Set<number>();
   private tileFeatures: Uint8Array = new Uint8Array(0);
   private ground?: Ground;
   private readonly rain: THREE.InstancedMesh;
@@ -513,6 +519,7 @@ export class Renderer {
 
   /** Zones de stockage et désignations, en quads translucides. */
   setOverlays(zones: Uint8Array, designations: Uint8Array): void {
+    this.workMarks = designations;
     this.clearMeshes(this.overlayMeshes);
     const build = (pick: (i: number) => boolean, color: number, opacity: number, y: number) => {
       let n = 0;
@@ -778,12 +785,14 @@ export class Renderer {
   syncBlueprints(buf: Int32Array): void {
     const entries: PropInstance[] = [];
     const plannedWalls = new Set<number>();
+    this.sites.clear();
     for (let o = 0; o + BLUEPRINT_STRIDE <= buf.length; o += BLUEPRINT_STRIDE) {
       if (buf[o + 1] === BUILD_KIND.Wall) plannedWalls.add(buf[o + 4] * this.mapW + buf[o + 3]);
     }
     const wallAt = (i: number) => plannedWalls.has(i) || this.tileFeatures[i] === FEATURE.WallWood || this.tileFeatures[i] === FEATURE.WallStone;
     for (let o = 0; o + BLUEPRINT_STRIDE <= buf.length; o += BLUEPRINT_STRIDE) {
       const kind = buf[o + 1], x = buf[o + 3], z = buf[o + 4];
+      this.sites.add(z * this.mapW + x);
       entries.push({ key: blueprintKey(kind, buf[o + 2]), x: x + 0.5, z: z + 0.5, y: 0.025,
         rotation: kind === BUILD_KIND.Door ? doorRotation(x, z, this.mapW, this.mapH, wallAt) : 0,
         tint: buf[o + 5] >= buf[o + 6] ? 0xe2bf73 : 0x93bfd0,
@@ -832,13 +841,13 @@ export class Renderer {
    * Texture d'étiquette de nom, mise en cache par nom (et couleur, hostile ou
    * non) : le canvas ne se redessine jamais deux fois pour le même texte.
    */
-  private nameTexture(name: string, hostile: boolean): THREE.CanvasTexture {
-    const key = hostile ? `r:${name}` : `c:${name}`;
+  private nameTexture(name: string, hostile: boolean, action: string): THREE.CanvasTexture {
+    const key = `${hostile ? "r" : "c"}:${name}:${action}`;
     const cached = this.nameTextures.get(key);
     if (cached) return cached;
     const canvas = document.createElement("canvas");
     canvas.width = 160;
-    canvas.height = 40;
+    canvas.height = action ? 70 : 40;
     const ctx = canvas.getContext("2d");
     if (ctx) {
       ctx.font = "bold 26px system-ui, sans-serif";
@@ -847,9 +856,19 @@ export class Renderer {
       ctx.lineJoin = "round";
       ctx.lineWidth = 6;
       ctx.strokeStyle = "rgba(0, 0, 0, 0.85)";
-      ctx.strokeText(name, canvas.width / 2, canvas.height / 2);
+      ctx.strokeText(name, 80, 20);
       ctx.fillStyle = hostile ? "#ff6b6b" : "#ffffff";
-      ctx.fillText(name, canvas.width / 2, canvas.height / 2);
+      ctx.fillText(name, 80, 20);
+      if (action) {
+        ctx.font = "bold 22px system-ui, sans-serif";
+        const width = ctx.measureText(action).width + 20;
+        ctx.fillStyle = "#142820ed";
+        ctx.beginPath();
+        ctx.roundRect(80 - width / 2, 36, width, 32, 10);
+        ctx.fill();
+        ctx.fillStyle = "#ffe096";
+        ctx.fillText(action, 80, 51);
+      }
     }
     const texture = new THREE.CanvasTexture(canvas);
     this.nameTextures.set(key, texture);
@@ -1011,7 +1030,7 @@ export class Renderer {
    * Synchronise les pawns depuis deux instantanés du tampon sim (tick
    * précédent et courant) interpolés par `alpha` dans `[0, 1]`.
    */
-  syncPawns(cur: Int32Array, prev: Int32Array | null, alpha: number): void {
+  syncPawns(cur: Int32Array, prev: Int32Array | null, alpha: number, time = this.clock): void {
     const seen = new Set<number>();
     const count = Math.floor(cur.length / PAWN_STRIDE);
     // Un seul calcul par frame : les étiquettes de nom n'encombrent pas la vue large.
@@ -1047,6 +1066,23 @@ export class Renderer {
       // Entre deux états reçus, les déplacements sont interpolés.
       if (dx !== 0 || dz !== 0) this.sun.shadow.needsUpdate = true;
       if (dx * dx + dz * dz > 1e-6) g.rotation.y = Math.atan2(dx, dz);
+      // Le tampon ne donne pas la cible. Orienter uniquement le dessin vers
+      // le marquage voisin le plus proche, sans recherche hors des huit cases.
+      if (!view.animal && flags & PAWN_FLAGS.WORKING) {
+        const job = cur[o + 7];
+        const mark = job === 2 ? DESIGNATION.Chop : job === 3 ? DESIGNATION.Mine : DESIGNATION.Harvest;
+        let best = 3;
+        for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) {
+          const distance = u * u + v * v;
+          const tx = Math.floor(x) + u, tz = Math.floor(z) + v;
+          if (!distance || distance >= best || tx < 0 || tx >= this.mapW || tz < 0 || tz >= this.mapH) continue;
+          const index = tz * this.mapW + tx;
+          if (job === 9 ? this.sites.has(index) : this.workMarks[index] === mark) {
+            g.rotation.y = Math.atan2(u, v);
+            best = distance;
+          }
+        }
+      }
       g.position.set(x, 0, z);
       let marker = this.markers.get(id);
       if (!marker) {
@@ -1064,7 +1100,7 @@ export class Renderer {
       const sleeping = (flags & PAWN_FLAGS.SLEEPING) !== 0;
       const downed = (flags & PAWN_FLAGS.DOWNED) !== 0;
       view.zz.visible = sleeping;
-      view.zz.position.y = 1.05 + Math.sin(this.clock * 3) * 0.06;
+      if (sleeping) view.zz.position.set(0.39 + Math.sin(time * 3) * 0.06, 0.78, 0);
       // À terre comme endormi : couché au sol. Seul le sommeil affiche les « zzz ».
       const lyingDown = sleeping || downed;
       g.rotation.z = lyingDown ? Math.PI / 2 : 0;
@@ -1093,12 +1129,18 @@ export class Renderer {
       view.club.visible = weapon === WEAPON_KIND.Club;
       view.spear.visible = weapon === WEAPON_KIND.Spear;
       view.bow.visible = weapon === WEAPON_KIND.Bow;
+      const held = view.club.visible ? view.club : view.spear.visible ? view.spear : view.bow.visible ? view.bow : undefined;
+      const action = view.gestures?.update(time, cur[o + 7], flags, cur[o + 4], view.carry, held) ?? "";
       // Étiquette de nom : jamais pour une bête (pas de prénom), sinon cachée
       // de loin ou rafraîchie seulement si le nom a changé.
       const name = this.names[id];
       view.nameSprite.visible = !view.animal && showNames && !!name;
-      if (!view.animal && name && view.nameShown !== name) {
-        view.nameMat.map = this.nameTexture(name, view.hostile);
+      if (view.nameSprite.visible && name && (view.nameShown !== name || view.action !== action)) {
+        view.action = action;
+        view.nameSprite.scale.set(1.4, action ? 0.61 : 0.35, 1);
+        if (lyingDown) view.nameSprite.position.set(0.87, 0.45, 0);
+        else view.nameSprite.position.set(0, action ? 1.42 : 1.24, 0);
+        view.nameMat.map = this.nameTexture(name, view.hostile, action);
         view.nameMat.needsUpdate = true;
         view.nameShown = name;
       }
@@ -1180,10 +1222,12 @@ export class Renderer {
     const bodyMat = new THREE.MeshLambertMaterial({ color });
     const body = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.19, 0.34, 8), bodyMat);
     body.position.y = 0.48;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), new THREE.MeshLambertMaterial({ color: SKIN }));
-    head.position.y = 0.78;
-    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.153, 8, 5, 0, Math.PI * 2, 0, Math.PI * 0.55), new THREE.MeshLambertMaterial({ color: 0x514331 }));
-    hair.position.y = 0.8;
+    // Une seule géométrie pour les trois pièces fixes libère deux appels de dessin.
+    const face = new Model();
+    face.add(new THREE.SphereGeometry(0.15, 12, 10), SKIN, 0, 0.78);
+    face.add(new THREE.SphereGeometry(0.153, 8, 5, 0, Math.PI * 2, 0, Math.PI * 0.55), 0x514331, 0, 0.8);
+    face.box(0.06, 0.06, 0.08, SKIN, 0, 0.76, 0.16);
+    const head = new THREE.Mesh(face.finish(), new THREE.MeshLambertMaterial({ vertexColors: true }));
     const limbs: THREE.Mesh[] = [];
     for (const x of [-0.085, 0.085]) {
       const leg = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.3, 0.13), new THREE.MeshLambertMaterial({ color: 0x575447 }));
@@ -1196,8 +1240,6 @@ export class Renderer {
       arm.rotation.z = x > 0 ? 0.12 : -0.12;
       limbs.push(arm);
     }
-    const nose = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.08), new THREE.MeshLambertMaterial({ color: SKIN }));
-    nose.position.set(0, 0.76, 0.16);
     const carryMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
     const carry = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.2, 0.22), carryMat);
     carry.position.set(0, 0.42, 0.3);
@@ -1282,7 +1324,7 @@ export class Renderer {
     pack.position.set(0, 0.55, -0.22);
     pack.visible = isTrader;
 
-    for (const m of [body, head, nose, hair, ...limbs, carry, club, spearShaft, spearTip, bow, collar, pack]) {
+    for (const m of [body, head, ...limbs, carry, club, spearShaft, spearTip, bow, collar, pack]) {
       m.castShadow = true;
       m.userData.pawnId = id;
     }
@@ -1291,10 +1333,11 @@ export class Renderer {
     // ajouté au groupe — juste un objet détaché pour garder `PawnView` uniforme.
     const huntMarker = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.16, 6), new THREE.MeshBasicMaterial());
     huntMarker.visible = false;
-    group.add(body, head, nose, hair, ...limbs, carry, zz, hpBack, hpFill, nameSprite, club, spear, bow, collar, pack);
+    group.add(body, head, ...limbs, carry, zz, hpBack, hpFill, nameSprite, club, spear, bow, collar, pack);
     this.pawnRoot.add(group);
     return {
       group,
+      gestures: new Gestures(limbs, id),
       carry,
       carryMat,
       zz,
