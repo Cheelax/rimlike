@@ -1805,6 +1805,12 @@ impl Sim {
         let id = self.pawns[i].id;
         self.reservations.retain(|r| r.pawn != id);
         self.pawns[i].job = Job::Idle;
+        // Porter aussitôt ce qui vient de tomber : le rangement est dernier de
+        // `WorkType::ORDER`, et tant qu'il restait un arbre désigné le bois
+        // attendait au sol, parfois plus d'un jour.
+        if self.pawns[i].priorities[WorkType::Haul as usize] != 0 {
+            self.try_start_haul(i);
+        }
     }
 
     fn do_haul(&mut self, i: usize, item: u32, dest: Option<(u32, u32)>, picked: bool) {

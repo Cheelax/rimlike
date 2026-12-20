@@ -670,6 +670,18 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-20 — **Le bûcheron range ce qu'il abat.** Le rangement reste dernier de
+  `WorkType::ORDER`, mais un colon qui termine un travail désigné (coupe, mine,
+  récolte) tente aussitôt un rangement, sauf si sa priorité de rangement est 0.
+  Avant, tant qu'il restait une désignation, rien n'était rangé : sur six graines
+  128 × 128 avec 50 à 200 arbres désignés autour d'un entrepôt 5 × 5, zéro bois rangé
+  avant la dernière coupe, souvent plus d'un jour. Après, le sol reste presque vide
+  pendant la coupe, au prix d'une coupe plus lente. Campagne 30 graines × 20 jours :
+  survie 6,5 → 6,8 colons, vivres 13,0 → 12,8 jours, techs 1,8 → 2,1, humeur 62,8 →
+  56,5 %, 414 k → 335 k ticks/s (les trajets de rangement en plus coûtent des chemins).
+  Les empreintes de référence ne bougent pas : le scénario `demo` pose son entrepôt sur
+  une case inconstructible et la toundra n'a aucune commande.
+
 - 2026-12-20 — Carnet naturaliste (4/4). Les étiquettes de nom et d’activité restent à taille écran constante et testent quatre positions autour du personnage.
 
 - 2026-12-20 — Carnet naturaliste (3/4). Les portraits suivent les colons articulés et distinguent marchands, pillards et trois espèces animales.

@@ -118,6 +118,60 @@ fn chop_produces_wood_then_hauled_to_stockpile() {
     assert_eq!(stored.len(), 1, "{stored:?}");
 }
 
+/// Une forêt entière désignée ne bloque plus le rangement : le bûcheron porte
+/// son bois à l'entrepôt après chaque arbre, et la moitié de la coupe est déjà
+/// rangée avant que la forêt soit abattue. Avant, le rangement (dernier de
+/// `WorkType::ORDER`) attendait la dernière désignation.
+#[test]
+fn chopped_wood_is_stored_while_the_forest_is_still_standing() {
+    let map = map_from(&[
+        "TTTTTTTTTTTTTTTTTTTT",
+        "TTTTTTTTTTTTTTTTTTTT",
+        "....................",
+        "....................",
+        "....................",
+        "....................",
+        "....................",
+        "....................",
+    ]);
+    let mut s = Sim::from_map(1, map);
+    s.step(&[
+        Command::Designate {
+            kind: Designation::Chop,
+            x0: 0,
+            y0: 0,
+            x1: 19,
+            y1: 1,
+        },
+        Command::SetZone {
+            zone: Zone::Stockpile,
+            x0: 8,
+            y0: 5,
+            x1: 11,
+            y1: 7,
+        },
+    ]);
+    assert_eq!(s.map().designation_count(), 40);
+    let wood = |s: &Sim| s.stored_totals()[ItemKind::Wood as usize];
+    // 20 arbres sur 40 rapportent 400 bois ; à mi-coupe, l'essentiel est rangé.
+    assert!(
+        run_until(&mut s, DAY, |s| s.map().designation_count() <= 20),
+        "coupe trop lente : {} arbres restants",
+        s.map().designation_count()
+    );
+    assert!(
+        wood(&s) >= 300,
+        "bois au sol pendant la coupe : rangé = {}, objets = {:?}",
+        wood(&s),
+        s.items()
+    );
+    assert!(
+        run_until(&mut s, 2 * DAY, |s| wood(s) == 800),
+        "toute la coupe n'a pas fini en stockage : rangé = {}",
+        wood(&s)
+    );
+}
+
 #[test]
 fn mine_and_harvest_yield_and_bush_regrows() {
     let mut s = clearing();
