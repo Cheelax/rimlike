@@ -17,7 +17,10 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import WebSocket from "ws";
 
-const PROTOCOL_VERSION = 3;
+// La version suit @rimlike/protocol : compilé dans l'image (/app/dist), sinon
+// la source TS du dépôt (node ≥ 22.18 retire les types).
+const { PROTOCOL_VERSION } = await import("./dist/packages/protocol/src/messages.js").catch(() =>
+  import("../../../packages/protocol/src/messages.ts"));
 const [url = "ws://127.0.0.1:8790", step = "all"] = process.argv.slice(2);
 const stateFile = process.env.SMOKE_STATE ?? "./smoke.json";
 const httpBase = url.replace(/^ws/, "http").replace(/\/$/, "");
