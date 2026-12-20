@@ -670,6 +670,8 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-20 — Carnet naturaliste (1/4). Le sol instancié prolonge chaque motif sur huit cases et les arbres, rochers, minerais et buissons partagent une planche de neuf vignettes.
+
 - 2026-12-20 — Les gestes des colons restent dans le rendu. Le client lit le
   métier, les drapeaux et la faim du tampon existant. Les bras et jambes
   pivotent sans recalcul des ombres du terrain. Les trois pièces de la tête

@@ -1,4 +1,7 @@
 import { Gestures, PAWN_FLAGS } from "./gestures";
+import { Plates, type Plate } from "./plates";
+import groveUrl from "./grove.webp";
+import soilUrl from "./soil.webp";
 import { Ground } from "./ground";
 import * as THREE from "three";
 import { MapControls } from "three/addons/controls/MapControls.js";
@@ -21,7 +24,6 @@ import {
   blueprintKey,
   doorRotation,
   featureVisibleAtDensity,
-  surfaceTexture,
   placementTexture,
   visualSeed,
   type PropDensity,
@@ -279,7 +281,8 @@ export class Renderer {
   private readonly floorProps = new PropBatch(this.props);
   private readonly itemProps = new PropBatch(this.props);
   private readonly blueprintProps = new PropBatch(this.props, true);
-  private readonly groundTexture = surfaceTexture(true);
+  private readonly groundTexture = new THREE.TextureLoader().load(soilUrl);
+  private readonly grove = new Plates(groveUrl, 3, 3);
   private workMarks: Uint8Array = new Uint8Array();
   private sites = new Set<number>();
   private tileFeatures: Uint8Array = new Uint8Array(0);
@@ -388,7 +391,7 @@ export class Renderer {
     // Les anneaux de sélection eux-mêmes s'ajoutent à la demande (`ringAt`), pas ici.
     this.scene.add(this.hover, this.dragRect, this.placementGrid);
 
-    this.scene.add(this.featureProps.group, this.floorProps.group, this.itemProps.group, this.blueprintProps.group);
+    this.scene.add(this.grove.mesh, this.featureProps.group, this.floorProps.group, this.itemProps.group, this.blueprintProps.group);
 
     this.rain = new THREE.InstancedMesh(
       new THREE.BoxGeometry(0.02, 0.5, 0.02),
@@ -480,10 +483,20 @@ export class Renderer {
     const width = this.mapW, height = this.mapH, features = this.tileFeatures;
     const isWall = (i: number) => features[i] === FEATURE.WallWood || features[i] === FEATURE.WallStone;
     const entries: PropInstance[] = [];
+    const plants: Plate[] = [];
     for (let z = 0; z < height; z++) for (let x = 0; x < width; x++) {
+      const f = features[z * width + x];
+      if (f === FEATURE.Tree || f === FEATURE.Rock || f === FEATURE.OreRock || f === FEATURE.Bush || f === FEATURE.BushUnripe) {
+        if (!this.isFeatureVisible(f)) continue;
+        const seed = visualSeed(x, z);
+        const index = f === FEATURE.Tree ? seed % 5 : f === FEATURE.Rock ? 5 : f === FEATURE.OreRock ? 6 : f === FEATURE.Bush ? 7 : 8;
+        plants.push({ x: x + 0.5, z: z + 0.5, index, size: f === FEATURE.Tree ? 1.18 + (seed % 21) / 100 : 1, anchor: f === FEATURE.Tree ? 0.25 : 0.5 });
+        continue;
+      }
       const entry = this.featureEntry(x, z, width, height, features, isWall);
       if (entry) entries.push(entry);
     }
+    this.grove.sync(plants);
     this.featureProps.sync(entries);
     this.sun.shadow.needsUpdate = true;
   }
@@ -1636,7 +1649,8 @@ export class Renderer {
       .lerp(new THREE.Color(0xffa860), day)
       .lerp(new THREE.Color(0xfff4e6), high);
 
-    this.sky.intensity = 0.62 + 0.15 * day;
+    this.grove.setLight(day);
+    this.sky.intensity = 0.72 + 0.61 * day;
     this.sky.color.setHex(0x55679a).lerp(new THREE.Color(0xbfd4ff), day);
     this.sky.groundColor.setHex(0x2b3140).lerp(new THREE.Color(0x6b5a3a), day);
     (this.scene.background as THREE.Color).setHex(0x06080e).lerp(new THREE.Color(0x0b0f14), day);
@@ -1717,6 +1731,7 @@ export class Renderer {
     this.scene.clear();
     this.pawns.clear();
     this.markers.clear();
+    this.grove.dispose();
     this.featureProps.dispose();
     this.floorProps.dispose();
     this.itemProps.dispose();

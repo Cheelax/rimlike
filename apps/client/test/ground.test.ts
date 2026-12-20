@@ -1,7 +1,19 @@
 import { expect, it } from "vitest";
 import { Texture } from "three";
-import { Ground } from "../src/render/ground";
+import { Ground, soilRegion } from "../src/render/ground";
 import { TERRAIN } from "../src/render/terrain";
+
+it("réserve les motifs aquatiques aux deux profondeurs et réagit aux changements de case", () => {
+  const ground = new Ground(2, 1, new Texture());
+  const indoor = new Uint8Array(2);
+  ground.update(false, indoor, Uint8Array.of(TERRAIN.Grass, TERRAIN.ShallowWater));
+  const region = ground.mesh.geometry.attributes.region;
+  expect(region.getX(0)).not.toBe(region.getX(1));
+  expect(region.getX(1)).toBe(soilRegion(TERRAIN.DeepWater));
+  ground.update(false, indoor, Uint8Array.of(TERRAIN.Dirt, TERRAIN.WoodFloor));
+  expect(region.getX(0)).toBe(soilRegion(TERRAIN.Dirt));
+  expect(region.getX(1)).toBe(soilRegion(TERRAIN.WoodFloor));
+});
 
 it("conserve les tampons quand seul le décor change et cumule deux éditions avant le dessin", () => {
   const ground = new Ground(3, 1, new Texture());
