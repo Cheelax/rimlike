@@ -506,7 +506,10 @@ export class PropBatch {
   private scale = new THREE.Vector3();
   private color = new THREE.Color();
   private up = new THREE.Vector3(0, 1, 0);
-  constructor(private library: PropLibrary, private ghost = false) {}
+  constructor(
+    private library: Pick<PropLibrary, "geometry" | "material"> & Partial<Pick<PropLibrary, "ghostMaterial">>,
+    private ghost = false,
+  ) {}
 
   sync(entries: readonly PropInstance[]): void {
     const counts = new Map<string, number>();
@@ -515,7 +518,7 @@ export class PropBatch {
       const old = this.meshes.get(key);
       if (old && old.instanceMatrix.count >= count) continue;
       if (old) { this.group.remove(old); old.dispose(); }
-      const mesh = new THREE.InstancedMesh(this.library.geometry(key, this.ghost), this.ghost ? this.library.ghostMaterial : this.library.material, Math.max(4, 2 ** Math.ceil(Math.log2(count))));
+      const mesh = new THREE.InstancedMesh(this.library.geometry(key, this.ghost), this.ghost && this.library.ghostMaterial ? this.library.ghostMaterial : this.library.material, Math.max(4, 2 ** Math.ceil(Math.log2(count))));
       mesh.name = key;
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       mesh.castShadow = !this.ghost && !key.startsWith("floor:");
