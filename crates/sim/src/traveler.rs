@@ -40,10 +40,15 @@ pub(super) struct Encounter {
 pub(super) struct Tail {
     pub scale: DayScale,
     pub encounter: Option<Encounter>,
+    pub stories: Option<crate::stories::Stories>,
 }
+const STORY_MARKER: u32 = 0x5247;
 const MARKER: u32 = 0x5246;
 impl Serialize for Tail {
     fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        if let Some(stories) = &self.stories {
+            return (STORY_MARKER, (self.scale.get(), &self.encounter, stories)).serialize(s);
+        }
         match &self.encounter {
             None => self.scale.serialize(s),
             Some(e) => (MARKER, (self.scale.get(), e)).serialize(s),
@@ -60,10 +65,24 @@ impl<'de> Deserialize<'de> for Tail {
             }
             fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Tail, A::Error> {
                 let tag = seq.next_element::<u32>().ok().flatten().unwrap_or(1);
+                if tag == STORY_MARKER {
+                    let (k, encounter, stories) = seq
+                        .next_element::<(u32, Option<Encounter>, crate::stories::Stories)>()?
+                        .ok_or_else(|| serde::de::Error::custom("récits absents"))?;
+                    if !stories.valid() {
+                        return Err(serde::de::Error::custom("récits invalides"));
+                    }
+                    return Ok(Tail {
+                        scale: DayScale::new(k),
+                        encounter,
+                        stories: Some(stories),
+                    });
+                }
                 if tag != MARKER {
                     return Ok(Tail {
                         scale: DayScale::new(tag),
                         encounter: None,
+                        stories: None,
                     });
                 }
                 let (k, e) = seq
@@ -72,6 +91,7 @@ impl<'de> Deserialize<'de> for Tail {
                 Ok(Tail {
                     scale: DayScale::new(k),
                     encounter: Some(e),
+                    stories: None,
                 })
             }
         }

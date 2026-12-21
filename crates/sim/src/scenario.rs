@@ -70,7 +70,8 @@ pub const DEMO_TICKS: u64 = 10_000;
 /// durée. Même règle qu'au-dessus : elle change avec le sim, dans le commit
 /// qui change le sim.
 /// 2026-12-21 : le journal et le souvenir de Milo persistent après son départ.
-pub const TUNDRA_IDLE_HASH: u64 = 0x9fa8_7be7_be16_cd4d;
+/// 2026-12-21 : les récits conservent leurs échéances, le journal et cinq pages.
+pub const TUNDRA_IDLE_HASH: u64 = 0x6dfe_34ef_7700_5a55;
 /// Graine de la partie décrite par `TUNDRA_IDLE_HASH`.
 pub const TUNDRA_IDLE_SEED: u64 = 5;
 /// Côté de la carte carrée de `TUNDRA_IDLE_HASH`.

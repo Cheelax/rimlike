@@ -56,6 +56,33 @@ describe("le vrai processus natif produit le même état que le WASM", () => {
     });
   }
 
+  it("arbitre deux choix de récit puis livre une seule fois après reprise", async () => {
+    const map = "story";
+    const browser = wasm.WasmSim.new_scaled(1n, 64, 64, 6, 1);
+    try {
+      browser.step(13_201);
+      expect(browser.story()[0]).toBe("1");
+      expect((await native.restore(map, browser.snapshot())).hash).toBe(browser.hash());
+      const orders = [1, 0].map((c) => wasm.WasmSim.encode_choose_story(1, c));
+      for (const order of orders) browser.apply_encoded(order);
+      browser.step(1);
+      await native.step(map, 13_201, [orders]);
+      const resumed = wasm.WasmSim.restore((await native.snapshot(map)).data);
+      try {
+        expect(resumed.story()[6]).toBe(browser.story()[4]);
+        resumed.step(1200);
+        browser.step(1200);
+        await native.step(map, 13_202, Array.from({ length: 1200 }, () => []));
+        expect(resumed.story()).toEqual([]);
+        expect(resumed.hash()).toBe(browser.hash());
+        expect((await native.inspect(map)).hash).toBe(browser.hash());
+      } finally { resumed.free(); }
+    } finally {
+      browser.free();
+      await native.remove(map);
+    }
+  });
+
   for (const action of [0, 1]) {
     it(`reprend le voyageur pendant les secours, choix ${action}`, async () => {
       const map = "traveler-" + action;

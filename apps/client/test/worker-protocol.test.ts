@@ -77,6 +77,7 @@ function frame(): FrameMessage {
     tps: 60,
     difficulty: 2,
     wealth: 1240,
+    story: [],
     traveler: new Uint32Array([1, 2, 3]),
     witnesses: ["Lea"],
     raidStatus: new Uint32Array([2, 6, 600, 24, 120, 7]),

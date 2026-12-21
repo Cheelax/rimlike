@@ -220,6 +220,14 @@ export function encodeIgnite(x: number, y: number): Uint8Array {
   return WasmSim.encode_ignite(x, y);
 }
 
+export function encodeChooseStory(serial: number, choice: number): Uint8Array {
+  return WasmSim.encode_choose_story(serial, choice);
+}
+
+export function storyLabel(kind: number, arg: number): string {
+  return WasmSim.story_label(kind, arg);
+}
+
 export function encodeHostTraveler(pawn: number, x: number, y: number): Uint8Array {
   return WasmSim.encode_host_traveler(pawn, x, y);
 }

@@ -670,6 +670,17 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-21 — **Récits du carnet.** Le storyteller consulte un catalogue de
+  vingt pages dans `stories.rs`. Treize entrées sont tirables, le retour de
+  Milo dépend de la première rencontre et six suites dépendent des choix.
+  Les indices sont persistants. Un tirage lit une copie de `self.rng` afin
+  que laisser passer une occasion ne décale ni les secours ni les raids.
+  L'état et les échéances sont dans la fin de snapshot `0x5247`. Les fins
+  antérieures restent lisibles. Un premier ordre valide gagne, même si deux
+  clients répondent dans le même bundle. Les graines solo sont tirées à
+  l'accueil et modifiables. Le monde continue à imposer celles de ses cases.
+  Le protocole 7 impose la mise à jour conjointe du relais et des clients.
+
 - 2026-12-21 — **Où accueillir Milo.** Le camp proposé reste accessible sans
   lit. Pour distinguer le retour du bandage sur le sentier, le joueur peut
   choisir un sol libre dans les dix cases autour du centre (distance de

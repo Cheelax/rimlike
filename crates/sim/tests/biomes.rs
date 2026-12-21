@@ -712,7 +712,8 @@ fn initial_state_without_biome_byte_is_pinned() {
 #[test]
 fn the_other_biomes_draw_the_same_herds() {
     for (biome, seed, want) in [
-        (Biome::TemperateForest, 5u64, 0xd1f4_68c6_fb5a_d192u64),
+        // Les récits et leurs échéances persistent après six jours.
+        (Biome::TemperateForest, 5u64, 0xaaab_7d88_a17d_c764u64),
         (
             Biome::Tundra,
             sim::scenario::TUNDRA_IDLE_SEED,

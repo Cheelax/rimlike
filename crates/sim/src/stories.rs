@@ -1,0 +1,483 @@
+//! Les feuillets du carnet. Les indices publiés sont stables (journal et sauvegardes).
+use crate::{Biome, EventKind, ItemKind, Sim};
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Theme {
+    Road,
+    Food,
+    Shelter,
+    Company,
+    Craft,
+    Sequel,
+}
+use ItemKind::*;
+use Theme::*;
+
+struct Offer(&'static str, ItemKind, u32, Option<u8>);
+struct Page(&'static str, &'static str, Theme, [Offer; 2]);
+
+impl Offer {
+    fn label(&self) -> String {
+        let noun = match self.1 {
+            Wood => "bois",
+            Stone => "pierre",
+            Berries => "baies",
+            Vegetables => "légumes",
+            Meal => "repas",
+            Leather => "cuir",
+            Ore => "minerai",
+            Spear => "épieu",
+            Tunic => "tunique",
+            Bow => "arc",
+            _ => unreachable!("ressource hors catalogue"),
+        };
+        format!("{} · +{} {noun}", self.0, self.2)
+    }
+}
+
+macro_rules! page {
+    ($title:literal,$line:literal,$theme:ident,$a:literal,$ka:ident,$na:literal,$b:literal,$kb:ident,$nb:literal $(,$left:literal,$right:literal)?)=>{
+        Page($title,$line,$theme,[Offer($a,$ka,$na,page!(@next $($left)?)),Offer($b,$kb,$nb,page!(@next $($right)?))])
+    };
+    (@next)=>{None};
+    (@next $n:literal)=>{Some($n)};
+}
+
+#[rustfmt::skip]
+const BOOK:[Page;20]=[
+    page!("Le nœud rouge","Deux pistes partent du foulard. Je reconnais le nœud de Milo.",Road,"Rejoindre les passeurs",Leather,2,"Suivre ses balises",Wood,4,1,2),
+    page!("Les passeurs","Milo avait laissé notre nom au bac. Une place reste sur le radeau.",Sequel,"Faire venir le cuisinier",Meal,2,"Embarquer les madriers",Wood,9),
+    page!("La dernière balise","Sous le dernier ruban de Milo, une caisse porte le dessin du camp.",Sequel,"Prendre le nécessaire de chasse",Spear,1,"Prélever les provisions",Vegetables,5),
+    page!("Le verger enfoui","Je sens des pommes sous ces pierres. Quelqu’un cultivait ici.",Food,"Dégager le muret",Stone,6,"Relever le sentier de cueillette",Berries,4,4,5),
+    page!("Un four dans le mur","La brèche laisse voir un four. Les voisins veulent le rallumer.",Sequel,"Partager la fournée",Meal,3,"Récupérer la charpente",Wood,8),
+    page!("La greffe","Une femme nous attend au bout du sentier avec deux paniers.",Sequel,"Choisir les fruits",Berries,7,"Choisir les racines",Vegetables,6),
+    page!("La cloche fendue","Un tintement sous la poussière. Des fondeurs cherchent cette cloche.",Craft,"Rendre la cloche",Leather,3,"Examiner la coulée",Ore,2,7,8),
+    page!("L’atelier ambulant","Les fondeurs nous invitent à leur table pour nous remercier.",Sequel,"Rester dîner",Meal,2,"Apprendre à monter un épieu",Spear,1),
+    page!("La veine bleue","Les scories nous ont menés à une veine qui affleure à peine.",Sequel,"Tamiser le filon",Ore,5,"Détailler les dalles",Stone,10),
+    page!("Les ruches muettes","Les abeilles ont déserté ces coffres. Je vois encore des fruits au fond.",Food,"Vider les rayons",Berries,5,"Démonter les cadres",Wood,6),
+    page!("Le théâtre d’ombres","La troupe nous propose de sauver un décor avant son départ.",Company,"Découdre la toile",Leather,4,"Garder les tréteaux",Wood,7),
+    page!("Les trois bols","Trois bols retournés, c’est le signe des cuisines de route.",Food,"S’attabler",Meal,2,"Emporter le panier",Vegetables,4),
+    page!("La tente sans mât","Le vent a couché la tente. La toile nous abriterait encore.",Shelter,"Tailler une tunique",Tunic,1,"Délier les peaux",Leather,5),
+    page!("Les sentinelles de craie","Ces silhouettes blanches sont des cibles. Le tir a cessé.",Craft,"Retendre un arc",Bow,1,"Retailler les cibles",Stone,8),
+    page!("La source scellée","Je vois de la buée dans les joints. On pourrait lever une dalle.",Shelter,"Récupérer la margelle",Stone,7,"Récolter le cresson",Vegetables,3),
+    page!("Le repas des absents","On pourrait dresser une place pour chaque personne restée là-bas.",Company,"Cuisiner ensemble",Meal,2,"Sculpter des couverts",Wood,5),
+    page!("Les bottes du géant","Ces semelles font deux fois ma main. C’était un échassier !",Company,"Découper le cuir",Leather,3,"Défaire les échasses",Wood,6),
+    page!("La nasse à poussière","Un filet tendu entre deux rocs a retenu tout ce que le vent portait.",Shelter,"Trier les branches",Wood,8,"Détacher les lanières",Leather,2),
+    page!("Le moulin à bras","Une meule tourne encore. Le dernier sac est à nous.",Food,"Finir la mouture",Meal,1,"Emporter les grains",Vegetables,5),
+    page!("Les dents du peigne","Ce grand peigne servait à trier les pierres de la piste.",Craft,"Trier les éclats",Ore,3,"Redresser les dents",Spear,1),
+];
+
+const FIRST: u64 = 13200;
+const WINDOW: u64 = 4200;
+const DELIVERY: u64 = 1200;
+const REST: u64 = 3600;
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+struct Scene {
+    page: u8,
+    witness: String,
+    site: (u32, u32),
+    choice: Option<u8>,
+}
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) struct Stories {
+    serial: u32,
+    due: u64,
+    scene: Option<Scene>,
+    recent: Vec<u8>,
+    sequel: Option<u8>,
+    milo: bool,
+}
+
+impl Stories {
+    pub(super) fn valid(&self) -> bool {
+        self.scene
+            .as_ref()
+            .is_none_or(|s| usize::from(s.page) < BOOK.len() && s.choice.is_none_or(|c| c < 2))
+            && self.recent.len() <= 5
+            && self
+                .sequel
+                .is_none_or(|n| BOOK.get(n as usize).is_some_and(|p| p.2 == Sequel))
+    }
+}
+
+impl Sim {
+    pub(super) fn choose_story(&mut self, serial: u32, choice: u8) {
+        let Some(book) = self.tail.stories.as_mut() else {
+            return;
+        };
+        if serial != book.serial || choice > 1 || self.tick >= book.due {
+            return;
+        }
+        let Some(scene) = book.scene.as_mut() else {
+            return;
+        };
+        if scene.choice.is_some() {
+            return;
+        }
+        scene.choice = Some(choice);
+        book.due = self.tick + DELIVERY;
+        let arg = u32::from(scene.page) + 256 * (1 + u32::from(choice));
+        self.push_event(EventKind::StoryChosen, arg);
+    }
+
+    pub(super) fn tick_stories(&mut self) {
+        if self.tick < FIRST
+            || self
+                .tail
+                .stories
+                .as_ref()
+                .is_some_and(|b| self.tick < b.due)
+        {
+            return;
+        }
+        let mut book = self.tail.stories.take().unwrap_or_default();
+        if let Some(scene) = book.scene.take() {
+            let mut arg = u32::from(scene.page);
+            if let Some(c) = scene.choice {
+                let offer = &BOOK[scene.page as usize].3[c as usize];
+                let (x, y) = scene.site;
+                if let Some((x, y)) = self.map.nearest_passable(x, y) {
+                    self.spawn_item(offer.1, offer.2, x, y);
+                    if scene.page == 0 {
+                        let gain = self.milo_gain();
+                        self.add_goodwill(2, gain);
+                        arg += (gain as u32) << 16;
+                    }
+                    book.sequel = offer.3;
+                    arg += 256 * (1 + u32::from(c));
+                }
+            }
+            self.push_event(EventKind::StorySettled, arg);
+            book.due = self.tick + REST + u64::from(self.rng.clone().below(2401));
+        } else {
+            self.open_story(&mut book);
+        }
+        self.tail.stories = Some(book);
+    }
+
+    fn open_story(&mut self, b: &mut Stories) {
+        b.due = self.tick + 600;
+        // Réserver la rencontre et les soins, y compris si le trajet se prolonge.
+        if (15000..28800).contains(&self.tick) {
+            b.due = 28800;
+            return;
+        }
+        let fate = self.traveler().first().copied();
+        if fate.is_some_and(|s| s < 4)
+            || self.map.fire_count() > 0
+            || self.raid_status()[1..3] != [0, 0]
+        {
+            return;
+        }
+        let crisis = self
+            .events
+            .iter()
+            .rev()
+            .take_while(|e| self.tick.saturating_sub(e.tick) < REST)
+            .any(|e| {
+                matches!(
+                    e.kind,
+                    EventKind::ColonistDied
+                        | EventKind::RaidRepelled
+                        | EventKind::FireOut
+                        | EventKind::Illness
+                        | EventKind::ColdSnap
+                        | EventKind::Heatwave
+                )
+            });
+        if crisis {
+            return;
+        }
+        let mut people = self
+            .pawns
+            .iter()
+            .filter(|p| p.is_colonist() && p.is_alive() && !p.is_downed());
+        let Some(p) = people.next() else { return };
+        let uneasy =
+            p.mood() < 500_000 || people.any(|q| q.mood() < 500_000 || q.opinion_of(p.id) < 0);
+        // À chaque page, donner la parole au colon suivant encore debout.
+        let mut available = self
+            .pawns
+            .iter()
+            .filter(|q| q.is_colonist() && q.is_alive() && !q.is_downed());
+        let index = b.serial as usize % available.clone().count();
+        let speaker = available.nth(index).unwrap_or(p);
+        let witness = speaker.name.clone();
+        let site = speaker.tile();
+        let page = if let Some(n) = b.sequel.take() {
+            n
+        } else if !b.milo && fate.is_some() {
+            b.milo = true;
+            0
+        } else {
+            let stock = self.stored_totals();
+            let scarce =
+                stock[Meal as usize] + stock[Vegetables as usize] + stock[Berries as usize] < 6;
+            let harsh = matches!(self.biome(), Biome::Desert | Biome::Tundra | Biome::Ice);
+            let mut weights = [0; BOOK.len()];
+            for (i, page) in BOOK.iter().enumerate() {
+                if b.recent.contains(&(i as u8)) {
+                    continue;
+                }
+                weights[i] = match page.2 {
+                    Sequel | Road => 0,
+                    Food if scarce => 4,
+                    Company if uneasy || self.goodwill()[2] < 0 => 5,
+                    Shelter if harsh => 4,
+                    Craft if stock[Wood as usize] > 20 => 3,
+                    _ => 1,
+                };
+            }
+            // Lire le flux sans déplacer les tirages du climat, des raids et des secours.
+            let mut roll = self.rng.clone().below(weights.iter().sum());
+            weights
+                .iter()
+                .position(|&w| {
+                    if roll < w {
+                        true
+                    } else {
+                        roll -= w;
+                        false
+                    }
+                })
+                .unwrap() as u8
+        };
+        b.serial = b.serial.wrapping_add(1);
+        b.recent.push(page);
+        if b.recent.len() > 5 {
+            b.recent.remove(0);
+        }
+        b.scene = Some(Scene {
+            page,
+            witness,
+            site,
+            choice: None,
+        });
+        b.due = self.tick + WINDOW;
+        self.push_event(EventKind::StoryOpened, u32::from(page));
+    }
+
+    fn milo_gain(&self) -> i32 {
+        match self.traveler().first() {
+            Some(4) => 6,
+            Some(5) => 3,
+            _ => 0,
+        }
+    }
+
+    pub fn story_label(kind: u8, arg: u32) -> String {
+        let Some(page) = BOOK.get((arg & 255) as usize) else {
+            return String::new();
+        };
+        let action = match (kind, (arg >> 8) & 255) {
+            (51, _) => "à décider".to_owned(),
+            (52, c @ 1..=2) => format!("en cours · {}", page.3[c as usize - 1].0),
+            (53, c @ 1..=2) => format!("au camp · {}", page.3[c as usize - 1].label()),
+            (53, _) => "occasion passée".to_owned(),
+            _ => return String::new(),
+        };
+        let bonus = arg >> 16;
+        if bonus > 0 {
+            format!("{} · {action} · Guilde +{bonus}", page.0)
+        } else {
+            format!("{} · {action}", page.0)
+        }
+    }
+
+    pub fn story(&self) -> Vec<String> {
+        let Some(b) = &self.tail.stories else {
+            return vec![];
+        };
+        let Some(s) = &b.scene else { return vec![] };
+        let p = &BOOK[s.page as usize];
+        let lead = if s.page == 0 {
+            match self.traveler().first() {
+                Some(4) => {
+                    "Milo revient dormir près du feu où on l’a soigné. Il nous apporte un plan."
+                }
+                Some(5) => {
+                    "Milo revient par le sentier, notre bandage au poignet. Il a tracé deux chemins."
+                }
+                _ => {
+                    "Milo est revenu de nuit. Il n’a pas osé entrer, mais il a noué son foulard à un plan."
+                }
+            }
+        } else {
+            ""
+        };
+        vec![
+            b.serial.to_string(),
+            p.0.into(),
+            format!(
+                "{}{} — « {} »{}",
+                if lead.is_empty() {
+                    String::new()
+                } else {
+                    format!("{lead}\n")
+                },
+                s.witness,
+                p.1,
+                if s.page == 0 && self.milo_gain() > 0 {
+                    format!(
+                        "\nMilo témoignera pour nous auprès de la Guilde (+{}).",
+                        self.milo_gain()
+                    )
+                } else {
+                    String::new()
+                }
+            ),
+            p.3[0].label(),
+            p.3[1].label(),
+            b.due.saturating_sub(self.tick).to_string(),
+            s.choice.map_or(String::new(), |c| p.3[c as usize].label()),
+            s.site.0.to_string(),
+            s.site.1.to_string(),
+        ]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Command;
+
+    #[test]
+    fn catalog_is_reachable_and_all_forty_deliveries_work() {
+        let mut incoming = [0; BOOK.len()];
+        for (i, p) in BOOK.iter().enumerate() {
+            assert!(!p.0.is_empty() && !p.1.is_empty());
+            assert!(BOOK[..i].iter().all(|other| other.0 != p.0));
+            assert_ne!(p.3[0].label(), p.3[1].label());
+            for (choice, offer) in p.3.iter().enumerate() {
+                assert!(offer.2 > 0);
+                if let Some(next) = offer.3 {
+                    assert!(p.2 != Sequel && BOOK[next as usize].2 == Sequel);
+                    incoming[next as usize] += 1;
+                }
+                let mut s = Sim::new(1, 32, 32);
+                let site = s.pawns()[0].tile();
+                s.tick = FIRST;
+                s.tail.stories = Some(Stories {
+                    serial: 1,
+                    due: FIRST + WINDOW,
+                    scene: Some(Scene {
+                        page: i as u8,
+                        witness: "Rose".into(),
+                        site,
+                        choice: None,
+                    }),
+                    ..Stories::default()
+                });
+                let count = |s: &Sim| {
+                    s.items()
+                        .iter()
+                        .filter(|a| a.kind == offer.1 && (a.x, a.y) == site)
+                        .map(|a| a.count)
+                        .sum::<u32>()
+                };
+                let before = count(&s);
+                s.choose_story(1, choice as u8);
+                s.tick += DELIVERY;
+                s.tick_stories();
+                assert_eq!(count(&s), before + offer.2);
+                assert_eq!(s.tail.stories.as_ref().unwrap().sequel, offer.3);
+            }
+        }
+        for (i, p) in BOOK.iter().enumerate() {
+            assert_eq!(incoming[i], usize::from(p.2 == Sequel));
+        }
+    }
+
+    #[test]
+    fn recent_crisis_defers_opening_and_the_last_five_pages_cannot_repeat() {
+        let mut s = Sim::new(1, 64, 64);
+        s.tick = FIRST;
+        s.push_event(EventKind::FireOut, 1);
+        s.tick_stories();
+        assert!(s.story().is_empty());
+        s.tick = 28800;
+        let mut book = Stories::default();
+        for serial in 0..50 {
+            let recent = book.recent.clone();
+            s.open_story(&mut book);
+            let scene = book.scene.take().unwrap();
+            assert!(!recent.contains(&scene.page));
+            assert_eq!(scene.witness, s.pawns()[serial % 3].name);
+        }
+    }
+
+    #[test]
+    fn concurrent_answers_resume_and_expire_once() {
+        let mut s = Sim::new(1, 64, 64);
+        for _ in 0..FIRST {
+            s.step(&[])
+        }
+        assert!(s.story().is_empty());
+        s.step(&[]);
+        assert!(!s.story().is_empty());
+        let mut other = Sim::restore(&s.snapshot()).unwrap();
+        let reply = |serial, choice| Command::ChooseStory { serial, choice };
+        s.step(&[reply(0, 0), reply(1, 2), reply(1, 1), reply(1, 0)]);
+        other.step(&[reply(1, 1)]);
+        assert_eq!(s.snapshot(), other.snapshot());
+        let mut resumed = Sim::restore(&s.snapshot()).unwrap();
+        for _ in 0..DELIVERY {
+            resumed.step(&[]);
+            s.step(&[])
+        }
+        assert_eq!(s.snapshot(), resumed.snapshot());
+        assert_eq!(
+            s.events()
+                .iter()
+                .filter(|e| e.kind == EventKind::StorySettled)
+                .count(),
+            1
+        );
+        for _ in 0..34000 - s.tick {
+            s.step(&[])
+        }
+        assert!(
+            s.events()
+                .iter()
+                .any(|e| e.kind == EventKind::StorySettled && e.arg == 0)
+        );
+    }
+
+    #[test]
+    fn old_traveler_snapshots_keep_the_three_fates_and_both_branches() {
+        for action in 0..3 {
+            let mut s = Sim::new_scaled(42, 64, 64, Biome::Desert, 4);
+            // Recréer la fin 0x5246, avant l'ajout du carnet.
+            for _ in 0..19801 {
+                s.step(&[])
+            }
+            s.tail.stories = None;
+            let mut s = Sim::restore(&s.snapshot()).unwrap();
+            if action < 2 {
+                s.step(&[Command::AidTraveler {
+                    action,
+                    pawn: s.traveler()[10],
+                }])
+            }
+            while s.tick < 28801 {
+                s.step(&[])
+            }
+            assert_eq!(s.traveler()[0], 4 + u32::from(action));
+            assert_eq!(s.story()[1], BOOK[0].0);
+            let initial = s.goodwill()[2];
+            for choice in 0..2 {
+                let mut route = Sim::restore(&s.snapshot()).unwrap();
+                route.step(&[Command::ChooseStory { serial: 1, choice }]);
+                while route.story().get(1).is_none_or(|name| name == BOOK[0].0)
+                    && route.tick < 50000
+                {
+                    route.step(&[])
+                }
+                assert_eq!(route.story()[1], BOOK[1 + choice as usize].0);
+                assert_eq!(route.goodwill()[2], initial + [6, 3, 0][action as usize]);
+            }
+        }
+    }
+}

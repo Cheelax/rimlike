@@ -557,6 +557,7 @@ impl Sim {
     /// la colonie sans que le joueur l'ait demandé.
     pub(crate) fn tick_storyteller(&mut self) {
         self.refresh_wealth();
+        self.tick_stories();
         // Une fois par jour, les rancunes s'estompent d'un point (voir
         // `factions::FADE_PER_DAY`). Pas de tirage, pas d'échéance : le
         // calendrier suffit, et une carte gelée rattrape son retard d'un coup

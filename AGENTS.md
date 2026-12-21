@@ -355,3 +355,11 @@ Contrats ajoutés le 2026-12-21 (placement de Milo) :
   accessible, id, ticks aller, retour, soins, nombres de points aller et retour
   puis couples x,y. Le premier point est la case du colon. Zéro soin pour un
   renfort qui arriverait trop tard. Le snapshot reste identique.
+
+Contrats ajoutés le 2026-12-21 (récits) :
+- Protocole 7, commande 28 `ChooseStory { serial, choice }` (u32 et u8, 0 ou 1).
+  Événements 51 ouverture, 52 décision, 53 dénouement. Dans `arg`, octet bas
+  pour la page, suivant pour le choix + 1 ou zéro, puis gain de réputation.
+- `frame.story` transmet les chaînes du carnet (voir `worker/protocol.ts`).
+  Le marqueur 0x5247 introduit échelle, rencontre optionnelle et récits.
+  Les indices du catalogue sont stables, ajouter en fin de tableau.
