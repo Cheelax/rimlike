@@ -189,7 +189,7 @@ export function isWellFormedCommand(
   try {
     switch (r.byte()) {
       case 0: case 8: case 19: break; // Nop, raid, visite
-      case 1: r.u32(); r.u32(width - 1); r.u32(height - 1); break;
+      case 1: case 27: r.u32(); r.u32(width - 1); r.u32(height - 1); break;
       case 2: r.byte(3); rectangle(); break;
       case 3: r.byte(2); rectangle(); break;
       case 4: r.byte(9); r.byte(1); rectangle(); break;

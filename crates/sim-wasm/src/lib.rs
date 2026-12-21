@@ -641,6 +641,12 @@ impl WasmSim {
         encode(&sim::Command::AidTraveler { action, pawn })
     }
 
+    pub fn encode_host_traveler(pawn: u32, x: u32, y: u32) -> Vec<u8> {
+        encode(&sim::Command::HostTraveler { pawn, x, y })
+    }
+    pub fn aid_routes(&self, action: u8, x: u32, y: u32) -> Vec<u32> {
+        self.inner.aid_routes(action, x, y)
+    }
     pub fn traveler(&self) -> Vec<u32> {
         self.inner.traveler()
     }

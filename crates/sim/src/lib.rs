@@ -548,6 +548,11 @@ pub enum Command {
         action: u8,
         pawn: u32,
     },
+    HostTraveler {
+        pawn: u32,
+        x: u32,
+        y: u32,
+    },
 }
 
 #[derive(Debug)]
@@ -995,7 +1000,8 @@ impl Sim {
     fn apply(&mut self, command: &Command) {
         match *command {
             Command::Nop => {}
-            Command::AidTraveler { action, pawn } => self.aid_traveler(action, pawn),
+            Command::AidTraveler { action, pawn } => self.aid_traveler(action, pawn, None),
+            Command::HostTraveler { pawn, x, y } => self.aid_traveler(0, pawn, Some((x, y))),
             Command::MoveTo { pawn, x, y } => {
                 if !self.map.in_bounds(x as i32, y as i32) {
                     return;

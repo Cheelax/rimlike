@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { restoredJournal } from "../src/travelerJournal";
-import { leaf } from "../src/TravelerPage";
+import { leaf, readRoutes } from "../src/TravelerPage";
 import { eventLabel } from "../src/render/terrain";
 
 it("raconte uniquement le choix terminé et les personnages qui ont participé", () => {
@@ -27,4 +27,14 @@ it("remplace le dénouement après rechargement, sans doublon à la reconnexion"
   expect(journal.map((e) => e.kind)).toEqual([45, 47]);
   expect(journal[1].text).toContain("Emma");
   expect(restore(journal)).toEqual(journal);
+});
+
+it("sépare les parcours de longueur variable et les deux tronçons", () => {
+  const routes = readRoutes(Uint32Array.of(
+    8, 15, 20, 1200, 2, 1, 0, 1, 1, 1, 2, 1,
+    9, 0, 0, 1800, 1, 0, 1, 1,
+  ));
+  expect(routes.map((r) => [r.id, r.split, ...r.points])).toEqual([
+    [8, 2, 0, 1, 1, 1, 2, 1], [9, 1, 1, 1],
+  ]);
 });

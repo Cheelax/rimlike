@@ -816,6 +816,54 @@ export class Renderer {
     this.blueprintProps.sync(entries);
   }
 
+  private aidRoute?: THREE.InstancedMesh;
+
+  frameAidRoute(points: Uint32Array): void {
+    if (!points.length) return;
+    const bounds = new THREE.Box3();
+    for (let i = 0; i < points.length; i += 2) {
+      bounds.expandByPoint(new THREE.Vector3(points[i] + 0.5, 0, points[i + 1] + 0.5));
+    }
+    const center = bounds.getCenter(new THREE.Vector3());
+    // Garder les deux feuillets latéraux et les barres hors du tracé.
+    const space = Math.max(0.35, Math.min(0.65, (this.viewportWidth - 690) / this.viewportHeight));
+    const diameter = bounds.getSize(new THREE.Vector3()).length() + 3;
+    this.frameOn(center.x, center.z, Math.min(3, VIEW_HEIGHT * space / diameter));
+  }
+
+  /** Pointillés au-dessus des décors. Le dernier disque marque le lieu des soins. */
+  setAidRoute(points: Uint32Array, split: number): void {
+    const n = points.length / 2;
+    if (this.aidRoute && this.aidRoute.instanceMatrix.count < n) {
+      this.scene.remove(this.aidRoute);
+      this.aidRoute.geometry.dispose();
+      (this.aidRoute.material as THREE.Material).dispose();
+      this.aidRoute.dispose();
+      this.aidRoute = undefined;
+    }
+    if (!this.aidRoute && n) {
+      this.aidRoute = new THREE.InstancedMesh(
+        new THREE.CylinderGeometry(0.15, 0.15, 0.05, 12),
+        new THREE.MeshBasicMaterial({ depthTest: false, depthWrite: false, transparent: true }),
+        Math.max(n, 64),
+      );
+      this.aidRoute.renderOrder = 20;
+      this.aidRoute.frustumCulled = false;
+      this.scene.add(this.aidRoute);
+    }
+    const mesh = this.aidRoute;
+    if (!mesh) return;
+    mesh.count = n;
+    for (let i = 0; i < n; i++) {
+      const size = i === n - 1 ? 2.8 : i === 0 ? 1.7 : i < split ? 1.3 : 0.85;
+      mesh.setMatrixAt(i, new THREE.Matrix4().makeScale(size, 1, size)
+        .setPosition(points[i * 2] + 0.5, 0.16, points[i * 2 + 1] + 0.5));
+      mesh.setColorAt(i, new THREE.Color(i < split ? 0x80efff : 0xffc04b));
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  }
+
   /** Milo reste hors des tampons de combat et de sélection. */
   setTraveler(data: Uint32Array): void {
     this.escort = data[0] === 2 ? data[9] : null;

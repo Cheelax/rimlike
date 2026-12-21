@@ -114,6 +114,7 @@ import {
   encodeDesignate,
   encodeFormCaravan,
   encodeAidTraveler,
+  encodeHostTraveler,
   encodeGift,
   encodeHunt,
   encodeIgnite,
@@ -680,6 +681,7 @@ export function App() {
   const [tool, setToolState] = useState<Tool>("select");
   const [material, setMaterialState] = useState<number>(0);
   const [stats, setStats] = useState<Stats>(INITIAL);
+  const pickCamp = useRef<((tile: { x: number; y: number } | null) => void) | null>(null);
   const [travelerVisit, openTraveler] = useState(0);
   // Un seul panneau ouvert ; la référence garde les raccourcis à jour dans la boucle de jeu.
   const [activePanel, setActivePanel] = useState<PanelId | null>(null);
@@ -2044,6 +2046,11 @@ export function App() {
       // Outil de débogage « Mettre le feu » : prend la main sur le clic quel
       // que soit l'outil courant, puis se désarme (mission incendies §4).
       // Clic droit : annule sans rien émettre, comme le reste des outils.
+      if (pickCamp.current) {
+        if (!moved && start.button === 0 && start.tile) pickCamp.current(start.tile);
+        if (!moved && start.button === 2) pickCamp.current(null);
+        return;
+      }
       if (igniteArmedRef.current) {
         if (start.button === 0) {
           if (!moved && start.tile) issue(encodeIgnite(start.tile.x, start.tile.y));
@@ -3200,7 +3207,15 @@ export function App() {
               resume={() => actionsRef.current?.togglePause()} data={stats.traveler} witnesses={stats.witnesses} colonists={stats.colonistBadges}
               biome={BIOME_NAMES[stats.biome as keyof typeof BIOME_NAMES]} paused={stats.paused}
               focus={(x, y) => rendererRef.current?.focusOn(x + 0.5, y + 0.5)}
-              order={(action, id) => bridgeRef.current?.issue(encodeAidTraveler(action, id))} />
+              routes={async (action, x, y) => await bridgeRef.current?.rpc("aidRoutes", action, x, y) as Uint32Array}
+              frameRoute={(points) => rendererRef.current?.frameAidRoute(points)}
+              draw={(points, split) => rendererRef.current?.setAidRoute(points, split)}
+              pick={(fn) => {
+                if (fn) { setTool("select"); setIgniteArmed(false); }
+                pickCamp.current = fn;
+              }}
+              order={(action, id, site) => bridgeRef.current?.issue(site
+                ? encodeHostTraveler(id, site.x, site.y) : encodeAidTraveler(action, id))} />
           )}
           <ColonistBar
             colonists={stats.colonistBadges}

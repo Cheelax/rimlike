@@ -347,3 +347,11 @@ Worker continue de ticker : `d.frame.tick` progresse, le retard multi reste proc
 - Messages de commit : une ligne de titre préfixée par la phase (`phase 2b : ...`) ou
   `chore:`/`docs:`, puis le détail par couche (sim, sim-wasm, client).
 - Pas de dépendance ajoutée au sim sans raison écrite dans le plan. Le crate reste petit.
+
+Contrats ajoutés le 2026-12-21 (placement de Milo) :
+- Protocole 6, commande 27 `HostTraveler { pawn, x, y }`, trois u32.
+  La commande 26 demeure disponible pour le camp automatique, le sentier et le renfort.
+- Lecture `aid_routes(action, x, y)` à la demande dans le Worker. Par candidat
+  accessible, id, ticks aller, retour, soins, nombres de points aller et retour
+  puis couples x,y. Le premier point est la case du colon. Zéro soin pour un
+  renfort qui arriverait trop tard. Le snapshot reste identique.

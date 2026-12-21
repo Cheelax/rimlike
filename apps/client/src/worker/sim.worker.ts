@@ -111,6 +111,7 @@ const SIM_API: ReadonlySet<string> = new Set([
   // Panneau d'inspection (`inspect.ts`) : lectures seules, jamais une commande.
   "itemReservedBy",
   "cropGrowth",
+  "aidRoutes",
   "tileTemperature",
   "blueprints",
   "events",

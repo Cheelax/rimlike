@@ -65,7 +65,8 @@ describe("le vrai processus natif produit le même état que le WASM", () => {
         const state = browser.traveler();
         expect(state[0]).toBe(0);
         const orders = [
-          wasm.WasmSim.encode_aid_traveler(action, state[10]),
+          action === 0 ? wasm.WasmSim.encode_host_traveler(state[10], state[7], state[8])
+            : wasm.WasmSim.encode_aid_traveler(action, state[10]),
           wasm.WasmSim.encode_aid_traveler(1 - action, state[14]),
           wasm.WasmSim.encode_aid_traveler(2, state[14]),
         ];
