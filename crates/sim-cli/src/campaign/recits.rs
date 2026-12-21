@@ -3,10 +3,10 @@ use super::*;
 
 pub fn run() -> u8 {
     println!(
-        "biome,seed,policy,ms,opened,repeats5,unique,mean_gap,answered,delivered,s1,s2,s4,s5,s7,s8,alive,deaths,person_days10,gift_food10,gift_wood,gift_stone,gift_gear,gift_value,stock_food10,stock_wood,stock_stone,stock_value,hash"
+        "biome,seed,policy,ms,opened,repeats5,unique,mean_gap,answered,delivered,s1,s2,s4,s5,s7,s8,alive,deaths,person_days10,gift_food10,gift_wood,gift_stone,gift_gear,gift_value,stock_food10,stock_wood,stock_stone,stock_value,work_ticks,memories,gear_value,paid_wood,paid_leather,hash"
     );
-    for seed in 1..=3 {
-        for biome in [Biome::TemperateForest, Biome::Desert] {
+    for seed in 1..=4 {
+        for biome in [Biome::TemperateForest, Biome::Desert, Biome::Tundra] {
             for policy in ["none", "all", "select"] {
                 play(seed, biome, policy);
             }
@@ -23,10 +23,16 @@ fn value(stock: &[u32; ItemKind::COUNT]) -> u32 {
         .sum()
 }
 
+fn payment(_page: u8, _choice: u8) -> Option<(ItemKind, u32)> {
+    None
+}
+
 fn play(seed: u64, biome: Biome, policy: &str) {
     let mut s = Sim::new_scaled(seed, 48, 48, biome, 30);
     let enclosure = starting_center(&s).and_then(|at| choose_enclosure(&s, at));
     let day = u64::from(s.ticks_per_day());
+    let mut work = 0u64;
+    let (mut wood, mut leather) = (0u32, 0u32);
     let mut last = None;
     let mut pages = Vec::new();
     let mut hits = [0; 20];
@@ -41,23 +47,54 @@ fn play(seed: u64, biome: Biome, policy: &str) {
         if tick % PLAN_INTERVAL == 0 {
             let mut cmds = plan(&s, enclosure);
             let count = colonist_ids(&s).len() as u32;
+            // Temps affecté aux travaux de production et de transport, trajets inclus.
+            work += s
+                .pawns()
+                .iter()
+                .filter(|p| {
+                    p.is_colonist()
+                        && p.is_alive()
+                        && matches!(p.job.code(),4|5|8..=11|18|20|21|24|28..=30)
+                })
+                .count() as u64
+                * PLAN_INTERVAL;
             population += u64::from(count) * PLAN_INTERVAL;
             if let (Some(page), Some(number)) = (opened, s.story().first()) {
                 let serial = number.parse::<u32>().unwrap();
                 if serial != handled {
                     handled = serial;
                     let stock = s.stored_totals();
-                    let choice = match policy {
-                        "all" => Some(((serial + seed as u32) % 2) as u8),
-                        "select" => (0..2).find(|&c| {
-                            let (kind, _, _) = Sim::story_offer(page, c).unwrap();
-                            (kind.is_food() && food_days_tenths(&stock, count) < 10)
-                                || (kind == ItemKind::Wood && stock[0] < 20)
-                                || (kind == ItemKind::Stone && stock[1] < 10)
-                        }),
-                        _ => None,
-                    };
-                    if let Some(choice) = choice {
+                    let choice = (0..2)
+                        .filter_map(|c| {
+                            let (kind, n, _) = Sim::story_offer(page, c).unwrap();
+                            let need = if kind.is_food() && food_days_tenths(&stock, count) < 10 {
+                                4
+                            } else if kind == ItemKind::Wood && stock[0] < 20 {
+                                3
+                            } else if kind == ItemKind::Stone && stock[1] < 10 {
+                                2
+                            } else if (kind.is_weapon() || kind.is_apparel())
+                                && s.pawns().iter().any(|p| {
+                                    p.is_colonist()
+                                        && p.is_alive()
+                                        && if kind.is_weapon() {
+                                            p.weapon.is_none()
+                                        } else {
+                                            p.apparel.is_none()
+                                        }
+                                })
+                            {
+                                1
+                            } else {
+                                0
+                            };
+                            (policy == "all" || (policy == "select" && need > 0)).then_some((
+                                (need, n * kind.wealth_value(), std::cmp::Reverse(c)),
+                                c,
+                            ))
+                        })
+                        .max();
+                    if let Some((_, choice)) = choice {
                         cmds.push(Command::ChooseStory { serial, choice });
                     }
                 }
@@ -84,7 +121,14 @@ fn play(seed: u64, biome: Biome, policy: &str) {
                     }
                     pages.push(id);
                 }
-                EventKind::StoryChosen => replies += 1,
+                EventKind::StoryChosen => {
+                    replies += 1;
+                    match payment(id, ((e.arg >> 8) - 1) as u8) {
+                        Some((ItemKind::Wood, n)) => wood += n,
+                        Some((ItemKind::Leather, n)) => leather += n,
+                        _ => {}
+                    }
+                }
                 EventKind::StorySettled => {
                     opened = None;
                     let outcome = ((e.arg >> 8) & 255) as u8;
@@ -101,6 +145,23 @@ fn play(seed: u64, biome: Biome, policy: &str) {
         last = s.events().last().map(|e| e.seq);
     }
     let stock = s.stored_totals();
+    let memories = s
+        .story_notes()
+        .chunks_exact(2)
+        .filter(|pair| pair[0].starts_with('p'))
+        .count();
+    let gear_value: u32 = gifts
+        .iter()
+        .enumerate()
+        .map(|(i, n)| {
+            let k = ItemKind::from_u8(i as u8);
+            if k.is_weapon() || k.is_apparel() {
+                n * k.wealth_value()
+            } else {
+                0
+            }
+        })
+        .sum();
     let gear: u32 = gifts
         .iter()
         .enumerate()
@@ -111,7 +172,7 @@ fn play(seed: u64, biome: Biome, policy: &str) {
         .map(|(_, n)| n)
         .sum();
     println!(
-        "{biome:?},{seed},{policy},{},{},{repeats},{},{},{replies},{delivered},{},{},{},{},{},{},{},{deaths},{},{},{},{},{gear},{},{},{},{},{},{:016x}",
+        "{biome:?},{seed},{policy},{},{},{repeats},{},{},{replies},{delivered},{},{},{},{},{},{},{},{deaths},{},{},{},{},{gear},{},{},{},{},{},{work},{memories},{gear_value},{wood},{leather},{:016x}",
         now.elapsed().as_millis(),
         pages.len(),
         hits.iter().filter(|&&n| n > 0).count(),
