@@ -66,7 +66,7 @@ it.each([19_801, 13_201])("retrouve le même choix et le même hash après coupu
     await until(() => a.client.state.phase === "lobby");
     const b = join("bob");
     await until(() => a.client.state.players.length === 2);
-    a.client.startGame(offset === 13_201 ? 1 : 42, 64, 64);
+    a.client.startGame(offset === 13_201 ? 5 : 42, 64, 64);
     await until(() => clients.every((c) => c.tick >= 3 && c.sim !== null));
     if (offset === 13_201) {
       expect(a.sim().story()[0]).toBe("1");
@@ -77,6 +77,11 @@ it.each([19_801, 13_201])("retrouve le même choix et le même hash après coupu
       b.client.issue(WasmSim.encode_choose_story(1, 1));
       await until(() => !!a.sim().story()[6] && a.client.tick === b.client.tick);
       expect(b.sim().story()[6]).toBe(a.sim().story()[6]);
+      expect(a.sim().story_notes().join(" ")).toContain("250 XP");
+      const restores = b.restored();
+      b.drop();
+      await until(() => b.restored() > restores && b.client.state.phase === "running");
+      expect(b.sim().story_notes()).toEqual(a.sim().story_notes());
       await until(() => !a.sim().story().length && a.client.tick === b.client.tick);
       expect(b.sim().hash()).toBe(a.sim().hash());
       expect(errors).toEqual([]);

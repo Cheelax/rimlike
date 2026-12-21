@@ -1,5 +1,7 @@
 //! Les feuillets du carnet. Les indices publiés sont stables (journal et sauvegardes).
+mod memory;
 use crate::{Biome, EventKind, ItemKind, Sim};
+pub(crate) use memory::History;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -119,6 +121,11 @@ impl Sim {
         scene.choice = Some(choice);
         book.due = self.tick + DELIVERY;
         let arg = u32::from(scene.page) + 256 * (1 + u32::from(choice));
+        let next = BOOK[scene.page as usize].3[choice as usize].3;
+        if let Some(next) = next {
+            let line = self.learn_story(next);
+            self.tail.history.note(self.next_event_seq, line);
+        }
         self.push_event(EventKind::StoryChosen, arg);
     }
 
@@ -151,6 +158,15 @@ impl Sim {
             }
             self.push_event(EventKind::StorySettled, arg);
             book.due = self.tick + REST + u64::from(self.rng.clone().below(2401));
+            if book.sequel.is_none() {
+                self.tail.history.forget_contact();
+                // Le prologue et les suites gardent leur cadence de dialogue.
+                // Ensuite, espacer les trouvailles avec la durée du jour.
+                if self.tick >= 28800 {
+                    book.due +=
+                        u64::from(self.day_scale() - 1) * u64::from(crate::TICKS_PER_DAY) / 2;
+                }
+            }
         } else {
             self.open_story(&mut book);
         }
@@ -249,6 +265,12 @@ impl Sim {
         if b.recent.len() > 5 {
             b.recent.remove(0);
         }
+        if BOOK[page as usize].3[0].3.is_some() {
+            self.tail.history.meet(speaker.id, witness.clone());
+        } else if BOOK[page as usize].2 == Sequel {
+            let line = self.tail.history.recall(page);
+            self.tail.history.note(self.next_event_seq, line);
+        }
         b.scene = Some(Scene {
             page,
             witness,
@@ -298,6 +320,7 @@ impl Sim {
         };
         let Some(s) = &b.scene else { return vec![] };
         let p = &BOOK[s.page as usize];
+        let recall = self.tail.history.recall(s.page);
         let lead = if s.page == 0 {
             match self.traveler().first() {
                 Some(4) => {
@@ -311,7 +334,7 @@ impl Sim {
                 }
             }
         } else {
-            ""
+            &recall
         };
         vec![
             b.serial.to_string(),
@@ -334,8 +357,8 @@ impl Sim {
                     String::new()
                 }
             ),
-            p.3[0].label(),
-            p.3[1].label(),
+            self.story_option(s.page, 0),
+            self.story_option(s.page, 1),
             b.due.saturating_sub(self.tick).to_string(),
             s.choice.map_or(String::new(), |c| p.3[c as usize].label()),
             s.site.0.to_string(),

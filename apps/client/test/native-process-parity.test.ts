@@ -83,6 +83,42 @@ describe("le vrai processus natif produit le même état que le WASM", () => {
     }
   });
 
+  it.each([[5, 0], [5, 1], [8, 0], [8, 1], [42, 0], [42, 1]])(
+    "conserve les apprentissages et le rappel en natif et WASM, graine %i choix %i",
+    async (seed, choice) => {
+      const map = "memory-" + seed + "-" + choice;
+      const milo = seed === 42;
+      const browser = wasm.WasmSim.new_scaled(BigInt(seed), 64, 64, milo ? 6 : 4, milo ? 4 : 1);
+      try {
+        browser.step(milo ? 28_801 : 13_201);
+        const serial = Number(browser.story()[0]);
+        const order = wasm.WasmSim.encode_choose_story(serial, choice);
+        await native.restore(map, browser.snapshot());
+        const tick = browser.tick();
+        browser.apply_encoded(order);
+        browser.step(1);
+        await native.step(map, tick, [[order]]);
+        const resumed = wasm.WasmSim.restore((await native.snapshot(map)).data);
+        try {
+          expect(resumed.story_notes()).toEqual(browser.story_notes());
+          expect(resumed.story_notes().join(" ")).toContain("250 XP");
+          for (let i = 0; i < 50 && Number(resumed.story()[0] ?? 0) <= serial; i++) {
+            await native.step(map, resumed.tick(), Array.from({ length: 1000 }, () => []));
+            resumed.step(1000);
+            browser.step(1000);
+          }
+          expect(Number(resumed.story()[0])).toBe(serial + 1);
+          expect(resumed.story_notes().join(" ")).toContain("Aujourd’hui");
+          expect(resumed.hash()).toBe(browser.hash());
+          expect((await native.inspect(map)).hash).toBe(browser.hash());
+        } finally { resumed.free(); }
+      } finally {
+        browser.free();
+        await native.remove(map);
+      }
+    },
+  );
+
   for (const action of [0, 1]) {
     it(`reprend le voyageur pendant les secours, choix ${action}`, async () => {
       const map = "traveler-" + action;
