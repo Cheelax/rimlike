@@ -18,6 +18,21 @@ use sim::{BodyPart, EventKind, Sim, Trait};
 
 const DAY: u64 = sim::TICKS_PER_DAY as u64;
 
+#[test]
+fn chat_attempts_are_observations_only() {
+    let mut s = small_room(1);
+    s.step(&[]);
+    assert!(s.chat_attempts() > 0);
+    let mut restored = Sim::restore(&s.snapshot()).unwrap();
+    assert_eq!(restored.chat_attempts(), 0);
+    assert_eq!(s.state_hash(), restored.state_hash());
+    for _ in 0..=CHAT_TICKS {
+        s.step(&[]);
+        restored.step(&[]);
+    }
+    assert_eq!(s.snapshot(), restored.snapshot());
+}
+
 /// Pièce fermée de 3×3 : les trois colons de départ y naissent côte à côte et
 /// ne peuvent pas s'en éloigner.
 fn small_room(seed: u64) -> Sim {

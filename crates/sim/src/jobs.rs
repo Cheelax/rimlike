@@ -565,10 +565,16 @@ impl Sim {
         // Plus rien à faire : c'est le moment de bavarder. Le bavardage n'est
         // pas un travail (aucun `WorkType`, aucune priorité) mais un besoin
         // social, essayé juste avant de flâner (voir `social`).
+        self.chat_attempts.add(1);
         if self.try_start_chat(i) {
             return;
         }
         self.idle_wander(i);
+    }
+
+    /// Passages effectifs au choix social, après les urgences et le travail.
+    pub fn chat_attempts(&self) -> u64 {
+        self.chat_attempts.get()
     }
 
     /// Tente de démarrer un travail de la famille demandée.

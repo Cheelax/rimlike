@@ -145,7 +145,5 @@ pnpm dev
 | ![Avis après le billet](rapide-billet.png) | ![Dialogue repris](rapide-reconciliation.png) |
 | ![Billet à 10 h 25](rapide-journal0.png) | ![Conversation à 17 h 11](rapide-journal1.png) |
 
-La prochaine mesure utile est le temps que deux colons de prairie
-passent libres et voisins avant leur **premier** dialogue, par type de
-travail. Une disponibilité rare et un choix de partenaire systématiquement
-défavorable appelleraient des corrections différentes.
+La [mesure du temps libre en prairie](rencontres.md) distingue les voisins
+en poste pendant un raid des colons qui cherchent réellement à bavarder.
