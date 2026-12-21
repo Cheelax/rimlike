@@ -7,6 +7,7 @@ export function StoryPage({ data, choose, focus }: {
 }) {
   const [folded, fold] = useState(false);
   const [serial, title, line, left, right, ticks, selected, x, y] = data;
+  const person = data[13];
   const seconds = Math.ceil(Number(ticks) / 60);
   return <aside className="first-steps traveler" data-open={!folded} aria-label="Récit">
     <div className="first-steps-heading">
@@ -16,14 +17,16 @@ export function StoryPage({ data, choose, focus }: {
     {!folded && <>
       <p className="leaf">{line}</p>
       {selected ? <p><b>{selected}</b><br />Dépôt dans {seconds} s à ×1.</p> : <>
-        <span>Dépôt 20 s après le choix à ×1. Sans réponse dans {seconds} s, vous gardez vos réserves.</span>
+        <span>{person
+          ? `Encore ${seconds} s à ×1. Sans réponse, la vie reprend son cours.`
+          : `Dépôt 20 s après le choix à ×1. Sans réponse dans ${seconds} s, vous gardez vos réserves.`}</span>
         {[left, right].map((label, index) =>
           <button key={index} className="route" disabled={!!data[11 + index]} onClick={() => choose(Number(serial), index)}>
             <b>{label}</b><br />{data[9 + index]}
           </button>)}
         <button className="route" onClick={() => fold(true)}>Laisser passer · replier</button>
       </>}
-      <button className="route" onClick={() => focus(Number(x), Number(y))}>Voir le lieu du dépôt</button>
+      <button className="route" onClick={() => focus(Number(x), Number(y))}>{person ?? "Voir le lieu du dépôt"}</button>
     </>}
   </aside>;
 }

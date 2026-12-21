@@ -228,7 +228,7 @@ impl Sim {
                 Job::Chat { with, .. } => with == me,
                 _ => false,
             };
-            if !free {
+            if !free || self.chat_blocked(me, p.id) {
                 continue;
             }
             let distance = chebyshev(from, p.tile());
@@ -310,7 +310,8 @@ impl Sim {
         let quarrel_memory = self.scaled(QUARREL_TICKS);
         self.pawns[i].job = Job::Idle;
         self.pawns[k].job = Job::Idle;
-        if !quarrel {
+        let peace = self.make_peace(a, b);
+        if peace || !quarrel {
             self.pawns[i].remember(b, CHAT_OPINION, tick);
             self.pawns[k].remember(a, CHAT_OPINION, tick);
             self.pawns[i].social_ticks = social;
@@ -327,6 +328,7 @@ impl Sim {
         self.pawns[k].quarrel_ticks = quarrel_memory;
         self.push_event(EventKind::Quarrel, a.min(b));
         if !rivals {
+            self.offer_bond(i, k);
             return;
         }
         // Les coups partent des deux côtés, dans l'ordre des indices. Personne

@@ -18,7 +18,7 @@ function wrap(sim: WasmSim, offset: number) {
   };
 }
 
-it.each([19_801, 13_201])("retrouve le même choix et le même hash après coupure au tick %i", async (offset) => {
+it.each([19_801, 13_201, 47_204])("retrouve le même choix et le même hash après coupure au tick %i", async (offset) => {
   initSync({ module: readFileSync(new URL("../src/wasm/sim_bg.wasm", import.meta.url)) });
   const server = await startServer({ port: 0, worldDayScale: offset === 13_201 ? 1 : 30, log: () => {}, roomOptions: { tickRate: 1200, bundleTicks: 18 } });
   const clients: LockstepClient[] = [];
@@ -66,8 +66,24 @@ it.each([19_801, 13_201])("retrouve le même choix et le même hash après coupu
     await until(() => a.client.state.phase === "lobby");
     const b = join("bob");
     await until(() => a.client.state.players.length === 2);
-    a.client.startGame(offset === 13_201 ? 5 : 42, 64, 64);
+    a.client.startGame(offset === 47_204 ? 7 : offset === 13_201 ? 5 : 42, 64, 64);
     await until(() => clients.every((c) => c.tick >= 3 && c.sim !== null));
+    if (offset === 47_204) {
+      expect(a.sim().story()[1]).toBe("Les mots de trop");
+      b.drop();
+      await until(() => b.restored() > 0 && b.client.state.phase === "running");
+      expect(b.sim().story()[2]).toBe(a.sim().story()[2]);
+      a.client.issue(WasmSim.encode_choose_story(3, 0));
+      await until(() => b.sim().story_notes().join(" ").includes("prépare un mot"));
+      const restores = b.restored();
+      b.drop();
+      await until(() => b.restored() > restores && b.client.state.phase === "running");
+      await until(() => b.sim().story_notes().join(" ").includes("billet") && a.client.tick === b.client.tick);
+      expect(b.sim().story_notes()).toEqual(a.sim().story_notes());
+      expect(b.sim().hash()).toBe(a.sim().hash());
+      expect(errors).toEqual([]);
+      return;
+    }
     if (offset === 13_201) {
       expect(a.sim().story()[0]).toBe("1");
       b.drop();

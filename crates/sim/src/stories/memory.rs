@@ -127,6 +127,7 @@ impl History {
 
 impl Sim {
     pub(crate) fn witness_left(&mut self, id: u32, died: bool) {
+        self.bond_left(id, died);
         let h = &mut self.tail.history;
         h.learned.retain(|(pawn, _)| *pawn != id);
         if let Some(w) = &mut h.contact {
@@ -200,6 +201,7 @@ impl Sim {
                 lines.extend([format!("p{id}"), format!("{skill} · {past}")]);
             }
         }
+        self.bond_notes(&mut lines);
         for (seq, text) in &self.tail.history.notes {
             if self.events.first().is_some_and(|e| *seq >= e.seq) {
                 lines.extend([format!("e{seq}"), text.clone()]);

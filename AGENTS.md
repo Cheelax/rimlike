@@ -376,3 +376,10 @@ Contrats ajoutés le 2026-12-21 (réparations) :
   prélève immédiatement le matériau de réparation dans le stock.
 - `story()` conserve ses neuf premières chaînes. Les indices 9 et 10 décrivent
   les coûts, 11 et 12 bloquent le bouton correspondant si non vides.
+
+Contrats ajoutés le 2026-12-21 (Les mots de trop) :
+- Protocole 10, fin 0x5249. Commande 28 inchangée. Les événements 51 à 53
+  d’argument 20 décrivent la dispute via story_notes, sans livraison.
+- story()[13] fournit le libellé de centrage sur le colon pour cette page.
+  Les deux fiches réutilisent les clés p + id.
+- Code d’activité 33 dans le tampon pawn pendant la rédaction du billet, via Sim::displayed_job.

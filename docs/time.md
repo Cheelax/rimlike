@@ -160,6 +160,8 @@ entière, et l'identité à K = 1 puisque `tick % 1 == 0` est toujours vrai.
 | constante | famille | raison |
 |---|---|---|
 | `CHAT_TICKS` = 90 | **travail** | **cas tranché** : un temps passé ensemble, pas un geste |
+| Billet d’excuses | réel | 600 ticks disponibles hors urgences, une fois par camp. La page reste ouverte 1 800 ticks au plus, sans dépasser le délai social le plus court. |
+| Silence du duo | travail | Deux délais de bavardage ordinaires, puis la prochaine conversation achevée apaise la dispute. |
 | `CHAT_COOLDOWN` = 1 200 | **travail** | **cas tranché, et c'est lui qui décide** : la dispute et la rixe se tirent *par bavardage*. Laissé en ticks réels, un jour de jeu à K = 30 compterait 30 fois plus de conversations, donc 30 fois plus de rixes |
 | `SOCIAL_TICKS`, `QUARREL_TICKS` = `TICKS_PER_DAY` | jours | un bonus d'humeur par jour |
 | `MAX_GRIEF_TICKS` = `GRIEF_TICKS × 2` | jours | suit le deuil |

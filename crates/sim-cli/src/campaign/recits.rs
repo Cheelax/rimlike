@@ -112,6 +112,15 @@ fn play(seed: u64, biome: Biome, policy: &str) {
         }
         for e in s.events().iter().rev().take_while(|e| e.tick == tick) {
             let id = (e.arg & 255) as u8;
+            // La page sociale ne propose aucun bien.
+            if id == 20
+                && matches!(
+                    e.kind,
+                    EventKind::StoryOpened | EventKind::StoryChosen | EventKind::StorySettled
+                )
+            {
+                continue;
+            }
             match e.kind {
                 EventKind::StoryOpened => {
                     opened = Some(id);

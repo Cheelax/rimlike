@@ -670,6 +670,17 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-21 — **Les mots de trop.** Après le prologue, une dispute sans
+  rixe peut ouvrir une page entre deux récits, une seule fois par camp.
+  Le trait sociable donne la priorité pour proposer un mot d’excuse.
+  Le joueur peut réserver dix secondes de travail ordinaire, après les
+  secours et sans abandonner une tâche. Ce coût explicite justifie la
+  priorité sur le travail, le bavardage spontané reste en dernier.
+  Sinon, le duo s’évite deux délais de bavardage puis sa première
+  conversation complète est amicale. Laisser passer ne change aucun avis.
+  Les identités locales et l’avancement suivent le snapshot 0x5249
+  (protocole 10). [Mesures et scènes](benchmarks/recits/disputes.md).
+
 - 2026-12-21 — **Réparer ou récupérer.** Les trois équipements trouvés hors
   suite demandent la moitié du matériau principal de la recette. Le premier
   choix valide prélève le stock immédiatement. Les suites, Milo et le silence

@@ -41,14 +41,29 @@ pub(super) struct Tail {
     pub scale: DayScale,
     pub encounter: Option<Encounter>,
     pub stories: Option<crate::stories::Stories>,
+    pub bond: Option<crate::stories::Bond>,
     pub history: crate::stories::History,
 }
+const BOND_MARKER: u32 = 0x5249;
 const HISTORY_MARKER: u32 = 0x5248;
 const STORY_MARKER: u32 = 0x5247;
 const MARKER: u32 = 0x5246;
 impl Serialize for Tail {
     fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         if let Some(stories) = &self.stories {
+            if let Some(bond) = &self.bond {
+                return (
+                    BOND_MARKER,
+                    (
+                        self.scale.get(),
+                        &self.encounter,
+                        stories,
+                        &self.history,
+                        bond,
+                    ),
+                )
+                    .serialize(s);
+            }
             if self.history != Default::default() {
                 return (
                     HISTORY_MARKER,
@@ -74,6 +89,27 @@ impl<'de> Deserialize<'de> for Tail {
             }
             fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Tail, A::Error> {
                 let tag = seq.next_element::<u32>().ok().flatten().unwrap_or(1);
+                if tag == BOND_MARKER {
+                    let (k, encounter, stories, history, bond) = seq
+                        .next_element::<(
+                            u32,
+                            Option<Encounter>,
+                            crate::stories::Stories,
+                            crate::stories::History,
+                            crate::stories::Bond,
+                        )>()?
+                        .ok_or_else(|| serde::de::Error::custom("lien absent"))?;
+                    if !stories.valid() || !bond.valid(&stories) {
+                        return Err(serde::de::Error::custom("lien invalide"));
+                    }
+                    return Ok(Tail {
+                        scale: DayScale::new(k),
+                        encounter,
+                        stories: Some(stories),
+                        history,
+                        bond: Some(bond),
+                    });
+                }
                 if tag == HISTORY_MARKER {
                     let (k, encounter, stories, history) = seq
                         .next_element::<(
@@ -90,6 +126,7 @@ impl<'de> Deserialize<'de> for Tail {
                         scale: DayScale::new(k),
                         encounter,
                         stories: Some(stories),
+                        bond: None,
                         history,
                     });
                 }
@@ -104,6 +141,7 @@ impl<'de> Deserialize<'de> for Tail {
                         scale: DayScale::new(k),
                         encounter,
                         stories: Some(stories),
+                        bond: None,
                         history: Default::default(),
                     });
                 }
@@ -112,6 +150,7 @@ impl<'de> Deserialize<'de> for Tail {
                         scale: DayScale::new(tag),
                         encounter: None,
                         stories: None,
+                        bond: None,
                         history: Default::default(),
                     });
                 }
@@ -122,6 +161,7 @@ impl<'de> Deserialize<'de> for Tail {
                     scale: DayScale::new(k),
                     encounter: Some(e),
                     stories: None,
+                    bond: None,
                     history: Default::default(),
                 })
             }
