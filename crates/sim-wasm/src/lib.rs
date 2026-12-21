@@ -1362,7 +1362,7 @@ impl WasmSim {
                 (p.hunger / 1000) as i32,
                 (p.rest / 1000) as i32,
                 (p.mood() / 1000) as i32,
-                p.job.code(),
+                self.inner.displayed_job(p),
                 ckind,
                 ccount,
                 p.faction as i32,

@@ -33,7 +33,7 @@ Constantes partagées (`packages/protocol/src/messages.ts`) :
 
 | Constante | Valeur | Rôle |
 |---|---|---|
-| `PROTOCOL_VERSION` | 9 | Incrémentée à chaque changement incompatible (9 : coût de réparation sur ChooseStory, mêmes octets mais simulation incompatible, 8 : apprentissages et fin 0x5248, 7 : `ChooseStory`, commande 28, numéro de récit u32 et choix u8 entre 0 et 1, fin de snapshot 0x5247, 6 : commande 27 `HostTraveler`, id du colon, x et y en u32 avec contrôle des bornes de la carte, sans modification de snapshot, 5 : secours du voyageur, job et extension des snapshots, commande 26 `AidTraveler` avec action 0 à 2 puis id du colon u32, 4 : défense autonome et pillage, nouveaux jobs des snapshots ; 3 : échelle du jour, §3.2 ; 2 : identité par jeton, §11.2) |
+| `PROTOCOL_VERSION` | 10 | Incrémentée à chaque changement incompatible (10 : dispute dans le carnet, commande 28 inchangée, fin 0x5249, 9 : coût de réparation sur ChooseStory, mêmes octets mais simulation incompatible, 8 : apprentissages et fin 0x5248, 7 : `ChooseStory`, commande 28, numéro de récit u32 et choix u8 entre 0 et 1, fin de snapshot 0x5247, 6 : commande 27 `HostTraveler`, id du colon, x et y en u32 avec contrôle des bornes de la carte, sans modification de snapshot, 5 : secours du voyageur, job et extension des snapshots, commande 26 `AidTraveler` avec action 0 à 2 puis id du colon u32, 4 : défense autonome et pillage, nouveaux jobs des snapshots ; 3 : échelle du jour, §3.2 ; 2 : identité par jeton, §11.2) |
 | `TICK_RATE` | 60 | Ticks de sim par seconde |
 | `BUNDLE_TICKS` | 3 | Ticks par bundle, donc 20 bundles/s |
 | `BUNDLE_INTERVAL_MS` | 50 | Période d'émission d'un bundle |

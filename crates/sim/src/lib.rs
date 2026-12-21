@@ -919,6 +919,7 @@ impl Sim {
                 scale: day_scale,
                 encounter: None,
                 stories: None,
+                bond: None,
                 history: Default::default(),
             },
         };

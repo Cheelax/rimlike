@@ -551,6 +551,9 @@ impl Sim {
         if self.try_start_equip(i) {
             return;
         }
+        if self.write_apology(i) {
+            return;
+        }
         // Priorité 1 d'abord, et à priorité égale l'ordre de `WorkType::ORDER`.
         for prio in 1..=4 {
             for work in WorkType::ORDER {

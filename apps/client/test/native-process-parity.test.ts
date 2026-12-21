@@ -78,6 +78,33 @@ describe("le vrai processus natif produit le même état que le WASM", () => {
     });
   }
 
+  it.each([0, 1])("reprend la dispute en cours et conserve le choix %i", async (choice) => {
+    const map = "bond-" + choice;
+    const browser = wasm.WasmSim.new_scaled(7n, 64, 64, 4, 30);
+    try {
+      browser.step(47_204);
+      expect(browser.story()[1]).toBe("Les mots de trop");
+      await native.restore(map, browser.snapshot());
+      const orders = [choice, 1 - choice].map(c => wasm.WasmSim.encode_choose_story(3, c));
+      for (const order of orders) browser.apply_encoded(order);
+      browser.step(1);
+      await native.step(map, 47_204, [orders]);
+      const resumed = wasm.WasmSim.restore((await native.snapshot(map)).data);
+      try {
+        expect(resumed.story_notes()).toEqual(browser.story_notes());
+        resumed.step(600);
+        await native.step(map, 47_205, Array.from({ length: 600 }, () => []));
+        expect(resumed.story_notes().join(" ")).toContain(choice ? "s’évitent" : "billet");
+        expect((await native.inspect(map)).hash).toBe(resumed.hash());
+      } finally {
+        resumed.free();
+      }
+    } finally {
+      browser.free();
+      await native.remove(map);
+    }
+  });
+
   it("arbitre deux choix de récit puis livre une seule fois après reprise", async () => {
     const map = "story";
     const browser = wasm.WasmSim.new_scaled(1n, 64, 64, 6, 1);

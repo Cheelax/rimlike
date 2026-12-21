@@ -1,6 +1,8 @@
 //! Les feuillets du carnet. Les indices publiés sont stables (journal et sauvegardes).
+mod bond;
 mod memory;
 use crate::{Biome, EventKind, ItemKind, Sim};
+pub(crate) use bond::Bond;
 pub(crate) use memory::History;
 use serde::{Deserialize, Serialize};
 
@@ -143,6 +145,7 @@ impl Sim {
             return;
         }
         let Some(scene) = book.scene.as_ref() else {
+            self.answer_bond(choice);
             return;
         };
         if scene.choice.is_some() {
@@ -174,6 +177,7 @@ impl Sim {
     }
 
     pub(super) fn tick_stories(&mut self) {
+        self.tick_bond();
         if self.tick < FIRST
             || self
                 .tail
@@ -217,6 +221,24 @@ impl Sim {
         self.tail.stories = Some(book);
     }
 
+    fn recent_crisis(&self) -> bool {
+        self.events
+            .iter()
+            .rev()
+            .take_while(|e| self.tick.saturating_sub(e.tick) < REST)
+            .any(|e| {
+                matches!(
+                    e.kind,
+                    EventKind::ColonistDied
+                        | EventKind::RaidRepelled
+                        | EventKind::FireOut
+                        | EventKind::Illness
+                        | EventKind::ColdSnap
+                        | EventKind::Heatwave
+                )
+            })
+    }
+
     fn open_story(&mut self, b: &mut Stories) {
         b.due = self.tick + 600;
         // Réserver la rencontre et les soins, y compris si le trajet se prolonge.
@@ -231,23 +253,7 @@ impl Sim {
         {
             return;
         }
-        let crisis = self
-            .events
-            .iter()
-            .rev()
-            .take_while(|e| self.tick.saturating_sub(e.tick) < REST)
-            .any(|e| {
-                matches!(
-                    e.kind,
-                    EventKind::ColonistDied
-                        | EventKind::RaidRepelled
-                        | EventKind::FireOut
-                        | EventKind::Illness
-                        | EventKind::ColdSnap
-                        | EventKind::Heatwave
-                )
-            });
-        if crisis {
+        if self.recent_crisis() {
             return;
         }
         let mut people = self
@@ -340,6 +346,9 @@ impl Sim {
     }
 
     pub fn story_label(kind: u8, arg: u32) -> String {
+        if arg == bond::PAGE {
+            return bond::TITLE.into();
+        }
         let Some(page) = BOOK.get((arg & 255) as usize) else {
             return String::new();
         };
@@ -362,7 +371,9 @@ impl Sim {
         let Some(b) = &self.tail.stories else {
             return vec![];
         };
-        let Some(s) = &b.scene else { return vec![] };
+        let Some(s) = &b.scene else {
+            return self.bond_page(b.serial);
+        };
         let p = &BOOK[s.page as usize];
         let recall = self.tail.history.recall(s.page);
         let lead = if s.page == 0 {
