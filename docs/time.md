@@ -289,3 +289,5 @@ Voir les [campagnes de huit jours](benchmarks/recits/campagnes.md).
 En cas de crise le moteur réévalue la situation tous les 600 ticks, en gardant
 3 600 ticks de recul sur les décès, raids repoussés, incendies éteints, maladies
 et extrêmes de température. Un saut de temps ne cumule pas de scènes en retard.
+
+Une dispute pendant une autre page attend au plus REST (3 600 ticks réels). La prochaine trouvaille ordinaire peut être décalée de la fenêtre de réponse. Les suites gardent leur priorité.

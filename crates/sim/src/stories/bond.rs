@@ -20,6 +20,7 @@ enum Stage {
     Written,
     Reunited,
     Closed,
+    Waiting(u64),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -56,23 +57,36 @@ impl Sim {
     fn unsafe_for_letter(&self) -> bool {
         self.map.fire_count() > 0
             || self.raid_status()[1] != 0
-            || self
-                .pawns
-                .iter()
-                .any(|p| p.is_colonist() && (!p.is_alive() || p.is_downed() || p.sick))
+            || self.pawns.iter().any(|p| {
+                p.is_colonist() && (!p.is_alive() || p.is_downed() || p.sick || p.is_starving())
+            })
+    }
+
+    /// Disputes sans rixe écartées, hors snapshot. Dans l’ordre : prologue,
+    /// page sociale réservée, récit prioritaire, attente annulée, crise en
+    /// cours, crise récente. Une dispute ne compte que dans une catégorie.
+    pub fn bond_counts(&self) -> [u64; 6] {
+        self.bond_counts.map(crate::WorkCounter::get)
     }
 
     pub(crate) fn offer_bond(&mut self, i: usize, k: usize) {
-        let window = WINDOW.min(u64::from(self.scaled(CHAT_COOLDOWN / 2)));
-        if self.tick < 33000
-            || self.tail.bond.is_some()
-            || self.tail.stories.as_ref().is_none_or(|b| {
-                b.scene.is_some() || b.sequel.is_some() || b.due < self.tick + window
-            })
-            || self.unsafe_for_letter()
-            || self.traveler().first().is_some_and(|p| *p < 4)
-            || self.recent_crisis()
-        {
+        let blocked = if self.tick < 33000 {
+            Some(0)
+        } else if self.tail.bond.is_some() {
+            Some(1)
+        } else if self.tail.stories.as_ref().is_none_or(|b| {
+            b.sequel.is_some() || (b.scene.is_some() && b.due >= self.tick + super::REST)
+        }) {
+            Some(2)
+        } else if self.unsafe_for_letter() || self.traveler().first().is_some_and(|p| *p < 4) {
+            Some(4)
+        } else if self.recent_crisis() {
+            Some(5)
+        } else {
+            None
+        };
+        if let Some(index) = blocked {
+            self.bond_counts[index].add(1);
             return;
         }
         let mut pair = [&self.pawns[i], &self.pawns[k]];
@@ -98,10 +112,27 @@ impl Sim {
         self.tail.bond = Some(Bond {
             ids: pair.map(|p| p.id),
             names,
-            stage: Stage::Open(self.tick + window),
+            stage: Stage::Waiting(self.tick + super::REST),
             note,
         });
+        self.try_publish_bond();
+    }
+
+    /// Une page en cours reste prioritaire. Ne jamais retarder une suite
+    /// promise, ni rattraper une dispute après la reprise du dialogue.
+    fn try_publish_bond(&mut self) {
+        let Some(b) = &self.tail.stories else { return };
+        if b.scene.is_some() {
+            return;
+        }
+        if b.sequel.is_some() {
+            self.discard_waiting();
+            return;
+        }
+        let end = self.tick + WINDOW.min(u64::from(self.scaled(CHAT_COOLDOWN / 2)));
+        self.tail.bond.as_mut().unwrap().stage = Stage::Open(end);
         let b = self.tail.stories.as_mut().unwrap();
+        b.due = b.due.max(end);
         b.serial = b.serial.wrapping_add(1);
         self.log_bond(EventKind::StoryOpened);
     }
@@ -140,8 +171,21 @@ impl Sim {
         self.log_bond(EventKind::StoryChosen);
     }
 
+    fn discard_waiting(&mut self) {
+        self.tail.bond = None;
+        self.bond_counts[3].add(1);
+    }
+
     pub(super) fn tick_bond(&mut self) {
         let Some(b) = &self.tail.bond else { return };
+        if let Stage::Waiting(end) = b.stage {
+            if self.tick > end || self.unsafe_for_letter() || self.recent_crisis() {
+                self.discard_waiting();
+            } else {
+                self.try_publish_bond();
+            }
+            return;
+        }
         if let Stage::Open(end) = b.stage {
             if self.tick >= end || self.unsafe_for_letter() {
                 let b = self.tail.bond.as_mut().unwrap();
@@ -201,7 +245,7 @@ impl Sim {
             }
         }
         b.note = format!(
-            "{a} a glissé un billet à {z}. Avis de {a} +{}, de {z} +{}.",
+            "{a} a glissé un billet à {z}. Avis mutuels · {a} +{}, {z} +{}.",
             gains[0], gains[1]
         );
         self.log_bond(EventKind::StorySettled);
@@ -216,11 +260,36 @@ impl Sim {
         })
     }
 
+    // Un duo déjà en train de se parler ne peut plus promettre de s’éviter.
+    // Ne jamais bloquer un bavardage naturel en attendant la réponse.
+    pub(crate) fn resume_dialogue(&mut self, a: u32, z: u32) {
+        let Some(b) = &self.tail.bond else { return };
+        if !b.pair(a, z) {
+            return;
+        }
+        match b.stage {
+            Stage::Waiting(_) => self.discard_waiting(),
+            Stage::Open(_) => {
+                let b = self.tail.bond.as_mut().unwrap();
+                b.stage = Stage::Closed;
+                b.note = format!(
+                    "{} et {} ont repris la conversation sans attendre.",
+                    b.names[0], b.names[1]
+                );
+                self.log_bond(EventKind::StorySettled);
+            }
+            _ => {}
+        }
+    }
+
     pub(crate) fn make_peace(&mut self, a: u32, z: u32) -> bool {
         let Some(b) = &mut self.tail.bond else {
             return false;
         };
-        if !b.pair(a, z) || !matches!(b.stage, Stage::Silent(end) if self.tick >= end) {
+        if !b.pair(a, z) {
+            return false;
+        }
+        if !matches!(b.stage, Stage::Silent(end) if self.tick >= end) {
             return false;
         }
         b.stage = Stage::Reunited;
@@ -234,6 +303,10 @@ impl Sim {
 
     pub(super) fn bond_left(&mut self, id: u32, died: bool) {
         let Some(b) = &mut self.tail.bond else { return };
+        if b.ids.contains(&id) && matches!(b.stage, Stage::Waiting(_)) {
+            self.discard_waiting();
+            return;
+        }
         if !b.ids.contains(&id)
             || !matches!(
                 b.stage,
@@ -258,6 +331,9 @@ impl Sim {
 
     pub(super) fn bond_notes(&self, out: &mut Vec<String>) {
         let Some(b) = &self.tail.bond else { return };
+        if matches!(b.stage, Stage::Waiting(_)) {
+            return;
+        }
         for id in b.ids {
             if self.pawns.iter().any(|p| p.id == id && p.is_alive()) {
                 let detail = match b.stage {
@@ -336,6 +412,47 @@ mod tests {
     }
     fn answer(choice: u8) -> Command {
         Command::ChooseStory { serial: 3, choice }
+    }
+
+    #[test]
+    fn waiting_yields_to_the_current_page_and_never_resurfaces_after_a_crisis() {
+        // Graine 1, forêt, K=1, sept jours avec le joueur de campagne.
+        let bytes = include_bytes!("../../tests/fixtures/before-quarrel.bin");
+        let mut s = Sim::restore(bytes).unwrap();
+        assert_eq!(s.snapshot(), bytes);
+        let original = s.story();
+        assert_eq!(original[1], "Les dents du peigne");
+        for _ in 0..120 {
+            s.step(&[]);
+        }
+        assert!(
+            s.events()
+                .iter()
+                .any(|e| e.kind == EventKind::Quarrel && e.tick == 100891)
+        );
+        assert!(matches!(
+            s.tail.bond.as_ref().unwrap().stage,
+            Stage::Waiting(_)
+        ));
+        assert_eq!(s.story()[0], original[0]);
+        let mut restored = Sim::restore(&s.snapshot()).unwrap();
+        let [a, z] = s.tail.bond.as_ref().unwrap().ids;
+        s.resume_dialogue(a, z);
+        assert!(s.tail.bond.is_none());
+        let mut attacked = Sim::restore(&restored.snapshot()).unwrap();
+        attacked.spawn_pawn(1, 1, crate::Faction::Raider);
+        attacked.tick_bond();
+        assert!(attacked.tail.bond.is_none());
+        for _ in 0..1141 {
+            restored.step(&[]);
+        }
+        assert_eq!(restored.story()[1], TITLE);
+        let stale = original[0].parse().unwrap();
+        restored.step(&[Command::ChooseStory {
+            serial: stale,
+            choice: 0,
+        }]);
+        assert_eq!(restored.story()[1], TITLE);
     }
 
     #[test]

@@ -22,6 +22,7 @@ SOUS-COMMANDES :
     snapshot  vérifie qu'un aller-retour snapshot/restore ne change rien
     bench     mesure les ticks/s de plusieurs scénarios
     fuzz      bombarde des sims de commandes aléatoires, cherche désyncs et paniques
+    disputes  compare les dialogues en partie rapide avec et sans gestion
     recits    compare trois stratégies narratives sur huit jours à échelle 30
     campaign  joue des colonies entières avec un joueur scripté et mesure la partie longue
 
@@ -49,6 +50,7 @@ fn main() -> ExitCode {
         "snapshot" => commands::snapshot(rest),
         "bench" => commands::bench(rest),
         "fuzz" => commands::fuzz(rest),
+        "disputes" => campaign::disputes::run(),
         "recits" => campaign::recits::run(),
         "campaign" => campaign::campaign(rest),
         other => {

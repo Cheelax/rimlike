@@ -225,8 +225,8 @@ describe("eventLabel", () => {
 
   it("nomme le colon d'une dispute ou d'une rixe, `arg` étant le plus petit des deux ids", () => {
     // Contrat avec `sim::EventKind` 32 (dispute) et 33 (rixe), `crates/sim/src/social.rs`.
-    expect(eventLabel(32, 3, { 3: "Alice" })).toBe("Alice s'est disputé avec un camarade");
-    expect(eventLabel(32, 5)).toBe("Un colon s'est disputé avec un camarade");
+    expect(eventLabel(32, 3, { 3: "Alice" })).toBe("Alice a eu une dispute avec un camarade");
+    expect(eventLabel(32, 5)).toBe("Un colon a eu une dispute avec un camarade");
     expect(eventLabel(33, 3, { 3: "Alice" })).toBe("Alice s'est battu avec un camarade");
     expect(eventLabel(33, 5)).toBe("Un colon s'est battu avec un camarade");
   });

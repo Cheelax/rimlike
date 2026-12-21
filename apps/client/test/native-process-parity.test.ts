@@ -78,6 +78,33 @@ describe("le vrai processus natif produit le même état que le WASM", () => {
     });
   }
 
+  it("retrouve le duo après reprise en plein récit sur carte rapide", async () => {
+    const map = "deferred-bond";
+    const bytes = readFileSync(new URL("../../../crates/sim/tests/fixtures/before-quarrel.bin", import.meta.url));
+    const browser = wasm.WasmSim.restore(bytes);
+    try {
+      expect(browser.snapshot()).toEqual(new Uint8Array(bytes));
+      browser.step(120);
+      expect(browser.story()[1]).toBe("Les dents du peigne");
+      await native.restore(map, browser.snapshot());
+      const resumed = wasm.WasmSim.restore((await native.snapshot(map)).data);
+      try {
+        const tick = browser.tick();
+        await native.step(map, tick, Array.from({ length: 1141 }, () => []));
+        browser.step(1141);
+        resumed.step(1141);
+        expect(browser.story()[2]).toContain("Marie et Eva");
+        expect(resumed.story()).toEqual(browser.story());
+        expect((await native.inspect(map)).hash).toBe(browser.hash());
+      } finally {
+        resumed.free();
+      }
+    } finally {
+      browser.free();
+      await native.remove(map);
+    }
+  });
+
   it.each([0, 1])("reprend la dispute en cours et conserve le choix %i", async (choice) => {
     const map = "bond-" + choice;
     const browser = wasm.WasmSim.new_scaled(7n, 64, 64, 4, 30);

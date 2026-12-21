@@ -249,6 +249,7 @@ impl Sim {
         };
         // Les deux s'arrêtent et se font face : plus un pas jusqu'au bout de
         // la conversation.
+        self.resume_dialogue(me, partner);
         let chat = self.scaled(CHAT_TICKS);
         self.pawns[i].path.clear();
         self.pawns[i].job = Job::Chat {

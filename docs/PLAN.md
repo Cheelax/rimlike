@@ -670,6 +670,13 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-21 — **Ne pas perdre une dispute entre deux pages.** Sur 36
+  cartes rapides gérées, 13 disputes coïncidaient avec un récit ou une
+  suite et trois précédaient de trop peu une autre page. Garder le duo
+  jusqu’à la fermeture du récit, au plus une minute, sans bloquer la
+  reprise du dialogue ni les urgences. Une famine suspend aussi la page.
+  [Mesures et parcours rapide](benchmarks/recits/rapide.md).
+
 - 2026-12-21 — **Les mots de trop.** Après le prologue, une dispute sans
   rixe peut ouvrir une page entre deux récits, une seule fois par camp.
   Le trait sociable donne la priorité pour proposer un mot d’excuse.
