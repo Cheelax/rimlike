@@ -1599,6 +1599,7 @@ impl Sim {
                             // Une mort sous les coups d'un raid vaut un répit :
                             // le storyteller laisse passer un jour de plus.
                             self.grant_raid_respite();
+                            self.witness_left(p.id, true);
                             self.push_event(EventKind::ColonistDied, p.id);
                             for friend in friends {
                                 self.push_event(EventKind::FriendLost, friend);

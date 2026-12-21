@@ -25,7 +25,7 @@
 // Un client v3 ne sait pas relire ces jobs dans un snapshot.
 // Version 5 : commande de secours, job et fin de snapshot du voyageur.
 // Version 6 : choix de la case de soins.
-export const PROTOCOL_VERSION = 7;
+export const PROTOCOL_VERSION = 8;
 
 /** Ticks de simulation par seconde. Contrat partagé par tous les clients. */
 export const TICK_RATE = 60;

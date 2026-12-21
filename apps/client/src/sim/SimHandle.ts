@@ -181,6 +181,15 @@ export class SimHandle implements SimLike {
     return this.inner.aid_routes(action, x, y);
   }
 
+  storyNotes(): Record<string, string[]> {
+    const flat = this.inner.story_notes();
+    const notes: Record<string, string[]> = {};
+    for (let i = 0; i + 1 < flat.length; i += 2) {
+      (notes[flat[i]] ??= []).push(flat[i + 1]);
+    }
+    return notes;
+  }
+
   story(): string[] { return this.inner.story(); }
 
   traveler(): Uint32Array {

@@ -120,6 +120,9 @@ body:has(.traveler[data-open="true"]) .minimap { visibility: hidden; }
 .traveler progress { width: 100%; accent-color: #69703f; }
 .traveler button.route { width: 100%; text-align: left; margin-top: 7px; line-height: 1.5; }
 .traveler .leaf { font: 16px/1.48 Georgia, serif; white-space: pre-line; user-select: text; }
+.story-memories { flex: none; padding: 8px 12px; border-left: 3px solid #993722; background: #8659230d; }
+.story-memories summary { cursor: pointer; font: bold 15px/1.4 Georgia, serif; color: #80341d; }
+.story-memories li { margin-top: 3px; font: 15px/1.4 Georgia, serif; }
 @media (max-height: 760px), (max-width: 720px) {
   .first-steps.traveler { top: 140px; max-height: calc(100dvh - 255px); }
 }

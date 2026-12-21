@@ -275,11 +275,15 @@ passer la rencontre sans coût. Le délai ne coupe pas des soins en cours.
 
 ## Récits du carnet
 
-Comme les secours, les récits suivent des durées fixes à toutes les échelles.
+Comme les secours, les décisions et les livraisons ont des durées fixes.
 Première occasion au plus tôt au tick 13 200. Pas de nouvelle ouverture du
 tick 15 000 au tick 28 799, ni pendant les soins. Un choix attend 4 200 ticks,
 soit 70 secondes à ×1. Sans réponse, il expire sans coût. Une réponse lance
 un dépôt après 1 200 ticks. De 3 600 à 6 000 ticks de repos suivent le dénouement.
+À partir du tick 28 800, si aucune suite n’attend, ajouter
+`(K − 1) × 7 200` ticks à ce repos. À K = 30, cela ajoute 208 800 ticks
+(58 minutes à ×1). Les deux parties d’un même récit restent rapprochées.
+Voir les [campagnes de huit jours](benchmarks/recits/campagnes.md).
 En cas de crise le moteur réévalue la situation tous les 600 ticks, en gardant
 3 600 ticks de recul sur les décès, raids repoussés, incendies éteints, maladies
 et extrêmes de température. Un saut de temps ne cumule pas de scènes en retard.

@@ -240,6 +240,8 @@ export interface FrameMessage {
   readonly raidStatus: Uint32Array;
   /** Série, titre, récit, deux choix, ticks restants, choix retenu, x et y. */
   readonly story: string[];
+  /** p + id pour la fiche, e + séquence pour la ligne de journal. */
+  readonly storyNotes: Record<string, string[]>;
   /** Vide ou [phase, x, y, délai, travail, objectif, renfort, campX, campY, id du soignant (u32::MAX sinon),
    * ...[id, trait actif + 1 (0 sinon), secondes au camp, secondes sur place]]. */
   readonly traveler: Uint32Array;

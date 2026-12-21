@@ -919,6 +919,7 @@ impl Sim {
                 scale: day_scale,
                 encounter: None,
                 stories: None,
+                history: Default::default(),
             },
         };
         // La couche « intérieur » est prête avant le premier tick : lire une

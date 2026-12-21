@@ -1,5 +1,9 @@
 # Récits du carnet
 
+La [comparaison à l’échelle 30](campagnes.md) décrit le réglage actuel et
+les apprentissages des témoins. Les mesures courtes et captures ci-dessous
+documentent la version initiale de la PR, au commit `5d2c60e`.
+
 Les 20 pages du catalogue comprennent 13 rencontres tirées au sort, le retour
 de Milo et six suites. Les trois embranchements sont les suivants.
 

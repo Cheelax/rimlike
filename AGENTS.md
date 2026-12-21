@@ -363,3 +363,10 @@ Contrats ajoutés le 2026-12-21 (récits) :
 - `frame.story` transmet les chaînes du carnet (voir `worker/protocol.ts`).
   Le marqueur 0x5247 introduit échelle, rencontre optionnelle et récits.
   Les indices du catalogue sont stables, ajouter en fin de tableau.
+
+Contrats ajoutés le 2026-12-21 (souvenirs) :
+- Protocole 8. Fin 0x5248 pour les récits avec mémoire personnelle. Les fins
+  antérieures se relisent sans inférer une identité à partir d’un prénom.
+- `story_notes()` émet les paires clé/texte regroupées dans `frame.storyNotes`.
+  Les clés p + id désignent les souvenirs du colon et e + séquence les faits
+  du journal. Les faits restent ceux du tick où le choix ou le rappel a eu lieu.

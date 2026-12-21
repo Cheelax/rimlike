@@ -286,6 +286,7 @@ impl Sim {
     /// voyager (sans job, sans chemin, sans charge, sans position).
     fn remove_for_caravan(&mut self, i: usize) -> Pawn {
         let mut p = self.pawns.remove(i);
+        self.witness_left(p.id, false);
         self.reservations.retain(|r| r.pawn != p.id);
         // Comme à la mort d'un colon : ceux qui restent ne gardent pas d'avis
         // sur un absent (voir `social`).

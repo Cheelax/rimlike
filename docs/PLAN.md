@@ -670,6 +670,19 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-21 — **Les souvenirs des colons.** Les trois embranchements
+  enseignent chacun deux gestes possibles. Un apprentissage apporte au
+  témoin jusqu’à 250 XP une seule fois par branche et par identité locale.
+  La suite rappelle le geste, y compris si le colon est mort ou parti.
+  Les compétences voyagent en caravane. Le carnet reste dans la colonie.
+  La fin 0x5248 associe le témoin par identifiant et conserve les faits du
+  journal. Une ancienne scène 0x5247 sans identifiant reste jouable sans
+  attribuer son geste à un homonyme. Le protocole 8 isole ce changement.
+  À K = 30, les réponses systématiques fournissaient plus de quatre fois
+  les besoins alimentaires théoriques. On espace les rencontres ordinaires
+  sur carte lente, sans retarder la suite d’un choix ni réduire les gains
+  annoncés. [Comparaison](benchmarks/recits/campagnes.md).
+
 - 2026-12-21 — **Récits du carnet.** Le storyteller consulte un catalogue de
   vingt pages dans `stories.rs`. Treize entrées sont tirables, le retour de
   Milo dépend de la première rencontre et six suites dépendent des choix.

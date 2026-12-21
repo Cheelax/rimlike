@@ -650,6 +650,9 @@ impl WasmSim {
     pub fn encode_choose_story(serial: u32, choice: u8) -> Vec<u8> {
         encode(&sim::Command::ChooseStory { serial, choice })
     }
+    pub fn story_notes(&self) -> Vec<String> {
+        self.inner.story_notes()
+    }
     pub fn story(&self) -> Vec<String> {
         self.inner.story()
     }

@@ -29,6 +29,17 @@ it("remplace le dénouement après rechargement, sans doublon à la reconnexion"
   expect(restore(journal)).toEqual(journal);
 });
 
+it("restitue le témoin par séquence, même absent ou après un choix différent", () => {
+  const events = Int32Array.of(7, 13201, 52, 259, 8, 28800, 51, 4);
+  const old = [{ seq: 7, tick: 13201, kind: 52, arg: 515, text: "Greffons" }];
+  const restore = (log: typeof old) => restoredJournal(log, events, {}, [],
+    (kind) => kind === 52 ? "Muret" : "Four",
+    { e7: ["Rose · Construire +250 XP"], e8: ["En mémoire de Rose"] });
+  const journal = restore(old);
+  expect(journal.map((e) => e.text)).toEqual(["Muret · Rose · Construire +250 XP", "Four · En mémoire de Rose"]);
+  expect(restore(journal)).toEqual(journal);
+});
+
 it("sépare les parcours de longueur variable et les deux tronçons", () => {
   const routes = readRoutes(Uint32Array.of(
     8, 15, 20, 1200, 2, 1, 0, 1, 1, 1, 2, 1,

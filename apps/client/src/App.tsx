@@ -421,6 +421,7 @@ interface Stats {
   wealth: number;
   /** Posture et préavis calculés dans le sim. */
   story: string[];
+  storyNotes: Record<string, string[]>;
   traveler: Uint32Array;
   witnesses: string[];
   raidStatus: number[];
@@ -511,6 +512,7 @@ const INITIAL: Stats = {
   difficulty: DIFFICULTY.Normal,
   wealth: 0,
   story: [],
+  storyNotes: {},
   traveler: new Uint32Array(),
   witnesses: [],
   raidStatus: [0, 0, 0, 0, 0, 0xffffffff],
@@ -1386,6 +1388,7 @@ export function App() {
       fresh: boolean,
       goodwill: ArrayLike<number>,
       lastRaidFaction: number,
+      notes: Record<string, string[]>,
       previousNames?: Record<number, string>,
     ) => {
       if (fresh) {
@@ -1402,7 +1405,7 @@ export function App() {
         const kind = events[o + 2];
         audio.current?.event(kind);
         const arg = events[o + 3];
-        let text = kind >= 51 && kind <= 53 ? storyLabel(kind, arg) : eventLabel(kind, arg, names, goodwill, previousNames);
+        let text = kind >= 51 && kind <= 53 ? [storyLabel(kind, arg), ...(notes["e" + seq] ?? [])].join(" · ") : eventLabel(kind, arg, names, goodwill, previousNames);
         // L'annonce de raid (21) ne porte que la manière d'aborder la colonie
         // (`arg`) : la tribu qui la mène est un champ à part du `frame`
         // (`lastRaidFaction`), posé par le sim au même tick que l'événement —
@@ -1541,7 +1544,7 @@ export function App() {
       onFrame: (f) => {
         const now = performance.now();
         if (freshSim) {
-          eventLogRef.current = restoredJournal(eventLogRef.current, f.events, f.names, f.witnesses, storyLabel)
+          eventLogRef.current = restoredJournal(eventLogRef.current, f.events, f.names, f.witnesses, storyLabel, f.storyNotes)
             .slice(-MAX_JOURNAL_ENTRIES);
           openTraveler((n) => n + 1);
           thermometer = new TemperatureNotice();
@@ -1581,7 +1584,7 @@ export function App() {
         renderer.setApparel(f.apparel);
         renderer.setAnimals(f.animals);
         confirmPriorities(f.priorities);
-        notifyEvents(f.events, f.names, freshSim, f.goodwill, f.lastRaidFaction, previous?.names);
+        notifyEvents(f.events, f.names, freshSim, f.goodwill, f.lastRaidFaction, f.storyNotes, previous?.names);
         const player = audio.current;
         if (player && !document.hidden) {
           player.ambience(f.weather, f.timeOfDay / f.ticksPerDay);
@@ -2689,6 +2692,7 @@ export function App() {
         difficulty: f.difficulty,
         wealth: f.wealth,
         story: f.story,
+        storyNotes: f.storyNotes,
         traveler: f.traveler,
         witnesses: f.witnesses,
         raidStatus: Array.from(f.raidStatus),
@@ -3200,12 +3204,12 @@ export function App() {
             <button className="all-stock" aria-expanded={activePanel === "stock"} onClick={() => setPanel("stock", (v) => !v)}><Icon name="box" size={16} /><span>Toutes les réserves</span></button>
           </div>
           <div className="colony-status">
-            {stats.story.length === 0 && stats.traveler.length > 0 && (activePanel !== null || stats.inspect || stats.selection.length > 0) && (
+            {(stats.story.length > 0 || stats.traveler.length > 0) && (activePanel !== null || stats.inspect || stats.selection.length > 0) && (
               <button onClick={() => {
                 actionsRef.current?.clearSelection();
                 closePanel();
                 openTraveler((n) => n + 1);
-              }}>Le foulard rouge</button>
+              }}>{stats.story[1] ?? "Le foulard rouge"}</button>
             )}
             <span>{stats.colonists} colons{stats.livestockCount > 0 ? ` · ${stats.livestockCount} animaux apprivoisés` : ""}</span>
             {stats.blueprints > 0 && <span>{stats.blueprints} chantiers</span>}
@@ -3226,7 +3230,8 @@ export function App() {
               completed={firstStepsCompleted} onHide={hideFirstSteps} onTool={setTool} onCraft={() => setShowCraft(true)} speed={stats.speed} onSpeed={(value) => actionsRef.current?.changeSpeed(value)} />
           )}
 
-          {stats.story.length > 0 && <StoryPage key={stats.story[0]} data={stats.story}
+          {stats.story.length > 0 && activePanel === null && !stats.inspect && !stats.selection.length &&
+            <StoryPage key={stats.story[0]} data={stats.story}
             focus={(x,y) => rendererRef.current?.focusOn(x + 0.5, y + 0.5)}
             choose={(serial, choice) => bridgeRef.current?.issue(encodeChooseStory(serial, choice))} />}
           {stats.story.length === 0 && stats.traveler.length > 0 && (
@@ -3347,6 +3352,12 @@ export function App() {
                 </button>
               )}
               <div className="panel-job">{sel.job}{sel.carrying ? ` · porte ${sel.carrying}` : ""}</div>
+              {stats.storyNotes["p" + sel.id] && <details className="story-memories" open>
+                <summary>Souvenirs · {sel.name}</summary>
+                <ul className="panel-relations">
+                  {stats.storyNotes["p" + sel.id].map((line) => <li key={line}>{line}</li>)}
+                </ul>
+              </details>}
               <div className="panel-weapon">Arme : {sel.weapon >= 0 ? WEAPON_NAMES[sel.weapon] ?? "?" : "à mains nues"}</div>
               <div className="panel-apparel">Habit : {sel.apparel >= 0 ? APPAREL_NAMES[sel.apparel] ?? "?" : "rien"}</div>
               {sel.traits.length > 0 && (
