@@ -23,7 +23,8 @@
  */
 // Version 4 : défense autonome, jobs Defend/Pillage et événement LootStolen.
 // Un client v3 ne sait pas relire ces jobs dans un snapshot.
-export const PROTOCOL_VERSION = 4;
+// Version 5 : commande de secours, job et fin de snapshot du voyageur.
+export const PROTOCOL_VERSION = 5;
 
 /** Ticks de simulation par seconde. Contrat partagé par tous les clients. */
 export const TICK_RATE = 60;

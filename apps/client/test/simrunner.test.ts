@@ -239,6 +239,8 @@ class FakeSim implements RunnerSim {
 
   raidStatusValue = new Uint32Array([0, 0, 0, 0, 0, 0xffffffff]);
 
+  traveler() { return new Uint32Array(); }
+  travelerName() { return ""; }
   raidStatus(): Uint32Array {
     return this.raidStatusValue.slice();
   }

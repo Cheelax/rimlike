@@ -15,6 +15,7 @@ export function gesture(job: number, flags: number, meal: boolean) {
     case 6: return "Mange";
     case 9: return "Construit";
     case 12: return "Combat";
+    case 32: return "Secourt Milo";
     default: return "";
   }
 }
@@ -97,6 +98,10 @@ export class Gestures {
     } else if (action === "Porte") {
       carry.position.y = 0.43 + 0.04 * Math.abs(stride);
       arm.rotation.x = hand.rotation.x = -1.22 - 0.1 * Math.abs(stride);
+    } else if (action === "Secourt Milo") {
+      const wrap = Math.sin(phase * 0.45) * 0.29;
+      arm.rotation.x = -1.12 + wrap;
+      hand.rotation.x = -1.12 - wrap;
     } else if (action === "Combat") {
       hand.rotation.x = -0.45 - hit * 1.23;
       arm.rotation.x = -1.15;
@@ -104,7 +109,7 @@ export class Gestures {
       arm.rotation.x = hand.rotation.x = -0.68 + Math.sin(phase * 0.28) * 0.12;
     }
     if (weapon) {
-      weapon.visible = !usingTool && action !== "Porte" && action !== "Mange" && action !== "Dort";
+      weapon.visible = !usingTool && action !== "Secourt Milo" && action !== "Porte" && action !== "Mange" && action !== "Dort";
       weapon.rotation.x = action === "Combat" ? 1.52 * hit : 0;
       weapon.position.z = action === "Combat" ? 0.12 + hit * 0.24 : 0.06;
     }

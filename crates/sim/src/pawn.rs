@@ -290,6 +290,7 @@ pub enum Job {
     Pillage {
         item: u32,
     },
+    AidTraveler,
 }
 
 impl Job {
@@ -317,6 +318,7 @@ impl Job {
             Job::Cook { .. } => 11,
             Job::Attack { .. } | Job::Defend { .. } => 12,
             Job::Pillage { .. } => 31,
+            Job::AidTraveler => 32,
             Job::Flee => 13,
             Job::Break { .. } => 14,
             Job::Downed => 15,

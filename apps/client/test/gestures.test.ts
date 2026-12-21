@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { gesture, Gestures, PAWN_FLAGS as F } from "../src/render/gestures";
 
 it("distingue les déplacements des gestes sur place", () => {
-  for (const [job, name] of [[2, "Coupe"], [3, "Mine"], [9, "Construit"], [12, "Combat"], [6, "Mange"]] as const) {
+  for (const [job, name] of [[2, "Coupe"], [3, "Mine"], [9, "Construit"], [12, "Combat"], [32, "Secourt Milo"], [6, "Mange"]] as const) {
     expect(gesture(job, F.MOVING, false)).toBe("Marche");
     expect(gesture(job, 0, false)).toBe(name);
   }

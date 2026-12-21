@@ -56,6 +56,38 @@ describe("le vrai processus natif produit le même état que le WASM", () => {
     });
   }
 
+  for (const action of [0, 1]) {
+    it(`reprend le voyageur pendant les secours, choix ${action}`, async () => {
+      const map = "traveler-" + action;
+      const browser = wasm.WasmSim.new_scaled(42n, 64, 64, 6, 1);
+      try {
+        browser.step(19_801);
+        const state = browser.traveler();
+        expect(state[0]).toBe(0);
+        const orders = [
+          wasm.WasmSim.encode_aid_traveler(action, state[10]),
+          wasm.WasmSim.encode_aid_traveler(1 - action, state[14]),
+          wasm.WasmSim.encode_aid_traveler(2, state[14]),
+        ];
+        expect((await native.restore(map, browser.snapshot())).hash).toBe(browser.hash());
+        for (const bytes of orders) browser.apply_encoded(bytes);
+        browser.step(120);
+        await native.step(map, 19_801, [orders, ...Array.from({ length: 119 }, () => [])]);
+        const resumed = wasm.WasmSim.restore((await native.snapshot(map)).data);
+        try {
+          expect(resumed.hash()).toBe(browser.hash());
+          resumed.step(5_000);
+          await native.step(map, 19_921, Array.from({ length: 5_000 }, () => []));
+          expect((await native.inspect(map)).hash).toBe(resumed.hash());
+          expect(resumed.traveler()[0]).toBe(4 + action);
+        } finally { resumed.free(); }
+      } finally {
+        browser.free();
+        await native.remove(map);
+      }
+    });
+  }
+
   it("reprend une colonie construite de trente jours avec dix habitants", async () => {
     const fixture = readFileSync(new URL("../../../docs/benchmarks/2026-09-19/mature-seed1.bin", import.meta.url));
     const browser = wasm.WasmSim.restore(fixture);

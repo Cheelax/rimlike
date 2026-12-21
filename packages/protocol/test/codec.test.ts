@@ -547,12 +547,13 @@ describe("validation", () => {
     expect(isCompatibleProtocol(undefined)).toBe(false);
     expect(isCompatibleProtocol(PROTOCOL_VERSION)).toBe(true);
     expect(isCompatibleProtocol(PROTOCOL_VERSION + 1)).toBe(false);
+    expect(isCompatibleProtocol(4)).toBe(false);
     expect(isCompatibleProtocol(3)).toBe(false);
   });
 
   it("ne laisse passer qu'une commande dont la variante existe", () => {
     expect(isWellFormedCommand(new Uint8Array([0]))).toBe(true);
-    expect(isWellFormedCommand(new Uint8Array([COMMAND_VARIANT_COUNT - 1, 1, 2, 3]))).toBe(true);
+    expect(isWellFormedCommand(new Uint8Array([COMMAND_VARIANT_COUNT - 1, 1, 2]))).toBe(true);
     expect(isWellFormedCommand(new Uint8Array([COMMAND_VARIANT_COUNT]))).toBe(false);
     expect(isWellFormedCommand(new Uint8Array([0xff]))).toBe(false);
     expect(isWellFormedCommand(new Uint8Array([]))).toBe(false);
@@ -959,7 +960,7 @@ describe("domaines des champs postcard", () => {
       [7, 0, 7, 1], [7, 0, 0, 5], [9, 0, 0], [9, 2, 1, 1, 0],
       [9, 1, 0, 2, 1, 2, 1, 3], [11, 2, 1, 0], [13, 19, 1], [14, 0, 1],
       [15, 1, 2], [16, 4], [17, 60], [18, 1, 0, 2, 1], [20, 6], [21, 0, 16],
-      [24, 3, 1, 1], [25, 202, 1, 0, 0],
+      [24, 3, 1, 1], [25, 202, 1, 0, 0], [26, 3, 0],
     ];
     for (const bytes of invalid) {
       expect(isWellFormedCommand(Uint8Array.from(bytes), 32, 16), String(bytes)).toBe(false);

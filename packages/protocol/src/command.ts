@@ -214,6 +214,7 @@ export function isWellFormedCommand(
       case 21: r.u32(width - 1); r.u32(height - 1); break;
       case 23: r.u32(); break;
       case 24: r.byte(2); r.byte(18); r.u32(0xffffffff, 1); break;
+      case 26: r.byte(2); r.u32(); break;
       case 25:
         for (let i = 0; i < 3; i++) r.signed(GOODWILL_MIN, GOODWILL_MAX);
         break;

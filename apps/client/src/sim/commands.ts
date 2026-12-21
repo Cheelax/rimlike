@@ -220,6 +220,10 @@ export function encodeIgnite(x: number, y: number): Uint8Array {
   return WasmSim.encode_ignite(x, y);
 }
 
+export function encodeAidTraveler(action: number, pawn: number): Uint8Array {
+  return WasmSim.encode_aid_traveler(action, pawn);
+}
+
 /**
  * Tribut offert à une faction PNJ (`sim::Command::Gift`, `crates/sim/src/factions.rs`) :
  * `count` unités de `kind` (`sim::ItemKind`) quittent le stockage de la

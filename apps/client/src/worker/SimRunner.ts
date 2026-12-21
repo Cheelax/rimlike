@@ -106,6 +106,8 @@ export interface RunnerSim extends SimLike {
   wealth(): number;
   /** [posture, hostiles, préavis, force alliée, force ennemie, id]. */
   raidStatus(): Uint32Array;
+  traveler(): Uint32Array;
+  travelerName(slot: number): string;
   /** Id du marchand avec qui on peut traiter, −1 s'il n'y en a pas. */
   traderPresent(): number;
   /** Ticks avant que le marchand ne reprenne la route ; 0 s'il n'y en a pas. */
@@ -381,6 +383,7 @@ export class SimRunner {
     const withHash = this.frameCount % this.hashEveryFrames === 0;
     this.frameCount += 1;
     const pawns = sim.pawns();
+    const traveler = sim.traveler();
     const items = sim.items();
     const frame: FrameMessage = {
       type: "frame",
@@ -419,6 +422,8 @@ export class SimRunner {
       difficulty: sim.difficulty(),
       wealth: sim.wealth(),
       raidStatus: sim.raidStatus(),
+      traveler,
+      witnesses: traveler.length ? [0, 1, 2].map((i) => sim.travelerName(i)) : [],
       traderPresent: sim.traderPresent(),
       traderLeavesIn: sim.traderLeavesIn(),
       traderOffers: sim.traderOffers(),

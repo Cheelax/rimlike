@@ -44,6 +44,7 @@ pub mod storyteller;
 pub mod testmap;
 pub mod trade;
 pub mod traits;
+mod traveler;
 pub mod weather;
 pub mod work;
 
@@ -298,6 +299,12 @@ pub enum EventKind {
     /// n'est pas une perte définitive : tuer le porteur rend sa charge.
     /// arg = quantité << 8 | ItemKind (8 bits de poids faible).
     LootStolen = 44,
+    TravelerSeen = 45,
+    TravelerHosted = 46,
+    TravelerBandaged = 47,
+    TravelerLeft = 48,
+    TravelerHelp = 49,
+    TravelerInterrupted = 50,
 }
 
 /// `arg` dépend du genre : nombre de pillards pour un raid, id du pawn sinon.
@@ -315,7 +322,11 @@ pub enum Command {
     /// Ne fait rien. Utile pour tester le lockstep sans gameplay.
     Nop,
     /// Envoie un pawn vers une case. Ignoré si la case est inaccessible.
-    MoveTo { pawn: u32, x: u32, y: u32 },
+    MoveTo {
+        pawn: u32,
+        x: u32,
+        y: u32,
+    },
     /// Pose (ou retire avec `Designation::None`) une désignation sur un rectangle.
     Designate {
         kind: Designation,
@@ -342,9 +353,17 @@ pub enum Command {
         y1: i32,
     },
     /// Annule les plans du rectangle et rend les matériaux déjà livrés.
-    CancelBuild { x0: i32, y0: i32, x1: i32, y1: i32 },
+    CancelBuild {
+        x0: i32,
+        y0: i32,
+        x1: i32,
+        y1: i32,
+    },
     /// Envoie un pawn en attaquer un autre, d'un camp différent.
-    Attack { pawn: u32, target: u32 },
+    Attack {
+        pawn: u32,
+        target: u32,
+    },
     /// Règle la priorité d'un type de travail pour un colon.
     /// `priority` : 1 la plus haute, 4 la plus basse, 0 désactivé.
     SetPriority {
@@ -367,23 +386,32 @@ pub enum Command {
     /// seule façon de vider la file en lockstep : l'hôte lit `departures()`,
     /// expédie les octets au serveur monde, puis émet cette commande que tous
     /// les clients appliquent au même tick.
-    ClearDepartures { count: u32 },
+    ClearDepartures {
+        count: u32,
+    },
     /// Fait entrer un manifeste (octets de `CaravanManifest::encode`) sur
     /// cette carte. Le manifeste voyage **dans** la commande : tous les
     /// clients de la salle l'appliquent au même tick. Illisible : ignoré.
-    ArriveCaravan { manifest: Vec<u8> },
+    ArriveCaravan {
+        manifest: Vec<u8>,
+    },
     /// Rattrape d'un coup le temps passé carte gelée, par des formules et non
     /// par des ticks (voir `fastforward`). Émise par l'hôte à la réouverture
     /// d'une colonie, en première commande, avec le `frozenTicks` que le
     /// serveur monde a calculé (`docs/protocol.md` §11.6). Bornée à
     /// `MAX_FAST_FORWARD` (60 jours) ; 0 ne fait rien.
-    FastForward { ticks: u32 },
+    FastForward {
+        ticks: u32,
+    },
     /// Règle le nombre d'exemplaires de `kind` que la colonie doit maintenir :
     /// les colons fabriquent tant que le total en jeu (au sol, en main,
     /// équipé ou porté par un colon) est inférieur à `target`. Un genre sans
     /// recette (`craft::recipe_for`) est ignoré. Tout est à 0 au départ : sans
     /// ordre, ni arme ni vêtement n'est fabriqué.
-    SetCraftTarget { kind: ItemKind, target: u32 },
+    SetCraftTarget {
+        kind: ItemKind,
+        target: u32,
+    },
     /// Impose le climat de la carte : moyenne annuelle et écart saisonnier, en
     /// dixièmes de degré. C'est ainsi qu'une salle du globe reçoit le climat de
     /// sa case (`docs/PLAN.md` §3) sans changer la construction de la carte :
@@ -399,13 +427,18 @@ pub enum Command {
     /// prend le gibier marqué le plus proche (`Job::Hunt`) ; démarquer arrête
     /// les chasseurs en route. Un id qui n'est pas celui d'un animal vivant
     /// est ignoré.
-    Hunt { animal: u32, on: bool },
+    Hunt {
+        animal: u32,
+        on: bool,
+    },
     /// Règle la dose de menace du storyteller (voir `storyteller::Difficulty`) :
     /// elle multiplie les points de menace d'un raid et espace ou resserre leur
     /// cadence. En `Peaceful`, le storyteller n'envoie plus aucun raid — le
     /// `TriggerRaid` du joueur, lui, reste un outil de débogage et fonctionne
     /// toujours. **Ajoutée en fin d'énumération** : postcard encode l'indice.
-    SetDifficulty { level: Difficulty },
+    SetDifficulty {
+        level: Difficulty,
+    },
     /// Décale le calendrier pour que `day_of_year()` vaille `day_of_year`
     /// (modulo `climate::YEAR_DAYS`), **sans toucher au tick ni à
     /// `time_of_day`** : seul `Sim::calendar_offset_days` change, météo et
@@ -415,7 +448,9 @@ pub enum Command {
     /// l'hôte l'émet en lockstep, tout le monde l'applique au même tick.
     /// Émet `EventKind::SeasonChanged` si la saison change de ce fait.
     /// **Ajoutée en fin d'énumération** : postcard encode l'indice.
-    SetCalendar { day_of_year: u32 },
+    SetCalendar {
+        day_of_year: u32,
+    },
     /// Troque `give_count` unités de `give`, prélevées en **stockage**, contre
     /// `take_count` unités de `take` prises à un marchand présent (voir
     /// `trade`). Acceptée si un marchand est là (ni hostile, ni en partance),
@@ -442,7 +477,9 @@ pub enum Command {
     /// Recherche est active s'installent alors à un établi
     /// (`BuildKind::ResearchBench`), s'il y en a un.
     /// **Ajoutée en fin d'énumération** : postcard encode l'indice.
-    SetResearch { tech: u8 },
+    SetResearch {
+        tech: u8,
+    },
     /// Met le feu à une case (voir `fire`). Outil de débogage aujourd'hui,
     /// futur outil du joueur (torche, brûlis) : la commande passe par le
     /// lockstep comme `TriggerRaid`, donc tous les clients d'une salle
@@ -451,7 +488,10 @@ pub enum Command {
     /// (`fire::feature_burns`, `fire::terrain_burns`, `fire::item_burns`) —
     /// sans plus de manières que `Hunt` sur un id inconnu.
     /// **Ajoutée en fin d'énumération** : postcard encode l'indice.
-    Ignite { x: u32, y: u32 },
+    Ignite {
+        x: u32,
+        y: u32,
+    },
     /// Marque (`on`) ou démarque une bête **sauvage** pour l'apprivoisement
     /// (voir `livestock`). Symétrique de `Hunt`, et **exclusive** d'elle :
     /// marquer pour apprivoiser retire le marquage de chasse et inversement.
@@ -460,13 +500,18 @@ pub enum Command {
     /// (`Job::Tame`) ; démarquer arrête les apprivoiseurs en route. Un id qui
     /// n'est pas celui d'un animal sauvage vivant est ignoré.
     /// **Ajoutée en fin d'énumération** : postcard encode l'indice.
-    Tame { animal: u32, on: bool },
+    Tame {
+        animal: u32,
+        on: bool,
+    },
     /// Marque une bête **de la colonie** pour l'abattoir : un colon la rejoint
     /// et l'abat (`Job::Slaughter`), elle laisse sa dépouille et le dépeçage
     /// existant fait le reste. Une bête sauvage est refusée — celle-là se
     /// chasse. Le marquage ne se retire pas : c'est un ordre, pas une zone.
     /// **Ajoutée en fin d'énumération** : postcard encode l'indice.
-    Slaughter { animal: u32 },
+    Slaughter {
+        animal: u32,
+    },
     /// Offre un tribut à une faction PNJ (voir `factions`) : `count` unités de
     /// `kind` sont prélevées en **stockage** et quittent la carte, et la
     /// réputation monte de leur valeur divisée par
@@ -496,7 +541,13 @@ pub enum Command {
     /// le jour de l'année. En solo, elle n'est jamais émise : la réputation de
     /// départ y reste `factions::START_GOODWILL`.
     /// **Ajoutée en fin d'énumération** : postcard encode l'indice.
-    SetGoodwill { values: [i32; FACTION_COUNT] },
+    SetGoodwill {
+        values: [i32; FACTION_COUNT],
+    },
+    AidTraveler {
+        action: u8,
+        pawn: u32,
+    },
 }
 
 #[derive(Debug)]
@@ -664,11 +715,11 @@ pub struct Sim {
     /// changer la longueur du jour après le premier tick serait une autre
     /// partie.
     ///
-    /// **Dernier champ de la structure, et il doit le rester** : à l'échelle 1
+    /// **Dernier champ de la structure**. Sans rencontre à l’échelle 1,
     /// il n'écrit aucun octet, ce qui garde le snapshot — et donc le hash —
     /// identique à celui d'avant l'échelle du jour, et un snapshot d'avant se
     /// relit à l'échelle 1 au lieu d'être refusé.
-    day_scale: DayScale,
+    tail: traveler::Tail,
 }
 
 /// Compteur d'observation. Il compte du **travail**, jamais de l'état : il
@@ -851,7 +902,10 @@ impl Sim {
             firefight_paths: WorkCounter::default(),
             job_paths: WorkCounter::default(),
             biome: biome.for_colony(),
-            day_scale,
+            tail: traveler::Tail {
+                scale: day_scale,
+                encounter: None,
+            },
         };
         // La couche « intérieur » est prête avant le premier tick : lire une
         // température juste après la construction doit donner le bon chiffre.
@@ -933,6 +987,7 @@ impl Sim {
         for command in commands {
             self.apply(command);
         }
+        self.tick_traveler();
         self.update();
         self.tick += 1;
     }
@@ -940,6 +995,7 @@ impl Sim {
     fn apply(&mut self, command: &Command) {
         match *command {
             Command::Nop => {}
+            Command::AidTraveler { action, pawn } => self.aid_traveler(action, pawn),
             Command::MoveTo { pawn, x, y } => {
                 if !self.map.in_bounds(x as i32, y as i32) {
                     return;
@@ -1237,26 +1293,26 @@ impl Sim {
 
     /// Échelle du jour de cette partie (voir `DayScale`). 1 par défaut.
     pub fn day_scale(&self) -> u32 {
-        self.day_scale.get()
+        self.tail.scale.get()
     }
 
     /// Durée d'une journée de jeu, échelle comprise : `TICKS_PER_DAY × K`.
     /// C'est **la** valeur que lit le sim ; la constante, elle, reste celle de
     /// l'échelle 1.
     pub fn ticks_per_day(&self) -> u32 {
-        TICKS_PER_DAY.saturating_mul(self.day_scale.get())
+        TICKS_PER_DAY.saturating_mul(self.tail.scale.get())
     }
 
     /// Durée de **travail** mise à l'échelle : le seuil d'un effort, jamais le
     /// pas qui l'alimente (voir `docs/time.md`). À l'échelle 1, l'identité.
     pub(crate) fn scaled(&self, ticks: u32) -> u32 {
-        ticks.saturating_mul(self.day_scale.get())
+        ticks.saturating_mul(self.tail.scale.get())
     }
 
     /// Même chose en 64 bits, pour les cadences comparées au tick
     /// (`self.tick % self.scaled64(HEAL_INTERVAL)`).
     pub(crate) fn scaled64(&self, ticks: u64) -> u64 {
-        ticks.saturating_mul(u64::from(self.day_scale.get()))
+        ticks.saturating_mul(u64::from(self.tail.scale.get()))
     }
 
     /// Vrai un tick sur `K`. Les besoins (faim, repos, faim du bétail) sont
@@ -1268,7 +1324,7 @@ impl Sim {
     /// `tick % 1 == 0` est toujours vrai. Le compteur est le tick lui-même :
     /// aucun champ nouveau, donc aucun octet de plus dans le snapshot.
     pub(crate) fn needs_step(&self) -> bool {
-        self.tick % u64::from(self.day_scale.get()) == 0
+        self.tick % u64::from(self.tail.scale.get()) == 0
     }
 
     pub fn map(&self) -> &Map {

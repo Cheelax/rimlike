@@ -416,6 +416,7 @@ export const JOB_LABELS = [
   // reste de la fabrication (code 18, « fabrique ») comme `Job::Farm` sème/récolte.
   "fond le métal",
   "pille des ressources",
+  "secourt Milo",
 ] as const;
 
 // Accords du lexique français de names.rs. Le sim ne fournit pas de genre.
@@ -612,6 +613,12 @@ export function eventLabel(
       const value = goodwill?.[arg];
       return value === undefined ? `${name} : relation changée` : `${name} : relation ${relationLabel(value)}`;
     }
+    case 45: return `${who} a trouvé Milo à la lisière. Sa cheville est blessée.`;
+    case 46: return `${who} a soigné Milo au camp. Il nous a laissé son arc.`;
+    case 47: return `${who} a bandé la cheville de Milo. Il a laissé trois repas sur le sentier.`;
+    case 48: return "Sans réponse, Milo a repris la route à son rythme.";
+    case 49: return `${who} part prêter main-forte.`;
+    case 50: return "Secours interrompus. Milo attend encore un peu.";
     case 44:
       return `Ressources volées : ${arg >>> 8} ${ITEM_NAMES[arg & 255] ?? "objets"}`;
     default:

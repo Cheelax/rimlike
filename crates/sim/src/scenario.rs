@@ -69,7 +69,8 @@ pub const DEMO_TICKS: u64 = 10_000;
 /// biome froid, la neige, le gel, et une colonie livrée à elle-même sur la
 /// durée. Même règle qu'au-dessus : elle change avec le sim, dans le commit
 /// qui change le sim.
-pub const TUNDRA_IDLE_HASH: u64 = 0xd4fe_2700_44ae_b546;
+/// 2026-12-21 : le journal et le souvenir de Milo persistent après son départ.
+pub const TUNDRA_IDLE_HASH: u64 = 0x9fa8_7be7_be16_cd4d;
 /// Graine de la partie décrite par `TUNDRA_IDLE_HASH`.
 pub const TUNDRA_IDLE_SEED: u64 = 5;
 /// Côté de la carte carrée de `TUNDRA_IDLE_HASH`.
