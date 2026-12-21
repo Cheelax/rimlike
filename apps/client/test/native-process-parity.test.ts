@@ -16,6 +16,28 @@ beforeAll(async () => {
 afterAll(async () => { await native?.close(); });
 
 describe("le vrai processus natif produit le même état que le WASM", () => {
+  it("reprend la v8 et débite une seule réparation pour deux ordres concurrents", async () => {
+    const map = "bow";
+    const bytes = readFileSync(new URL("../../../crates/sim/tests/fixtures/bow-v8.bin", import.meta.url));
+    const browser = wasm.WasmSim.restore(bytes);
+    try {
+      await native.restore(map, bytes);
+      expect(browser.story()[9]).toContain("6 → 0");
+      const tick = browser.tick();
+      const orders = [0, 1].map(c => wasm.WasmSim.encode_choose_story(1, c));
+      for (const order of orders) browser.apply_encoded(order);
+      browser.step(1);
+      await native.step(map, tick, [orders]);
+      expect(browser.stored_totals()[0]).toBe(0);
+      expect(browser.story()[6]).toContain("+1 arc");
+      expect(browser.story_notes()).toContain("−6 bois du stock");
+      expect((await native.inspect(map)).hash).toBe(browser.hash());
+    } finally {
+      browser.free();
+      await native.remove(map);
+    }
+  });
+
   for (const [biome, dayScale] of [[1, 1], [2, 30], [4, 30], [6, 1]] as const) {
     it(`biome ${biome}, échelle ${dayScale}`, async () => {
       const map = `parity-${biome}-${dayScale}`;

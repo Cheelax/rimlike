@@ -238,7 +238,7 @@ export interface FrameMessage {
   readonly wealth: number;
   /** [posture (0 libre, 1 tenir, 2 veille), hostiles, préavis, forces, id]. */
   readonly raidStatus: Uint32Array;
-  /** Série, titre, récit, deux choix, ticks restants, choix retenu, x et y. */
+  /** Série, titre, récit, deux choix, ticks restants, choix retenu, x et y, deux coûts puis deux motifs de blocage (vide si disponible). */
   readonly story: string[];
   /** p + id pour la fiche, e + séquence pour la ligne de journal. */
   readonly storyNotes: Record<string, string[]>;

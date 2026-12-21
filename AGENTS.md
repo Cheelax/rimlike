@@ -370,3 +370,9 @@ Contrats ajoutés le 2026-12-21 (souvenirs) :
 - `story_notes()` émet les paires clé/texte regroupées dans `frame.storyNotes`.
   Les clés p + id désignent les souvenirs du colon et e + séquence les faits
   du journal. Les faits restent ceux du tick où le choix ou le rappel a eu lieu.
+
+Contrats ajoutés le 2026-12-21 (réparations) :
+- Protocole 9. Même commande 28, même snapshot. Le premier choix valide
+  prélève immédiatement le matériau de réparation dans le stock.
+- `story()` conserve ses neuf premières chaînes. Les indices 9 et 10 décrivent
+  les coûts, 11 et 12 bloquent le bouton correspondant si non vides.
