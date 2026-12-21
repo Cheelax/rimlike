@@ -555,7 +555,7 @@ export function eventLabel(
     case 32:
       // `arg` = le plus petit des deux ids de colons disputés (`sim::EventKind::Quarrel`,
       // `crates/sim/src/social.rs`).
-      return `${who} s'est disputé avec un camarade`;
+      return `${who} a eu une dispute avec un camarade`;
     case 33:
       // `arg` = le plus petit des deux ids de colons (`sim::EventKind::Brawl`).
       return `${who} s'est battu avec un camarade`;

@@ -22,6 +22,7 @@
 // sim). Ce crate n'est pas le sim : il mesure du temps réel, c'est son rôle.
 #![allow(clippy::disallowed_types)]
 
+pub mod disputes;
 pub mod recits;
 use std::io::Write;
 use std::time::Instant;

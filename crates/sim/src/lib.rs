@@ -708,6 +708,8 @@ pub struct Sim {
     /// **hors état**, ni snapshot, ni hash, ni égalité.
     #[serde(skip)]
     job_paths: WorkCounter,
+    #[serde(skip)]
+    bond_counts: [WorkCounter; 6],
     /// Biome de la case du globe où la colonie est fondée (voir
     /// `crate::biome`), tel que la carte a été bâtie — l'océan et un octet
     /// inconnu y sont déjà retombés sur la forêt tempérée
@@ -914,6 +916,7 @@ impl Sim {
             bury_scans: WorkCounter::default(),
             firefight_paths: WorkCounter::default(),
             job_paths: WorkCounter::default(),
+            bond_counts: Default::default(),
             biome: biome.for_colony(),
             tail: traveler::Tail {
                 scale: day_scale,

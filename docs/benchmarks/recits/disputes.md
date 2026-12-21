@@ -43,8 +43,8 @@ Les sept billets sont terminés au relevé de 600 ticks. Les conversations
 des graines 6, 7, 10 et 12 sont observées après 85 320, 75 840, 76 620
 et 117 000 ticks. Une absence de conversation dans cette fenêtre ne
 prouve pas une brouille définitive. En partie rapide sans gestion, le
-scénario reste difficile à voir. Mesurer ensuite des colonies rapides
-approvisionnées avant de modifier le déclenchement.
+scénario reste difficile à voir. La [comparaison avec gestion sur trois biomes](rapide.md)
+explique la rareté des pages et documente le réglage suivant.
 
 ## Comparaison avec e68cca2
 

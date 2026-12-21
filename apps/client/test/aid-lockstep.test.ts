@@ -18,9 +18,10 @@ function wrap(sim: WasmSim, offset: number) {
   };
 }
 
-it.each([19_801, 13_201, 47_204])("retrouve le même choix et le même hash après coupure au tick %i", async (offset) => {
+it.each([19_801, 13_201, 47_204, 100_800])("retrouve le même choix et le même hash après coupure au tick %i", async (offset) => {
   initSync({ module: readFileSync(new URL("../src/wasm/sim_bg.wasm", import.meta.url)) });
-  const server = await startServer({ port: 0, worldDayScale: offset === 13_201 ? 1 : 30, log: () => {}, roomOptions: { tickRate: 1200, bundleTicks: 18 } });
+  const quick = offset === 100_800;
+  const server = await startServer({ port: 0, worldDayScale: quick || offset === 13_201 ? 1 : 30, log: () => {}, roomOptions: { tickRate: 1200, bundleTicks: 18 } });
   const clients: LockstepClient[] = [];
   const sims: WasmSim[] = [];
   const errors: string[] = [];
@@ -34,9 +35,11 @@ it.each([19_801, 13_201, 47_204])("retrouve le même choix et le même hash apr�
     const client = new LockstepClient({
       transport,
       createSim: async (seed, width, height, biome, scale) => {
-        sim = WasmSim.new_scaled(BigInt(seed), width, height, biome ?? 4, scale ?? 1);
+        sim = quick
+          ? WasmSim.restore(readFileSync(new URL("../../../crates/sim/tests/fixtures/before-quarrel.bin", import.meta.url)))
+          : WasmSim.new_scaled(BigInt(seed), width, height, biome ?? 4, scale ?? 1);
         sims.push(sim);
-        sim.step(offset);
+        if (!quick) sim.step(offset);
         return wrap(sim, offset);
       },
       restoreSim: async (bytes) => {
@@ -66,8 +69,22 @@ it.each([19_801, 13_201, 47_204])("retrouve le même choix et le même hash apr�
     await until(() => a.client.state.phase === "lobby");
     const b = join("bob");
     await until(() => a.client.state.players.length === 2);
-    a.client.startGame(offset === 47_204 ? 7 : offset === 13_201 ? 5 : 42, 64, 64);
+    a.client.startGame(quick ? 1 : offset === 47_204 ? 7 : offset === 13_201 ? 5 : 42, 64, 64);
     await until(() => clients.every((c) => c.tick >= 3 && c.sim !== null));
+    if (quick) {
+      // La dispute survient naturellement pendant le récit précédent.
+      await until(() => b.client.tick >= 120);
+      expect(b.sim().story()[1]).toBe("Les dents du peigne");
+      b.drop();
+      await until(() => b.restored() > 0 && b.client.state.phase === "running");
+      await until(() => b.sim().story()[1] === "Les mots de trop");
+      b.client.issue(WasmSim.encode_choose_story(Number(b.sim().story()[0]), 1));
+      await until(() => a.sim().story_notes().join(" ").includes("se reparlent") && a.client.tick === b.client.tick);
+      expect(b.sim().story_notes()).toEqual(a.sim().story_notes());
+      expect(b.sim().hash()).toBe(a.sim().hash());
+      expect(errors).toEqual([]);
+      return;
+    }
     if (offset === 47_204) {
       expect(a.sim().story()[1]).toBe("Les mots de trop");
       b.drop();
