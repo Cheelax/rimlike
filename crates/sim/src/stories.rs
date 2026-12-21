@@ -267,6 +267,12 @@ impl Sim {
         }
     }
 
+    /// Lecture du catalogue pour mesurer les gains bruts des campagnes.
+    pub fn story_offer(page: u8, choice: u8) -> Option<(ItemKind, u32, Option<u8>)> {
+        let offer = BOOK.get(page as usize)?.3.get(choice as usize)?;
+        Some((offer.1, offer.2, offer.3))
+    }
+
     pub fn story_label(kind: u8, arg: u32) -> String {
         let Some(page) = BOOK.get((arg & 255) as usize) else {
             return String::new();
