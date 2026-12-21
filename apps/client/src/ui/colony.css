@@ -237,7 +237,9 @@ body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-hei
 /* Le défilement est explicite, y compris sur les systèmes à barres superposées. */
 .command-grid::-webkit-scrollbar, .stock-panel::-webkit-scrollbar, .research-panel::-webkit-scrollbar, .craft-panel::-webkit-scrollbar, .panel::-webkit-scrollbar, .options-panel::-webkit-scrollbar, .help-panel::-webkit-scrollbar, .journal-panel::-webkit-scrollbar, .factions-panel::-webkit-scrollbar, .trade-panel::-webkit-scrollbar, .caravan-panel::-webkit-scrollbar, .work-table-scroll::-webkit-scrollbar { width: 7px; height: 7px; }
 .command-grid::-webkit-scrollbar-thumb, .stock-panel::-webkit-scrollbar-thumb, .research-panel::-webkit-scrollbar-thumb, .craft-panel::-webkit-scrollbar-thumb, .panel::-webkit-scrollbar-thumb, .options-panel::-webkit-scrollbar-thumb, .help-panel::-webkit-scrollbar-thumb, .journal-panel::-webkit-scrollbar-thumb, .factions-panel::-webkit-scrollbar-thumb, .trade-panel::-webkit-scrollbar-thumb, .caravan-panel::-webkit-scrollbar-thumb, .work-table-scroll::-webkit-scrollbar-thumb { background: #798267; border-radius: 5px; }
-.panel-title { position: sticky; top: -1px; z-index: 2; background: #1e261f; padding-top: 4px; }
+/* Sur Chromium avec SwiftShader, un titre opaque masque aussi son reflet
+   vertical dans le canevas WebGL. Garder un peu de transparence ici et dans le carnet. */
+.panel-title { position: sticky; top: -1px; z-index: 2; background: #1e261ffc; padding-top: 4px; }
 .work-table-scroll { flex: none; max-width: 100%; overflow-x: auto; padding-bottom: 6px; overscroll-behavior: contain; }
 .work-table { width: 100%; min-width: 600px; }
 .work-table th:first-child { position: sticky; left: 0; background: #1e261f; z-index: 1; }

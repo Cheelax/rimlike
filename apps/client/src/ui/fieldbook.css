@@ -63,7 +63,7 @@
 .dock-bar button:hover, .resource-strip button:hover, .colonist-badge:hover, .colonist-priorities:hover, .time-controls button:hover,
 .first-steps button:hover, .header-menu:hover { color: #5b2e13; background: #ecd39c; border-color: #7d531e; }
 /* Fiches de la sélection (colon, bête, objet, case) : une page du carnet. */
-.panel .panel-title { background: #fbf0d7; }
+.panel .panel-title { background: #fbf0d7fc; }
 .panel .bar-track { background: #d9c79f; }
 .inspect-kind { display: block; color: var(--ui-accent); font: 600 10px "Segoe UI", sans-serif; text-transform: uppercase; letter-spacing: .09em; }
 .inspect-facts { margin: 0; }
