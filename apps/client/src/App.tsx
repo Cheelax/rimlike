@@ -16,7 +16,7 @@ import { FirstStepsPanel } from "./FirstStepsPanel";
 import { raidNotice } from "./raidStatus";
 import { colonyCenter, START_ZOOM } from "./framing";
 import { addToast, pruneToasts, toastLabel, visibleToasts, type QueuedToast } from "./toastQueue";
-import { FIRST_STEPS, loadFirstSteps, nextStep, saveFirstSteps, type FirstStepId } from "./firstSteps";
+import { emptyFoodStocks, hasShelter, hasShelterPlans, FIRST_STEPS, loadFirstSteps, nextStep, saveFirstSteps, type FirstStepId } from "./firstSteps";
 import { JournalPanel, type JournalEntry, type JournalFilter } from "./JournalPanel";
 import { Minimap, type MinimapHandle } from "./Minimap";
 import { decodeResearch, researchPercent, TECH_METALLURGY, TECHS } from "./research";
@@ -99,6 +99,7 @@ import {
   WEAPON_NAMES,
   WEATHER_LABELS,
   WORK_LABELS,
+  WORK_ORDER,
   xpToNext,
   ZONE,
 } from "./render/terrain";
@@ -356,6 +357,9 @@ interface Stats {
   temperature: number | null;
   temperatureNotice: string;
   stored: number[];
+  shelterPlans: boolean;
+  hasCrops: boolean;
+  workSkills: Int32Array;
   blueprints: number;
   colonists: number;
   hostiles: number;
@@ -469,6 +473,9 @@ const INITIAL: Stats = {
   yearDays: 60,
   temperature: null,
   temperatureNotice: "",
+  shelterPlans: false,
+  hasCrops: false,
+  workSkills: new Int32Array(),
   stored: new Array(ITEM_NAMES.length).fill(0),
   blueprints: 0,
   colonists: 0,
@@ -522,6 +529,7 @@ interface Actions {
    */
   selectPawn(id: number, additive?: boolean): void;
   clearSelection(): void;
+  inspectCrops(): void;
   /** Centre la caméra sur un colon, sans changer le zoom (`ColonistBar`, double clic). */
   focusPawn(id: number): void;
   /**
@@ -1174,25 +1182,25 @@ export function App() {
     let lastFrame: FrameMessage | null = null;
     /** Vrai dès que la caméra a été cadrée sur les colons, une fois par partie ouverte. */
     let framedOnColony = false;
-    let firstStepsFeatures: Uint8Array | null = null;
+    let shelter: boolean | undefined;
     let firstStepsOverlays: { zones: Uint8Array; designations: Uint8Array } | null = null;
     firstStepsCompletedRef.current = [];
     setFirstStepsCompleted([]);
     const refreshFirstSteps = () => {
-      if (isMulti || worldSession !== null || !firstStepsActiveRef.current || !lastFrame || !firstStepsFeatures || !firstStepsOverlays) return;
-      const step = nextStep(lastFrame, { features: firstStepsFeatures, ...firstStepsOverlays }, firstStepsCompletedRef.current);
+      const map = lastMapRef.current;
+      if (isMulti || worldSession !== null || !firstStepsActiveRef.current || !lastFrame || !map || !firstStepsOverlays) return;
+      shelter ??= hasShelter(map, lastIndoor);
+      const step = nextStep(lastFrame, { features: map.features, shelter, ...firstStepsOverlays }, firstStepsCompletedRef.current);
       const count = step === null ? FIRST_STEPS.length : FIRST_STEPS.indexOf(step);
-      if (count !== firstStepsCompletedRef.current.length) {
+      const previousCount = firstStepsCompletedRef.current.length;
+      if (count !== previousCount) {
         const completed = FIRST_STEPS.slice(0, count).map((entry) => entry.id);
         firstStepsCompletedRef.current = completed;
         setFirstStepsCompleted(completed);
       }
-      if (step === null) {
-        saveFirstSteps("terminé");
-        firstStepsActiveRef.current = false;
-        // Garder la dernière coche visible jusqu'à « Masquer » ; au prochain
-        // lancement, la préférence mémorisée suffit à ne plus ouvrir le guide.
-      }
+      // Tant que le panneau reste ouvert, rouvrir l’étape si l’abri disparaît.
+      if (step === null && count !== previousCount) saveFirstSteps("terminé");
+      if (step !== null && previousCount === FIRST_STEPS.length) saveFirstSteps(null);
     };
     refreshFirstStepsRef.current = refreshFirstSteps;
     let prevPawns: Int32Array | null = null;
@@ -1350,6 +1358,7 @@ export function App() {
       fresh: boolean,
       goodwill: ArrayLike<number>,
       lastRaidFaction: number,
+      previousNames?: Record<number, string>,
     ) => {
       if (fresh) {
         // Ce qu'un sim neuf porte déjà est du passé : on ne le notifie pas.
@@ -1365,7 +1374,7 @@ export function App() {
         const kind = events[o + 2];
         audio.current?.event(kind);
         const arg = events[o + 3];
-        let text = eventLabel(kind, arg, names, goodwill);
+        let text = eventLabel(kind, arg, names, goodwill, previousNames);
         // L'annonce de raid (21) ne porte que la manière d'aborder la colonie
         // (`arg`) : la tribu qui la mène est un champ à part du `frame`
         // (`lastRaidFaction`), posé par le sim au même tick que l'événement —
@@ -1460,7 +1469,7 @@ export function App() {
     // --- Le Worker de simulation ---
     const bridge = new SimBridge({
       onMap: (m) => {
-        firstStepsFeatures = m.features;
+        shelter = undefined;
         renderer.setMap(m.width, m.height, m.tiles, m.features);
         // Même rappel que le fond 3D : le fond de la mini-carte ne se
         // recalcule, lui aussi, qu'au changement de `mapVersion` (mission
@@ -1488,6 +1497,7 @@ export function App() {
       onIndoor: (m) => {
         renderer.setIndoor(m.indoor);
         lastIndoor = m.indoor;
+        shelter = undefined;
       },
       onFire: (m) => {
         renderer.setFire(m.fire);
@@ -1535,7 +1545,7 @@ export function App() {
         renderer.setApparel(f.apparel);
         renderer.setAnimals(f.animals);
         confirmPriorities(f.priorities);
-        notifyEvents(f.events, f.names, freshSim, f.goodwill, f.lastRaidFaction);
+        notifyEvents(f.events, f.names, freshSim, f.goodwill, f.lastRaidFaction, previous?.names);
         const player = audio.current;
         if (player && !document.hidden) {
           player.ambience(f.weather, f.timeOfDay / f.ticksPerDay);
@@ -1781,6 +1791,19 @@ export function App() {
       clearSelection() { applySelection([]); },
       selectPawn(id, additive) {
         applySelection(additive ? toggle(selection, id) : [id]);
+      },
+      inspectCrops() {
+        const map = lastMapRef.current;
+        if (!map || !firstStepsOverlays) return;
+        const plant = map.features.findIndex((f) => f === FEATURE.Crop || f === FEATURE.CropRipe);
+        const i = plant >= 0 ? plant : firstStepsOverlays.zones.indexOf(ZONE.Growing);
+        if (i < 0) return;
+        const x = i % map.width, y = Math.floor(i / map.width);
+        setTool("select");
+        applySelection([]);
+        inspected = { kind: plant >= 0 ? "feature" : "zone", x, y };
+        renderer.setInspected({ x, y });
+        renderer.focusOn(x + 0.5, y + 0.5);
       },
       focusPawn(id) {
         // Position courante du colon dans le dernier tampon reçu ; silencieux
@@ -2584,6 +2607,9 @@ export function App() {
         temperature: f.temperature,
         temperatureNotice: thermometer.read(f, now),
         stored: Array.from(f.stored),
+        shelterPlans: hasShelterPlans(f.blueprints),
+        hasCrops: Boolean(firstStepsOverlays?.zones.includes(ZONE.Growing) || map?.features.includes(FEATURE.Crop) || map?.features.includes(FEATURE.CropRipe)),
+        workSkills: f.skills,
         blueprints: f.blueprints.length / BLUEPRINT_STRIDE,
         colonists,
         hostiles,
@@ -2874,6 +2900,10 @@ export function App() {
   const seasonDays = Math.max(1, Math.floor(stats.yearDays / 4));
   const dayInSeason = (stats.dayOfYear % seasonDays) + 1;
   const raid = raidNotice(stats.raidStatus, stats.ticksPerDay);
+  const levels = new Map<number, number[]>();
+  for (let i = 0; i + SKILL_STRIDE <= stats.workSkills.length; i += SKILL_STRIDE) {
+    levels.set(stats.workSkills[i], WORK_LABELS.map((_, w) => stats.workSkills[i + 1 + 2 * w]));
+  }
   const workRows: { id: number; prio: number[] }[] = [];
   for (let o = 0; o + PRIORITY_STRIDE <= stats.priorities.length; o += PRIORITY_STRIDE) {
     workRows.push({ id: stats.priorities[o], prio: stats.priorities.slice(o + 1, o + PRIORITY_STRIDE) });
@@ -3121,7 +3151,9 @@ export function App() {
           {activePanel === "stock" && <StockPanel stored={stats.stored} freshness={stats.foodFreshness} onClose={closePanel} />}
 
           {session?.mode === "solo" && worldSession === null && firstStepsVisible && (
-            <FirstStepsPanel completed={firstStepsCompleted} onHide={hideFirstSteps} onTool={setTool} onCraft={() => setShowCraft(true)} speed={stats.speed} onSpeed={(value) => actionsRef.current?.changeSpeed(value)} />
+            <FirstStepsPanel plans={stats.shelterPlans} emptyFood={emptyFoodStocks(stats.stored)}
+              hasCrops={stats.hasCrops} onInspect={() => actionsRef.current?.inspectCrops()}
+              completed={firstStepsCompleted} onHide={hideFirstSteps} onTool={setTool} onCraft={() => setShowCraft(true)} speed={stats.speed} onSpeed={(value) => actionsRef.current?.changeSpeed(value)} />
           )}
 
           <ColonistBar
@@ -3377,9 +3409,10 @@ export function App() {
                               e.preventDefault();
                               cyclePriority(row.id, w, p, -1);
                             }}
-                            title={`${WORK_LABELS[w]} · clic : priorité suivante, clic droit : précédente`}
+                            title={`${WORK_LABELS[w]} · niveau ${levels.get(row.id)?.[w] ?? "?"} · clic : priorité suivante, clic droit : précédente`}
                           >
                             {p === 0 ? "—" : p}
+                            <small>niv. {levels.get(row.id)?.[w] ?? "?"}</small>
                           </button>
                         </td>
                       ))}
@@ -3387,7 +3420,9 @@ export function App() {
                   ))}
                 </tbody>
               </table></div>
-              <div className="help">1 = urgent, 4 = quand il n'y a rien d'autre, — = jamais</div>
+              <div className="help">1 = urgent, 4 = en dernier, — = jamais. Le niveau indique la compétence.</div>
+              <div className="help">À priorité égale, un colon libre essaie dans cet ordre : {WORK_ORDER.map((w) => WORK_LABELS[w]).join(" → ")}.</div>
+              <div className="help">Après une coupe, il peut ranger aussitôt si Ranger est activé.</div>
             </div>
           )}
           {showCraft && (

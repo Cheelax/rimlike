@@ -3,6 +3,10 @@ import { KEY, SHORTCUTS } from "./shortcuts";
 import { TOOLS, type Tool } from "./tools";
 
 interface FirstStepsPanelProps {
+  readonly plans: boolean;
+  readonly emptyFood: boolean;
+  readonly hasCrops: boolean;
+  readonly onInspect: () => void;
   readonly completed: readonly FirstStepId[];
   readonly onHide: () => void;
   readonly onTool: (tool: Tool) => void;
@@ -12,7 +16,7 @@ interface FirstStepsPanelProps {
   readonly onSpeed: (speed: number) => void;
 }
 
-export function FirstStepsPanel({ completed, onHide, onTool, onCraft, speed, onSpeed }: FirstStepsPanelProps) {
+export function FirstStepsPanel({ plans, emptyFood, hasCrops, onInspect, completed, onHide, onTool, onCraft, speed, onSpeed }: FirstStepsPanelProps) {
   const step = FIRST_STEPS.find((entry) => !completed.includes(entry.id));
   const craftShortcut = SHORTCUTS.find((entry) => entry.group === "panneaux" && entry.keys === KEY.craft);
   return (
@@ -27,6 +31,7 @@ export function FirstStepsPanel({ completed, onHide, onTool, onCraft, speed, onS
         )}
         {step ? <><h2>{step.title}</h2><p>{step.instruction}</p></> : <p>Les premiers pas sont terminés, bonne continuation dans votre colonie.</p>}
       </div>
+      {step?.id === "enclosure" && plans && <p>Plans posés · abri à terminer</p>}
       {step && (
         <div className="first-steps-actions">
           {step.tools.map((id) => {
@@ -36,7 +41,17 @@ export function FirstStepsPanel({ completed, onHide, onTool, onCraft, speed, onS
           {step.craft && craftShortcut && <button onClick={onCraft}>{craftShortcut.action} <kbd>{craftShortcut.keys}</kbd></button>}
         </div>
       )}
-      {suggestSpeedUp(completed, speed) && (
+      {emptyFood ? (
+        <div className="first-steps-food">
+          <strong role="status">Réserves alimentaires vides</strong>
+          <div className="first-steps-actions">
+            <button onClick={() => onTool("harvest")}>Récolter</button>
+            {hasCrops
+              ? <button onClick={onInspect}>Inspecter les cultures</button>
+              : <button onClick={() => onTool("growing")}>Tracer une culture</button>}
+          </div>
+        </div>
+      ) : suggestSpeedUp(completed, speed) && (
         <p className="first-steps-speed">
           Les premiers travaux sont lancés : passez à ×{SUGGESTED_SPEED} pour ne pas attendre.
           <button onClick={() => onSpeed(SUGGESTED_SPEED)}>Vitesse ×{SUGGESTED_SPEED}</button>

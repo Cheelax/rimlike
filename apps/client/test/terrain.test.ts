@@ -39,6 +39,7 @@ import {
   WEAPON_NAMES,
   WEATHER_LABELS,
   WORK_LABELS,
+  WORK_ORDER,
 } from "../src/render/terrain";
 
 describe("eventLabel", () => {
@@ -62,9 +63,18 @@ describe("eventLabel", () => {
     expect(eventLabel(9, 3, { 5: "Bob" })).toBe("Un colon a été secouru"); // id absent du dictionnaire
   });
 
+  it("conserve le prénom du frame précédent après retrait du colon", () => {
+    const before = { 3: "Paul" };
+    expect(eventLabel(6, 3, before)).toBe("Paul craque");
+    expect(eventLabel(6, 3, {}, undefined, before)).toBe("Paul craque");
+    expect(eventLabel(2, 3, {}, undefined, before)).toBe("Paul est mort");
+    expect(eventLabel(2, 1, {}, undefined, { 1: "Emma" })).toBe("Emma est morte");
+    expect(eventLabel(6, 3, {})).toBe("Un colon craque");
+  });
+
   it("laisse les genres sans nom inchangés", () => {
     expect(eventLabel(1, 4)).toBe("Raid ! 4 pillard(s) approchent");
-    expect(eventLabel(2, 3, { 3: "Alice" })).toBe("Un colon est mort");
+    expect(eventLabel(2, 3)).toBe("Un colon est mort");
     expect(eventLabel(99, 0)).toBe("");
   });
 
@@ -326,6 +336,11 @@ describe("BUILD_KIND et FEATURE : métal", () => {
 });
 
 describe("WORK_LABELS", () => {
+  it("distingue le départage du sim de l’ordre des colonnes", () => {
+    expect(WORK_ORDER.map((w) => WORK_LABELS[w])).toEqual([
+      "Construire", "Livrer", "Cuisiner", "Désignations", "Cultiver", "Rechercher", "Ranger",
+    ]);
+  });
   it("porte Rechercher en dernier (`sim::WorkType::Research` = 6)", () => {
     expect(WORK_LABELS[6]).toBe("Rechercher");
     expect(WORK_LABELS.length).toBe(7);
