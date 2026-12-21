@@ -14,6 +14,7 @@ import { FactionsPanel } from "./FactionsPanel";
 import { HelpPanel } from "./HelpPanel";
 import { FirstStepsPanel } from "./FirstStepsPanel";
 import { restoredJournal } from "./travelerJournal";
+import { StoryPage } from "./StoryPage";
 import { TravelerPage } from "./TravelerPage";
 import { raidNotice } from "./raidStatus";
 import { colonyCenter, START_ZOOM } from "./framing";
@@ -115,6 +116,8 @@ import {
   encodeFormCaravan,
   encodeAidTraveler,
   encodeHostTraveler,
+  encodeChooseStory,
+  storyLabel,
   encodeGift,
   encodeHunt,
   encodeIgnite,
@@ -179,7 +182,9 @@ const BLOCKING_FEATURES = new Set<number>([
 ]);
 
 const DEFAULT_SERVER = "ws://localhost:8787";
-const DEFAULT_SEED = 42;
+function newSeed() {
+  return crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000_000;
+}
 const MAP_SIZE = 128;
 /**
  * Vitesses de la partie, **solo seulement** : le multi n'en change jamais,
@@ -415,6 +420,7 @@ interface Stats {
   /** Richesse de la colonie (`frame.wealth`), affichée dans le HUD stock. */
   wealth: number;
   /** Posture et préavis calculés dans le sim. */
+  story: string[];
   traveler: Uint32Array;
   witnesses: string[];
   raidStatus: number[];
@@ -504,6 +510,7 @@ const INITIAL: Stats = {
   clockOffsetTicks: 0,
   difficulty: DIFFICULTY.Normal,
   wealth: 0,
+  story: [],
   traveler: new Uint32Array(),
   witnesses: [],
   raidStatus: [0, 0, 0, 0, 0, 0xffffffff],
@@ -577,7 +584,7 @@ type Toast = QueuedToast<EventTarget>;
  * le clic et l'effet qui démarre le Worker (voir `HomeScreen`).
  */
 type Session =
-  | { mode: "solo"; difficulty: number; biome: SoloBiome; dayScale: SoloDayScale }
+  | { mode: "solo"; seed: number; difficulty: number; biome: SoloBiome; dayScale: SoloDayScale }
   | { mode: "multi"; server: string; room: string; name: string };
 
 /**
@@ -843,7 +850,8 @@ export function App() {
     return url === null ? null : { mode: "multi", ...url };
   });
   const [net, setNet] = useState<LockstepState | null>(null);
-  const [seed, setSeed] = useState<number>(DEFAULT_SEED);
+  const [seed, setSeed] = useState<number>(newSeed);
+  const [shownSeed, showSeed] = useState<number | null>(null);
   /** Dose de menace choisie à l'accueil, pour la prochaine partie solo. */
   const [homeDifficulty, setHomeDifficulty] = useState<number>(DIFFICULTY.Normal);
   const [homeBiome, setHomeBiome] = useState(loadSoloBiome);
@@ -1134,6 +1142,9 @@ export function App() {
     const host = sceneHostRef.current;
     if (!host || !session) return;
     const isMulti = session.mode === "multi";
+    let currentSeed = session.mode === "solo" ? session.seed : null;
+    let loadingSeed: number | null = null;
+    showSeed(currentSeed);
     let disposed = false;
     let raf = 0;
     let interval = 0;
@@ -1391,7 +1402,7 @@ export function App() {
         const kind = events[o + 2];
         audio.current?.event(kind);
         const arg = events[o + 3];
-        let text = eventLabel(kind, arg, names, goodwill, previousNames);
+        let text = kind >= 51 && kind <= 53 ? storyLabel(kind, arg) : eventLabel(kind, arg, names, goodwill, previousNames);
         // L'annonce de raid (21) ne porte que la manière d'aborder la colonie
         // (`arg`) : la tribu qui la mène est un champ à part du `frame`
         // (`lastRaidFaction`), posé par le sim au même tick que l'événement —
@@ -1530,7 +1541,7 @@ export function App() {
       onFrame: (f) => {
         const now = performance.now();
         if (freshSim) {
-          eventLogRef.current = restoredJournal(eventLogRef.current, f.events, f.names, f.witnesses)
+          eventLogRef.current = restoredJournal(eventLogRef.current, f.events, f.names, f.witnesses, storyLabel)
             .slice(-MAX_JOURNAL_ENTRIES);
           openTraveler((n) => n + 1);
           thermometer = new TemperatureNotice();
@@ -1639,7 +1650,10 @@ export function App() {
       },
       onSaved: (bytes) => {
         try {
+          // Une sauvegarde antérieure au sélecteur n'a pas de graine connue.
+          localStorage.removeItem(SAVE_KEY + ".seed");
           localStorage.setItem(SAVE_KEY, bytesToBase64(bytes));
+          if (currentSeed !== null) localStorage.setItem(SAVE_KEY + ".seed", String(currentSeed));
           flash("Partie sauvegardée");
         } catch (e) {
           flash(`Sauvegarde impossible : ${String(e)}`);
@@ -1650,6 +1664,9 @@ export function App() {
           flash(`Chargement impossible : ${failure}`);
           return;
         }
+        currentSeed = loadingSeed;
+        showSeed(currentSeed);
+        loadingSeed = null;
         freshSim = true;
         applySelection([]);
         setToasts([]);
@@ -1664,7 +1681,7 @@ export function App() {
     bridge.start(
       session.mode === "solo"
         ? {
-            mode: "solo", seed: DEFAULT_SEED, width: MAP_SIZE, height: MAP_SIZE,
+            mode: "solo", seed: session.seed, width: MAP_SIZE, height: MAP_SIZE,
             difficulty: session.difficulty, biome: session.biome, dayScale: session.dayScale,
           }
         : { mode: "multi", server: session.server, room: session.room, name: session.name },
@@ -1790,6 +1807,8 @@ export function App() {
         let b64: string | null = null;
         try {
           b64 = localStorage.getItem(SAVE_KEY);
+          const saved = localStorage.getItem(SAVE_KEY + ".seed");
+          loadingSeed = saved !== null && /^\d{1,10}$/.test(saved) ? Number(saved) : null;
         } catch {
           /* stockage indisponible */
         }
@@ -2254,6 +2273,7 @@ export function App() {
         /** Scène de test en mémoire : préserve la sauvegarde locale du joueur. */
         loadSnapshot: (bytes: Uint8Array) => {
           if (multi) throw new Error("Chargement de scène réservé au solo");
+          loadingSeed = null;
           bridge.load(bytes.slice());
         },
         get frame() {
@@ -2668,6 +2688,7 @@ export function App() {
         clockOffsetTicks,
         difficulty: f.difficulty,
         wealth: f.wealth,
+        story: f.story,
         traveler: f.traveler,
         witnesses: f.witnesses,
         raidStatus: Array.from(f.raidStatus),
@@ -3107,9 +3128,12 @@ export function App() {
             setHomeDayScale(scale);
             saveSoloDayScale(scale);
           }}
-          onSolo={() =>
-            setSession({ mode: "solo", difficulty: homeDifficulty, biome: homeBiome, dayScale: homeDayScale })
-          }
+          seed={seed}
+          onSeed={setSeed}
+          onSolo={() => {
+            setSession({ mode: "solo", seed, difficulty: homeDifficulty, biome: homeBiome, dayScale: homeDayScale });
+            setSeed(newSeed());
+          }}
           onJoin={() => setSession({ mode: "multi", ...form })}
           onWorld={() => {
             setInitialWorldTile(null);
@@ -3162,7 +3186,7 @@ export function App() {
             </svg>
           </div>
           <header className="colony-header">
-            <div className="colony-heading"><span className="colony-emblem"><Icon name="colony" size={26} /></span><div><span className="eyebrow">{multi ? `Salle ${net?.room ?? ""}` : "Partie solo"}</span><h1>La colonie</h1></div></div>
+            <div className="colony-heading"><span className="colony-emblem"><Icon name="colony" size={26} /></span><div><span className="eyebrow">{multi ? `Salle ${net?.room ?? ""}` : shownSeed !== null ? `Graine ${shownSeed}` : "Partie solo"}</span><h1>La colonie</h1></div></div>
             {/* Le biome vient du sim courant, y compris après « Charger ». */}
             <div className="colony-calendar"><strong>Jour {stats.day}<span>{stats.hour}</span></strong><span>{SEASON_LABELS[stats.season] ?? "?"} · {dayInSeason}/{seasonDays} · <span title="Température extérieure selon la saison, l’heure, la météo et les épisodes de froid ou de chaleur">{stats.temperature === null ? "…" : formatTemperature(stats.temperature)}</span> · {WEATHER_LABELS[stats.weather] ?? "?"} · {BIOME_NAMES[stats.biome as keyof typeof BIOME_NAMES] ?? "?"}</span>{stats.temperatureNotice && <small className="temperature-notice" role="status">{stats.temperatureNotice}</small>}</div>
             <div className="time-controls" aria-label="Vitesse de la partie">
@@ -3176,7 +3200,7 @@ export function App() {
             <button className="all-stock" aria-expanded={activePanel === "stock"} onClick={() => setPanel("stock", (v) => !v)}><Icon name="box" size={16} /><span>Toutes les réserves</span></button>
           </div>
           <div className="colony-status">
-            {stats.traveler.length > 0 && (activePanel !== null || stats.inspect || stats.selection.length > 0) && (
+            {stats.story.length === 0 && stats.traveler.length > 0 && (activePanel !== null || stats.inspect || stats.selection.length > 0) && (
               <button onClick={() => {
                 actionsRef.current?.clearSelection();
                 closePanel();
@@ -3202,7 +3226,10 @@ export function App() {
               completed={firstStepsCompleted} onHide={hideFirstSteps} onTool={setTool} onCraft={() => setShowCraft(true)} speed={stats.speed} onSpeed={(value) => actionsRef.current?.changeSpeed(value)} />
           )}
 
-          {stats.traveler.length > 0 && (
+          {stats.story.length > 0 && <StoryPage key={stats.story[0]} data={stats.story}
+            focus={(x,y) => rendererRef.current?.focusOn(x + 0.5, y + 0.5)}
+            choose={(serial, choice) => bridgeRef.current?.issue(encodeChooseStory(serial, choice))} />}
+          {stats.story.length === 0 && stats.traveler.length > 0 && (
             <TravelerPage key={travelerVisit} hidden={activePanel !== null || !!stats.inspect || stats.selection.length > 0}
               resume={() => actionsRef.current?.togglePause()} data={stats.traveler} witnesses={stats.witnesses} colonists={stats.colonistBadges}
               biome={BIOME_NAMES[stats.biome as keyof typeof BIOME_NAMES]} paused={stats.paused}
@@ -3753,6 +3780,7 @@ function HomeScreen({
   onBiomeChange,
   dayScale,
   onDayScaleChange,
+  seed, onSeed,
   onSolo,
   onJoin,
   onWorld,
@@ -3776,6 +3804,8 @@ function HomeScreen({
   /** Échelle du jour de la prochaine partie solo (`soloDayScale.ts`), défaut : celle du monde. */
   dayScale: SoloDayScale;
   onDayScaleChange: (v: SoloDayScale) => void;
+  seed: number;
+  onSeed: (n: number) => void;
   onSolo: () => void;
   onJoin: () => void;
   onWorld: () => void;
@@ -3842,6 +3872,10 @@ function HomeScreen({
                 <option key={value} value={value}>{SOLO_DAY_SCALE_LABELS[value]}</option>
               ))}
             </select>
+          </label>
+          <label>Graine
+            <input type="number" min={0} max={4294967295} value={seed}
+              onChange={(e) => onSeed(Math.min(4294967295, Math.max(0, Math.trunc(Number(e.target.value)))))} />
           </label>
         </div>
         <button className="wide primary" onClick={onSolo}>

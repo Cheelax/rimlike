@@ -106,6 +106,7 @@ export interface RunnerSim extends SimLike {
   wealth(): number;
   /** [posture, hostiles, préavis, force alliée, force ennemie, id]. */
   raidStatus(): Uint32Array;
+  story(): string[];
   traveler(): Uint32Array;
   travelerName(slot: number): string;
   /** Id du marchand avec qui on peut traiter, −1 s'il n'y en a pas. */
@@ -422,6 +423,7 @@ export class SimRunner {
       difficulty: sim.difficulty(),
       wealth: sim.wealth(),
       raidStatus: sim.raidStatus(),
+      story: sim.story(),
       traveler,
       witnesses: traveler.length ? [0, 1, 2].map((i) => sim.travelerName(i)) : [],
       traderPresent: sim.traderPresent(),

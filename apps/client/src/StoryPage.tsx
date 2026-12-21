@@ -1,0 +1,28 @@
+import { useState } from "react";
+
+export function StoryPage({ data, choose, focus }: {
+  data: string[];
+  choose: (serial: number, choice: number) => void;
+  focus: (x: number, y: number) => void;
+}) {
+  const [folded, fold] = useState(false);
+  const [serial, title, line, left, right, ticks, selected, x, y] = data;
+  const seconds = Math.ceil(Number(ticks) / 60);
+  return <aside className="first-steps traveler" data-open={!folded} aria-label="Récit">
+    <div className="first-steps-heading">
+      <strong>Carnet · {title}</strong>
+      <button onClick={() => fold(!folded)}>{folded ? "Ouvrir" : "Replier"}</button>
+    </div>
+    {!folded && <>
+      <p className="leaf">{line}</p>
+      {selected ? <p><b>{selected}</b><br />Dépôt dans {seconds} s à ×1.</p> : <>
+        <span>Sans réponse dans {seconds} s à ×1, l’occasion passe.</span>
+        {[left, right].map((label, index) =>
+          <button key={label} className="route" onClick={() => choose(Number(serial), index)}>
+            <b>{label}</b>
+          </button>)}
+      </>}
+      <button className="route" onClick={() => focus(Number(x), Number(y))}>Voir le lieu du dépôt</button>
+    </>}
+  </aside>;
+}

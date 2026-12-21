@@ -8,8 +8,7 @@ import { initSync, WasmSim } from "../src/wasm/sim.js";
 
 // Le tick réseau zéro représente le début de la rencontre pour les deux clients.
 // Les snapshots circulent intégralement, avec leur vrai tick de simulation.
-const offset = 19_801;
-function wrap(sim: WasmSim) {
+function wrap(sim: WasmSim, offset: number) {
   return {
     tick: () => sim.tick() - offset,
     hash: () => sim.hash(),
@@ -19,9 +18,9 @@ function wrap(sim: WasmSim) {
   };
 }
 
-it("retrouve le lieu de soins et le même hash après coupure et renfort", async () => {
+it.each([19_801, 13_201])("retrouve le même choix et le même hash après coupure au tick %i", async (offset) => {
   initSync({ module: readFileSync(new URL("../src/wasm/sim_bg.wasm", import.meta.url)) });
-  const server = await startServer({ port: 0, log: () => {}, roomOptions: { tickRate: 1200, bundleTicks: 18 } });
+  const server = await startServer({ port: 0, worldDayScale: offset === 13_201 ? 1 : 30, log: () => {}, roomOptions: { tickRate: 1200, bundleTicks: 18 } });
   const clients: LockstepClient[] = [];
   const sims: WasmSim[] = [];
   const errors: string[] = [];
@@ -38,13 +37,13 @@ it("retrouve le lieu de soins et le même hash après coupure et renfort", async
         sim = WasmSim.new_scaled(BigInt(seed), width, height, biome ?? 4, scale ?? 1);
         sims.push(sim);
         sim.step(offset);
-        return wrap(sim);
+        return wrap(sim, offset);
       },
       restoreSim: async (bytes) => {
         restores++;
         sim = WasmSim.restore(bytes);
         sims.push(sim);
-        return wrap(sim);
+        return wrap(sim, offset);
       },
       onError: (e) => errors.push(e.code),
       onState: () => {},
@@ -67,8 +66,22 @@ it("retrouve le lieu de soins et le même hash après coupure et renfort", async
     await until(() => a.client.state.phase === "lobby");
     const b = join("bob");
     await until(() => a.client.state.players.length === 2);
-    a.client.startGame(42, 64, 64);
+    a.client.startGame(offset === 13_201 ? 1 : 42, 64, 64);
     await until(() => clients.every((c) => c.tick >= 3 && c.sim !== null));
+    if (offset === 13_201) {
+      expect(a.sim().story()[0]).toBe("1");
+      b.drop();
+      await until(() => b.restored() > 0 && b.client.state.phase === "running");
+      expect(b.sim().story()[1]).toBe(a.sim().story()[1]);
+      a.client.issue(WasmSim.encode_choose_story(1, 0));
+      b.client.issue(WasmSim.encode_choose_story(1, 1));
+      await until(() => !!a.sim().story()[6] && a.client.tick === b.client.tick);
+      expect(b.sim().story()[6]).toBe(a.sim().story()[6]);
+      await until(() => !a.sim().story().length && a.client.tick === b.client.tick);
+      expect(b.sim().hash()).toBe(a.sim().hash());
+      expect(errors).toEqual([]);
+      return;
+    }
     const state = a.sim().traveler();
     expect(state[0]).toBe(0);
     const x = [-1, 1, -2, 2, -3, 3, 4, 5, 6].map((dx) => state[7] + dx)

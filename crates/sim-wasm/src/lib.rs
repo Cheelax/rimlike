@@ -647,6 +647,16 @@ impl WasmSim {
     pub fn aid_routes(&self, action: u8, x: u32, y: u32) -> Vec<u32> {
         self.inner.aid_routes(action, x, y)
     }
+    pub fn encode_choose_story(serial: u32, choice: u8) -> Vec<u8> {
+        encode(&sim::Command::ChooseStory { serial, choice })
+    }
+    pub fn story(&self) -> Vec<String> {
+        self.inner.story()
+    }
+    pub fn story_label(kind: u8, arg: u32) -> String {
+        sim::Sim::story_label(kind, arg)
+    }
+
     pub fn traveler(&self) -> Vec<u32> {
         self.inner.traveler()
     }

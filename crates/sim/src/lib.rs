@@ -40,6 +40,7 @@ pub mod research;
 pub mod rng;
 pub mod scenario;
 pub mod social;
+mod stories;
 pub mod storyteller;
 pub mod testmap;
 pub mod trade;
@@ -305,6 +306,9 @@ pub enum EventKind {
     TravelerLeft = 48,
     TravelerHelp = 49,
     TravelerInterrupted = 50,
+    StoryOpened = 51,
+    StoryChosen = 52,
+    StorySettled = 53,
 }
 
 /// `arg` dépend du genre : nombre de pillards pour un raid, id du pawn sinon.
@@ -552,6 +556,10 @@ pub enum Command {
         pawn: u32,
         x: u32,
         y: u32,
+    },
+    ChooseStory {
+        serial: u32,
+        choice: u8,
     },
 }
 
@@ -910,6 +918,7 @@ impl Sim {
             tail: traveler::Tail {
                 scale: day_scale,
                 encounter: None,
+                stories: None,
             },
         };
         // La couche « intérieur » est prête avant le premier tick : lire une
@@ -1000,6 +1009,7 @@ impl Sim {
     fn apply(&mut self, command: &Command) {
         match *command {
             Command::Nop => {}
+            Command::ChooseStory { serial, choice } => self.choose_story(serial, choice),
             Command::AidTraveler { action, pawn } => self.aid_traveler(action, pawn, None),
             Command::HostTraveler { pawn, x, y } => self.aid_traveler(0, pawn, Some((x, y))),
             Command::MoveTo { pawn, x, y } => {
