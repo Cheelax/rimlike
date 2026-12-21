@@ -10,22 +10,61 @@ enum Strategy {
     Campaign,
     Hearth,
     Pause,
+    Adaptive,
 }
 
-fn advance(s: &mut Sim, strategy: Strategy, enclosure: Option<Enclosure>, answer: Option<Command>) {
+fn orders(s: &Sim, strategy: Strategy, enclosure: Option<Enclosure>) -> Vec<Command> {
     let mut cmds = if strategy != Strategy::Idle && s.tick() % PLAN_INTERVAL == 0 {
         plan(s, enclosure)
     } else {
         Vec::new()
     };
-    if matches!(strategy, Strategy::Hearth | Strategy::Pause)
-        && s.tick() % (PLAN_INTERVAL * HARVEST_EVERY) == 0
+    if matches!(
+        strategy,
+        Strategy::Hearth | Strategy::Pause | Strategy::Adaptive
+    ) && s.tick() % (PLAN_INTERVAL * HARVEST_EVERY) == 0
         && s.map().campfire_count() > 0
-        && food_days_tenths(&s.stored_totals(), colonist_ids(s).len() as u32)
-            >= TRADE_FOOD_DAYS * 10
     {
-        limit_harvest(&mut cmds, s, strategy);
+        let reserve = food_days_tenths(&s.stored_totals(), colonist_ids(s).len() as u32);
+        if reserve < TRADE_FOOD_DAYS * 10 {
+            return cmds;
+        }
+        let mode = if strategy == Strategy::Adaptive {
+            adaptive(s, reserve)
+        } else {
+            strategy
+        };
+        if mode != Strategy::Campaign {
+            limit_harvest(&mut cmds, s, mode);
+        }
     }
+    cmds
+}
+
+// Expérience du joueur uniquement. Ne pas étendre le périmètre pendant
+// une crise, sauf si le seuil de secours de trois jours est déjà franchi.
+fn adaptive(s: &Sim, reserve: u32) -> Strategy {
+    if s.map().fire_count() > 0
+        || s.raid_status()[1] > 0
+        || s.pawns()
+            .iter()
+            .any(|p| p.is_colonist() && p.is_alive() && (p.is_downed() || p.sick))
+    {
+        return Strategy::Hearth;
+    }
+    if reserve < 60
+        || s.pawns()
+            .iter()
+            .any(|p| p.is_colonist() && p.is_alive() && p.is_hungry())
+    {
+        Strategy::Campaign
+    } else {
+        Strategy::Hearth
+    }
+}
+
+fn advance(s: &mut Sim, strategy: Strategy, enclosure: Option<Enclosure>, answer: Option<Command>) {
+    let mut cmds = orders(s, strategy, enclosure);
     cmds.extend(answer);
     s.step(&cmds);
 }
@@ -145,7 +184,7 @@ fn follow(s: &Sim, strategy: Strategy, enclosure: Option<Enclosure>, choice: u8)
 #[derive(Default)]
 struct Meetings {
     guard: u64,
-    attempts: u64,
+    attempts: Option<u64>,
     harvest: u64,
     jobs: Vec<u64>,
     pairs: u64,
@@ -163,8 +202,9 @@ impl Meetings {
     // Les débuts et fins couvrent en revanche les 120 000 ticks.
     fn observe(&mut self, s: &Sim, before: bool) {
         let mut current = Vec::new();
+        #[cfg(feature = "job-metrics")]
         if before {
-            self.attempts = s.chat_attempts();
+            self.attempts = Some(s.job_metrics()[1]);
         }
         let alive = |p: &sim::Pawn| p.is_colonist() && p.is_alive();
         for (i, a) in s.pawns().iter().enumerate() {
@@ -274,7 +314,7 @@ fn play(seed: u64, biome: Biome, strategy: Strategy) {
         m.completed,
         m.talking.len(),
         m.guard,
-        m.attempts,
+        m.attempts.map_or_else(String::new, |n| n.to_string()),
         m.harvest,
         m.jobs
             .iter()
@@ -284,33 +324,116 @@ fn play(seed: u64, biome: Biome, strategy: Strategy) {
     );
 }
 
-/// Même nombre de pas, sans bifurcation, observation par paire ni sortie CSV.
+const MODES: [(&str, Strategy); 4] = [
+    ("campagne", Strategy::Campaign),
+    ("foyer", Strategy::Hearth),
+    ("pause", Strategy::Pause),
+    ("souple", Strategy::Adaptive),
+];
+
+#[cfg(not(feature = "job-metrics"))]
 fn performance() {
-    for strategy in [Strategy::Campaign, Strategy::Hearth] {
-        let start = Instant::now();
+    println!("mode,seed,orders,hash,us");
+    for (mode, strategy) in MODES {
         for seed in 1..=12 {
-            let mut s = Sim::new_in_biome(seed, 64, 64, Biome::Grassland);
-            let enclosure = starting_center(&s).and_then(|at| choose_enclosure(&s, at));
-            for _ in 0..LIMIT {
-                advance(&mut s, strategy, enclosure, None);
+            let fresh = || Sim::new_in_biome(seed, 64, 64, Biome::Grassland);
+            let mut reference = fresh();
+            let enclosure =
+                starting_center(&reference).and_then(|at| choose_enclosure(&reference, at));
+            let mut tape = Vec::new();
+            for _ in 0..LIMIT / PLAN_INTERVAL {
+                let batch = orders(&reference, strategy, enclosure);
+                reference.step(&batch);
+                for _ in 1..PLAN_INTERVAL {
+                    reference.step(&[]);
+                }
+                tape.push(batch);
             }
-            std::hint::black_box(s);
+            // Seul le rejeu de commandes déjà préparées est chronométré.
+            let mut sim = fresh();
+            let start = Instant::now();
+            for batch in &tape {
+                sim.step(batch);
+                for _ in 1..PLAN_INTERVAL {
+                    sim.step(&[]);
+                }
+            }
+            let us = start.elapsed().as_micros();
+            assert_eq!(sim.snapshot(), reference.snapshot());
+            let commands = sim::hash::fnv1a64(format!("{tape:?}").as_bytes());
+            println!(
+                "{mode},{seed},{commands:016x},{:016x},{us}",
+                sim.state_hash()
+            );
         }
-        let label = if strategy == Strategy::Campaign {
-            "campagne"
-        } else {
-            "foyer"
-        };
-        println!("{label} {} ms", start.elapsed().as_millis());
     }
 }
 
-fn example() -> Option<Sim> {
-    let mut s = Sim::new_in_biome(1, 64, 64, Biome::Grassland);
+/// Bilan séparé du chronomètre et des suites narratives.
+#[cfg(feature = "job-metrics")]
+fn audit() {
+    println!(
+        "mode,seed,hash,initial,joins,deaths,final,searches,empty,empty_paths,empty_slots,paths,slots"
+    );
+    for (mode, strategy) in MODES {
+        for seed in 1..=12 {
+            let mut s = Sim::new_in_biome(seed, 64, 64, Biome::Grassland);
+            let enclosure = starting_center(&s).and_then(|at| choose_enclosure(&s, at));
+            let initial = colonist_ids(&s).len();
+            let mut joins = Vec::new();
+            let mut deaths = Vec::new();
+            for _ in 0..LIMIT {
+                advance(&mut s, strategy, enclosure, None);
+                for e in s
+                    .events()
+                    .iter()
+                    .rev()
+                    .take_while(|e| e.tick + 1 == s.tick())
+                {
+                    match e.kind {
+                        EventKind::WandererJoined => joins.push(format!("{}:{}", s.tick(), e.arg)),
+                        EventKind::ColonistDied => deaths.push(format!("{}:{}", s.tick(), e.arg)),
+                        _ => {}
+                    }
+                }
+            }
+            let live = colonist_ids(&s).len();
+            assert_eq!(initial + joins.len(), live + deaths.len());
+            let [total, empty, paths, slots] = s.job_metrics();
+            println!(
+                "{mode},{seed},{:016x},{initial},{},{},{live},{total},{empty},{paths},{slots},{},{}",
+                s.state_hash(),
+                joins.join(" "),
+                deaths.join(" "),
+                s.job_paths(),
+                s.haul_scans()
+            );
+        }
+    }
+}
+
+fn example(guard: bool) -> Option<Sim> {
+    let (seed, strategy) = if guard {
+        (3, Strategy::Campaign)
+    } else {
+        (1, Strategy::Hearth)
+    };
+    let mut s = Sim::new_in_biome(seed, 64, 64, Biome::Grassland);
     let enclosure = starting_center(&s).and_then(|at| choose_enclosure(&s, at));
     for _ in 0..LIMIT {
-        advance(&mut s, Strategy::Hearth, enclosure, None);
-        if s.pawns()
+        advance(&mut s, strategy, enclosure, None);
+        if guard {
+            if s.raid_stance() != sim::combat::Stance::Free
+                && s.pawns()
+                    .iter()
+                    .filter(|p| p.is_colonist() && p.is_alive() && matches!(p.job, sim::Job::Idle))
+                    .count()
+                    >= 2
+            {
+                return Some(s);
+            }
+        } else if s
+            .pawns()
             .iter()
             .any(|a| matches!(a.job, sim::Job::Chat { .. }))
         {
@@ -318,6 +441,21 @@ fn example() -> Option<Sim> {
         }
     }
     None
+}
+
+#[test]
+fn harvest_resumes_with_low_reserves_or_hunger_but_waits_in_a_crisis() {
+    let mut s = Sim::new_in_biome(1, 64, 64, Biome::Grassland);
+    let ids = colonist_ids(&s);
+    for id in &ids {
+        s.pawn_mut(*id).unwrap().hunger = NEED_MAX;
+    }
+    assert!(adaptive(&s, 59) == Strategy::Campaign);
+    assert!(adaptive(&s, 60) == Strategy::Hearth);
+    s.pawn_mut(ids[0]).unwrap().hunger = 0;
+    assert!(adaptive(&s, 60) == Strategy::Campaign);
+    s.pawn_mut(ids[1]).unwrap().sick = true;
+    assert!(adaptive(&s, 59) == Strategy::Hearth);
 }
 
 #[test]
@@ -344,7 +482,7 @@ fn harvest_is_clipped_without_touching_other_orders() {
 
 #[test]
 fn prairie_chat_survives_reload() {
-    let mut s = example().unwrap();
+    let mut s = example(false).unwrap();
     let mut t = Sim::restore(&s.snapshot()).unwrap();
     for _ in 0..sim::social::CHAT_TICKS {
         s.step(&[]);
@@ -361,15 +499,27 @@ fn prairie_chat_survives_reload() {
 pub fn run(args: &[String]) -> u8 {
     let strategy = match args {
         [] => Strategy::Campaign,
+        #[cfg(feature = "job-metrics")]
+        [arg] if arg == "--bilan" => {
+            audit();
+            return 0;
+        }
         [arg] if arg == "--pause" => Strategy::Pause,
+        [arg] if arg == "--souple" => Strategy::Adaptive,
+        #[cfg(feature = "job-metrics")]
+        [arg] if arg == "--perf" => {
+            eprintln!("Recompiler sans job-metrics pour chronométrer");
+            return 2;
+        }
+        #[cfg(not(feature = "job-metrics"))]
         [arg] if arg == "--perf" => {
             performance();
             return 0;
         }
         [arg] if arg == "--foyer" => Strategy::Hearth,
-        [arg, path] if arg == "--exemple" => {
-            let Some(mut s) = example() else {
-                eprintln!("Aucun dialogue observé");
+        [arg, path] if arg == "--exemple" || arg == "--garde" => {
+            let Some(mut s) = example(arg == "--garde") else {
+                eprintln!("Scène absente");
                 return 1;
             };
             if let Err(e) = std::fs::write(path, s.snapshot()) {
@@ -377,6 +527,9 @@ pub fn run(args: &[String]) -> u8 {
                 return 1;
             }
             println!("Début {} {:016x}", s.tick(), s.state_hash());
+            if arg == "--garde" {
+                return 0;
+            }
             for _ in 0..sim::social::CHAT_TICKS {
                 s.step(&[]);
             }
@@ -384,7 +537,9 @@ pub fn run(args: &[String]) -> u8 {
             return 0;
         }
         _ => {
-            eprintln!("disputes [--foyer | --pause | --perf | --exemple FICHIER]");
+            eprintln!(
+                "disputes [--foyer | --pause | --souple | --bilan | --perf | --exemple FICHIER | --garde FICHIER]"
+            );
             return 2;
         }
     };

@@ -9,5 +9,8 @@ description = "Outil en ligne de commande natif pour mesurer, vérifier et débo
 name = "rimlike-sim"
 path = "src/main.rs"
 
+[features]
+job-metrics = ["sim/job-metrics"]
+
 [dependencies]
 sim = { path = "../sim" }
