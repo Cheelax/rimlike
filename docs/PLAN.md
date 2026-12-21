@@ -674,7 +674,13 @@ est un joueur de plus, présent partout.
   silencieux, aucun colon n’atteint le choix social en 120 000 ticks.
   Limiter les nouvelles cueillettes autour du foyer quand trois jours
   de vivres sont stockés rend huit de ces camps bavards, mais réduit
-  les réserves. Garder la décision au joueur et le rayon social intact.
+  les réserves. Les deux colons de moins sont deux arrivées en moins.
+  La reprise selon les besoins et les crises donne cinq dialogues
+  initiaux sur les neuf cartes, avec le même effectif total que la
+  campagne. Garder la décision au joueur et le rayon social intact.
+  La fiche distingue désormais le décompte des inactifs de la posture
+  de défense. Les mesures de recherches vides exigent `job-metrics`,
+  désactivé pour chronométrer le rejeu et pour jouer.
   [Mesures, témoin sans nouvelle cueillette et partie rapide](benchmarks/recits/rencontres.md).
 
 - 2026-12-21 — **Ne pas perdre une dispute entre deux pages.** Sur 36

@@ -903,6 +903,10 @@ export class Renderer {
     this.traveler.position.set(data[1] + 0.5, 0, data[2] + 0.5);
   }
 
+  resetMeals(): void {
+    for (const view of this.pawns.values()) view.gestures?.resetMeal();
+  }
+
   /** Nom de chaque pawn vivant, par id. Recopié tel quel : `syncPawns` s'en sert au prochain rendu. */
   setNames(names: Record<number, string>): void {
     this.names = names;

@@ -710,8 +710,11 @@ pub struct Sim {
     job_paths: WorkCounter,
     #[serde(skip)]
     bond_counts: [WorkCounter; 6],
+    /// Recherches ordinaires, recherches vides, chemins et cases de stock
+    /// de ces seules recherches vides. Absent des builds de jeu.
+    #[cfg(feature = "job-metrics")]
     #[serde(skip)]
-    chat_attempts: WorkCounter,
+    job_metrics: [WorkCounter; 4],
     /// Biome de la case du globe où la colonie est fondée (voir
     /// `crate::biome`), tel que la carte a été bâtie — l'océan et un octet
     /// inconnu y sont déjà retombés sur la forêt tempérée
@@ -919,7 +922,8 @@ impl Sim {
             firefight_paths: WorkCounter::default(),
             job_paths: WorkCounter::default(),
             bond_counts: Default::default(),
-            chat_attempts: WorkCounter::default(),
+            #[cfg(feature = "job-metrics")]
+            job_metrics: Default::default(),
             biome: biome.for_colony(),
             tail: traveler::Tail {
                 scale: day_scale,

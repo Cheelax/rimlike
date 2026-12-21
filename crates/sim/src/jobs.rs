@@ -554,6 +554,11 @@ impl Sim {
         if self.write_apology(i) {
             return;
         }
+        #[cfg(feature = "job-metrics")]
+        let before = {
+            self.job_metrics[0].add(1);
+            (self.job_paths(), self.haul_scans())
+        };
         // Priorité 1 d'abord, et à priorité égale l'ordre de `WorkType::ORDER`.
         for prio in 1..=4 {
             for work in WorkType::ORDER {
@@ -565,16 +570,22 @@ impl Sim {
         // Plus rien à faire : c'est le moment de bavarder. Le bavardage n'est
         // pas un travail (aucun `WorkType`, aucune priorité) mais un besoin
         // social, essayé juste avant de flâner (voir `social`).
-        self.chat_attempts.add(1);
+        #[cfg(feature = "job-metrics")]
+        {
+            self.job_metrics[1].add(1);
+            self.job_metrics[2].add(self.job_paths() - before.0);
+            self.job_metrics[3].add(self.haul_scans() - before.1);
+        }
         if self.try_start_chat(i) {
             return;
         }
         self.idle_wander(i);
     }
 
-    /// Passages effectifs au choix social, après les urgences et le travail.
-    pub fn chat_attempts(&self) -> u64 {
-        self.chat_attempts.get()
+    /// Recherches, dont vides, chemins budgétés et cases de stock à vide.
+    #[cfg(feature = "job-metrics")]
+    pub fn job_metrics(&self) -> [u64; 4] {
+        self.job_metrics.map(crate::WorkCounter::get)
     }
 
     /// Tente de démarrer un travail de la famille demandée.

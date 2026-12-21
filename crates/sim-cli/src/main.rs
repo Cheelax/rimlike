@@ -23,7 +23,7 @@ SOUS-COMMANDES :
     bench     mesure les ticks/s de plusieurs scénarios
     fuzz      bombarde des sims de commandes aléatoires, cherche désyncs et paniques
     disputes  compare les dialogues en partie rapide avec et sans gestion
-              [--foyer | --pause | --perf | --exemple FICHIER]
+              [--foyer | --pause | --souple | --bilan | --perf | --exemple FICHIER | --garde FICHIER]
     recits    compare trois stratégies narratives sur huit jours à échelle 30
     campaign  joue des colonies entières avec un joueur scripté et mesure la partie longue
 

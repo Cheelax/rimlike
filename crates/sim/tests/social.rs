@@ -18,13 +18,15 @@ use sim::{BodyPart, EventKind, Sim, Trait};
 
 const DAY: u64 = sim::TICKS_PER_DAY as u64;
 
+#[cfg(feature = "job-metrics")]
 #[test]
-fn chat_attempts_are_observations_only() {
+fn empty_job_searches_are_observations_only() {
     let mut s = small_room(1);
     s.step(&[]);
-    assert!(s.chat_attempts() > 0);
+    assert!(s.job_metrics()[1] > 0);
+    assert_eq!(s.job_metrics()[0], s.job_metrics()[1]);
     let mut restored = Sim::restore(&s.snapshot()).unwrap();
-    assert_eq!(restored.chat_attempts(), 0);
+    assert_eq!(restored.job_metrics(), [0; 4]);
     assert_eq!(s.state_hash(), restored.state_hash());
     for _ in 0..=CHAT_TICKS {
         s.step(&[]);

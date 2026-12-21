@@ -30,3 +30,15 @@ it("anime les membres, réutilise les outils et prolonge le repas entre deux ima
   expect(limbs[3].rotation.x).toBe(0);
   expect(group.children[5].visible).toBe(false);
 });
+
+it("oublie le repas et la faim du colon précédent au chargement en pause", () => {
+  const limbs = Array.from({ length: 4 }, () => new THREE.Mesh(new THREE.BoxGeometry()));
+  new THREE.Group().add(...limbs);
+  const rig = new Gestures(limbs, 1);
+  const carry = new THREE.Mesh();
+  rig.update(0, 0, 0, 200, carry);
+  expect(rig.update(0, 0, 0, 700, carry)).toBe("Mange");
+  rig.resetMeal();
+  expect(rig.update(0, 0, 0, 950, carry)).toBe("");
+  expect(rig.update(0, 0, 0, 990, carry)).toBe("Mange");
+});

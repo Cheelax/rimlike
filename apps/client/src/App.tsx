@@ -17,6 +17,7 @@ import { restoredJournal } from "./travelerJournal";
 import { StoryPage } from "./StoryPage";
 import { TravelerPage } from "./TravelerPage";
 import { raidNotice } from "./raidStatus";
+import { idleContext } from "./idleContext";
 import { colonyCenter, START_ZOOM } from "./framing";
 import { addToast, pruneToasts, toastLabel, visibleToasts, type QueuedToast } from "./toastQueue";
 import { emptyFoodStocks, hasShelter, hasShelterPlans, FIRST_STEPS, loadFirstSteps, nextStep, saveFirstSteps, type FirstStepId } from "./firstSteps";
@@ -1544,6 +1545,7 @@ export function App() {
       onFrame: (f) => {
         const now = performance.now();
         if (freshSim) {
+          renderer.resetMeals();
           eventLogRef.current = restoredJournal(eventLogRef.current, f.events, f.names, f.witnesses, storyLabel, f.storyNotes)
             .slice(-MAX_JOURNAL_ENTRIES);
           openTraveler((n) => n + 1);
@@ -2954,6 +2956,9 @@ export function App() {
   if (error) return <div className="error">{error}</div>;
 
   const sel = stats.selected;
+  const idle = sel && sel.job === JOB_LABELS[0]
+    ? idleContext(sel.id, stats.colonistBadges, stats.raidStatus[0])
+    : null;
   /**
    * Plusieurs colons sélectionnés (Maj + clic, rectangle, Ctrl/Cmd + A) : le
    * panneau détaillé d'un seul pawn cède la place à la liste courte, plus bas.
@@ -3351,7 +3356,10 @@ export function App() {
                   Troc
                 </button>
               )}
-              <div className="panel-job">{sel.job}{sel.carrying ? ` · porte ${sel.carrying}` : ""}</div>
+              <div className="panel-job" title={idle?.detail}>
+                {sel.job}{sel.carrying ? ` · porte ${sel.carrying}` : ""}
+                {idle && <span style={{ textTransform: "none" }}> · {idle.label}</span>}
+              </div>
               {stats.storyNotes["p" + sel.id] && <details className="story-memories" open>
                 <summary>Souvenirs · {sel.name}</summary>
                 <ul className="panel-relations">

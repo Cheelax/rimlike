@@ -58,6 +58,12 @@ export class Gestures {
     }
   }
 
+  /** Deux parties peuvent réutiliser un identifiant sans partager les repas. */
+  resetMeal() {
+    this.hunger = undefined;
+    this.mealUntil = -1;
+  }
+
   update(time: number, job: number, flags: number, hunger: number, carry: THREE.Mesh, weapon?: THREE.Object3D) {
     // Manger peut commencer et finir entre deux images du Worker.
     if (this.hunger !== undefined && hunger > this.hunger) this.mealUntil = time + 0.85;

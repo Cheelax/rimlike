@@ -8,7 +8,7 @@ Il laisse finir les ordres en cours. Si les réserves baissent, il élargit
 de nouveau la zone.
 
 Il y a un coût. Les neuf camps survivent toujours, avec **37 colons au lieu
-de 39** et une réserve médiane de **9,9 jours au lieu de 24,8**. La variante
+de 39** (deux arrivées de moins, aucun décès supplémentaire) et une réserve médiane de **9,9 jours au lieu de 24,8**. La variante
 reste une expérience du joueur scripté. Elle ne modifie ni les priorités
 ni les déplacements du jeu.
 
@@ -93,15 +93,57 @@ les deux branches. En forêt 11, un membre disparaît au tick relatif
 42 297 après silence. Les trois autres absences se résolvent dans les
 cinq jours supplémentaires.
 
+## Reprendre la cueillette selon les besoins
+
+Le témoin [souple](rencontres-souple.csv) conserve les mêmes visites et le
+même foyer. À chaque nouvelle cueillette, il revient au grand carré sous
+trois jours de réserve ou en l’absence de feu. À partir de trois jours,
+un incendie, un hostile vivant, un colon malade ou à terre maintient le
+petit carré. Hors crise, moins de six jours de réserve ou un colon qui
+a faim suffit à reprendre la grande cueillette. Six jours est une hypothèse
+d’essai, le double du seuil de commerce. Les besoins et les secours
+restent prioritaires dans le moteur. Ces choix ne changent aucun ordre déjà posé.
+
+| Prairie | Camps avec dialogue sur les 9 survivants | Échanges chez ces 9 | Colons finaux | Réserve médiane (j) | Arrivées / décès sur les 12 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Campagne | 0 | 0 | 39 | 24,8 | 15 / 12 |
+| Foyer | 8 | 77 | 37 | 9,9 | 13 / 12 |
+| Pause | 8 | 76 | 36 | 7,9 | 12 / 12 |
+| Souple | 5 | 37 | 39 | 23,6 | 15 / 12 |
+
+En prairie, la variante souple donne 8/12 dialogues achevés au moins
+une fois, 129 échanges et 21 disputes. Les cinq survivants qui parlent
+le font à 107 492 ticks en médiane (29 min 52 s). Les deux pages donnent
+une reprise dans les deux branches à cinq jours. Les réserves restent
+très variables, de 7,4 à 29,4 jours chez les survivants. En forêt, 12/12
+camps parlent, 11 survivent avec 48 colons, 195 échanges et 8 pages.
+Le désert garde ses résultats. La stratégie souple récupère une partie
+du temps libre et conserve davantage de vivres en médiane. Elle ne
+justifie pas de changer la gestion habituelle.
+
+**Effectifs vérifiés par événement.** Les douze prairies démarrent avec
+36 colons. La graine 4 en perd deux, la 6 quatre, les 7 et 10 trois chacune.
+Les mêmes identifiants meurent aux mêmes ticks dans les quatre variantes.
+Dans le groupe foyer, les graines 3, 9 et 11 accueillent chacune un
+voyageur de moins et la 8 un de plus. Le solde est de −2. Les événements
+`WandererJoined` et `ColonistDied` expliquent chaque effectif final sans
+écart. Le [bilan](rencontres-bilan.csv) indique pas écoulé et identifiant
+pour chaque mouvement. Il ne permet pas de déduire pourquoi un voyageur
+ne se présente pas avant la fin de la fenêtre.
+
 ## Reproduire
 
 ```sh
-cargo build --release -p sim-cli
+cargo build -j1 --release -p sim-cli
+target/release/rimlike-sim disputes --perf
+target/release/rimlike-sim disputes --exemple target/foyer.bin
+target/release/rimlike-sim disputes --garde target/garde.bin
+cargo build -j1 --release -p sim-cli --features job-metrics
 target/release/rimlike-sim disputes
 target/release/rimlike-sim disputes --foyer
 target/release/rimlike-sim disputes --pause
-target/release/rimlike-sim disputes --perf
-target/release/rimlike-sim disputes --exemple target/foyer.bin
+target/release/rimlike-sim disputes --souple
+target/release/rimlike-sim disputes --bilan
 ```
 
 [Campagne](rencontres-campagne.csv), [foyer](rencontres-foyer.csv) et
@@ -115,22 +157,63 @@ au choix social. Ces mesures s’arrêtent au premier dialogue achevé inclus.
 en fin de tick et la mise à jour de `last_chat`. Un incident entièrement
 interne à un tick pourrait échapper à cet échantillonnage.
 
-## Temps de calcul
+## Isoler le coût du code de celui des ordres
 
-Trois passages en release, Windows GNU 1.88.0, un seul fil de simulation,
-12 prairies × 120 000 ticks par stratégie. `--perf` inclut création et
-gestion, sans observation par paire, bifurcation ni écriture de CSV.
+[Chronos bruts](rencontres-chronos.csv) en microsecondes, Windows GNU
+1.88.0, release, un seul fil. Même banc dans les deux versions. Pour
+le témoin, extraire e95e9c7 dans un répertoire séparé, y reprendre
+`crates/sim-cli` de la PR et déclarer la fonctionnalité vide
+`job-metrics = []` sous `[features]` dans le manifeste du sim témoin.
+Compiler les deux sans l’activer. Les nouveaux compteurs sont alors
+absents du binaire. Les compteurs historiques du moteur sont communs.
 
-| Stratégie | Essais (ms) | Médiane (ms) | Ticks/s environ |
-| --- | --- | ---: | ---: |
-| Campagne | 1 069, 1 077, 1 069 | 1 069 | 1 347 000 |
-| Foyer | 1 380, 1 394, 1 386 | 1 386 | 1 039 000 |
+Pour chaque graine, le joueur prépare 200 lots de commandes hors chrono.
+Seul le rejeu de 120 000 pas avec ces lots sur une simulation neuve
+est mesuré, sans collecte par paire, bifurcation, hash ni écriture.
+Le snapshot du rejeu doit égaler celui de la préparation. Les empreintes
+FNV-1a des lots (représentation Debug) et des états finaux concordent
+sur les 48 couples carte-stratégie et les six passages. L’audit avec
+compteurs retrouve aussi les 48 états finaux.
 
-Le foyer demande **29,7 % de temps en plus** sur ces trajectoires.
-Le même exécutable joue toujours la campagne en premier. La mesure ne
-sépare pas le coût de la recherche de travail à vide de celui des autres
-changements de trajectoire. Avant toute optimisation, relever les chemins
-tentés et les balayages de stock par tick libre sur ces mêmes cartes.
+| Ordres | e95e9c7, ms | PR, ms | Écart médian apparié | Surcoût de stratégie dans la PR |
+| --- | ---: | ---: | ---: | ---: |
+| Campagne | 1 011,0 | 1 007,6 | −0,34 % | référence |
+| Foyer | 1 347,9 | 1 333,3 | −1,19 % | +32,3 % |
+| Pause | 1 380,4 | 1 369,6 | −0,39 % | +35,9 % |
+| Souple | 1 129,7 | 1 137,8 | +0,72 % | +12,9 % |
+
+Chaque durée est la médiane des trois sommes sur les douze prairies.
+Les écarts appariés sont la médiane des trois variations relatives,
+dans l’ordre avant/après, après/avant, avant/après. Le signe varie pour
+foyer et souple. Trois répétitions et un ordre fixe des stratégies ne
+permettent pas de conclure à un gain du code. L’ancienne mesure de +29,7 %
+incluait la génération et le joueur. Le surcoût du foyer apparaît déjà
+avec le moteur de départ.
+
+## Recherches à vide
+
+Une recherche commence à la boucle des priorités, après besoins, urgences,
+défense, équipement et billet. Elle est vide quand tous les métiers activés
+échouent et que le colon atteint le choix social. Le bilan couvre ici
+les 120 000 pas, même après le premier dialogue. Le champ `attempts`
+des relevés de rencontres s’arrête au premier dialogue et reste vide
+sans `job-metrics`. Cette option exclut le chronométrage.
+
+| 12 prairies | Recherches | Vides | Chemins budgétés à vide | Cases de stock examinées à vide |
+| --- | ---: | ---: | ---: | ---: |
+| Campagne | 127 911 | 122 653 | 0 | 1 585 393 |
+| Foyer | 307 498 | 302 446 | 108 | 9 482 658 |
+| Pause | 340 086 | 335 150 | 27 | 9 412 175 |
+| Souple | 190 323 | 185 201 | 48 | 5 252 368 |
+
+Les deltas de `job_paths` et `haul_scans` isolent les recherches vides.
+Le premier ne compte que les A* soumis au budget des postes et cibles.
+Le second additionne les emplacements examinés, y compris les passages
+répétés. Sur les neuf survivants, le foyer passe de 2 419 à 182 212
+recherches vides et de 85 489 à 7 982 754 examens de stock. Ces volumes
+ne donnent pas de coût CPU par métier. Prochaine mesure utile, isoler le
+temps de construction des listes de stockage et de tri des piles avant
+d’envisager un cache. Aucune optimisation ni cadence modifiée ici.
 
 ## Louis et Marie dans Chromium
 
@@ -151,3 +234,21 @@ Exécuter `await d.rpc("step", 90)` et faire défiler la fiche de Louis.
 Le chargement reprend une partie naturelle de la variante foyer, sans
 modification des avis ni commande sociale. Le compteur de choix social
 ne participe ni au snapshot ni au hash. Le protocole réseau reste en v10.
+
+## Lire une disponibilité en pause
+
+La fiche d’un colon inactif affiche combien de colons sont sans tâche
+sur la carte. Pendant la défense de l’enceinte, elle indique la posture
+collective à la place du nombre. Le survol précise la priorité des besoins
+et du travail. Une activité instantanée ne garantit ni proximité ni
+conversation. Les animaux, visiteurs et ennemis sont exclus.
+
+Pour le second cas, charger `target/garde.bin` après la scène précédente
+et sélectionner Julia avec `d.actions.focusPawn(3); d.selected = 3`.
+La prairie 3 de la campagne est au tick 65 396, hash `25ff6ded164ea0c6`.
+Le rendu oublie au chargement la faim et le repas précédent, même si
+les deux sauvegardes partagent des identifiants.
+
+| Après l’échange de Louis | Julia pendant la défense |
+| --- | --- |
+| ![Deux colons sans tâche](rencontres-inactifs.png) | ![Posture de défense](rencontres-garde.png) |

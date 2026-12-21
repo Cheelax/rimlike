@@ -5,6 +5,9 @@ edition.workspace = true
 license.workspace = true
 description = "Simulation déterministe de la colonie. Zéro dépendance au rendu, au réseau ou à l'horloge."
 
+[features]
+job-metrics = []
+
 [dependencies]
 serde = { workspace = true }
 postcard = { workspace = true }
