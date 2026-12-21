@@ -670,6 +670,13 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-21 — **Temps libre en prairie.** Dans sept des neuf camps
+  silencieux, aucun colon n’atteint le choix social en 120 000 ticks.
+  Limiter les nouvelles cueillettes autour du foyer quand trois jours
+  de vivres sont stockés rend huit de ces camps bavards, mais réduit
+  les réserves. Garder la décision au joueur et le rayon social intact.
+  [Mesures, témoin sans nouvelle cueillette et partie rapide](benchmarks/recits/rencontres.md).
+
 - 2026-12-21 — **Ne pas perdre une dispute entre deux pages.** Sur 36
   cartes rapides gérées, 13 disputes coïncidaient avec un récit ou une
   suite et trois précédaient de trop peu une autre page. Garder le duo
