@@ -105,23 +105,67 @@ impl Stories {
 }
 
 impl Sim {
+    /// La pièce récupérée fournit la moitié du matériau principal de la
+    /// recette, et la pointe de l'épieu. Les cadeaux des suites restent entiers.
+    pub fn story_cost(page: u8, choice: u8) -> Option<(ItemKind, u32)> {
+        if !matches!((page, choice), (12, 0) | (13, 0) | (19, 1)) {
+            return None;
+        }
+        let (output, _, _) = Self::story_offer(page, choice)?;
+        let (material, n) = crate::craft::recipe_for(output)?.inputs[0];
+        Some((material, n / 2))
+    }
+
+    fn story_terms(&self, page: u8, choice: u8) -> (String, String) {
+        let Some((kind, n)) = Self::story_cost(page, choice) else {
+            return ("Sans prélèvement".into(), String::new());
+        };
+        let name = if kind == Wood { "bois" } else { "cuir" };
+        let stock = self.stored_totals()[kind as usize];
+        if stock < n {
+            (
+                format!("Il faut {n} {name} · {stock} en stock"),
+                "bloqué".into(),
+            )
+        } else {
+            (
+                format!("−{n} {name} maintenant · stock {stock} → {}", stock - n),
+                String::new(),
+            )
+        }
+    }
+
     pub(super) fn choose_story(&mut self, serial: u32, choice: u8) {
-        let Some(book) = self.tail.stories.as_mut() else {
+        let Some(book) = self.tail.stories.as_ref() else {
             return;
         };
         if serial != book.serial || choice > 1 || self.tick >= book.due {
             return;
         }
-        let Some(scene) = book.scene.as_mut() else {
+        let Some(scene) = book.scene.as_ref() else {
             return;
         };
         if scene.choice.is_some() {
             return;
         }
-        scene.choice = Some(choice);
+        let page = scene.page;
+        if let Some((kind, n)) = Self::story_cost(page, choice) {
+            // Les ordres antérieurs du même bundle peuvent avoir vidé la réserve.
+            if self.stored_totals()[kind as usize] < n {
+                return;
+            }
+            let taken = self.take_from_stock(kind, n, scene.site);
+            debug_assert_eq!(taken, n);
+            let name = if kind == Wood { "bois" } else { "cuir" };
+            self.tail
+                .history
+                .note(self.next_event_seq, format!("−{n} {name} du stock"));
+        }
+        let book = self.tail.stories.as_mut().unwrap();
+        book.scene.as_mut().unwrap().choice = Some(choice);
         book.due = self.tick + DELIVERY;
-        let arg = u32::from(scene.page) + 256 * (1 + u32::from(choice));
-        let next = BOOK[scene.page as usize].3[choice as usize].3;
+        let arg = u32::from(page) + 256 * (1 + u32::from(choice));
+        let next = BOOK[page as usize].3[choice as usize].3;
         if let Some(next) = next {
             let line = self.learn_story(next);
             self.tail.history.note(self.next_event_seq, line);
@@ -336,6 +380,13 @@ impl Sim {
         } else {
             &recall
         };
+        let [(left, blocked_left), (right, blocked_right)] = [0, 1].map(|c| {
+            if s.choice.is_some() {
+                Default::default()
+            } else {
+                self.story_terms(s.page, c)
+            }
+        });
         vec![
             b.serial.to_string(),
             p.0.into(),
@@ -363,6 +414,10 @@ impl Sim {
             s.choice.map_or(String::new(), |c| p.3[c as usize].label()),
             s.site.0.to_string(),
             s.site.1.to_string(),
+            left,
+            right,
+            blocked_left,
+            blocked_right,
         ]
     }
 }
@@ -406,6 +461,10 @@ mod tests {
                         .map(|a| a.count)
                         .sum::<u32>()
                 };
+                if let Some((kind, n)) = Sim::story_cost(i as u8, choice as u8) {
+                    s.map.set_zone(site.0, site.1, crate::Zone::Stockpile);
+                    s.spawn_item(kind, n, site.0, site.1);
+                }
                 let before = count(&s);
                 s.choose_story(1, choice as u8);
                 s.tick += DELIVERY;
@@ -435,6 +494,40 @@ mod tests {
             assert!(!recent.contains(&scene.page));
             assert_eq!(scene.witness, s.pawns()[serial % 3].name);
         }
+    }
+
+    #[test]
+    fn repair_is_atomic_and_optional() {
+        let bytes = include_bytes!("../tests/fixtures/bow-v8.bin");
+        let mut s = Sim::restore(bytes).unwrap();
+        assert_eq!(s.snapshot(), bytes);
+        assert!(s.story()[9].contains("6 → 0"));
+        let order = |choice| Command::ChooseStory { serial: 1, choice };
+        let mut paid = Sim::restore(bytes).unwrap();
+        paid.step(&[order(0), order(0), order(1)]);
+        assert_eq!(paid.stored_totals()[0], 0);
+        let mut resumed = Sim::restore(&paid.snapshot()).unwrap();
+        for _ in 0..DELIVERY {
+            paid.step(&[]);
+            resumed.step(&[]);
+        }
+        assert_eq!(paid.state_hash(), resumed.state_hash());
+        assert_eq!(paid.items().iter().filter(|i| i.kind == Bow).count(), 1);
+        // Une autre dépense après l'affichage rend le premier ordre caduc.
+        s.take_from_stock(Wood, 1, (0, 0));
+        assert!(!s.story()[11].is_empty());
+        let before = s.snapshot();
+        s.choose_story(1, 0);
+        assert_eq!(before, s.snapshot());
+        s.step(&[order(0), order(1)]);
+        assert!(s.story()[6].contains("pierre"));
+        assert_eq!(s.stored_totals()[0], 5);
+        let mut silent = Sim::restore(bytes).unwrap();
+        for _ in 0..WINDOW {
+            silent.step(&[]);
+        }
+        assert!(silent.story().is_empty());
+        assert_eq!(silent.stored_totals()[0], 6);
     }
 
     #[test]

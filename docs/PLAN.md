@@ -670,6 +670,13 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-21 — **Réparer ou récupérer.** Les trois équipements trouvés hors
+  suite demandent la moitié du matériau principal de la recette. Le premier
+  choix valide prélève le stock immédiatement. Les suites, Milo et le silence
+  restent inchangés. Le protocole 9 écarte les clients v8 qui exécuteraient
+  autrement le même ordre. Les snapshots restent compatibles, y compris les
+  livraisons en cours. [Douze cartes appariées](benchmarks/recits/arbitrages.md).
+
 - 2026-12-21 — **Les souvenirs des colons.** Les trois embranchements
   enseignent chacun deux gestes possibles. Un apprentissage apporte au
   témoin jusqu’à 250 XP une seule fois par branche et par identité locale.

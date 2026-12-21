@@ -23,8 +23,41 @@ fn value(stock: &[u32; ItemKind::COUNT]) -> u32 {
         .sum()
 }
 
-fn payment(_page: u8, _choice: u8) -> Option<(ItemKind, u32)> {
-    None
+// Même classement pour tous. Seul le seuil d'acceptation change.
+fn decide(s: &Sim, page: u8, count: u32, policy: &str) -> Option<u8> {
+    let stock = s.stored_totals();
+    (0..2)
+        .filter_map(|c| {
+            if Sim::story_cost(page, c).is_some_and(|(k, n)| stock[k as usize] < n) {
+                return None;
+            }
+            let (kind, n, _) = Sim::story_offer(page, c).unwrap();
+            let need = if kind.is_food() && food_days_tenths(&stock, count) < 10 {
+                4
+            } else if kind == ItemKind::Wood && stock[0] < 20 {
+                3
+            } else if kind == ItemKind::Stone && stock[1] < 10 {
+                2
+            } else if (kind.is_weapon() || kind.is_apparel())
+                && s.pawns().iter().any(|p| {
+                    p.is_colonist()
+                        && p.is_alive()
+                        && if kind.is_weapon() {
+                            p.weapon.is_none()
+                        } else {
+                            p.apparel.is_none()
+                        }
+                })
+            {
+                1
+            } else {
+                0
+            };
+            (policy == "all" || (policy == "select" && need > 0))
+                .then_some(((need, n * kind.wealth_value(), std::cmp::Reverse(c)), c))
+        })
+        .max()
+        .map(|(_, choice)| choice)
 }
 
 fn play(seed: u64, biome: Biome, policy: &str) {
@@ -47,14 +80,15 @@ fn play(seed: u64, biome: Biome, policy: &str) {
         if tick % PLAN_INTERVAL == 0 {
             let mut cmds = plan(&s, enclosure);
             let count = colonist_ids(&s).len() as u32;
-            // Temps affecté aux travaux de production et de transport, trajets inclus.
+            // Temps affecté au transport et à une sélection de travaux, trajets
+            // inclus. Hors coupe et extraction (les matériaux sont comptés à part).
             work += s
                 .pawns()
                 .iter()
                 .filter(|p| {
                     p.is_colonist()
                         && p.is_alive()
-                        && matches!(p.job.code(),4|5|8..=11|18|20|21|24|28..=30)
+                        && matches!(p.job.code(), 4 | 5 | 8..=11 | 18 | 20 | 21 | 24 | 28..=30)
                 })
                 .count() as u64
                 * PLAN_INTERVAL;
@@ -63,38 +97,8 @@ fn play(seed: u64, biome: Biome, policy: &str) {
                 let serial = number.parse::<u32>().unwrap();
                 if serial != handled {
                     handled = serial;
-                    let stock = s.stored_totals();
-                    let choice = (0..2)
-                        .filter_map(|c| {
-                            let (kind, n, _) = Sim::story_offer(page, c).unwrap();
-                            let need = if kind.is_food() && food_days_tenths(&stock, count) < 10 {
-                                4
-                            } else if kind == ItemKind::Wood && stock[0] < 20 {
-                                3
-                            } else if kind == ItemKind::Stone && stock[1] < 10 {
-                                2
-                            } else if (kind.is_weapon() || kind.is_apparel())
-                                && s.pawns().iter().any(|p| {
-                                    p.is_colonist()
-                                        && p.is_alive()
-                                        && if kind.is_weapon() {
-                                            p.weapon.is_none()
-                                        } else {
-                                            p.apparel.is_none()
-                                        }
-                                })
-                            {
-                                1
-                            } else {
-                                0
-                            };
-                            (policy == "all" || (policy == "select" && need > 0)).then_some((
-                                (need, n * kind.wealth_value(), std::cmp::Reverse(c)),
-                                c,
-                            ))
-                        })
-                        .max();
-                    if let Some((_, choice)) = choice {
+
+                    if let Some(choice) = decide(&s, page, count, policy) {
                         cmds.push(Command::ChooseStory { serial, choice });
                     }
                 }
@@ -123,7 +127,7 @@ fn play(seed: u64, biome: Biome, policy: &str) {
                 }
                 EventKind::StoryChosen => {
                     replies += 1;
-                    match payment(id, ((e.arg >> 8) - 1) as u8) {
+                    match Sim::story_cost(id, ((e.arg >> 8) - 1) as u8) {
                         Some((ItemKind::Wood, n)) => wood += n,
                         Some((ItemKind::Leather, n)) => leather += n,
                         _ => {}
@@ -195,4 +199,24 @@ fn play(seed: u64, biome: Biome, policy: &str) {
         value(&stock),
         s.state_hash()
     );
+}
+
+#[test]
+fn same_bow_different_priorities() {
+    // Même témoin, six bois et deux options accessibles dans les deux cas.
+    let mut s = Sim::restore(include_bytes!("../../../sim/tests/fixtures/bow-v8.bin")).unwrap();
+    let count = colonist_ids(&s).len() as u32;
+    for policy in ["all", "select"] {
+        assert_eq!(decide(&s, 13, count, policy), Some(1)); // réserve de pierre vide
+    }
+    s.spawn_item(ItemKind::Stone, 10, 33, 19);
+    for policy in ["all", "select"] {
+        assert_eq!(decide(&s, 13, count, policy), Some(0)); // des colons encore désarmés
+    }
+    assert_eq!(decide(&s, 13, count, "none"), None);
+    // Le théâtre propose du cuir ou du bois, deux ressources déjà abondantes.
+    s.spawn_item(ItemKind::Wood, 20, 33, 19);
+    s.spawn_item(ItemKind::Leather, 20, 33, 19);
+    assert_eq!(decide(&s, 10, count, "select"), None);
+    assert_eq!(decide(&s, 10, count, "all"), Some(0));
 }

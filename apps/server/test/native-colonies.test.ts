@@ -257,6 +257,8 @@ describe("checkpoints natifs", () => {
       await writeFile(file, JSON.stringify({ ...original, ...patch }));
       await expect(disk.read("a")).rejects.toThrow();
     }
+    await writeFile(file, JSON.stringify({ ...original, protocolVersion: 8 }));
+    expect((await disk.read("a"))?.tick).toBe(0);
     await writeFile(file, JSON.stringify(original));
     expect((await disk.read("a"))?.tick).toBe(0);
     expect(await readdir(disk.directory)).toEqual(["a.json"]);

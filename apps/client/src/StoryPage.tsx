@@ -16,11 +16,12 @@ export function StoryPage({ data, choose, focus }: {
     {!folded && <>
       <p className="leaf">{line}</p>
       {selected ? <p><b>{selected}</b><br />Dépôt dans {seconds} s à ×1.</p> : <>
-        <span>Sans réponse dans {seconds} s à ×1, l’occasion passe.</span>
+        <span>Dépôt 20 s après le choix à ×1. Sans réponse dans {seconds} s, vous gardez vos réserves.</span>
         {[left, right].map((label, index) =>
-          <button key={label} className="route" onClick={() => choose(Number(serial), index)}>
-            <b>{label}</b>
+          <button key={index} className="route" disabled={!!data[11 + index]} onClick={() => choose(Number(serial), index)}>
+            <b>{label}</b><br />{data[9 + index]}
           </button>)}
+        <button className="route" onClick={() => fold(true)}>Laisser passer · replier</button>
       </>}
       <button className="route" onClick={() => focus(Number(x), Number(y))}>Voir le lieu du dépôt</button>
     </>}

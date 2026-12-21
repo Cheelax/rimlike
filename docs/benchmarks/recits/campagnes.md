@@ -1,5 +1,7 @@
 # Huit jours de récits à l’échelle 30
 
+**Suite de la mesure.** [Même priorité de réponse sur douze cartes, avant et après les réparations](arbitrages.md).
+
 Sur les six cartes, répondre à tout fournissait assez de nourriture pour
 **793 journées de colon**, pour 165,8 journées de présence cumulée. Le stock
 final atteignait 40 562 points de valeur contre 4 721 sans réponse. Un joueur
