@@ -321,6 +321,9 @@ export class Renderer {
   /** Grille du mode chaleur (touche I), reconstruite à chaque `setHeatData`. */
   private heatMeshes: THREE.Object3D[] = [];
   private heatActive = false;
+  private traveler?: THREE.Group;
+  private escort: number | null = null;
+
   /** Nom de chaque pawn vivant, par id (voir `worker/protocol.ts::FrameMessage.names`). */
   private names: Record<number, string> = {};
   /** Arme équipée par id (`frame.weapons`), absent des mains nues. */
@@ -813,6 +816,45 @@ export class Renderer {
     this.blueprintProps.sync(entries);
   }
 
+  /** Milo reste hors des tampons de combat et de sélection. */
+  setTraveler(data: Uint32Array): void {
+    this.escort = data[0] === 2 ? data[9] : null;
+    if (!data.length || data[0] >= 4) {
+      if (this.traveler) this.traveler.visible = false;
+      return;
+    }
+    if (!this.traveler) {
+      const group = new THREE.Group();
+      const model = new Model();
+      // Couverture, bottes, bandage, veste et foulard noué au bâton.
+      model.box(1.48, 0.05, 0.86, 0xb58a52, 0, 0.07, 0);
+      for (const z of [-0.12, 0.12]) {
+        model.box(0.65, 0.18, 0.19, 0x375050, 0.18, 0.19, z);
+        model.box(0.16, 0.24, 0.19, 0x4c3021, 0.57, 0.22, z);
+      }
+      model.box(0.19, 0.25, 0.21, 0xfff0cc, 0.42, 0.21, 0.12);
+      model.box(0.42, 0.42, 0.43, 0x965538, -0.29, 0.33, 0);
+      model.box(0.11, 0.43, 0.45, 0x603825, -0.10, 0.33, 0);
+      model.box(0.1, 0.08, 0.1, 0xf6be5c, -0.1, 0.49, 0.22);
+      model.box(0.06, 1.75, 0.06, 0x583a26, -0.6, 0.88, -0.31);
+      model.box(0.72, 0.34, 0.07, 0xd3381b, -0.24, 1.55, -0.31);
+      model.box(0.42, 0.08, 0.08, 0xffefbf, -0.37, 1.55, -0.31);
+      model.box(0.12, 0.22, 0.09, 0xd3381b, -0.68, 1.43, -0.31);
+      const head = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.portraits.region(portraitIndex(0, false, true)) }));
+      head.scale.setScalar(0.62);
+      head.position.set(-0.31, 0.71, 0);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.91, 0.97, 40),
+        new THREE.MeshBasicMaterial({ color: 0xffd06a, side: THREE.DoubleSide }));
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.1;
+      group.add(head, ring, new THREE.Mesh(model.finish(), new THREE.MeshBasicMaterial({ vertexColors: true })));
+      this.pawnRoot.add(group);
+      this.traveler = group;
+    }
+    this.traveler.visible = true;
+    this.traveler.position.set(data[1] + 0.5, 0, data[2] + 0.5);
+  }
+
   /** Nom de chaque pawn vivant, par id. Recopié tel quel : `syncPawns` s'en sert au prochain rendu. */
   setNames(names: Record<number, string>): void {
     this.names = names;
@@ -1030,6 +1072,7 @@ export class Renderer {
     // Un seul calcul par frame : les étiquettes de nom n'encombrent pas la vue large.
     const showNames = this.camera.zoom >= NAME_LABEL_MIN_ZOOM;
     const used: { x: number; y: number }[] = [];
+    let attendants = 0;
     // Pixels par case à l'écran : le repère grossit en dézoomant pour rester visible.
     const pxPerTile = (this.camera.zoom * this.viewportHeight) / VIEW_HEIGHT;
     const markerScale = Math.max(1, MARKER_MIN_PX / (MARKER_RADIUS * pxPerTile));
@@ -1076,6 +1119,18 @@ export class Renderer {
             g.rotation.y = Math.atan2(u, v);
             best = distance;
           }
+        }
+      }
+      // Le trajet suit la position interpolée du porteur. Sur place, décaler
+      // uniquement le dessin des soignants pour dégager le bandage.
+      if (this.traveler?.visible && cur[o + 7] === 32) {
+        const moving = flags & PAWN_FLAGS.MOVING;
+        if (id === this.escort && moving) {
+          this.traveler.position.set(x, 0.26, z + 0.48);
+        } else if (!moving) {
+          x += attendants++ === 0 ? 0.52 : -0.52;
+          z -= 0.48;
+          g.rotation.y = x < this.traveler.position.x ? 0.55 : -0.55;
         }
       }
       g.position.set(x, 0, z);

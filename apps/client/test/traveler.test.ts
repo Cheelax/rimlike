@@ -1,0 +1,30 @@
+import { expect, it } from "vitest";
+import { restoredJournal } from "../src/travelerJournal";
+import { leaf } from "../src/TravelerPage";
+import { eventLabel } from "../src/render/terrain";
+
+it("raconte uniquement le choix terminé et les personnages qui ont participé", () => {
+  const names = ["Emma", "Paul", "Lea"];
+  expect(leaf(2, "Désert", names)).toBe("");
+  expect(leaf(4, "Désert", names)).toContain("Paul et Lea ont veillé");
+  expect(leaf(4, "Désert", names)).not.toContain("repas");
+  expect(leaf(5, "Désert", names.slice(0, 2))).toContain("Paul a serré");
+  expect(leaf(6, "Désert", names)).not.toContain("Paul");
+  expect(leaf(6, "Désert", names)).toContain("Emma");
+});
+
+it("nomme la personne et la suite dans le journal", () => {
+  expect(eventLabel(45, 2, { 2: "Lea" })).toContain("Lea");
+  expect(eventLabel(46, 1, {}, [], { 1: "Emma" })).toMatch(/Emma.*arc/);
+  expect(eventLabel(47, 3, { 3: "Paul" })).toMatch(/Paul.*trois repas/);
+});
+
+it("remplace le dénouement après rechargement, sans doublon à la reconnexion", () => {
+  const events = Int32Array.of(10, 19800, 45, 3, 11, 21900, 47, 1);
+  const old = [{ seq: 11, tick: 22000, kind: 46, arg: 1, text: "arc" }];
+  const restore = (log: typeof old) => restoredJournal(log, events, {}, ["Paul", "Emma", ""]);
+  const journal = restore(old);
+  expect(journal.map((e) => e.kind)).toEqual([45, 47]);
+  expect(journal[1].text).toContain("Emma");
+  expect(restore(journal)).toEqual(journal);
+});

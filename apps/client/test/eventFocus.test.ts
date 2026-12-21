@@ -107,3 +107,10 @@ describe("eventTarget", () => {
     }
   });
 });
+
+it("recentre le journal sur Milo, puis sur l’emplacement du don", () => {
+  const ctx = { ...fakeCtx({}), travelerTile: () => ({ x: 7, y: 8 }) };
+  for (const kind of [45, 46, 47, 50]) {
+    expect(eventTarget(kind, 1, ctx)).toEqual({ kind: "tile", x: 7, y: 8 });
+  }
+});

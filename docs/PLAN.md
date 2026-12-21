@@ -670,6 +670,23 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-21 — **Le foulard rouge.** À 5 min 30, un colon repère Milo à
+  proximité du camp. Sur une carte rapide, la rencontre occupe le creux
+  avant le premier raid. Coût en temps de travail pour laisser le choix au
+  désert même sans vivres. L’hébergement au centre du camp comprend le
+  trajet de retour et donne un arc. Un bandage sur place donne trois repas
+  à ramener. Les traits robuste, sociable ou travailleur accélèrent les soins
+  de moitié, sans cumul. Les deux joueurs dirigent les mêmes colons. Le premier
+  ordre valide dans le bundle choisit la route, un renfort peut ensuite
+  partager le travail. Sans réponse, seul le journal change avec la page du
+  carnet. Aucun tirage supplémentaire. La page conserve les prénoms du sim
+  et se copie localement sur demande.
+  Le protocole 5 exclut les anciens clients. La fin de snapshot garde
+  l’ancien format sans rencontre et porte sinon un marqueur, l’échelle
+  explicite et la rencontre. Les sauvegardes ayant déjà dépassé le rendez-vous
+  ne le rejouent pas. Les empreintes de six jours changent avec les événements
+  et le souvenir du passage, celle de la démo reste identique.
+
 - 2026-12-20 — **Le bûcheron range ce qu'il abat.** Le rangement reste dernier de
   `WorkType::ORDER`, mais un colon qui termine un travail désigné (coupe, mine,
   récolte) tente aussitôt un rangement, sauf si sa priorité de rangement est 0.

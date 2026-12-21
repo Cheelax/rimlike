@@ -42,12 +42,13 @@ afterEach(() => {
 });
 
 describe("AUTO_PAUSE_EVENTS", () => {
-  it("porte les cinq genres surveillés avec leur défaut (raid annoncé, raid, à terre, incendie activés ; marchand désactivé)", () => {
+  it("porte les six genres surveillés avec leur défaut (raid annoncé, raid, à terre, incendie activés ; marchand désactivé)", () => {
     const byKind = new Map(AUTO_PAUSE_EVENTS.map((e) => [e.kind, e.defaultOn]));
     expect(byKind.get(21)).toBe(true); // raid annoncé
     expect(byKind.get(1)).toBe(true); // raid
     expect(byKind.get(8)).toBe(true); // colon à terre
     expect(byKind.get(36)).toBe(true); // incendie déclaré
+    expect(byKind.get(45)).toBe(true);
     expect(byKind.get(26)).toBe(false); // marchand arrivé
   });
 });
@@ -60,7 +61,7 @@ describe("réglages de pause automatique", () => {
   it("fait l'aller-retour sans perte", () => {
     const settings: AutoPauseSettings = {
       enabled: true,
-      events: { 21: false, 1: true, 8: false, 36: true, 26: true },
+      events: { 45: true, 21: false, 1: true, 8: false, 36: true, 26: true },
     };
     saveAutoPause(settings);
     expect(loadAutoPause()).toEqual(settings);
@@ -69,11 +70,11 @@ describe("réglages de pause automatique", () => {
   it("ramène l'interrupteur général au défaut s'il est corrompu, sans toucher aux cases", () => {
     (localStorage as unknown as FakeStorage).setItem(
       "rimlike.autopause.v1",
-      JSON.stringify({ enabled: "oui", events: { 21: false, 1: true, 8: true, 36: true, 26: false } }),
+      JSON.stringify({ enabled: "oui", events: { 45: true, 21: false, 1: true, 8: true, 36: true, 26: false } }),
     );
     expect(loadAutoPause()).toEqual({
       enabled: DEFAULT_AUTO_PAUSE.enabled,
-      events: { 21: false, 1: true, 8: true, 36: true, 26: false },
+      events: { 45: true, 21: false, 1: true, 8: true, 36: true, 26: false },
     });
   });
 
@@ -85,7 +86,7 @@ describe("réglages de pause automatique", () => {
     expect(loadAutoPause()).toEqual({
       enabled: true,
       // 21 corrompu -> défaut (true) ; 1 valide -> false ; le reste absent -> défaut.
-      events: { 21: true, 1: false, 8: true, 36: true, 26: false },
+      events: { 45: true, 21: true, 1: false, 8: true, 36: true, 26: false },
     });
   });
 

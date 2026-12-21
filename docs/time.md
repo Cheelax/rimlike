@@ -265,3 +265,10 @@ pas un effet de bord — et c'est ce que la campagne du §15 de
 
 De même, un raid se joue en secondes réelles : les colons frappent, saignent et
 fuient au même rythme qu'à K = 1, dans une journée trente fois plus longue.
+
+## Le foulard rouge
+
+Rencontre à 19 800 ticks (5 min 30 à ×1), fenêtre de 7 200 ticks, soins de
+720 ou 1 800 ticks par personne avant bonus. Durées fixes comme la marche
+et les secours immédiats, même sur une carte lente. Une absence peut faire
+passer la rencontre sans coût. Le délai ne coupe pas des soins en cours.

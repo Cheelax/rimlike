@@ -240,6 +240,7 @@ impl Sim {
                 Job::Eat { .. }
                     | Job::Sleep { .. }
                     | Job::Move { manual: true }
+                    | Job::AidTraveler
                     | Job::Attack { .. }
                     | Job::Defend { .. }
             )
@@ -258,6 +259,7 @@ impl Sim {
         self.break_if_desperate(i);
         match self.pawns[i].job.clone() {
             Job::Idle => self.find_job(i, salvo),
+            Job::AidTraveler => self.pawns[i].advance(&self.map),
             Job::Move { .. } => {
                 self.pawns[i].advance(&self.map);
                 if !self.pawns[i].is_moving() {
@@ -346,6 +348,7 @@ impl Sim {
                     | Job::Attack { .. }
                     | Job::Defend { .. }
                     | Job::Move { manual: true }
+                    | Job::AidTraveler
             )
             || !self.rng.chance(1, BREAK_CHANCE)
         {

@@ -637,6 +637,17 @@ impl WasmSim {
         encode(&sim::Command::Ignite { x, y })
     }
 
+    pub fn encode_aid_traveler(action: u8, pawn: u32) -> Vec<u8> {
+        encode(&sim::Command::AidTraveler { action, pawn })
+    }
+
+    pub fn traveler(&self) -> Vec<u32> {
+        self.inner.traveler()
+    }
+    pub fn traveler_name(&self, slot: u8) -> String {
+        self.inner.traveler_name(slot).to_owned()
+    }
+
     /// Tribut offert à une faction PNJ. Voir `gift`.
     pub fn encode_gift(faction: u8, kind: u8, count: u32) -> Vec<u8> {
         encode(&sim::Command::Gift {

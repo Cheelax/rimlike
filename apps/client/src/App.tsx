@@ -13,6 +13,8 @@ import { factionDefinite } from "./factions";
 import { FactionsPanel } from "./FactionsPanel";
 import { HelpPanel } from "./HelpPanel";
 import { FirstStepsPanel } from "./FirstStepsPanel";
+import { restoredJournal } from "./travelerJournal";
+import { TravelerPage } from "./TravelerPage";
 import { raidNotice } from "./raidStatus";
 import { colonyCenter, START_ZOOM } from "./framing";
 import { addToast, pruneToasts, toastLabel, visibleToasts, type QueuedToast } from "./toastQueue";
@@ -111,6 +113,7 @@ import {
   encodeClearDepartures,
   encodeDesignate,
   encodeFormCaravan,
+  encodeAidTraveler,
   encodeGift,
   encodeHunt,
   encodeIgnite,
@@ -411,6 +414,8 @@ interface Stats {
   /** Richesse de la colonie (`frame.wealth`), affichée dans le HUD stock. */
   wealth: number;
   /** Posture et préavis calculés dans le sim. */
+  traveler: Uint32Array;
+  witnesses: string[];
   raidStatus: number[];
   /** Id du marchand présent (`frame.traderPresent`), −1 s'il n'y en a pas. */
   traderPresent: number;
@@ -498,6 +503,8 @@ const INITIAL: Stats = {
   clockOffsetTicks: 0,
   difficulty: DIFFICULTY.Normal,
   wealth: 0,
+  traveler: new Uint32Array(),
+  witnesses: [],
   raidStatus: [0, 0, 0, 0, 0, 0xffffffff],
   traderPresent: -1,
   traderLeavesIn: 0,
@@ -673,6 +680,7 @@ export function App() {
   const [tool, setToolState] = useState<Tool>("select");
   const [material, setMaterialState] = useState<number>(0);
   const [stats, setStats] = useState<Stats>(INITIAL);
+  const [travelerVisit, openTraveler] = useState(0);
   // Un seul panneau ouvert ; la référence garde les raccourcis à jour dans la boucle de jeu.
   const [activePanel, setActivePanel] = useState<PanelId | null>(null);
   const panelRef = useRef<PanelId | null>(null);
@@ -1315,6 +1323,13 @@ export function App() {
         applySelection(picked === null ? [] : [picked]);
         return;
       }
+      const [stage, x, y] = lastFrame.traveler;
+      if (stage < 4 && tile.x === x && tile.y === y && picked === null) {
+        applySelection([]);
+        closePanel();
+        openTraveler((n) => n + 1);
+        return;
+      }
       const layers = { ...map, zones: firstStepsOverlays?.zones ?? null, designations: firstStepsOverlays?.designations ?? null, indoor: lastIndoor, fire: lastFire };
       const current: InspectTarget | null = inspected ?? (selection.length === 1 && selected !== null ? { kind: "pawn", id: selected } : null);
       const next = nextTarget(targetsAt(tile.x, tile.y, layers, lastFrame, picked), current);
@@ -1439,6 +1454,10 @@ export function App() {
      * l'événement (le Journal garde ses entrées toute la session).
      */
     const buildEventFocusCtx = (): EventFocusCtx => ({
+      travelerTile() {
+        const d = lastFrame?.traveler;
+        return d?.length ? { x: d[1], y: d[2] } : null;
+      },
       pawnById(id) {
         for (let o = 0; o + PAWN_STRIDE <= curPawns.length; o += PAWN_STRIDE) {
           if (curPawns[o] === id) return { x: curPawns[o + 1] / 256, y: curPawns[o + 2] / 256 };
@@ -1509,6 +1528,9 @@ export function App() {
       onFrame: (f) => {
         const now = performance.now();
         if (freshSim) {
+          eventLogRef.current = restoredJournal(eventLogRef.current, f.events, f.names, f.witnesses)
+            .slice(-MAX_JOURNAL_ENTRIES);
+          openTraveler((n) => n + 1);
           thermometer = new TemperatureNotice();
           // Les pawns d'avant ne sont pas ceux d'après : aucune interpolation,
           // et les priorités cliquées sur l'ancienne colonie n'ont plus cours.
@@ -1541,6 +1563,7 @@ export function App() {
         renderer.setWeather(f.weather);
         renderer.setTimeOfDay(f.timeOfDay / f.ticksPerDay);
         renderer.setNames(f.names);
+        renderer.setTraveler(f.traveler);
         renderer.setWeapons(f.weapons);
         renderer.setApparel(f.apparel);
         renderer.setAnimals(f.animals);
@@ -1627,6 +1650,7 @@ export function App() {
         }
         freshSim = true;
         applySelection([]);
+        setToasts([]);
         flash("Partie chargée");
       },
       onError: showError,
@@ -1725,6 +1749,12 @@ export function App() {
       if (target.kind === "tile") {
         // +0.5 : centre de la case, comme le clic sur la mini-carte (`Minimap.tsx`).
         renderer.focusOn(target.x + 0.5, target.y + 0.5);
+        const tile = buildEventFocusCtx().travelerTile?.();
+        if (tile && tile.x === target.x && tile.y === target.y) {
+          closePanel();
+          applySelection([]);
+          openTraveler((n) => n + 1);
+        }
         return;
       }
       // Pawn : sa position courante, jamais celle qu'il avait à l'événement.
@@ -2631,6 +2661,8 @@ export function App() {
         clockOffsetTicks,
         difficulty: f.difficulty,
         wealth: f.wealth,
+        traveler: f.traveler,
+        witnesses: f.witnesses,
         raidStatus: Array.from(f.raidStatus),
         traderPresent: f.traderPresent,
         traderLeavesIn: f.traderLeavesIn,
@@ -3137,6 +3169,13 @@ export function App() {
             <button className="all-stock" aria-expanded={activePanel === "stock"} onClick={() => setPanel("stock", (v) => !v)}><Icon name="box" size={16} /><span>Toutes les réserves</span></button>
           </div>
           <div className="colony-status">
+            {stats.traveler.length > 0 && (activePanel !== null || stats.inspect || stats.selection.length > 0) && (
+              <button onClick={() => {
+                actionsRef.current?.clearSelection();
+                closePanel();
+                openTraveler((n) => n + 1);
+              }}>Le foulard rouge</button>
+            )}
             <span>{stats.colonists} colons{stats.livestockCount > 0 ? ` · ${stats.livestockCount} animaux apprivoisés` : ""}</span>
             {stats.blueprints > 0 && <span>{stats.blueprints} chantiers</span>}
             {raid && <button className="raid-status danger" title={raid.detail}
@@ -3156,6 +3195,13 @@ export function App() {
               completed={firstStepsCompleted} onHide={hideFirstSteps} onTool={setTool} onCraft={() => setShowCraft(true)} speed={stats.speed} onSpeed={(value) => actionsRef.current?.changeSpeed(value)} />
           )}
 
+          {stats.traveler.length > 0 && (
+            <TravelerPage key={travelerVisit} hidden={activePanel !== null || !!stats.inspect || stats.selection.length > 0}
+              resume={() => actionsRef.current?.togglePause()} data={stats.traveler} witnesses={stats.witnesses} colonists={stats.colonistBadges}
+              biome={BIOME_NAMES[stats.biome as keyof typeof BIOME_NAMES]} paused={stats.paused}
+              focus={(x, y) => rendererRef.current?.focusOn(x + 0.5, y + 0.5)}
+              order={(action, id) => bridgeRef.current?.issue(encodeAidTraveler(action, id))} />
+          )}
           <ColonistBar
             colonists={stats.colonistBadges}
             selection={stats.selection}

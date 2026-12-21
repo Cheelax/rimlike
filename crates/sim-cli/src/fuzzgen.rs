@@ -10,7 +10,7 @@ use sim::{
 };
 
 /// Nombre de variantes de `Command` couvertes par le générateur.
-pub const VARIANT_COUNT: usize = 26;
+pub const VARIANT_COUNT: usize = 27;
 
 /// Noms des variantes, dans l'ordre choisi par `random_command` (utilisé
 /// pour l'indice renvoyé). Sert uniquement à l'affichage des statistiques.
@@ -41,6 +41,7 @@ pub const VARIANT_NAMES: [&str; VARIANT_COUNT] = [
     "Slaughter",
     "Gift",
     "SetGoodwill",
+    "AidTraveler",
 ];
 
 const TRIGGER_RAID_VARIANT: usize = 8;
@@ -514,12 +515,16 @@ pub fn random_command(rng: &mut Rng, sim: &Sim, size: u32) -> (Command, usize) {
         // d'une colonie : valeurs le plus souvent plausibles, parfois aux
         // bornes de `i32`, sur les trois factions à la fois — sans jamais
         // annoncer de franchissement de seuil ni planifier de représailles.
-        _ => Command::SetGoodwill {
+        25 => Command::SetGoodwill {
             values: [
                 random_goodwill(rng),
                 random_goodwill(rng),
                 random_goodwill(rng),
             ],
+        },
+        _ => Command::AidTraveler {
+            action: rng.below(5) as u8,
+            pawn: random_pawn_id(rng, sim),
         },
     };
     (cmd, variant)

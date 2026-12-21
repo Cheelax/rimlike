@@ -213,6 +213,15 @@ Contrats ajoutés le 2026-12-20 (panneau d'inspection, `apps/client/src/inspect.
   n'émet aucune commande. Les constantes de rendement affichées (20 bois, 15 pierre,
   8 baies, 6 légumes) recopient `jobs.rs::yield_of` et `farm::CROP_YIELD`.
 
+Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
+- Protocole réseau 5. Commande 26 `AidTraveler` (0 héberger, 1 panser,
+  2 aider, puis id du colon), job 32, événements 45 à 50.
+- `Sim::traveler` → `frame.traveler` (format dans `worker/protocol.ts`),
+  phases 0 attente, 1 aller, 2 retour et soins, 3 soins sur place,
+  4 hébergé, 5 pansé, 6 parti. `frame.witnesses` conserve les prénoms du jeu.
+- La fin du snapshot sans rencontre est inchangée. Avec rencontre, le marqueur
+  `0x5246` précède l’échelle explicite et l’état du voyageur.
+
 ## Conventions côté client
 
 - `Renderer.ts` ne connaît que des tampons plats et ne décide rien.

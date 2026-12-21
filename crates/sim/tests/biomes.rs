@@ -699,7 +699,8 @@ fn initial_state_without_biome_byte_is_pinned() {
 /// `BiomeTable::game_density` met à l'échelle passe donc dedans, et l'empreinte
 /// le dirait.
 ///
-/// Valeurs actualisées le 2026-12-19 pour le premier raid rapide.
+/// Valeurs actualisées le 2026-12-21 pour le journal et la page du voyageur
+/// sans réponse. La rencontre ne consomme aucun tirage.
 /// Les valeurs initiales ont été relevées le 2026-09-09 sur `main` à `656c2c0`, **avant** la
 /// tranche du gibier de la banquise : c'est la preuve que l'entrée nouvelle de
 /// la table, à 1000 partout ailleurs, ne change ni le nombre ni l'ordre des
@@ -711,7 +712,7 @@ fn initial_state_without_biome_byte_is_pinned() {
 #[test]
 fn the_other_biomes_draw_the_same_herds() {
     for (biome, seed, want) in [
-        (Biome::TemperateForest, 5u64, 0xa728_aa34_dfb0_305cu64),
+        (Biome::TemperateForest, 5u64, 0xd1f4_68c6_fb5a_d192u64),
         (
             Biome::Tundra,
             sim::scenario::TUNDRA_IDLE_SEED,

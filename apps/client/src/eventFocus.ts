@@ -25,6 +25,8 @@ export interface EventFocusCtx {
   firstBurningTile(): { x: number; y: number } | null;
   /** Id du marchand actuellement présent sur la carte (`frame.traderPresent`). `null` s'il n'y en a pas. */
   traderId(): number | null;
+  /** Lieu courant du voyageur, puis emplacement du don. */
+  travelerTile?(): { x: number; y: number } | null;
 }
 
 /** Cible d'un événement, ou `null` s'il n'y en a pas de pertinente à montrer. */
@@ -75,6 +77,14 @@ function traderTarget(ctx: EventFocusCtx): EventTarget {
  */
 export function eventTarget(kind: number, arg: number, ctx: EventFocusCtx): EventTarget {
   switch (kind) {
+    case 45:
+    case 46:
+    case 47:
+    case 50: {
+      const tile = ctx.travelerTile?.();
+      return tile ? { kind: "tile", ...tile } : null;
+    }
+    case 49:
     case 5: // WandererJoined
     case 6: // ColonistBreak
     case 8: // ColonistDowned

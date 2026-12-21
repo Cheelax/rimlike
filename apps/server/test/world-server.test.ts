@@ -441,10 +441,10 @@ describe("salle d'une case", () => {
     }
   });
 
-  it.each([2, 3])("refuse proprement le protocole ancien v%i", async (protocol) => {
+  it.each([2, 3, 4])("refuse proprement le protocole ancien v%i", async (protocol) => {
     // v2 ignore l'échelle du jour ; v3 ne sait pas relire les jobs de
-    // défense et de pillage. Les deux divergent de la simulation actuelle.
-    expect(PROTOCOL_VERSION).toBe(4);
+    // défense et de pillage. La v4 ignore la rencontre du voyageur.
+    expect(PROTOCOL_VERSION).toBe(5);
     const client = await connect();
     client.send({ type: "join", room: "démo", name: "vieux", protocol });
     const error = await client.next("error");

@@ -96,3 +96,30 @@
   .colonist-bar { right: 48px; }
   .first-steps { max-height: min(120px, calc(100dvh - 365px)); }
 }
+
+/* Feuillet du voyageur, à droite du guide et au-dessus de la minicarte. */
+.first-steps.traveler {
+  inset: 196px 18px auto auto;
+  width: min(312px, calc(100vw - 36px));
+  max-height: calc(100dvh - 315px);
+  border-left: 4px solid #993722;
+  z-index: 3;
+  font-size: 13px;
+}
+body:has(.traveler[data-open="true"]) .minimap { visibility: hidden; }
+@media (min-width: 761px) {
+  body:has(.traveler[data-open="true"]) .toasts { right: 342px; top: 147px; }
+}
+@media (max-width: 760px) {
+  .first-steps.traveler[data-open="true"] { z-index: 8; }
+  body:has(.traveler[data-open="true"]) .first-steps:not(.traveler) { visibility: hidden; }
+}
+.traveler strong, .traveler b { color: #80341d; }
+.traveler label { display: block; margin-top: 12px; }
+.traveler select { color: #302718; background: #fff6dd; padding: 3px; }
+.traveler progress { width: 100%; accent-color: #69703f; }
+.traveler button.route { width: 100%; text-align: left; margin-top: 7px; line-height: 1.5; }
+.traveler .leaf { font: 16px/1.48 Georgia, serif; white-space: pre-line; user-select: text; }
+@media (max-height: 760px), (max-width: 720px) {
+  .first-steps.traveler { top: 140px; max-height: calc(100dvh - 255px); }
+}

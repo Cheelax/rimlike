@@ -40,6 +40,7 @@ export const AUTO_PAUSE_EVENTS: readonly AutoPauseEvent[] = [
   { kind: 1, label: "Raid", defaultOn: true },
   { kind: 8, label: "Colon à terre", defaultOn: true },
   { kind: 36, label: "Incendie déclaré", defaultOn: true },
+  { kind: 45, label: "Voyageur blessé", defaultOn: true },
   { kind: 26, label: "Marchand arrivé", defaultOn: false },
 ];
 

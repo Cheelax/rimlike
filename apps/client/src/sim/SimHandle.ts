@@ -177,6 +177,14 @@ export class SimHandle implements SimLike {
     return this.inner.wealth();
   }
 
+  traveler(): Uint32Array {
+    return this.inner.traveler();
+  }
+
+  travelerName(slot: number): string {
+    return this.inner.traveler_name(slot);
+  }
+
   /** État de défense calculé par le sim ; voir `raidStatus.ts`. */
   raidStatus(): Uint32Array {
     return this.inner.raid_status();

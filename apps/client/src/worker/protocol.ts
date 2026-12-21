@@ -238,6 +238,11 @@ export interface FrameMessage {
   readonly wealth: number;
   /** [posture (0 libre, 1 tenir, 2 veille), hostiles, préavis, forces, id]. */
   readonly raidStatus: Uint32Array;
+  /** Vide ou [phase, x, y, délai, travail, objectif, renfort, campX, campY, id du soignant (u32::MAX sinon),
+   * ...[id, trait actif + 1 (0 sinon), secondes au camp, secondes sur place]]. */
+  readonly traveler: Uint32Array;
+  /** Prénoms du témoin, du soignant et du renfort ayant réellement travaillé. */
+  readonly witnesses: string[];
   /**
    * Id du marchand avec qui on peut traiter (`sim-wasm::trader_present`), −1
    * s'il n'y en a pas. C'est un pawn de faction 3 : son nom, sa position et sa
@@ -319,6 +324,7 @@ export function transferablesOf(message: WorkerToMain): ArrayBuffer[] {
     case "frame":
       return [
         message.raidStatus.buffer as ArrayBuffer,
+        message.traveler.buffer as ArrayBuffer,
         message.pawns.buffer as ArrayBuffer,
         message.items.buffer as ArrayBuffer,
         message.blueprints.buffer as ArrayBuffer,
