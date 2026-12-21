@@ -123,3 +123,10 @@ body:has(.traveler[data-open="true"]) .minimap { visibility: hidden; }
 @media (max-height: 760px), (max-width: 720px) {
   .first-steps.traveler { top: 140px; max-height: calc(100dvh - 255px); }
 }
+
+.traveler .aid-modes, .traveler .aid-options { display: grid; gap: 4px; margin: 8px 0; }
+.traveler .aid-modes { grid-template-columns: 1fr 1fr; }
+.traveler .aid-options button { text-align: left; line-height: 1.4; padding: 5px 8px; }
+.traveler button[aria-pressed="true"] { background: #ffe4a8; box-shadow: inset 3px 0 #993722; }
+.traveler button.aid-send { background: #485632; color: #fff7db; text-align: center; margin: 4px 0; }
+.traveler button:disabled { opacity: .65; cursor: default; }

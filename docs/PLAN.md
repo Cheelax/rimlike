@@ -670,6 +670,17 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-21 — **Où accueillir Milo.** Le camp proposé reste accessible sans
+  lit. Pour distinguer le retour du bandage sur le sentier, le joueur peut
+  choisir un sol libre dans les dix cases autour du centre (distance de
+  Chebyshev), ou un lit même au-delà. Les soins ne réservent pas le lit.
+  Le moteur classe les parcours sur demande en rejouant le mouvement à
+  santé constante. Le renfort rejoint directement le lieu des soins.
+  Un chemin coupé interrompt le secours. Le premier ordre valide fixe le
+  lieu dans le champ existant `camp`. Aucun changement de sauvegarde.
+  Le protocole 6 exige de mettre à jour ensemble clients et relais car
+  la v5 ne peut ni valider ni rejouer la commande 27 avec coordonnées.
+
 - 2026-12-21 — **Le foulard rouge.** À 5 min 30, un colon repère Milo à
   proximité du camp. Sur une carte rapide, la rencontre occupe le creux
   avant le premier raid. Coût en temps de travail pour laisser le choix au

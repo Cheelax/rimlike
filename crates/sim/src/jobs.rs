@@ -259,7 +259,16 @@ impl Sim {
         self.break_if_desperate(i);
         match self.pawns[i].job.clone() {
             Job::Idle => self.find_job(i, salvo),
-            Job::AidTraveler => self.pawns[i].advance(&self.map),
+            Job::AidTraveler => {
+                if self.pawns[i].path.last().is_some_and(|&(x, y)| {
+                    !self.map.passable_for(x.into(), y.into(), Walker::COLONIST)
+                        || self.map.fire_at(x.into(), y.into()) != 0
+                }) {
+                    self.abandon_job(i)
+                } else {
+                    self.pawns[i].advance(&self.map)
+                }
+            }
             Job::Move { .. } => {
                 self.pawns[i].advance(&self.map);
                 if !self.pawns[i].is_moving() {

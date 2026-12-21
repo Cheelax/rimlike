@@ -220,6 +220,10 @@ export function encodeIgnite(x: number, y: number): Uint8Array {
   return WasmSim.encode_ignite(x, y);
 }
 
+export function encodeHostTraveler(pawn: number, x: number, y: number): Uint8Array {
+  return WasmSim.encode_host_traveler(pawn, x, y);
+}
+
 export function encodeAidTraveler(action: number, pawn: number): Uint8Array {
   return WasmSim.encode_aid_traveler(action, pawn);
 }

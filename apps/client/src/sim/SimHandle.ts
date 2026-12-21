@@ -177,6 +177,10 @@ export class SimHandle implements SimLike {
     return this.inner.wealth();
   }
 
+  aidRoutes(action: number, x: number, y: number): Uint32Array {
+    return this.inner.aid_routes(action, x, y);
+  }
+
   traveler(): Uint32Array {
     return this.inner.traveler();
   }

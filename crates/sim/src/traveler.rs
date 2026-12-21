@@ -169,10 +169,21 @@ impl Sim {
         })
     }
 
+    fn aid_path(&self, from: Point, to: Point) -> Option<Vec<path::Tile>> {
+        let route = path::find_path_for(&self.map, from, to, path::Walker::COLONIST)?;
+        if self.map.fire_count() > 0
+            && (self.map.fire_at(to.0, to.1) != 0
+                || route
+                    .iter()
+                    .any(|&(x, y)| self.map.fire_at(x.into(), y.into()) != 0))
+        {
+            return None;
+        }
+        Some(route)
+    }
+
     fn send_aid(&mut self, i: usize, to: Point) -> bool {
-        let Some(route) =
-            path::find_path_for(&self.map, self.pawns[i].tile(), to, path::Walker::COLONIST)
-        else {
+        let Some(route) = self.aid_path(self.pawns[i].tile(), to) else {
             return false;
         };
         self.abandon_job(i);
@@ -181,7 +192,117 @@ impl Sim {
         true
     }
 
-    pub(super) fn aid_traveler(&mut self, action: u8, id: u32) {
+    fn return_route(&self, e: &Encounter, camp: Point) -> Option<Vec<path::Tile>> {
+        let (x, y) = camp;
+        if x >= self.map.width()
+            || y >= self.map.height()
+            || (camp == e.position && camp != e.camp)
+            || (camp != e.camp
+                && self.map.feature(x, y) != Feature::Bed
+                && (chebyshev(camp, (self.map.width() / 2, self.map.height() / 2)) > 10
+                    || self.map.feature(x, y) != Feature::None))
+        {
+            return None;
+        }
+        self.aid_path(e.position, camp)
+    }
+
+    // Rejouer uniquement le mouvement sur une copie, à santé constante.
+    fn walk_ticks(&self, p: &mut Pawn, route: &[path::Tile]) -> Option<u32> {
+        p.set_path(route.to_vec());
+        let mut ticks = 0;
+        while p.is_moving() {
+            let before = (p.x, p.y, p.path.len());
+            p.advance(&self.map);
+            if before == (p.x, p.y, p.path.len()) {
+                return None;
+            }
+            ticks += 1;
+        }
+        Some(ticks)
+    }
+
+    /// Par candidat accessible, trié par durée puis id : id, aller, retour,
+    /// soins (ticks), nombre de points aller et retour, puis couples x,y.
+    pub fn aid_routes(&self, action: u8, x: u32, y: u32) -> Vec<u32> {
+        let Some(e) = &self.tail.encounter else {
+            return vec![];
+        };
+        if action > 2 || e.finished() || e.helper.is_some() || (action == 2) != e.lead.is_some() {
+            return vec![];
+        }
+        let back = if action == 0 {
+            let Some(route) = self.return_route(e, (x, y)) else {
+                return vec![];
+            };
+            route
+        } else {
+            vec![]
+        };
+        let dest = if action == 2 { e.target() } else { e.position };
+        // Le premier soignant continue pendant que le renfort se déplace.
+        let (lead_rate, ready) = if let Some(i) = self.aid_index(e.lead) {
+            let mut lead = self.pawns[i].clone();
+            let mut route = lead.path.clone();
+            route.reverse();
+            if e.stage == Stage::Fetch {
+                let Some(home) = self.return_route(e, e.camp) else {
+                    return vec![];
+                };
+                route.extend(home);
+            }
+            let Some(ticks) = self.walk_ticks(&mut lead, &route) else {
+                return vec![];
+            };
+            (rate(&lead), ticks)
+        } else {
+            (0, 0)
+        };
+        let mut rows = vec![];
+        for p in self.pawns.iter().filter(|p| available(p)) {
+            let Some(out) = self.aid_path(p.tile(), dest) else {
+                continue;
+            };
+            let mut clone = p.clone();
+            let Some(a) = self.walk_ticks(&mut clone, &out) else {
+                continue;
+            };
+            let Some(b) = self.walk_ticks(&mut clone, &back) else {
+                continue;
+            };
+            let work = if action == 1 {
+                TRAIL
+            } else {
+                e.total() - e.work
+            };
+            let remaining = work.saturating_sub(a.saturating_sub(ready) * lead_rate);
+            let care = remaining.div_ceil(rate(p) + lead_rate);
+            let finish = if remaining == 0 {
+                ready + work.div_ceil(lead_rate)
+            } else {
+                ready.max(a) + b + care
+            };
+            let (px, py) = p.tile();
+            let mut row = vec![
+                p.id,
+                a,
+                b,
+                care,
+                out.len() as u32 + 1,
+                back.len() as u32,
+                px,
+                py,
+            ];
+            for &(tx, ty) in out.iter().chain(&back) {
+                row.extend([u32::from(tx), u32::from(ty)])
+            }
+            rows.push((finish, row));
+        }
+        rows.sort_by_key(|(finish, r)| (*finish, r[0]));
+        rows.into_iter().flat_map(|(_, r)| r).collect()
+    }
+
+    pub(super) fn aid_traveler(&mut self, action: u8, id: u32, site: Option<Point>) {
         let Some(e) = &self.tail.encounter else {
             return;
         };
@@ -200,6 +321,10 @@ impl Sim {
             return;
         }
         let dest = if extra { e.target() } else { e.position };
+        let camp = site.unwrap_or(e.camp);
+        if action == 0 && self.return_route(e, camp).is_none() {
+            return;
+        }
         if !self.send_aid(i, dest) {
             return;
         }
@@ -208,6 +333,7 @@ impl Sim {
             e.helper = Some(id);
             self.push_event(EventKind::TravelerHelp, id);
         } else {
+            e.camp = camp;
             e.stage = if action == 0 {
                 Stage::Fetch
             } else {
@@ -371,6 +497,90 @@ mod tests {
         s.step(&[]);
         assert_eq!(s.traveler()[0], 0);
         s
+    }
+
+    #[test]
+    fn planned_site_is_checked_before_interrupting_and_wins_once() {
+        for biome in [Biome::TemperateForest, Biome::Desert] {
+            let mut s = meet(biome, 1);
+            let hash = s.state_hash();
+            let (x, y, route) = (56..72)
+                .find_map(|x| {
+                    let r = s.aid_routes(0, x, 64);
+                    (!r.is_empty() && x != 64).then_some((x, 64, r))
+                })
+                .unwrap();
+            let pawn = route[0];
+            assert_eq!(s.state_hash(), hash);
+            s.aid_traveler(0, pawn, Some((u32::MAX, y)));
+            s.aid_traveler(0, u32::MAX, Some((x, y)));
+            assert_eq!(s.state_hash(), hash);
+            s.step(&[
+                Command::HostTraveler { pawn, x, y },
+                Command::AidTraveler {
+                    pawn: s.traveler()[14],
+                    action: 1,
+                },
+            ]);
+            assert_eq!(&s.traveler()[7..10], &[x, y, pawn]);
+            let elapsed = route[1] + route[2] + route[3];
+            for _ in 1..elapsed + 2 {
+                s.step(&[])
+            }
+            assert_eq!(&s.traveler()[..3], &[4, x, y]);
+        }
+    }
+
+    #[test]
+    fn bed_outside_camp_and_late_helper() {
+        let mut s = meet(Biome::Desert, 1);
+        let d = s.traveler();
+        let camp = (d[1], d[2]);
+        let bed = (camp.0 + 1, camp.1);
+        s.map.set_feature(bed.0, bed.1, Feature::None);
+        assert!(s.aid_routes(0, bed.0, bed.1).is_empty());
+        s.map.set_feature(bed.0, bed.1, Feature::Bed);
+        assert!(!s.aid_routes(0, bed.0, bed.1).is_empty());
+        s.aid_traveler(1, d[10], None);
+        for _ in 0..2000 {
+            s.step(&[]);
+            if s.traveler()[4] > 0 {
+                break;
+            }
+        }
+        let e = s.tail.encounter.as_mut().unwrap();
+        assert_eq!(e.stage, Stage::Trail);
+        e.work = TRAIL - 1;
+        assert_eq!(s.aid_routes(2, 0, 0)[3], 0);
+    }
+
+    #[test]
+    fn route_closed_after_departure_releases_both_colonists() {
+        let mut s = meet(Biome::TemperateForest, 1);
+        let d = s.traveler();
+        s.aid_traveler(0, d[10], None);
+        s.aid_traveler(2, d[14], None);
+        let i = s.aid_index(Some(d[10])).unwrap();
+        let &(x, y) = s.pawns[i].path.last().unwrap();
+        s.map.set_feature(x.into(), y.into(), Feature::WallStone);
+        s.step(&[]);
+        s.step(&[]);
+        assert_eq!(s.traveler()[0], 0);
+        assert!(!s.pawns.iter().any(|p| p.job == Job::AidTraveler));
+    }
+
+    #[test]
+    fn wall_blocks_camp_but_not_trail() {
+        let mut s = meet(Biome::Desert, 1);
+        let d = s.traveler();
+        s.map.set_fire(d[7], d[8], 1);
+        assert!(s.aid_routes(0, d[7], d[8]).is_empty());
+        s.map.set_fire(d[7], d[8], 0);
+        s.map.set_feature(d[7], d[8], Feature::WallStone);
+        assert!(s.aid_routes(0, d[7], d[8]).is_empty());
+        s.aid_traveler(0, d[10], None);
+        assert_eq!(s.traveler()[0], 0);
+        assert!(!s.aid_routes(1, 0, 0).is_empty());
     }
 
     #[test]
