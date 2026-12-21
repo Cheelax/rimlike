@@ -4,7 +4,7 @@ import type { Tool } from "./tools";
 import type { FrameMessage, MapMessage, OverlaysMessage } from "./worker/protocol";
 
 export type FirstStepsFrame = Pick<FrameMessage, "stored" | "blueprints" | "pawns" | "animals" | "craftTargets">;
-export type FirstStepsMapLayers = Pick<MapMessage, "features"> & Pick<OverlaysMessage, "zones" | "designations">;
+export type FirstStepsMapLayers = Pick<MapMessage, "features"> & { shelter: boolean } & Pick<OverlaysMessage, "zones" | "designations">;
 export type FirstStepId = "stockpile" | "chop" | "campfire" | "beds" | "growing" | "bow" | "enclosure";
 export interface FirstStep {
   readonly id: FirstStepId;
@@ -19,6 +19,29 @@ export interface FirstStep {
 const PAWN_STRIDE = 12;
 const WOOD = 0;
 const BOW = 8;
+
+/** Seul le sim délimite les pièces. Une porte doit donner directement sur l’une d’elles. */
+export function hasShelter({ features, width }: Pick<MapMessage, "features" | "width">, indoor: Uint8Array | null): boolean {
+  if (!indoor || indoor.length !== features.length) return false;
+  for (let i = 0; i < features.length; i++) {
+    if (features[i] !== FEATURE.DoorWood && features[i] !== FEATURE.DoorStone) continue;
+    if (indoor[i - width] || indoor[i + width]
+      || (i % width !== 0 && indoor[i - 1]) || (i % width !== width - 1 && indoor[i + 1])) return true;
+  }
+  return false;
+}
+
+export function hasShelterPlans(plans: Int32Array): boolean {
+  for (let i = 1; i < plans.length; i += BLUEPRINT_STRIDE) {
+    if (plans[i] === BUILD_KIND.Wall || plans[i] === BUILD_KIND.Door) return true;
+  }
+  return false;
+}
+
+/** ItemKind : baies, légumes, repas et viande. Les dépouilles restent à dépecer. */
+export function emptyFoodStocks(stored: ArrayLike<number>): boolean {
+  return ![2, 3, 4, 12].some((kind) => stored[kind] > 0);
+}
 
 function buildings(frame: FirstStepsFrame, layers: FirstStepsMapLayers, kind: number, features: readonly number[]): number {
   let count = 0;
@@ -82,20 +105,14 @@ export const FIRST_STEPS: readonly FirstStep[] = [
     isComplete: (frame, layers) => layers.features.includes(FEATURE.CraftingSpot) && frame.craftTargets[BOW] > 0,
   },
   {
-    id: "enclosure", title: "Une enceinte avec porte",
-    instruction: "Entourez votre camp d’au moins vingt murs en ménageant une porte pour les passages.",
+    id: "enclosure", title: "Un abri fermé avec porte",
+    instruction: "Fermez une pièce avec des murs et une porte. La porte doit être construite et donner sur l’intérieur.",
     tools: ["wall", "door"],
-    isComplete: (frame, layers) => buildings(frame, layers, BUILD_KIND.Wall, [FEATURE.WallWood, FEATURE.WallStone]) >= 20
-      && buildings(frame, layers, BUILD_KIND.Door, [FEATURE.DoorWood, FEATURE.DoorStone]) > 0,
+    isComplete: (_, layers) => layers.shelter,
   },
 ];
 
-/**
- * Après ces premiers travaux, le guide propose de passer à ×2 (le joueur
- * choisit, rien ne change seul). Le premier raid tombe entre 3 et 3,5 jours
- * (`combat::GRACE_DAYS`), 12 à 14 min à ×1 en partie rapide : passé à ×2
- * vers la première minute, il arrive vers 6-7 min.
- */
+/** La vitesse reste au choix du joueur. */
 export const SPEED_UP_AFTER: FirstStepId = "chop";
 export const SUGGESTED_SPEED = 2;
 
@@ -107,7 +124,7 @@ export function suggestSpeedUp(completed: readonly FirstStepId[], speed: number)
 /** Première condition non remplie, dans l'ordre. Les coches de la session
  * peuvent être fournies pour ne pas revenir en arrière quand le bois est consommé. */
 export function nextStep(frame: FirstStepsFrame, mapLayers: FirstStepsMapLayers, completed: readonly FirstStepId[] = []): FirstStep | null {
-  return FIRST_STEPS.find((step) => !completed.includes(step.id) && !step.isComplete(frame, mapLayers)) ?? null;
+  return FIRST_STEPS.find((step) => (step.id === "enclosure" || !completed.includes(step.id)) && !step.isComplete(frame, mapLayers)) ?? null;
 }
 
 export type FirstStepsStatus = "terminé" | "masqué" | null;

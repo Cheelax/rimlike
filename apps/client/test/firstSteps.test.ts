@@ -1,5 +1,8 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { FirstStepsPanel } from "../src/FirstStepsPanel";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { FIRST_STEPS, loadFirstSteps, nextStep, saveFirstSteps, SPEED_UP_AFTER, suggestSpeedUp, type FirstStepId, type FirstStepsFrame, type FirstStepsMapLayers } from "../src/firstSteps";
+import { emptyFoodStocks, hasShelter, hasShelterPlans, FIRST_STEPS, loadFirstSteps, nextStep, saveFirstSteps, SPEED_UP_AFTER, suggestSpeedUp, type FirstStepId, type FirstStepsFrame, type FirstStepsMapLayers } from "../src/firstSteps";
 import { ANIMAL_STRIDE, BLUEPRINT_STRIDE, BUILD_KIND, DESIGNATION, FACTION, FEATURE, ZONE } from "../src/render/terrain";
 import { PAWN_STRIDE } from "../src/render/Renderer";
 import { TOOLS } from "../src/tools";
@@ -22,7 +25,7 @@ function plans(...kinds: number[]): Int32Array {
 function fixture(): { frame: FirstStepsFrame; layers: FirstStepsMapLayers } {
   return {
     frame: { stored: new Uint32Array(19), craftTargets: new Uint32Array(19), blueprints: new Int32Array(), pawns: Int32Array.from([...pawn(1), ...pawn(2), ...pawn(3)]), animals: new Int32Array() },
-    layers: { features: new Uint8Array(64), zones: new Uint8Array(64), designations: new Uint8Array(64) },
+    layers: { shelter: false, features: new Uint8Array(64), zones: new Uint8Array(64), designations: new Uint8Array(64) },
   };
 }
 function complete(id: FirstStepId, frame: FirstStepsFrame, layers: FirstStepsMapLayers): boolean {
@@ -112,26 +115,50 @@ describe("conditions des premiers pas", () => {
     frame.craftTargets[6] = 1;
     expect(complete("bow", frame, layers)).toBe(false);
   });
-  it("exige vingt murs et une porte, en plans ou construits et de tout matériau", () => {
+  it("reste à 6/7 devant une ligne, une enceinte ouverte ou une porte sans pièce attenante", () => {
     const { frame, layers } = fixture();
-    layers.features.fill(FEATURE.WallWood, 0, 10);
-    layers.features.fill(FEATURE.WallStone, 10, 19);
-    layers.features[20] = FEATURE.DoorStone;
-    expect(complete("enclosure", frame, layers)).toBe(false);
-    const plannedWall = { ...frame, blueprints: plans(BUILD_KIND.Wall) };
-    expect(complete("enclosure", plannedWall, layers)).toBe(true);
-    layers.features[20] = FEATURE.None;
-    expect(complete("enclosure", plannedWall, layers)).toBe(false);
-    expect(complete("enclosure", { ...frame, blueprints: plans(BUILD_KIND.Wall, BUILD_KIND.Door) }, layers)).toBe(true);
-    layers.features[20] = FEATURE.DoorWood;
-    expect(complete("enclosure", plannedWall, layers)).toBe(true);
+    const map = { features: layers.features, width: 8 };
+    const indoor = new Uint8Array(64);
+    const line = { ...frame, blueprints: plans(...Array(25).fill(BUILD_KIND.Wall), BUILD_KIND.Door) };
+    expect(hasShelterPlans(line.blueprints)).toBe(true);
+    const all = FIRST_STEPS.map((step) => step.id);
+    expect(nextStep(line, layers, all.slice(0, 6))?.id).toBe("enclosure");
+    map.features.fill(FEATURE.WallWood, 0, 25);
+    map.features[25] = FEATURE.DoorStone;
+    expect(hasShelter(map, indoor)).toBe(false);
+    indoor[34] = 1; // diagonale
+    expect(hasShelter(map, indoor)).toBe(false);
+    map.features[25] = FEATURE.None;
+    indoor[26] = 1;
+    expect(hasShelter(map, indoor)).toBe(false);
+    const doorPlan = { ...frame, blueprints: plans(BUILD_KIND.Door) };
+    expect(nextStep(doorPlan, layers, all.slice(0, 6))?.id).toBe("enclosure");
+    for (const door of [FEATURE.DoorWood, FEATURE.DoorStone]) {
+      map.features[25] = door;
+      layers.shelter = hasShelter(map, indoor);
+      expect(nextStep(frame, layers, all.slice(0, 6))).toBeNull();
+    }
+    indoor.fill(0);
+    layers.shelter = hasShelter(map, indoor);
+    expect(nextStep(frame, layers, all)?.id).toBe("enclosure");
+  });
+  it("lève l’alerte dès le premier aliment en stock", () => {
+    const { frame } = fixture();
+    frame.stored[0] = 242;
+    frame.stored[9] = 1;
+    expect(emptyFoodStocks(frame.stored)).toBe(true);
+    for (const kind of [2, 3, 4, 12]) {
+      frame.stored[kind] = 1;
+      expect(emptyFoodStocks(frame.stored)).toBe(false);
+      frame.stored[kind] = 0;
+    }
   });
   it("revient à null quand toutes les conditions sont remplies, sans muter le frame", () => {
     const { frame, layers } = fixture();
     layers.zones.set([ZONE.Stockpile, ZONE.Growing]);
     layers.designations[0] = DESIGNATION.Chop;
     layers.features.set([FEATURE.Campfire, FEATURE.Bed, FEATURE.Bed, FEATURE.Bed, FEATURE.CraftingSpot, FEATURE.DoorWood]);
-    layers.features.fill(FEATURE.WallStone, 6, 26);
+    layers.shelter = true;
     frame.craftTargets[8] = 1;
     const before = structuredClone({ frame, layers });
     expect(nextStep(frame, layers)).toBeNull();
@@ -140,7 +167,7 @@ describe("conditions des premiers pas", () => {
   it("garde les coches de session quand une désignation ou un stock disparaît", () => {
     const { frame, layers } = fixture();
     expect(nextStep(frame, layers, ["stockpile", "chop"])?.id).toBe("campfire");
-    expect(nextStep(frame, layers, FIRST_STEPS.map((step) => step.id))).toBeNull();
+    expect(nextStep(frame, layers, FIRST_STEPS.map((step) => step.id))?.id).toBe("enclosure");
   });
 });
 
@@ -187,6 +214,21 @@ describe("persistance tolérante des premiers pas", () => {
 });
 
 describe("proposition de passer à ×2", () => {
+  it("remplace ×2 par les actions alimentaires et distingue les plans du bâtiment", () => {
+    const panel = (emptyFood: boolean) => renderToStaticMarkup(createElement(FirstStepsPanel, {
+      completed: FIRST_STEPS.slice(0, 6).map((s) => s.id), speed: 1, plans: true, emptyFood, hasCrops: true,
+      onInspect: vi.fn(), onTool: vi.fn(), onSpeed: vi.fn(), onHide: vi.fn(), onCraft: vi.fn(),
+    }));
+    const empty = panel(true);
+    expect(empty).toContain("6/7");
+    expect(empty).toContain("Plans posés");
+    expect(empty).toContain("Réserves alimentaires vides");
+    expect(empty).toContain("Récolter");
+    expect(empty).toContain("Inspecter les cultures");
+    expect(empty).not.toContain("×2");
+    expect(panel(false)).not.toContain("Réserves alimentaires vides");
+    expect(panel(false)).toContain("Vitesse ×2");
+  });
   it("vient après les premiers travaux et s'efface dès ×2 ou plus", () => {
     expect(SPEED_UP_AFTER).toBe("chop");
     expect(suggestSpeedUp([], 1)).toBe(false);

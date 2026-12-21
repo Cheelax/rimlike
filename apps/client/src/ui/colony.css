@@ -110,7 +110,9 @@ kbd { padding: 2px 5px; border: 1px solid #8e94714d; border-radius: 4px; color: 
 .help { color: var(--ui-muted); opacity: 1; font-size: 12px; }
 .panel button:not(.panel-close), .work-panel button:not(.panel-close), .craft-panel button:not(.panel-close), .research-panel button:not(.panel-close), .factions-panel button:not(.panel-close), .journal-panel button:not(.panel-close), .trade-panel button:not(.panel-close), .options-panel button:not(.panel-close), .help-panel button:not(.panel-close), .caravan-panel button:not(.panel-close) { border-color: #69715899; border-radius: 6px; min-height: 32px; color: var(--ui-text); font-family: inherit; font-size: 12px; }
 .panel button:hover:not(:disabled), .research-panel button:hover:not(:disabled) { border-color: var(--ui-accent); }
-.work-panel .work-cell { width: 44px; height: 34px; }
+.work-panel .work-cell { width: 50px; height: 42px; }
+.work-cell small { display: block; font-size: 10px; color: var(--ui-muted); }
+.work-cell.p1 small { color: inherit; }
 .work-table th { font-size: 11px; color: var(--ui-muted); opacity: 1; white-space: normal; }
 .work-table tbody th { min-width: 95px; text-align: left; }
 .work-panel .help { min-width: 270px; }
@@ -250,6 +252,7 @@ body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-hei
 .first-steps-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .first-steps kbd { color: var(--ui-accent); margin-left: 4px; }
 .first-steps-success { color: var(--ui-accent); }
+.first-steps-food { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--ui-line); color: var(--ui-accent); }
 .first-steps-speed { display: flex; align-items: center; gap: 8px; margin-top: 10px !important; padding-top: 8px; border-top: 1px solid var(--ui-line); }
 .first-steps-speed button { flex: none; color: var(--ui-accent); border-color: var(--ui-accent); }
 .first-steps details { margin-top: 10px; color: var(--ui-muted); font-size: 11px; }

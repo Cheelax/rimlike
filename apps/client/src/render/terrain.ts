@@ -239,7 +239,10 @@ export function clampCraftTarget(n: number): number {
   return Math.max(0, Math.min(20, Math.trunc(n)));
 }
 
-/** Contrat avec `sim::WorkType` : index = valeur de l'enum. */
+/** WorkType::ORDER, distinct de l’ordre des colonnes et des tampons. */
+export const WORK_ORDER = [0, 1, 2, 3, 4, 6, 5] as const;
+
+/** Contrat avec `sim::WorkType` : index = valeur de l’enum. */
 export const WORK_LABELS = ["Construire", "Livrer", "Cuisiner", "Désignations", "Cultiver", "Ranger", "Rechercher"] as const;
 /** Contrat avec `sim-wasm::PRIORITY_STRIDE` : [id, p0..p6] par colon. */
 export const PRIORITY_STRIDE = 8;
@@ -415,12 +418,18 @@ export const JOB_LABELS = [
   "pille des ressources",
 ] as const;
 
+// Accords du lexique français de names.rs. Le sim ne fournit pas de genre.
+const FEMININE_NAMES = new Set([
+  "Emma", "Chloe", "Manon", "Lea", "Sarah", "Julie", "Ines", "Laura", "Marie", "Anna",
+  "Clara", "Sophie", "Alice", "Lisa", "Julia", "Eva", "Zoe", "Rose", "Nora",
+]);
+
 /** Contrat avec `sim::EventKind` et `sim-wasm::EVENT_STRIDE`. */
 export const EVENT_STRIDE = 4;
 
 /**
  * Texte de notification pour un événement du sim. `arg` est l'id d'un pawn
- * pour les genres 7 à 10 : `names` (voir `worker/protocol.ts`) permet d'y
+ * pour les genres 2, 6 à 10 : `names` (voir `worker/protocol.ts`) permet d'y
  * mettre un nom plutôt qu'un id ; à défaut, un « Un colon » générique — ces
  * événements ne concernent que des colons côté sim. `goodwill` (copie de
  * `frame.goodwill`, voir `apps/client/src/factions.ts`) sert au genre 43 pour
@@ -431,13 +440,16 @@ export function eventLabel(
   arg: number,
   names?: Record<number, string>,
   goodwill?: ArrayLike<number>,
+  previousNames?: Record<number, string>,
 ): string {
-  const who = names?.[arg] || "Un colon";
+  // Un décès peut retirer le pawn du même frame qui annonce sa mort.
+  const who = names?.[arg] || previousNames?.[arg] || "Un colon";
   switch (kind) {
     case 1:
       return `Raid ! ${arg} pillard(s) approchent`;
     case 2:
-      return "Un colon est mort";
+      if (who === "Camille") return `${who} a perdu la vie`;
+      return `${who} est ${FEMININE_NAMES.has(who) ? "morte" : "mort"}`;
     case 3:
       return "Un pillard est mort";
     case 4:
@@ -445,7 +457,7 @@ export function eventLabel(
     case 5:
       return "Un voyageur rejoint la colonie";
     case 6:
-      return "Un colon craque";
+      return `${who} craque`;
     case 7:
       return `${who} monte en niveau`;
     case 8:
