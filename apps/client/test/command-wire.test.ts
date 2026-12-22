@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { COMMAND_VARIANT_COUNT, isWellFormedCommand } from "@rimlike/protocol";
+import { COMMAND_VARIANT_COUNT, MUTUAL_AID_COMMAND, isWellFormedCommand } from "@rimlike/protocol";
 import { initSync, WasmSim as W } from "../src/wasm/sim.js";
 
 it("accepte chaque variante WASM et refuse toute troncature ou suffixe", () => {
@@ -31,7 +31,8 @@ it("accepte chaque variante WASM et refuse toute troncature ou suffixe", () => {
   expect(isWellFormedCommand(W.encode_gathering(false, 0, 0))).toBe(true);
   expect(isWellFormedCommand(W.encode_gathering(true, 64, 0), 64, 64)).toBe(false);
   expect(isWellFormedCommand(W.encode_assign_butcher(1, 380, 2, 64, 23, 21, true), 64, 64)).toBe(false);
-  expect(commands).toHaveLength(COMMAND_VARIANT_COUNT);
+  expect(commands).toHaveLength(MUTUAL_AID_COMMAND);
+  expect(MUTUAL_AID_COMMAND + 1).toBe(COMMAND_VARIANT_COUNT);
   commands.forEach((bytes, index) => {
     expect(bytes[0]).toBe(index);
     expect(isWellFormedCommand(bytes), "variante " + index).toBe(true);

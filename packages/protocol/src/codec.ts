@@ -671,6 +671,13 @@ export function validateClientMessage(value: unknown): ClientMessage | null {
       return isTileId(value.tile) ? { type: "abandon", tile: value.tile } : null;
     case "world_leave":
       return { type: "world_leave" };
+    case "aid_order": {
+      const { action, camp, donor, serial, count } = value;
+      if ((action !== "ask" && action !== "send" && action !== "decline") ||
+        !isTileId(camp) || !isTileId(donor) || camp === donor ||
+        !isInRange(serial, 0, 0xffffffff) || !isInRange(count, 1, 6)) return null;
+      return { type: "aid_order", action, camp, donor, serial, count };
+    }
     case "caravan_depart": {
       const manifest = asBytes(value.manifest);
       const summary = asCaravanSummary(value.summary);
@@ -938,6 +945,15 @@ export function validateServerMessage(value: unknown): ServerMessage | null {
       }
       return { type: "world_error", code: value.code, message: value.message };
     }
+    case "aid_book": {
+      const { entries, hours, hourMs, tickMs } = value;
+      if (!Array.isArray(entries) || !isGameHours(hours) || !isGameHours(hourMs) || !isGameHours(tickMs) ||
+        !entries.every(e => isRecord(e) && isTileId(e.camp) && isTileId(e.donor) &&
+          isInRange(e.serial, 0, 0xffffffff) && isInRange(e.wanted, 1, 6) &&
+          isInRange(e.sent, 0, e.wanted) && isGameHours(e.deadline) && typeof e.caravan === "string" &&
+          typeof e.state === "string" && ["open","declined","travelling","arrived","delivered","late"].includes(e.state))) return null;
+      return { type: "aid_book", entries, hours, hourMs, tickMs };
+    }
     case "world_caravans": {
       const caravans = asCaravans(value.caravans);
       if (caravans === null) {
@@ -990,6 +1006,8 @@ export function isCompatibleProtocol(version: number | undefined): boolean {
  * `crates/sim-wasm` (test `le_nombre_de_variantes_est_celui_du_protocole`),
  * à augmenter à chaque variante ajoutée en fin d'enum.
  */
-export const COMMAND_VARIANT_COUNT = 34;
+export const COMMAND_VARIANT_COUNT = 35;
+/** Ordre interne, exclu des commandes entrantes des joueurs. */
+export const MUTUAL_AID_COMMAND = 34;
 
 export { isWellFormedCommand } from "./command.js";

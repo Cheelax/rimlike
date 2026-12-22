@@ -315,6 +315,7 @@ export interface StoredSettlement {
  * nom rencontré (`docs/protocol.md` §11.8).
  */
 export interface WorldStateJson {
+  readonly aid?: import("@rimlike/protocol").AidEntry[];
   readonly seed: number;
   readonly subdivisions: number;
   readonly settlements: readonly StoredSettlement[];
@@ -378,6 +379,7 @@ export class WorldState {
   private readonly now: () => number;
   /** Horloge de jeu du globe (heures de jeu). */
   readonly clock: WorldClock;
+  readonly aid: import("@rimlike/protocol").AidEntry[] = [];
   /** Caravanes en voyage sur le globe. */
   readonly caravans: CaravanRegistry;
   /** Marchands itinérants PNJ, entretenus par le serveur seul. */
@@ -757,6 +759,7 @@ export class WorldState {
       seed: this.seed,
       subdivisions: this.subdivisions,
       clock: this.clock.toJSON(),
+      ...(this.aid.length ? { aid: this.aid.map(e => ({ ...e })) } : {}),
       caravans: this.caravans.toJSON(),
       merchants: this.merchants.toJSON(),
       settlements: [...this.settlements.values()]
@@ -822,6 +825,7 @@ export class WorldState {
           : {}),
       });
     const state = new WorldState({ ...options, clock });
+    for (const entry of json.aid ?? []) state.aid.push({ ...entry });
     if (json.seed !== state.seed || json.subdivisions !== state.subdivisions) {
       throw new Error(
         `état monde incompatible : sauvegarde (${json.seed}, ${json.subdivisions}) contre globe (${state.seed}, ${state.subdivisions})`,

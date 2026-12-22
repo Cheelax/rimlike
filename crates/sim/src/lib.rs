@@ -602,6 +602,13 @@ pub enum Command {
         job: u8,
         cancel: bool,
     },
+    /// Réservée au relais monde.
+    MutualAid {
+        nonce: [u8; 8],
+        action: u8,
+        count: u8,
+        serial: [u8; 4],
+    },
 }
 
 #[derive(Debug)]
@@ -968,6 +975,7 @@ impl Sim {
             biome: biome.for_colony(),
             tail: traveler::Tail {
                 contract: None,
+                receipt: None,
                 butchery: None,
                 portion: None,
                 aid: Default::default(),
@@ -1091,6 +1099,12 @@ impl Sim {
         match *command {
             Command::Nop => {}
             Command::FirstAid { .. } => self.order_aid(command),
+            Command::MutualAid {
+                nonce,
+                action,
+                count,
+                serial,
+            } => self.mutual_aid(nonce, action, count, u32::from_le_bytes(serial)),
             Command::Portion {
                 serial,
                 pawn,

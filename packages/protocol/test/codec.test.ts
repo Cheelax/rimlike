@@ -542,6 +542,15 @@ describe("validation", () => {
     expect(message?.type === "command" ? message.payload : null).toEqual(new Uint8Array([5, 6]));
   });
 
+  it("borne les ordres d’entraide avant leur traitement", () => {
+    const order = { type: "aid_order", action: "ask", camp: 4, donor: 5, serial: 3, count: 6 };
+    expect(validateClientMessage(order)).toEqual(order);
+    for (const change of [{ count: 0 }, { count: 7 }, { count: 1.5 }, { action: "deliver" },
+      { serial: 2 ** 32 }, { donor: 4 }, { camp: -1 }]) {
+      expect(validateClientMessage({ ...order, ...change })).toBeNull();
+    }
+  });
+
   it("valide la version de protocole", () => {
     // Un message sans version est refusé, comme une version différente.
     expect(isCompatibleProtocol(undefined)).toBe(false);
@@ -553,7 +562,7 @@ describe("validation", () => {
 
   it("ne laisse passer qu'une commande dont la variante existe", () => {
     expect(isWellFormedCommand(new Uint8Array([0]))).toBe(true);
-    expect(isWellFormedCommand(new Uint8Array([COMMAND_VARIANT_COUNT - 1, 1, 2, 3, 4, 0, 1]))).toBe(true);
+    expect(isWellFormedCommand(new Uint8Array([33, 1, 2, 3, 4, 0, 1]))).toBe(true);
     expect(isWellFormedCommand(new Uint8Array([28, 1, 2]))).toBe(false);
     expect(isWellFormedCommand(new Uint8Array([COMMAND_VARIANT_COUNT]))).toBe(false);
     expect(isWellFormedCommand(new Uint8Array([0xff]))).toBe(false);

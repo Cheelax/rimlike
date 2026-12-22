@@ -34,7 +34,8 @@
 // Version 16 : reprise du trajet de secours.
 // Version 17 : contrat de récolte du carnet.
 // Version 18 : le retour de Basile et les récits avancent indépendamment.
-export const PROTOCOL_VERSION = 18;
+// Version 19 : commande interne d’entraide et reçu de stock.
+export const PROTOCOL_VERSION = 19;
 
 /** Ticks de simulation par seconde. Contrat partagé par tous les clients. */
 export const TICK_RATE = 60;
@@ -700,7 +701,36 @@ export interface GoodwillReportMessage {
   readonly values: GoodwillValues;
 }
 
+export interface AidOrder {
+  type: "aid_order";
+  action: "ask" | "send" | "decline";
+  camp: number;
+  donor: number;
+  serial: number;
+  count: number;
+}
+
+export interface AidEntry {
+  camp: number;
+  donor: number;
+  serial: number;
+  wanted: number;
+  sent: number;
+  deadline: number;
+  caravan: string;
+  state: "open" | "declined" | "travelling" | "arrived" | "delivered" | "late";
+}
+
+export interface AidBook {
+  type: "aid_book";
+  entries: AidEntry[];
+  hours: number;
+  hourMs: number;
+  tickMs: number;
+}
+
 export type ClientMessage =
+  | AidOrder
   | JoinMessage
   | ClientStartMessage
   | CommandMessage
@@ -1092,6 +1122,7 @@ export interface TraderArrivalMessage {
 }
 
 export type ServerMessage =
+  | AidBook
   | WelcomeMessage
   | PlayersMessage
   | ServerStartMessage

@@ -38,6 +38,7 @@ import {
   type WorldErrorCode,
   type WorldPlayerInfo,
 } from "@rimlike/protocol";
+import { AidLedger } from "./aid.js";
 import { WORLD_WIRE_VERSION, climateForTile, serializeWorld } from "@rimlike/world";
 import { WebSocketServer, type WebSocket } from "ws";
 
@@ -276,6 +277,7 @@ type WorldClientMessage = Extract<
       | "visit"
       | "abandon"
       | "world_leave"
+      | "aid_order"
       | "caravan_depart"
       | "caravan_cancel"
       | "caravan_delivered"
@@ -290,6 +292,7 @@ function isWorldMessage(message: ClientMessage): message is WorldClientMessage {
     message.type === "visit" ||
     message.type === "abandon" ||
     message.type === "world_leave" ||
+    message.type === "aid_order" ||
     message.type === "caravan_depart" ||
     message.type === "caravan_cancel" ||
     message.type === "caravan_delivered" ||
@@ -824,6 +827,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         store.scheduleSave(worldState);
         return;
       }
+      aid.drop(room.name);
       rooms.delete(room.name);
       // La salle disparaît, son compteur anti-spam avec elle : la prochaine
       // ouverture accepte tout de suite un premier rapport de réputation.
@@ -895,6 +899,20 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     lastCaravanBroadcast = Date.now();
     broadcastWorld(worldCaravansMessage());
   };
+
+  const sendBook = (member: Connection) => {
+    const key = member.worldPlayerKey;
+    if (!key) return;
+    const entries = worldState.aid.filter(e => worldState.settlementAt(e.camp)?.owner === key ||
+      worldState.settlementAt(e.donor)?.owner === key);
+    send(member.socket, encodeMessage({ type: "aid_book", entries, hours: worldState.hours,
+      hourMs: worldState.clock.hourMs, tickMs: caravanTickMs }));
+  };
+  const aid = new AidLedger(worldState, globe, rooms, () => {
+    void store?.save(worldState);
+    for (const member of worldMembers) sendBook(member);
+    broadcastCaravans();
+  });
 
   const caravansChanged = (): void => {
     if (Date.now() - lastCaravanBroadcast >= caravanTickMs) {
@@ -998,6 +1016,10 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       }
     }
     for (const arrival of worldState.caravans.pendingArrivals(tileId)) {
+      if (aid.byCaravan(arrival.id)) {
+        aid.deliver(arrival.id);
+        continue;
+      }
       if (room.sendToHost({ type: "caravan_arrive", ...arrival })) {
         log(`[monde] caravane ${arrival.id} proposée à l'hôte de ${roomName}`);
       }
@@ -1093,7 +1115,11 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     pruneRooms();
     const { arrived, changed } = worldState.caravans.advance();
     for (const caravan of arrived) {
-      handleArrival(caravan);
+      if (aid.byCaravan(caravan.id)) aid.deliver(caravan.id);
+      else handleArrival(caravan);
+    }
+    for (const entry of worldState.aid) {
+      if (entry.state === "arrived") aid.deliver(entry.caravan);
     }
     const merchants = worldState.merchants.tick();
     for (const arrival of merchants.arrivals) {
@@ -1203,6 +1229,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       // Les caravanes en vol et les marchands, tout de suite : le globe
       // s'affiche complet sans attendre le prochain tick du monde.
       send(socket, worldCaravansMessage());
+      sendBook(connection);
       log(
         `[monde] ${player.name} rejoint le monde (${isNewPlayer ? "nouveau joueur" : "reconnu"}) — ` +
           `${worldMembers.size} présent(s)`,
@@ -1221,6 +1248,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       // prouver qu'elle est bien l'hôte de cette salle (même règle de
       // présence, clé ou nom en repli) : elle n'a pas la garantie d'y être
       // pour une autre raison (docs/protocol.md §12.3).
+      if (aid.byCaravan(message.id)) return worldFail(socket, "not_owner", "Livraison gérée par le monde.");
       const arrival = worldState.caravans.arrivalOf(message.id);
       if (arrival === undefined) {
         worldFail(socket, "caravan_not_found", caravanErrorText("caravan_not_found"));
@@ -1342,13 +1370,18 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         log(`[monde] ${name} visite la case ${settlement.tile} de ${settlement.ownerName}`);
         return;
       }
+      case "aid_order":
+        return aid.order(key, message, reason => worldFail(socket, "not_owner", reason));
       case "abandon": {
+        if (!aid.canAbandon(message.tile)) return worldFail(socket, "not_owner", "Une livraison est en cours.");
         const result = worldState.abandon(message.tile, key);
         if (!result.ok) {
           worldFail(socket, result.code, abandonErrorText(result.code, message.tile));
           return;
         }
         store?.scheduleSave(worldState);
+        aid.forget(message.tile);
+        for (const member of worldMembers) sendBook(member);
         log(`[monde] ${name} abandonne la case ${message.tile}`);
         broadcastSettlements();
         return;
@@ -1388,6 +1421,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         return;
       }
       case "caravan_cancel": {
+        if (aid.byCaravan(message.id)) return worldFail(socket, "not_owner", "Don déjà expédié.");
         const result = worldState.caravans.cancel(message.id, key);
         if (!result.ok) {
           worldFail(socket, result.code, caravanErrorText(result.code));
@@ -1502,7 +1536,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         return pending;
       },
       onSnapshot: (report) => {
-        if (worldState.saveSnapshot(name, report)) {
+        if (aid.checkpoint(name, report)) {
           store?.scheduleSave(worldState);
         }
       },

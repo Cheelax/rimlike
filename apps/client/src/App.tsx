@@ -14,6 +14,7 @@ import { FactionsPanel } from "./FactionsPanel";
 import { HelpPanel } from "./HelpPanel";
 import { FirstStepsPanel } from "./FirstStepsPanel";
 import { restoredJournal } from "./travelerJournal";
+import { AidPanel } from "./AidPanel";
 import { StoryPage } from "./StoryPage";
 import { contractChanged, contractClock } from "./contractClock";
 import { TravelerPage } from "./TravelerPage";
@@ -429,6 +430,7 @@ interface Stats {
   wealth: number;
   /** Posture et préavis calculés dans le sim. */
   story: string[];
+  aidStatus: number[];
   contract: string[];
   storyNotes: Record<string, string[]>;
   traveler: Uint32Array;
@@ -524,6 +526,7 @@ const INITIAL: Stats = {
   difficulty: DIFFICULTY.Normal,
   wealth: 0,
   story: [],
+  aidStatus: [],
   contract: [],
   storyNotes: {},
   traveler: new Uint32Array(),
@@ -927,9 +930,16 @@ export function App() {
   const roomTileRef = useRef<number | null>(null);
   const isHostRef = useRef(false);
 
+  const [bookOpen, openBook] = useState(false);
   const multi = session?.mode === "multi";
   /** Case du globe jouée en ce moment, `null` en solo ou en salle nommée. */
   const roomTile = session?.mode === "multi" ? tileOfRoom(session.room) : null;
+  const book = worldNet?.aid;
+  const ownCamp = roomTile !== null && book && worldNet.settlements.some(
+    s => s.tile === roomTile && s.owner === worldNet.playerKey);
+  const requests = book?.entries.filter(e => e.donor === roomTile && e.state === "open" &&
+    e.deadline > book.hours + (performance.now() - book.received) / book.hourMs).length;
+  const requested = book?.entries.some(e => e.camp === roomTile && e.serial === Number(stats.contract[0]));
   roomTileRef.current = roomTile;
 
   /**
@@ -2733,6 +2743,7 @@ export function App() {
         difficulty: f.difficulty,
         wealth: f.wealth,
         story: f.story,
+        aidStatus: f.aidStatus,
         contract: f.contract,
         storyNotes: f.storyNotes,
         traveler: f.traveler,
@@ -3377,11 +3388,15 @@ export function App() {
             <button className="all-stock" aria-expanded={activePanel === "stock"} onClick={() => setPanel("stock", (v) => !v)}><Icon name="box" size={16} /><span>Toutes les réserves</span></button>
           </div>
           <div className="colony-status">
+            {ownCamp && <button aria-expanded={bookOpen} onClick={() => openBook(!bookOpen)}>
+              <strong>Entraide{requests ? " · " + requests + (requests === 1 ? " demande" : " demandes") : ""}</strong>
+            </button>}
             {stats.contract.length > 0 && <button aria-expanded={inContracts && pageVisible}
               className={stats.contract[3] ? "contract-clock contract-return" : "contract-clock"}
               onClick={() => {
                 actionsRef.current?.clearSelection();
                 closePanel();
+                openBook(false);
                 showContract(inContracts && pageVisible ? undefined : stats.contract[0]);
               }}>
               <strong aria-live="polite">Contrats · {stats.contract[3] ? "Basile est de retour" : "Basile"}</strong>
@@ -3493,8 +3508,13 @@ export function App() {
               completed={firstStepsCompleted} onHide={hideFirstSteps} onTool={setTool} onCraft={() => setShowCraft(true)} speed={stats.speed} onSpeed={(value) => actionsRef.current?.changeSpeed(value)} />
           )}
 
+          {ownCamp && bookOpen && globe && worldNet && roomTile !== null &&
+            <AidPanel key={roomTile} tile={roomTile} net={worldNet} globe={globe} contract={stats.contract}
+              status={stats.aidStatus} send={o => worldRef.current?.orderAid(o)} close={() => openBook(false)} />}
           {page.length > 0 && pageVisible &&
             <StoryPage key={page[0]} data={page}
+            requested={requested}
+            aid={ownCamp ? () => openBook(true) : undefined}
             contract={inContracts} back={() => showContract(undefined)} other={stats.story[1]}
             focus={(x,y) => rendererRef.current?.focusOn(x + 0.5, y + 0.5)}
             choose={(serial, choice) => bridgeRef.current?.issue(encodeChooseStory(serial, choice))} />}

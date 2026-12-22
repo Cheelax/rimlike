@@ -110,6 +110,7 @@ export interface RunnerSim extends SimLike {
   foodShortage(): Uint32Array;
   gathering(): number[];
   story(): string[];
+  aidStatus(): number[];
   contract(): string[];
   storyNotes(): Record<string, string[]>;
   traveler(): Uint32Array;
@@ -432,6 +433,7 @@ export class SimRunner {
       hasCarcass: sim.hasCarcass(),
       gathering: sim.gathering(),
       story: sim.story(),
+      aidStatus: this.lockstep ? sim.aidStatus() : [],
       contract: sim.contract(),
       storyNotes: sim.storyNotes(),
       traveler,
