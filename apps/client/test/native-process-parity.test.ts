@@ -16,6 +16,26 @@ beforeAll(async () => {
 afterAll(async () => { await native?.close(); });
 
 describe("le vrai processus natif produit le même état que le WASM", () => {
+  it("détache la dette v17 au premier pas sans rejouer les repas", async () => {
+    const bytes = readFileSync(new URL("../../../crates/sim/tests/fixtures/debt-v17.bin", import.meta.url));
+    const browser = wasm.WasmSim.restore(bytes);
+    const map = "dette";
+    try {
+      await native.restore(map, bytes);
+      expect((await native.inspect(map)).hash).toBe(browser.hash());
+      const serial = browser.contract()[0];
+      await native.step(map, browser.tick(), [[]]);
+      browser.step(1);
+      expect((await native.inspect(map)).hash).toBe(browser.hash());
+      expect(browser.contract()[0]).toBe(serial);
+      expect(browser.contract()[5]).toBe("28798");
+      expect(browser.story()).toEqual([]);
+    } finally {
+      browser.free();
+      await native.remove(map);
+    }
+  });
+
   it("retrouve le contrat avant et après le retour de Basile", async () => {
     const map = "basile";
     const browser = new wasm.WasmSim(2n, 32, 32);
@@ -24,21 +44,31 @@ describe("le vrai processus natif produit le même état que le WASM", () => {
       browser.set_zone(2, 12, 11, 20, 15);
       browser.step(28_920);
       expect(browser.story()[1]).toBe("La part du marchand");
-      for (const label of ["Accepter", "Honorer"]) {
-        expect(browser.story()[3]).toContain(label);
+      for (const label of ["Accepter", "Finir la mouture", "Honorer"]) {
+        const page = label === "Honorer" ? browser.contract() : browser.story();
+        expect(page[3]).toContain(label);
         await native.restore(map, browser.snapshot());
         const tick = browser.tick();
-        const orders = [0, 1].map(c => wasm.WasmSim.encode_choose_story(Number(browser.story()[0]), c));
+        const orders = [0, 1].map(c => wasm.WasmSim.encode_choose_story(Number(page[0]), c));
+        if (label === "Honorer") {
+          expect(browser.story()[1]).toBe("Le repas des absents");
+          orders.splice(1, 0, wasm.WasmSim.encode_choose_story(Number(browser.story()[0]), 1));
+          orders.push(orders[0]);
+        }
         for (const order of orders) browser.apply_encoded(order);
         browser.step(1);
         await native.step(map, tick, [orders]);
         const resumed = wasm.WasmSim.restore((await native.snapshot(map)).data);
         expect(resumed.hash()).toBe(browser.hash());
         expect(resumed.story()).toEqual(browser.story());
+        expect(resumed.contract()).toEqual(browser.contract());
         resumed.free();
         await native.remove(map);
-        if (label === "Accepter") browser.step(28_800);
+        if (label === "Accepter") browser.step(3_719);
+        if (label === "Finir la mouture") browser.step(25_080);
       }
+      expect(browser.story()[6]).toContain("Sculpter");
+      expect(browser.contract()).toEqual([]);
       expect(browser.story_notes().join(" ")).toContain("Promesse tenue");
     } finally {
       browser.free();

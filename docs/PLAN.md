@@ -670,6 +670,13 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-22 — **Contrats du carnet.** Le blocage par Basile durait quatre heures
+  à K30. À l’accord, libérer la page après le repos habituel de 3 600 ticks
+  et réserver le numéro du retour. Les décisions restent indépendantes même
+  dans un même bundle. Le rappel ne prend ni le focus ni la pause. La v18
+  sépare la dette au premier pas des sauvegardes v17, sans modifier leur hash
+  au chargement. Voir les [mesures](benchmarks/recits/marchand.md#contrats-du-carnet).
+
 - 2026-12-22 — **La part du marchand.** Après le prologue, si le camp a une zone
   de culture et que la Guilde est non hostile, Basile passe après les suites et Milo.
   Le récit attend cinq autres pages avant de revenir. Basile est un personnage

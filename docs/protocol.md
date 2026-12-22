@@ -33,7 +33,7 @@ Constantes partagées (`packages/protocol/src/messages.ts`) :
 
 | Constante | Valeur | Rôle |
 |---|---|---|
-| `PROTOCOL_VERSION` | 13 | Incrémentée à chaque changement incompatible (10 : dispute dans le carnet, commande 28 inchangée, fin 0x5249, 9 : coût de réparation sur ChooseStory, mêmes octets mais simulation incompatible, 8 : apprentissages et fin 0x5248, 7 : `ChooseStory`, commande 28, numéro de récit u32 et choix u8 entre 0 et 1, fin de snapshot 0x5247, 6 : commande 27 `HostTraveler`, id du colon, x et y en u32 avec contrôle des bornes de la carte, sans modification de snapshot, 5 : secours du voyageur, job et extension des snapshots, commande 26 `AidTraveler` avec action 0 à 2 puis id du colon u32, 4 : défense autonome et pillage, nouveaux jobs des snapshots ; 3 : échelle du jour, §3.2 ; 2 : identité par jeton, §11.2) |
+| `PROTOCOL_VERSION` | 18 | Incrémentée à chaque changement incompatible (10 : dispute dans le carnet, commande 28 inchangée, fin 0x5249, 9 : coût de réparation sur ChooseStory, mêmes octets mais simulation incompatible, 8 : apprentissages et fin 0x5248, 7 : `ChooseStory`, commande 28, numéro de récit u32 et choix u8 entre 0 et 1, fin de snapshot 0x5247, 6 : commande 27 `HostTraveler`, id du colon, x et y en u32 avec contrôle des bornes de la carte, sans modification de snapshot, 5 : secours du voyageur, job et extension des snapshots, commande 26 `AidTraveler` avec action 0 à 2 puis id du colon u32, 4 : défense autonome et pillage, nouveaux jobs des snapshots ; 3 : échelle du jour, §3.2 ; 2 : identité par jeton, §11.2) |
 | `TICK_RATE` | 60 | Ticks de sim par seconde |
 | `BUNDLE_TICKS` | 3 | Ticks par bundle, donc 20 bundles/s |
 | `BUNDLE_INTERVAL_MS` | 50 | Période d'émission d'un bundle |
@@ -2467,3 +2467,24 @@ ou rompt sur 27. Le premier choix valide ferme le dialogue. Les événements
 51 à 53 portent l’argument 21 et leur texte dans story_notes.
 Le format de Scene reste inchangé. Les checkpoints v8 à v16 se relisent.
 Un pair v16 ne sait pas jouer ces pages et doit être refusé.
+
+### Version 18 — Contrats du carnet
+
+La commande 28 cible toujours un numéro de série. Accepter la page 21
+réserve le numéro suivant pour Basile et libère la scène. Les récits et
+disputes incrémentent le même compteur avant de s’ouvrir. Le retour ne
+modifie ni ce compteur ni le délai du récit. Avant le retour ou à partir
+de son expiration, le contrat ignore les ordres. Au règlement, un autre
+ordre portant le même numéro ne peut plus débiter le stock.
+
+La fin 0x5250 encode le contenu de 0x524f (secours et suivis compris),
+puis le numéro réservé, l’échéance absolue et la Scene du contrat.
+Sans dette, les anciens formats restent utilisés. Au premier pas, avant
+les commandes, les scènes v17 de 22 à 27 sont détachées sans rejouer
+l’avance. Un retour déjà ouvert garde son numéro et son temps restant.
+Cette migration différée conserve le hash des checkpoints au chargement.
+Un pair v17 doit être refusé car il bloquerait les tirages suivants.
+
+Le Worker expose contract comme story, vide en l’absence de dette.
+Les indices 0, 5, 6, 9 à 12 et 14 donnent numéro, ticks restants,
+consigne pendant la dette, effets et blocages des choix, puis délai lisible.

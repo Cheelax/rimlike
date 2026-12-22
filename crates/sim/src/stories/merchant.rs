@@ -17,14 +17,64 @@ pub(super) fn valid(page: u8) -> bool {
     (OFFER..=FULL).contains(&page)
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub(crate) struct Contract {
+    pub(super) serial: u32,
+    due: u64,
+    scene: Scene,
+}
+impl Contract {
+    pub(crate) fn valid(&self, book: &Stories) -> bool {
+        (DEBT..=FULL).contains(&self.scene.page)
+            && self.scene.choice.is_none()
+            && book
+                .scene
+                .as_ref()
+                .is_none_or(|s| !valid(s.page) && book.serial != self.serial)
+    }
+}
+
 impl Sim {
-    pub(crate) fn record_harvest(&mut self) {
+    // Conserver les octets et le hash du checkpoint v17 jusqu’au premier pas.
+    pub(crate) fn migrate_contract(&mut self) {
         if let Some(b) = &mut self.tail.stories
-            && self.tick < b.due
-            && let Some(s) = &mut b.scene
-            && (DEBT..DEBT + 2).contains(&s.page)
+            && b.scene
+                .as_ref()
+                .is_some_and(|s| (DEBT..=FULL).contains(&s.page))
         {
-            s.page += 1;
+            let scene = b.scene.take().unwrap();
+            if scene.page < RETURN {
+                b.serial = b.serial.wrapping_add(1);
+            }
+            self.tail.contract = Some(Contract {
+                serial: b.serial,
+                due: b.due,
+                scene,
+            });
+            b.due = self.tick + REST;
+        }
+    }
+
+    pub fn contract(&self) -> Vec<String> {
+        if let Some(c) = &self.tail.contract {
+            return self.merchant_page(c.serial, c.due, &c.scene);
+        }
+        if let Some(b) = &self.tail.stories
+            && let Some(s) = &b.scene
+            && (DEBT..=FULL).contains(&s.page)
+        {
+            let serial = b.serial.wrapping_add(u32::from(s.page < RETURN));
+            return self.merchant_page(serial, b.due, s);
+        }
+        vec![]
+    }
+
+    pub(crate) fn record_harvest(&mut self) {
+        if let Some(b) = &mut self.tail.contract
+            && self.tick < b.due
+            && (DEBT..DEBT + 2).contains(&b.scene.page)
+        {
+            b.scene.page += 1;
         }
     }
 
@@ -45,9 +95,13 @@ impl Sim {
         self.push_event(kind, u32::from(OFFER));
     }
 
-    fn close_contract(&mut self, b: &mut Stories, result: &str, gain: i32) {
+    pub(super) fn refuse_offer(&mut self, b: &mut Stories, result: &str) {
         let scene = b.scene.take().unwrap();
         b.due = self.tick + REST;
+        self.settle(scene, result, 0);
+    }
+
+    fn settle(&mut self, scene: Scene, result: &str, gain: i32) {
         let before = self.goodwill()[2];
         if gain != 0 {
             self.add_goodwill(2, gain);
@@ -68,7 +122,9 @@ impl Sim {
                     self.spawn_item(Meal, 2, x, y);
                     s.site = (x, y);
                     s.page = DEBT;
-                    b.due = self.tick + 2 * u64::from(self.ticks_per_day());
+                    // Le prochain numéro appartient au retour, même si plusieurs récits passent.
+                    b.serial = b.serial.wrapping_add(1);
+                    b.due = self.tick + REST;
                     self.merchant_event(
                         EventKind::StoryChosen,
                         format!(
@@ -76,58 +132,86 @@ impl Sim {
                             s.witness
                         ),
                     );
+                    self.tail.contract = Some(Contract {
+                        serial: b.serial,
+                        due: self.tick + 2 * u64::from(self.ticks_per_day()),
+                        scene: b.scene.take().unwrap(),
+                    });
                 }
             }
-            (OFFER, 1) => self.close_contract(&mut b, "Offre de Basile refusée, sans dette", 0),
-            (RETURN..=FULL, 0) if self.vegetables_available() >= SHARE => {
-                let taken = self.take_stock_matching(Vegetables, SHARE, s.site, true);
-                debug_assert_eq!(taken, SHARE);
-                self.close_contract(&mut b, "Basile repart avec six légumes. Promesse tenue", 5);
-            }
-            (FULL, 1) => {
-                self.close_contract(&mut b, "Promesse rompue. Basile repart les mains vides", -6)
-            }
-            (RETURN..=FULL, 1) => self.close_contract(
-                &mut b,
-                "Mauvaise récolte. Basile renonce à sa part après discussion",
-                -2,
-            ),
+            (OFFER, 1) => self.refuse_offer(&mut b, "Offre de Basile refusée, sans dette"),
             _ => {}
         }
         self.tail.stories = Some(b);
     }
 
-    pub(super) fn merchant_deadline(&mut self, b: &mut Stories) {
-        let s = b.scene.as_mut().unwrap();
-        if s.page == OFFER {
-            self.close_contract(b, "Basile a passé son chemin, sans engagement", 0);
+    pub(super) fn answer_contract(&mut self, choice: u8) {
+        let c = self.tail.contract.take().unwrap();
+        let s = &c.scene;
+        if self.tick >= c.due {
+            self.tail.contract = Some(c);
             return;
         }
-        if s.page < RETURN {
-            s.page += RETURN - DEBT;
-            b.serial = b.serial.wrapping_add(1);
-            b.due += WINDOW;
-            self.merchant_event(
-                EventKind::StoryOpened,
-                format!(
-                    "Basile revient chercher ses six légumes. {}",
-                    yield_text(s.page)
-                ),
-            );
-        }
-        // Une avance rapide peut traverser les deux échéances.
-        if self.tick >= b.due {
-            self.close_contract(b, "Sans réponse, Basile considère la promesse rompue", -6);
+        match (s.page, choice) {
+            (RETURN..=FULL, 0) if self.vegetables_available() >= SHARE => {
+                let taken = self.take_stock_matching(Vegetables, SHARE, s.site, true);
+                debug_assert_eq!(taken, SHARE);
+                self.settle(c.scene, "Basile repart avec six légumes. Promesse tenue", 5);
+            }
+            (FULL, 1) => self.settle(
+                c.scene,
+                "Promesse rompue. Basile repart les mains vides",
+                -6,
+            ),
+            (RETURN..=FULL, 1) => self.settle(
+                c.scene,
+                "Mauvaise récolte. Basile renonce à sa part après discussion",
+                -2,
+            ),
+            _ => self.tail.contract = Some(c),
         }
     }
 
-    pub(super) fn merchant_page(&self, b: &Stories, s: &Scene) -> Vec<String> {
-        let ticks = b.due.saturating_sub(self.tick);
+    pub(super) fn tick_contract(&mut self) {
+        let Some(b) = &mut self.tail.contract else {
+            return;
+        };
+        if self.tick < b.due {
+            return;
+        }
+        let s = &mut b.scene;
+        if s.page < RETURN {
+            s.page += RETURN - DEBT;
+            b.due += WINDOW;
+            let harvest = yield_text(s.page);
+            self.merchant_event(
+                EventKind::StoryOpened,
+                format!("Basile revient chercher ses six légumes. {harvest}"),
+            );
+        }
+        // Une avance rapide peut traverser les deux échéances.
+        if self
+            .tail
+            .contract
+            .as_ref()
+            .is_some_and(|c| self.tick >= c.due)
+        {
+            let c = self.tail.contract.take().unwrap();
+            self.settle(
+                c.scene,
+                "Sans réponse, Basile considère la promesse rompue",
+                -6,
+            );
+        }
+    }
+
+    pub(super) fn merchant_page(&self, serial: u32, due: u64, s: &Scene) -> Vec<String> {
+        let ticks = due.saturating_sub(self.tick);
         let seconds = ticks.div_ceil(60);
         let stock = self.vegetables_available();
         let name = &s.witness;
         let mut p = vec![
-            b.serial.to_string(),
+            serial.to_string(),
             TITLE.into(),
             String::new(),
             String::new(),
@@ -158,7 +242,7 @@ impl Sim {
                 yield_text(s.page)
             );
             if s.page < RETURN {
-                p[6] = "Mettre de côté six légumes en zone de stockage".into();
+                p[6] = "Prévoir six légumes libres en stock. Remise possible sous douze légumes récoltés.".into();
                 p[14] = format!(
                     "Retour de Basile dans {} h de jeu ({} min {} s à ×1).",
                     (ticks * 24).div_ceil(u64::from(self.ticks_per_day())),
@@ -201,6 +285,66 @@ mod tests {
     use super::*;
     use crate::{Biome, Command};
 
+    #[test]
+    fn legacy_checkpoint_keeps_the_advance_and_deadline() {
+        let bytes = include_bytes!("../../tests/fixtures/debt-v17.bin");
+        let mut s = Sim::restore(bytes).unwrap();
+        assert_eq!(s.snapshot(), bytes);
+        let c = s.contract();
+        assert_eq!(c[5], "28799");
+        assert!(s.story().is_empty());
+        s.step(&[]);
+        assert_eq!(s.contract()[0], c[0]);
+        assert_eq!(s.contract()[2], c[2]);
+        assert_eq!(s.contract()[5], "28798");
+        assert_eq!(resume(&s).contract(), s.contract());
+        let mut old = s.tail.contract.take().unwrap();
+        old.scene.page = RETURN + 1;
+        let b = s.tail.stories.as_mut().unwrap();
+        b.scene = Some(old.scene);
+        b.due = s.tick + 180;
+        let mut s = resume(&s);
+        let rep = s.goodwill()[2];
+        s.step(&[Command::ChooseStory {
+            serial: old.serial,
+            choice: 1,
+        }]);
+        assert_eq!(s.goodwill()[2], rep - 2);
+        assert!(s.contract().is_empty());
+    }
+
+    #[test]
+    fn concurrent_pages_keep_their_own_orders() {
+        let mut s = offer();
+        s.choose_story(1, 0);
+        s.tick = s.tail.contract.as_ref().unwrap().due - 10;
+        s.tail.stories.as_mut().unwrap().recent.clear();
+        s.tick_stories();
+        assert_ne!(s.story()[1], TITLE);
+        let story = s.story();
+        s.choose_story(2, 1);
+        assert_eq!(s.story(), story);
+        deadline(&mut s);
+        let rep = s.goodwill()[2];
+        let settle = Command::ChooseStory {
+            serial: 2,
+            choice: 1,
+        };
+        let answer = Command::ChooseStory {
+            serial: 3,
+            choice: 0,
+        };
+        let mut a = resume(&s);
+        a.step(&[settle.clone(), answer.clone(), settle.clone()]);
+        assert_eq!(a.goodwill()[2], rep - 2);
+        assert!(!a.story()[6].is_empty());
+        assert!(a.contract().is_empty());
+        s.tick = s.tail.contract.as_ref().unwrap().due;
+        s.step(&[settle, answer]);
+        assert_eq!(s.goodwill()[2], rep - 6);
+        assert!(s.contract().is_empty());
+    }
+
     fn offer() -> Sim {
         let mut s = Sim::new_scaled(2, 32, 32, Biome::TemperateForest, 30);
         s.tick = 33000;
@@ -216,7 +360,11 @@ mod tests {
         r
     }
     fn deadline(s: &mut Sim) {
-        s.tick = s.tail.stories.as_ref().unwrap().due;
+        s.tick = s
+            .tail
+            .contract
+            .as_ref()
+            .map_or_else(|| s.tail.stories.as_ref().unwrap().due, |c| c.due);
         s.tick_stories();
     }
     fn meals(s: &Sim) -> u32 {
@@ -238,6 +386,7 @@ mod tests {
                 deadline(&mut s)
             }
             s.choose_story(1, 0);
+            assert!(s.contract().is_empty());
             assert!(s.story().is_empty());
             assert_eq!(before, (meals(&s), s.goodwill()[2], s.next_trader_at));
         }
@@ -252,20 +401,20 @@ mod tests {
         s.choose_story(1, 0);
         s.choose_story(1, 1);
         assert_eq!(meals(&s), n + 2);
-        assert_eq!(s.story()[5], (2 * s.ticks_per_day()).to_string());
+        assert_eq!(s.contract()[5], (2 * s.ticks_per_day()).to_string());
         s.record_harvest();
         let mut s = resume(&s);
         s.record_harvest();
         deadline(&mut s);
         let mut s = resume(&s);
-        assert!(s.story()[4].starts_with("Rompre"));
+        assert!(s.contract()[4].starts_with("Rompre"));
         s.map.set_zone(3, 3, Zone::Stockpile);
         s.spawn_item(Vegetables, 12, 3, 3);
         s.items.last_mut().unwrap().reserved_by = Some(1);
         s.map.set_zone(4, 4, Zone::Stockpile);
         s.spawn_item(Vegetables, 5, 4, 4);
         s.choose_story(2, 0);
-        assert!(!s.story()[11].is_empty());
+        assert!(!s.contract()[11].is_empty());
         assert_eq!(s.vegetables_available(), 5);
         s.spawn_item(Vegetables, 2, 4, 4);
         s.choose_story(1, 1);
@@ -303,17 +452,17 @@ mod tests {
             }
             deadline(&mut s);
             s.record_harvest();
-            assert!(s.story()[4].starts_with("Négocier"));
+            assert!(s.contract()[4].starts_with("Négocier"));
             let rep = s.goodwill()[2];
             s.choose_story(2, 1);
             assert_eq!(s.goodwill()[2], rep - 2);
-            assert!(s.story().is_empty());
+            assert!(s.contract().is_empty());
         }
         let mut s = offer();
         s.choose_story(1, 0);
         s.fast_forward(3 * s.ticks_per_day());
         s.tick_stories();
-        assert!(s.story().is_empty());
+        assert!(s.contract().is_empty());
         assert!(s.story_notes().join(" ").contains("promesse rompue"));
     }
 }

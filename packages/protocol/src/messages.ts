@@ -33,7 +33,8 @@
 // Version 15 : pansement sur ordre.
 // Version 16 : reprise du trajet de secours.
 // Version 17 : contrat de récolte du carnet.
-export const PROTOCOL_VERSION = 17;
+// Version 18 : le retour de Basile et les récits avancent indépendamment.
+export const PROTOCOL_VERSION = 18;
 
 /** Ticks de simulation par seconde. Contrat partagé par tous les clients. */
 export const TICK_RATE = 60;

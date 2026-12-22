@@ -1,7 +1,10 @@
 import { useState } from "react";
 
-export function StoryPage({ data, choose, focus }: {
+export function StoryPage({ data, choose, focus, contract, back, other }: {
   data: string[];
+  contract: boolean;
+  back: () => void;
+  other?: string;
   choose: (serial: number, choice: number) => void;
   focus: (x: number, y: number) => void;
 }) {
@@ -10,11 +13,13 @@ export function StoryPage({ data, choose, focus }: {
   const person = data[13];
   const deadline = data[14];
   const seconds = Math.ceil(Number(ticks) / 60);
-  return <aside className="first-steps traveler" data-open={!folded} aria-label="Récit">
+  return <aside className="first-steps traveler" data-open={!folded} aria-label={contract ? "Contrats" : "Récit"}>
     <div className="first-steps-heading">
-      <strong>Carnet · {title}</strong>
-      <button onClick={() => fold(!folded)}>{folded ? "Ouvrir" : "Replier"}</button>
+      <strong>{contract ? "Contrats" : "Carnet"} · {title}</strong>
+      {contract ? <button onClick={back}>Fermer</button> :
+        <button onClick={() => fold(!folded)}>{folded ? "Ouvrir" : "Replier"}</button>}
     </div>
+    {contract && other && <button className="route" onClick={back}>Récit en cours · {other}</button>}
     {!folded && <>
       <p className="leaf">{line}</p>
       {selected ? <p><b>{selected}</b><br />{deadline ?? `Dépôt dans ${seconds} s à ×1.`}</p> : <>
@@ -25,7 +30,7 @@ export function StoryPage({ data, choose, focus }: {
           <button key={index} className="route" disabled={!!data[11 + index]} onClick={() => choose(Number(serial), index)}>
             <b>{label}</b><br />{data[9 + index]}
           </button>)}
-        <button className="route" onClick={() => fold(true)}>{deadline ? "Décider plus tard" : "Laisser passer · replier"}</button>
+        <button className="route" onClick={contract ? back : () => fold(true)}>{deadline ? "Décider plus tard" : "Laisser passer · replier"}</button>
       </>}
       <button className="route" onClick={() => focus(Number(x), Number(y))}>{person ?? "Voir le lieu du dépôt"}</button>
     </>}
