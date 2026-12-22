@@ -388,7 +388,7 @@ export const JOB_LABELS = [
   "mine",
   "récolte",
   "transporte",
-  "mange",
+  "va manger",
   "dort",
   "livre des matériaux",
   "construit",
