@@ -359,9 +359,11 @@ impl Sim {
                 .div_ceil(10000),
             ]);
         }
+        self.trail_data(&mut out);
         out
     }
     pub(super) fn star_notes(&self, out: &mut Vec<String>) {
+        self.trail_notes(out);
         if let Some(n) = &self.tail.stars {
             out.extend(["stars".into(), format!("{} et {}", n.names[0], n.names[1])]);
             if n.stage == Stage::Done {
@@ -371,6 +373,299 @@ impl Sim {
             }
             if n.stage as u8 >= 3 {
                 out.extend(["starsResult".into(), n.result()])
+            }
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+enum Leg {
+    Offer,
+    Out,
+    Search,
+    Back,
+    Found,
+    Empty,
+    Declined,
+    Silent,
+    Interrupted,
+    Blocked,
+}
+
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub(super) struct Trail {
+    id: u32,
+    name: String,
+    target: Point,
+    home: Point,
+    leg: Leg,
+    until: u64,
+    started: u64,
+    elapsed: u32,
+    duration: u32,
+    ore: bool,
+    walks: [u32; 2],
+    route: Vec<Tile>,
+}
+
+impl Trail {
+    fn active(&self) -> bool {
+        matches!(self.leg, Leg::Offer | Leg::Out | Leg::Search | Leg::Back)
+    }
+    fn result(&self) -> String {
+        let action = match self.leg {
+            Leg::Found => "a rapporté un fragment de minerai.",
+            Leg::Empty => "a fouillé la terre sans rien rapporter.",
+            Leg::Declined => "a préféré garder ses forces.",
+            Leg::Silent => "a laissé la piste se perdre.",
+            Leg::Blocked => "a perdu la piste devant un obstacle.",
+            Leg::Interrupted => "a interrompu la sortie sans rien rapporter.",
+            _ => return String::new(),
+        };
+        format!("{} {action}", self.name)
+    }
+}
+const EFFORT: u32 = 4000;
+impl Sim {
+    fn trail_ready(&self, p: &Pawn) -> bool {
+        self.safe_watch(p)
+            && (free(p) || matches!(p.job, Job::Sleep { .. }))
+            && p.hunger >= 240_000
+            && p.rest >= 440_000
+    }
+
+    fn clear_stone_site(&self, (x, y): Point) -> bool {
+        self.can_gather(x, y)
+            && self.map.feature(x, y) == Feature::None
+            && !self.map.is_indoor(x, y)
+            && !self.blueprints.iter().any(|b| (b.x, b.y) == (x, y))
+    }
+    fn plan_trail(&self, t: &mut Trail, p: &Pawn) -> Option<Vec<Tile>> {
+        let home = p.tile();
+        if !self.clear_stone_site(t.target) || home == t.target {
+            return None;
+        }
+        let route = self.colonist_path(home, t.target)?;
+        let back = self.colonist_path(t.target, home)?;
+        if route.len() > 32 || back.len() > 32 {
+            return None;
+        }
+        let mut walker = p.clone();
+        let a = self.walk_ticks(&mut walker, &route)?;
+        let b = self.walk_ticks(&mut walker, &back)?;
+        if a + b > 1080 {
+            return None;
+        }
+        t.home = home;
+        t.walks = [a, b];
+        t.route = route.clone();
+        Some(route)
+    }
+    fn invite_trail(&mut self) -> Option<Trail> {
+        let n = self.tail.stars.as_ref()?;
+        if self.emergency() {
+            return None;
+        }
+        let i = n.ids.iter().find_map(|id| {
+            self.pawns
+                .iter()
+                .position(|p| p.id == *id && self.trail_ready(p))
+        })?;
+        let p = &self.pawns[i];
+        // Un seul tirage d'occasion et une issue figée avant toute décision.
+        if !self.rng.chance(2, 3) {
+            return None;
+        }
+        let mut t = Trail {
+            id: p.id,
+            name: p.name.clone(),
+            target: (0, 0),
+            home: p.tile(),
+            leg: Leg::Offer,
+            until: self.tick + 1800,
+            started: 0,
+            elapsed: 0,
+            duration: if n.far { 240 } else { 420 },
+            ore: self.rng.chance(if n.far { 3 } else { 1 }, 4),
+            walks: [0; 2],
+            route: vec![],
+        };
+        let (x, y) = n.site().at;
+        let mut candidates = vec![];
+        for u in x.saturating_sub(12)..=(x + 12).min(self.map.width() - 1) {
+            for v in y.saturating_sub(12)..=(y + 12).min(self.map.height() - 1) {
+                let d = chebyshev((x, y), (u, v));
+                if (7..=12).contains(&d)
+                    && chebyshev(p.tile(), (u, v)) >= 6
+                    && self.clear_stone_site((u, v))
+                {
+                    candidates.push((d, u, v))
+                }
+            }
+        }
+        candidates.sort_unstable();
+        for (_, u, v) in candidates.into_iter().take(24) {
+            t.target = (u, v);
+            if self.plan_trail(&mut t, p).is_some() {
+                return Some(t);
+            }
+        }
+        None
+    }
+    fn finish_trail(&mut self, t: &mut Trail, leg: Leg) {
+        t.leg = leg;
+        if let Some(i) = self
+            .pawns
+            .iter()
+            .position(|p| p.id == t.id && p.job == Job::SeekStone)
+        {
+            self.abandon_job(i);
+            if leg == Leg::Found {
+                self.spawn_item(crate::ItemKind::Ore, 1, t.home.0, t.home.1)
+            }
+        }
+        self.tail.history.note(self.next_event_seq, t.result());
+        self.push_event(EventKind::StoneTrail, leg as u32);
+    }
+    pub(super) fn seek_stone(&mut self, choice: u8) {
+        let Some(mut t) = self.tail.trail.take() else {
+            return;
+        };
+        if t.leg == Leg::Offer && choice == 0 {
+            self.finish_trail(&mut t, Leg::Declined)
+        } else if t.leg == Leg::Offer && choice == 1 {
+            if let Some(i) = self
+                .pawns
+                .iter()
+                .position(|p| p.id == t.id && self.trail_ready(p) && !self.emergency())
+            {
+                if let Some(route) = self.plan_trail(&mut t, &self.pawns[i]) {
+                    self.abandon_job(i);
+                    self.pawns[i].job = Job::SeekStone;
+                    self.pawns[i].set_path(route);
+                    t.leg = Leg::Out;
+                    t.started = self.tick;
+                } else {
+                    self.finish_trail(&mut t, Leg::Blocked)
+                }
+            } else {
+                self.finish_trail(&mut t, Leg::Interrupted)
+            }
+        } else if choice == 2 && t.active() && t.leg != Leg::Offer && self.tick > t.started {
+            self.finish_trail(&mut t, Leg::Interrupted)
+        }
+        self.tail.trail = Some(t)
+    }
+    fn advance_trail(&mut self, t: &mut Trail) -> Result<(), Leg> {
+        let i = self
+            .pawns
+            .iter()
+            .position(|p| p.id == t.id)
+            .ok_or(Leg::Interrupted)?;
+        let p = &self.pawns[i];
+        if self.emergency() {
+            return Err(Leg::Interrupted);
+        }
+        if t.leg == Leg::Offer {
+            if self.tick >= t.until {
+                return Err(Leg::Silent);
+            }
+            if !self.trail_ready(p) {
+                return Err(Leg::Interrupted);
+            }
+            if self.tick % 30 == 0 {
+                self.plan_trail(t, p).ok_or(Leg::Blocked)?;
+            }
+            return Ok(());
+        }
+        if p.job != Job::SeekStone || !self.safe_watch(p) || self.tick - t.started > 2400 {
+            return Err(Leg::Interrupted);
+        }
+        if t.leg != Leg::Back && !self.clear_stone_site(t.target) {
+            return Err(Leg::Blocked);
+        }
+        if p.is_moving() {
+            return Ok(());
+        }
+        if t.leg == Leg::Back {
+            if p.tile() != t.home {
+                return Err(Leg::Blocked);
+            }
+            return Err(if t.ore { Leg::Found } else { Leg::Empty });
+        }
+        if p.tile() != t.target {
+            return Err(Leg::Blocked);
+        }
+        t.leg = Leg::Search;
+        t.elapsed += 1;
+        if t.elapsed % 60 == 0 {
+            self.pawns[i].rest -= EFFORT;
+        }
+        if t.elapsed == t.duration {
+            let back = self
+                .colonist_path(t.target, t.home)
+                .filter(|r| !r.is_empty() && r.len() <= 32)
+                .ok_or(Leg::Blocked)?;
+            self.pawns[i].set_path(back);
+            t.leg = Leg::Back;
+        }
+        Ok(())
+    }
+    pub(super) fn tick_trail(&mut self) {
+        if self.tail.trail.is_none() {
+            if self.tail.stars.as_ref().is_some_and(|n| {
+                n.stage == Stage::Done
+                    && self.tick
+                        == n.deadline.saturating_sub(900) + u64::from(7800 * self.day_scale())
+            }) {
+                self.tail.trail = self.invite_trail()
+            }
+        } else if self.tail.trail.as_ref().is_some_and(Trail::active) {
+            let mut t = self.tail.trail.take().unwrap();
+            if let Err(leg) = self.advance_trail(&mut t) {
+                self.finish_trail(&mut t, leg)
+            }
+            self.tail.trail = Some(t)
+        }
+    }
+    fn trail_data(&self, out: &mut Vec<u32>) {
+        let Some(t) = &self.tail.trail else { return };
+        out.extend([
+            t.leg as u32,
+            t.id,
+            t.target.0,
+            t.target.1,
+            t.home.0,
+            t.home.1,
+            t.until.saturating_sub(self.tick) as u32,
+            t.walks[0],
+            t.duration,
+            t.walks[1],
+            t.elapsed,
+            u32::from(t.leg == Leg::Back && t.ore),
+        ]);
+        if t.active()
+            && let Some(p) = self.pawns.iter().find(|p| p.id == t.id)
+        {
+            let steps = (t.walks[0] + t.walks[1] + t.duration).div_ceil(self.day_scale());
+            out.extend([
+                p.hunger,
+                p.rest,
+                steps * Self::hunger_loss(p, false),
+                steps * crate::pawn::REST_DECAY + EFFORT * (t.duration / 60),
+                u32::from(matches!(p.job, Job::Sleep { .. })),
+                if t.duration == 240 { 75 } else { 25 },
+            ]);
+            for &(x, y) in &t.route {
+                out.extend([u32::from(x), u32::from(y)])
+            }
+        }
+    }
+    fn trail_notes(&self, out: &mut Vec<String>) {
+        if let Some(t) = &self.tail.trail {
+            out.extend(["seeker".into(), t.name.clone()]);
+            if !t.active() {
+                out.extend(["stone".into(), t.result(), format!("p{}", t.id), t.result()])
             }
         }
     }

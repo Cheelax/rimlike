@@ -329,6 +329,7 @@ pub enum EventKind {
     Beacon = 58,
     Frost = 59,
     Stars = 60,
+    StoneTrail = 61,
 }
 
 /// `arg` dépend du genre : nombre de pillards pour un raid, id du pawn sinon.
@@ -655,6 +656,9 @@ pub enum Command {
         site: Option<u32>,
     },
     WatchStars {
+        choice: u8,
+    },
+    SeekStone {
         choice: u8,
     },
 }
@@ -1045,6 +1049,7 @@ impl Sim {
                 portion: None,
                 aid: Default::default(),
                 relief: None,
+                trail: None,
                 stars: None,
                 lesson: None,
                 feast: None,
@@ -1183,6 +1188,7 @@ impl Sim {
         self.check_lesson();
         self.tick_feast();
         self.tick_stars();
+        self.tick_trail();
         self.check_relief();
         self.check_butchery();
         self.check_beacon();
@@ -1194,6 +1200,7 @@ impl Sim {
     fn apply(&mut self, command: &Command) {
         match *command {
             Command::Nop => {}
+            Command::SeekStone { choice } => self.seek_stone(choice),
             Command::WatchStars { choice } => self.watch_stars(choice),
             Command::TeachBuild { teach } => self.answer_lesson(teach),
             Command::AssignBuild { site } => self.assign_build(site),

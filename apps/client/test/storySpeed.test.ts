@@ -61,3 +61,22 @@ it.each([1, 4])("D%i à ×10, réponse trois secondes après le premier affichag
     }
   }
 });
+
+it.each([false, true])("piste du matin à ×10, retour à ×1 activé = %s", async enabled => {
+  const snapshot = readFileSync(new URL("../../../crates/sim/tests/fixtures/stone-v36.bin", import.meta.url));
+  const runner = new SimRunner();
+  const sim = await SimHandle.restore(snapshot);
+  try {
+    runner.setSim(sim);
+    runner.setStorySpeed(enabled);
+    runner.setSpeed(10);
+    runner.advance(0);
+    runner.advance(20);
+    expect(sim.stars()[18]).toBe(0);
+    expect(runner.speed).toBe(enabled ? 1 : 10);
+    for (let i = 2; i < 170; i++) runner.advance(i * 20);
+    expect(sim.stars()[18]).toBe(enabled ? 0 : 7);
+  } finally {
+    runner.setSim(null);
+  }
+});

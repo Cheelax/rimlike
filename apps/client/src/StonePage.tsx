@@ -1,0 +1,73 @@
+import { useEffect, useRef, useState, type RefObject } from "react";
+import type { Renderer } from "./render/Renderer";
+import { Marker } from "./StarPage";
+
+const seconds = (ticks: number) => (ticks / 60).toFixed(1).replace(".", ",");
+const points = (value: number) => (value / 10000).toFixed(1).replace(".", ",");
+
+export function StonePage({ data, notes, renderer, order, fold, album }: {
+  data: number[]; notes: Record<string, string[]>; renderer: RefObject<Renderer | null>;
+  order: (choice: number) => void; fold: () => void; album: () => void;
+}) {
+  const [leg, , x, y, hx, hy, left, out, search, back, elapsed, found, food, rest, hunger, fatigue, asleep, odds] = data.slice(18);
+  const [preview, setPreview] = useState(false);
+  const name = notes.seeker?.[0];
+  const line = useRef<SVGPolylineElement>(null);
+  const focus = () => {
+    setPreview(true);
+    renderer.current?.frameAidRoute(Uint32Array.from([hx, hy, ...data.slice(36)]));
+  };
+  useEffect(() => {
+    if (leg >= 4) return;
+    let frame = 0;
+    const project = () => {
+      if (line.current && renderer.current) {
+        const points = [hx, hy, ...data.slice(36)];
+        const path = [];
+        for (let i = 0; i < points.length; i += 2)
+          path.push(renderer.current.starPoint(points[i] - .5, points[i + 1]).join(","));
+        line.current.setAttribute("points", path.join(" "));
+      }
+      frame = requestAnimationFrame(project);
+    };
+    project();
+    return () => cancelAnimationFrame(frame);
+  }, [renderer, data, hx, hy, leg]);
+  return <>
+    {leg < 4 && <>
+      <svg aria-hidden="true" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none" }}>
+        <polyline ref={line} fill="none" stroke="#ffe59e" strokeWidth="5" strokeDasharray="3 9" strokeLinecap="round" style={{ filter: "drop-shadow(0 1px 2px #312415)" }} />
+      </svg>
+      {leg !== 2 && <Marker renderer={renderer} x={(leg === 3 ? hx : x) - .5} y={leg === 3 ? hy : y}
+        label={leg === 3 ? "Retour" : "Terre remuée"} active={preview} select={focus} />}
+    </>}
+    <aside className="first-steps beacon-page basket-page star-page" data-open="true" aria-label="La pierre du matin">
+      <div className="first-steps-heading"><strong>La pierre du matin</strong>
+        <button onClick={fold}>{leg < 4 ? "Replier" : "Fermer"}</button></div>
+      {leg === 0 ? <>
+        <p>{name} croit avoir vu tomber une pierre. {data[4] ? "Depuis l’horizon, la trajectoire était nette." : "Près du camp, la lueur brouillait la piste."}</p>
+        <button aria-pressed={preview} onClick={focus}>
+          <strong>Voir la piste · {x}, {y} ↗</strong>
+          <span>Aller {seconds(out)} s · fouille {seconds(search)} s · retour {seconds(back)} s</span>
+          <span>≈ {seconds(out + search + back)} s sans travailler à ×1{asleep ? " · interrompt le sommeil" : ""}</span>
+          <span>Satiété {points(food)} % (−{points(hunger)} pts)</span>
+          <span>Repos {points(rest)} % (−{points(fatigue)} pts)</span>
+        </button>
+        <p>{odds} % de chances de trouver un minerai. Il faudra rentrer puis le ranger.</p>
+        <small>Sans réponse dans {Math.ceil(left / 60)} s à ×1, personne ne part.</small>
+        <button className="beacon-go" disabled={!preview} onClick={() => order(1)}>Suivre la piste avec {name}</button>
+        <button onClick={() => order(0)}>Préserver le repos et le travail</button>
+      </> : leg < 4 ? <>
+        <p>{name} · {leg === 1 ? "Vers la terre remuée" : leg === 2 ? "Fouille sur place" : found ? "Un fragment brillant ! Retour avec le minerai." : "Rien sous la terre. Retour les mains vides."}</p>
+        <progress value={elapsed} max={search} />
+        <button onClick={focus}>Recentrer la carte ↗</button>
+        <p>Une urgence ou un autre ordre peut interrompre le trajet. Seul un retour complet rapporte le minerai.</p>
+        <button onClick={() => order(2)}>Abandonner la sortie</button>
+      </> : <>
+        <p>{notes.stone?.[0]}</p>
+        {leg === 4 && <p>Un minerai déposé en {hx}, {hy}. Les colons peuvent le ranger.</p>}
+        <button className="beacon-go" onClick={album}>Illustrer dans l’album</button>
+      </>}
+    </aside>
+  </>;
+}

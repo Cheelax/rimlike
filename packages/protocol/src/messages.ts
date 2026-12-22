@@ -47,7 +47,8 @@
 // Version 34 : premier chantier à deux.
 // Version 35 : premier ouvrage autonome.
 // Version 36 : nuit des étoiles filantes.
-export const PROTOCOL_VERSION = 36;
+// Version 37 : piste de la pierre du matin.
+export const PROTOCOL_VERSION = 37;
 
 /** Ticks de simulation par seconde. Contrat partagé par tous les clients. */
 export const TICK_RATE = 60;

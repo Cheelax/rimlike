@@ -3028,3 +3028,23 @@ L’événement 60 conserve le compte. Les notes stars et starsResult portent
 le duo et le dénouement, p + id les souvenirs individuels, e + séquence
 la ligne du journal. L’album local ne retient que le type 3, deux indices
 du catalogue de prénoms, le nombre observé et le site.
+
+### Version 37 · La pierre du matin
+
+Commande 43 SeekStone, un octet (0 refuser, 1 partir, 2 interrompre).
+La première décision applicable ferme l’offre. Une interruption n’est
+possible qu’à partir du tick suivant. Les commandes de déplacement et les
+urgences gardent la priorité. Job 45, événement 61 (argument = issue).
+La fin 0x525b insère la piste avant les étoiles dans le premier tuple
+de 0x525a. Sans piste, le format précédent reste exact.
+
+Après les 18 entiers de stars, si la piste existe, viennent la phase
+(0 choix, 1 aller, 2 fouille, 3 retour, 4 minerai livré, 5 rien,
+6 refus, 7 silence, 8 interruption, 9 obstacle), l’id du chercheur,
+x et y de la piste, x et y de départ, délai, durées aller, fouille et
+retour, fouille écoulée et indice de découverte visible au retour.
+En phases 0 à 3 suivent la satiété, le repos, les pertes estimées des
+deux besoins en millionièmes, le sommeil, la probabilité en pourcentage
+et les couples x,y du trajet aller hors départ. Durées en ticks.
+Le fait 4 de l’album garde uniquement un index du catalogue des prénoms,
+la phase terminale et le site de la veille.

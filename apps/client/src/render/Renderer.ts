@@ -1309,10 +1309,13 @@ export class Renderer {
       // sans que son `PawnView` soit recréé : recalculé chaque frame, pas figé
       // à la création comme `pack` pour le marchand.
       view.collar.visible = view.animal ? faction === FACTION.Colony : apparel === APPAREL_KIND.Coat;
-      const carrying = (flags & PAWN_FLAGS.CARRYING) !== 0;
+      const leg = this.starData[19] === id ? this.starData[18] : 0;
+      const seeking = leg >= 1 && leg <= 3;
+      const fragment = leg === 3 && this.starData[29] === 1;
+      const carrying = fragment || (flags & PAWN_FLAGS.CARRYING) !== 0;
       view.carry.visible = carrying;
       if (carrying) {
-        view.carry.geometry = this.props.geometry(`item:${cur[o + 8]}`);
+        view.carry.geometry = this.props.geometry(`item:${fragment ? 16 : cur[o + 8]}`);
         view.carry.material = this.props.material;
         view.carry.scale.setScalar(0.5);
       }
@@ -1326,17 +1329,18 @@ export class Renderer {
       const inLesson = phase <= 3 && (teacher === id || pupil === id);
       // Le guide garde le plan, mais le marteau change de main après la démonstration.
       const swinging = (phase === 2 && teacher === id) || (phase === 3 && pupil === id);
-      const gestureJob = watching && !looking ? 0 : inLesson && phase > 0 ? (swinging ? 9 : 0) : cur[o + 7];
-      const action = view.gestures?.update(time, gestureJob, flags, cur[o + 4], view.carry, held) ?? "";
+      const gestureJob = leg === 2 ? 3 : watching && !looking ? 0 : inLesson && phase > 0 ? (swinging ? 9 : 0) : cur[o + 7];
+      const action = view.gestures?.update(time, gestureJob, fragment ? flags | PAWN_FLAGS.CARRYING : flags, cur[o + 4], view.carry, held) ?? "";
       const name = this.names[id];
       view.nameSprite.visible = false;
-      if (!view.animal && (showNames || inLesson || watching) && name) {
+      if (!view.animal && (showNames || inLesson || watching || seeking) && name) {
         const point = this.notePoint.set(x, lyingDown ? 0.35 : 0.6, z).project(this.camera);
         const gap = Math.min(0.21 * pxPerTile, 26);
         const side = placeNote((point.x + 1) * this.viewportWidth / 2,
           (1 - point.y) * this.viewportHeight / 2, this.viewportWidth, this.viewportHeight, used, gap);
         if (side) {
-          const caption = watching ? (watch === 1 ? "Vers le point de vue" : id === first ? "Scrute le ciel" : "Compte les étoiles") : inLesson && phase > 0
+          const caption = seeking ? ["", "Suit la piste", "Fouille la terre", fragment ? "Rapporte le minerai" : "Rentre à vide"][leg]
+            : watching ? (watch === 1 ? "Vers le point de vue" : id === first ? "Scrute le ciel" : "Compte les étoiles") : inLesson && phase > 0
             ? (id === teacher ? ["", "Guide", "Montre le geste", "Conseille"] : ["", "Rejoint le chantier", "Observe", "Construit"])[phase]
             : action || JOB_LABELS[cur[o + 7]] || "Au repos";
           const note = view.nameSprite;
