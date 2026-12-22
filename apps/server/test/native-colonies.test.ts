@@ -253,11 +253,14 @@ describe("checkpoints natifs", () => {
     await r.close();
     const file = join(disk.directory, "a.json");
     const original = JSON.parse(await readFile(file, "utf8"));
-    for (const patch of [{ version: 999 }, { protocolVersion: 1 }, { map: "../b" }, { data: "!" }, { sha256: "0".repeat(64) }]) {
+    for (const patch of [
+      { version: 999 }, { protocolVersion: 7 }, { protocolVersion: original.protocolVersion + 1 },
+      { map: "../b" }, { data: "!" }, { sha256: "0".repeat(64) },
+    ]) {
       await writeFile(file, JSON.stringify({ ...original, ...patch }));
       await expect(disk.read("a")).rejects.toThrow();
     }
-    for (const protocolVersion of [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]) {
+    for (let protocolVersion = 8; protocolVersion < original.protocolVersion; protocolVersion++) {
       await writeFile(file, JSON.stringify({ ...original, protocolVersion }));
       expect((await disk.read("a"))?.tick).toBe(0);
     }
