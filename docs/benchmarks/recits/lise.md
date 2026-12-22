@@ -70,3 +70,5 @@ La pluie continue, aucune commande météo.
 - [Retour avec Laura](lise-guider.jpg) au tick 11 681, puis
   [arrivée ensemble](lise-guider-fin.jpg). Les deux souvenirs mentionnent
   le temps de l’allumage et les pas du guide.
+
+[Suite de la mesure en camps aménagés et relais au volet](relais.md).

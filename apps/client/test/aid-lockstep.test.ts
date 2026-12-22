@@ -21,15 +21,16 @@ function wrap(sim: WasmSim, offset: number, places: number[]) {
   };
 }
 
-it.each([0, 28_920, 57_721, 19_801, 13_201, 47_204, 100_800, 24_401, 7_600, 9_027])("retrouve le même choix et le même hash après coupure au tick %i", async (offset) => {
+it.each([0, 28_920, 57_721, 19_801, 13_201, 47_204, 100_800, 24_401, 7_600, 9_027, 10_799])("retrouve le même choix et le même hash après coupure au tick %i", async (offset) => {
   initSync({ module: readFileSync(new URL("../src/wasm/sim_bg.wasm", import.meta.url)) });
   const returned = offset === 57_721;
   const merchant = offset === 28_920 || returned;
+  const relay = offset === 10_799;
   const lise = offset === 9_027;
   const rain = offset === 7_600 || lise;
   const beacon = rain || offset === 24_401;
   const quick = offset === 100_800;
-  const server = await startServer({ port: 0, worldDayScale: merchant || quick || beacon || offset === 13_201 ? 1 : 30, log: () => {}, roomOptions: { tickRate: 1200, bundleTicks: 18 } });
+  const server = await startServer({ port: 0, worldDayScale: merchant || quick || relay || beacon || offset === 13_201 ? 1 : 30, log: () => {}, roomOptions: { tickRate: 1200, bundleTicks: 18 } });
   const clients: LockstepClient[] = [];
   const sims: WasmSim[] = [];
   const errors: string[] = [];
@@ -44,7 +45,7 @@ it.each([0, 28_920, 57_721, 19_801, 13_201, 47_204, 100_800, 24_401, 7_600, 9_02
     const client = new LockstepClient({
       transport,
       createSim: async (seed, width, height, biome, scale) => {
-        sim = quick
+        sim = relay ? WasmSim.restore(readFileSync(new URL("../../../crates/sim/tests/fixtures/lise-v26.bin", import.meta.url))) : quick
           ? WasmSim.restore(readFileSync(new URL("../../../crates/sim/tests/fixtures/before-quarrel.bin", import.meta.url)))
           : WasmSim.new_scaled(BigInt(seed), width, height, biome ?? 4, scale ?? 1);
         sims.push(sim);
@@ -52,7 +53,10 @@ it.each([0, 28_920, 57_721, 19_801, 13_201, 47_204, 100_800, 24_401, 7_600, 9_02
           sim.set_zone(1, 12, 16, 20, 20);
           sim.set_zone(2, 12, 11, 20, 15);
         }
-        if (returned) {
+        if (relay) {
+          sim.apply_encoded(WasmSim.encode_beacon(9, 1, 10, false));
+          sim.step(561);
+        } else if (returned) {
           sim.step(28_920);
           sim.apply_encoded(WasmSim.encode_choose_story(Number(sim.story()[0]), 0));
           sim.step(3_720);
@@ -96,8 +100,23 @@ it.each([0, 28_920, 57_721, 19_801, 13_201, 47_204, 100_800, 24_401, 7_600, 9_02
     await until(() => a.client.state.players.length === 2);
     if (merchant) a.client.startGame(2, 32, 32);
     else if (rain) a.client.startGame(4, 128, 128);
-    else a.client.startGame(beacon ? 38 : quick ? 1 : offset === 47_204 ? 7 : offset === 13_201 ? 5 : 42, 64, 64);
+    else a.client.startGame(relay ? 15 : beacon ? 38 : quick ? 1 : offset === 47_204 ? 7 : offset === 13_201 ? 5 : 42, 64, 64);
     await until(() => clients.every((c) => c.tick >= 3 && c.sim !== null));
+    if (relay) {
+      expect(a.sim().beacon(false)[6]).toBe(11);
+      b.drop();
+      await until(() => b.restored() > 0 && b.client.state.phase === "running");
+      const row = b.sim().beacon(true);
+      expect(row[6]).toBe(11);
+      expect(row[15]).toBe(3);
+      a.client.issue(WasmSim.encode_beacon(10, row[15], row[16], false));
+      b.client.issue(WasmSim.encode_beacon(10, row[15], row[16], false));
+      await until(() => a.sim().beacon(false)[6] === 6 && a.client.tick === b.client.tick);
+      expect(b.sim().hash()).toBe(a.sim().hash());
+      expect(b.sim().story_notes().filter(t => t.includes("−8 points"))).toHaveLength(1);
+      expect(errors).toEqual([]);
+      return;
+    }
     if (lise) {
       const row = a.sim().beacon(true);
       expect(row[6]).toBe(1);

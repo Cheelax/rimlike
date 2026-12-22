@@ -6,7 +6,8 @@ function riskText(bits: number) {
     bits & 1 ? "faim critique, arrêt si repas accessible" : "",
     bits & 2 ? "risque de craquer" : "",
     bits & 4 ? "fatigue" : "",
-    bits & 8 ? "feu sur la route, arrêt possible" : "",
+    bits & 8 ? "obstacle ou feu sur la route" : "",
+    bits & 16 ? "repos peut-être insuffisant à l’arrivée" : "",
   ].filter(Boolean).join(" · ");
 }
 
@@ -114,60 +115,77 @@ function LanternPage({ data, weather, names, read, focus, order, close, route, d
 
 function CrossingPage(props: BeaconProps) {
   const { data, names, order, close, focus } = props;
-  const [stage, x, y, left, storm, lead] = data.slice(6);
+  const [stage, x, y, left, storm, lead, cause, guide, failure] = data.slice(6);
+  const relay = stage === 11;
+  const choosing = stage === 1 || relay;
+  const activeStage = stage < 6 || relay;
+  const reasons = ["", "crise de nerfs", "repas urgent", "alerte au camp", "incendie",
+    "chemin coupé", "nouvel ordre", "repos insuffisant", "gardien hors de combat", "délai écoulé", "changement de tâche"];
   const [folded, fold] = useState(false);
   const [rows, update] = useState<number[]>([]);
   const latest = useRef(props);
   latest.current = props;
   useEffect(() => {
-    if (stage >= 6 || folded) return;
+    update([]);
+    if (!activeStage || folded) return;
     let active = true;
     const { route, draw } = latest.current;
     void route(0).then(points => { if (active && points) draw(points); }).catch(() => {});
     const refresh = async () => {
       const row = await latest.current.read().catch(() => undefined);
-      if (active && row?.[6] === 1) update(row.slice(12));
+      if (active && row?.[6] === stage) update(row.slice(relay ? 15 : 12));
     };
-    if (stage === 1) void refresh();
-    const timer = stage === 1 ? setInterval(refresh, 750) : undefined;
+    if (choosing) void refresh();
+    const timer = choosing ? setInterval(refresh, 750) : undefined;
     return () => { active = false; clearInterval(timer); draw(new Uint32Array()); };
-  }, [stage, folded]);
+  }, [stage, folded, relay, choosing, activeStage]);
   const options = [];
-  for (let i = 0; i < rows.length; i += 6) {
-    const [id, job, rest, lamp, trip, fed] = rows.slice(i, i + 6);
+  for (let i = 0; i < rows.length; i += 8) {
+    const [id, job, rest, lamp, trip, fed, risk, lampRisk] = rows.slice(i, i + 8);
     const time = (ticks: number) => ticks === 0xffffffff ? "inaccessible" : Math.ceil(ticks / 60) + " s";
     options.push(<div key={id} className="crossing-keeper">
-      <b>{names[id]}</b> · {job ? "interrompt « " + JOB_LABELS[job] + " »" : "disponible"}
+      <b>{names[id]}</b> · {job ? JOB_LABELS[job] + " (tâche suspendue au départ)" : "disponible"}
       <br />Repos {rest} % · satiété {fed} %
+      {!!risk && risk === lampRisk && <span className="beacon-risk">Guide et volet · {riskText(risk)}</span>}
+      {!!risk && risk !== lampRisk && <span className="beacon-risk">Guide · {riskText(risk)}</span>}
+      {!!lampRisk && risk !== lampRisk && <span className="beacon-risk">Volet · {riskText(lampRisk)}</span>}
       <div className="first-steps-actions">
-        <button disabled={lamp === 0xffffffff} onClick={() => order(id, job, false, 8)}>
-          Signaler · {lamp === 0xffffffff ? "indisponible" : time(lamp)}</button>
-        <button disabled={trip === 0xffffffff} onClick={() => order(id, job, false, 9)}>Guider · {time(trip)}</button>
+        <button disabled={lamp === 0xffffffff} onClick={() => order(id, job, false, relay ? 10 : 8)}>
+          {relay ? "Prendre le relais" : "Signaler"} · {lamp === 0xffffffff ? "indisponible" : time(lamp)}</button>
+        {!relay && <button disabled={trip === 0xffffffff} onClick={() => order(id, job, false, 9)}>Guider · {time(trip)}</button>}
       </div>
     </div>);
   }
-  const who = names[lead] ?? "Le guide";
-  const line = ["", "", who + " monte au volet.", who + " va à la rencontre de Lise.",
-    "Trois éclats. Lise avance seule vers la lampe. Le gardien est libre (−8 points de repos).",
-    "Lise suit " + who + " jusqu’au col.", "Lise a reconnu le signal et franchi le col seule.",
+  const who = names[lead] ?? "Le gardien";
+  const line = cause && stage === 9 ? "Le délai du relais a expiré. Lise repart."
+    : cause && stage === 8 ? "Le camp renonce au relais. Lise repart."
+    : ["", "", who + " monte au volet.", who + " va à la rencontre de Lise.",
+    "Trois éclats. Lise avance seule vers la lampe. " + who + " reprend ses activités (−8 points de repos).",
+    "Lise suit " + who + " jusqu’au col.", "Lise a reconnu le signal de " + who + " et franchi le col seule.",
     "Lise a franchi le col avec " + who + ".", "On a dit non. Lise fait demi-tour.",
     "Le miroir ne brille plus. Lise est partie sans réponse.", "Le passage s’est interrompu. Lise rebrousse chemin."][stage];
   return <aside className="first-steps beacon-page" data-open={!folded} aria-label="Le miroir de Lise">
-    <div className="first-steps-heading"><strong>Le miroir de Lise{stage === 1 && " · " + Math.ceil(left / 60) + " s à ×1"}</strong>
+    <div className="first-steps-heading"><strong>Le miroir de Lise{choosing && " · " + Math.ceil(left / 60) + " s à ×1"}</strong>
       <button onClick={() => fold(!folded)}>{folded ? "Ouvrir" : "Replier"}</button></div>
     {!folded && <>
-      {stage === 1 ? <>
+      {!!cause && <p className="beacon-risk">{guide === 0xffffffff ? "Passage interrompu" : (names[guide] ?? "Le guide") + " a dû renoncer"} · {reasons[cause]}
+        {!!failure && <><br />Relais interrompu · {reasons[failure]}</>}</p>}
+      {relay ? <>
+        <h2>Un dernier signal</h2>
+        <p>Lise attend sur le sentier. L’autre gardien doit atteindre le volet avant la fin du délai et dépenser 8 points de repos. Lise finira seule.</p>
+        {options.length ? options : <p>L’autre gardien est indisponible pour le moment.</p>}
+      </> : stage === 1 ? <>
         <h2>Un éclat à la lisière</h2>
         <p>« J’ai vu votre lampe {storm ? "dans l’orage" : "sous la pluie"}. Par où monter ? »</p>
         <p><b>Signaler</b> depuis le col coûte 8 points de repos. Lise marchera seule.
-          <br /><b>Guider</b> mobilise un gardien jusqu’au retour. Temps de marche estimés à ×1.</p>
+          <br /><b>Guider</b> mobilise un gardien jusqu’au retour. Une urgence peut interrompre le trajet. Temps de marche estimés à ×1.</p>
         {options.length ? options : <p>Aucun des deux gardiens disponible pour l’instant.</p>}
       </> : <p>{line}</p>}
       <div className="first-steps-actions">
-        {stage < 6 && <button onClick={focus}>Voir Lise ({x}, {y})</button>}
-        {stage < 6 && <button onClick={props.overview}>Sentier</button>}
-        {stage === 1 && <button onClick={() => order(0, 0, true, 8)}>Refuser</button>}
-        {stage >= 6 && <button onClick={close}>Fermer</button>}
+        {activeStage && <button onClick={focus}>Voir Lise ({x}, {y})</button>}
+        {activeStage && <button onClick={props.overview}>Sentier</button>}
+        {choosing && <button onClick={() => order(0, 0, true, relay ? 10 : 8)}>{relay ? "Renoncer" : "Refuser"}</button>}
+        {!activeStage && <button onClick={close}>Fermer</button>}
       </div>
     </>}
   </aside>;

@@ -572,6 +572,8 @@ describe("validation", () => {
 
   it("ne laisse passer qu'une commande dont la variante existe", () => {
     expect(isWellFormedCommand(new Uint8Array([0]))).toBe(true);
+    expect(isWellFormedCommand(new Uint8Array([36, 10, 3, 9, 0]))).toBe(true);
+    expect(isWellFormedCommand(new Uint8Array([36, 11, 3, 9, 0]))).toBe(false);
     expect(isWellFormedCommand(new Uint8Array([33, 1, 2, 3, 4, 0, 1]))).toBe(true);
     expect(isWellFormedCommand(new Uint8Array([28, 1, 2]))).toBe(false);
     expect(isWellFormedCommand(new Uint8Array([COMMAND_VARIANT_COUNT]))).toBe(false);

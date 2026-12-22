@@ -57,7 +57,7 @@ fn main() {
                 if phase != 0 && start == 0 && t % 60 == 1 && t <= 3600 {
                     let row = copy.beacon(true);
                     if let Some(p) = row[12..]
-                        .chunks_exact(6)
+                        .chunks_exact(8)
                         .filter(|p| p[phase as usize - 5] != u32::MAX)
                         .min_by_key(|p| p[phase as usize - 5])
                     {
@@ -75,7 +75,7 @@ fn main() {
                 if matches!(current, 2 | 3 | 5) {
                     duty += 1;
                 }
-                if end == 0 && current >= 6 {
+                if end == 0 && (6..=10).contains(&current) {
                     end = t
                 }
             }

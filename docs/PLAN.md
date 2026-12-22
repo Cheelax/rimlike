@@ -670,6 +670,13 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-22 — **Le relais au volet.** Sur 48 camps par échelle, six
+  visites à K30 sans incident, seize à K1 dont une crise du guide. On
+  conserve météo, besoins et priorités. Le deuxième gardien peut quitter
+  son travail pour répondre depuis le col avant l’échéance initiale.
+  Un seul essai, le même coût au signal. Protocole 27, fin 0x5254
+  seulement après incident. [Comparaison](benchmarks/recits/relais.md).
+
 - 2026-12-22 — **Le miroir de Lise.** Seul le pas où le duo réussit
   la montée peut ouvrir une traversée. La météo de cet instant et le
   chemin depuis la lisière restent dans la sauvegarde. Aucune hypothèse

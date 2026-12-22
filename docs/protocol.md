@@ -33,7 +33,7 @@ Constantes partagées (`packages/protocol/src/messages.ts`) :
 
 | Constante | Valeur | Rôle |
 |---|---|---|
-| `PROTOCOL_VERSION` | 23 | Incrémentée à chaque changement incompatible (10 : dispute dans le carnet, commande 28 inchangée, fin 0x5249, 9 : coût de réparation sur ChooseStory, mêmes octets mais simulation incompatible, 8 : apprentissages et fin 0x5248, 7 : `ChooseStory`, commande 28, numéro de récit u32 et choix u8 entre 0 et 1, fin de snapshot 0x5247, 6 : commande 27 `HostTraveler`, id du colon, x et y en u32 avec contrôle des bornes de la carte, sans modification de snapshot, 5 : secours du voyageur, job et extension des snapshots, commande 26 `AidTraveler` avec action 0 à 2 puis id du colon u32, 4 : défense autonome et pillage, nouveaux jobs des snapshots ; 3 : échelle du jour, §3.2 ; 2 : identité par jeton, §11.2) |
+| `PROTOCOL_VERSION` | 27 | Incrémentée à chaque changement incompatible (10 : dispute dans le carnet, commande 28 inchangée, fin 0x5249, 9 : coût de réparation sur ChooseStory, mêmes octets mais simulation incompatible, 8 : apprentissages et fin 0x5248, 7 : `ChooseStory`, commande 28, numéro de récit u32 et choix u8 entre 0 et 1, fin de snapshot 0x5247, 6 : commande 27 `HostTraveler`, id du colon, x et y en u32 avec contrôle des bornes de la carte, sans modification de snapshot, 5 : secours du voyageur, job et extension des snapshots, commande 26 `AidTraveler` avec action 0 à 2 puis id du colon u32, 4 : défense autonome et pillage, nouveaux jobs des snapshots ; 3 : échelle du jour, §3.2 ; 2 : identité par jeton, §11.2) |
 | `TICK_RATE` | 60 | Ticks de sim par seconde |
 | `BUNDLE_TICKS` | 3 | Ticks par bundle, donc 20 bundles/s |
 | `BUNDLE_INTERVAL_MS` | 50 | Période d'émission d'un bundle |
@@ -2798,3 +2798,27 @@ chaque gardien disponible id, tâche, repos en %, durée jusqu’au volet,
 durée du trajet par la lisière, satiété en %. MAX marque une option
 indisponible. beaconRoute(0) rend le trajet de Lise depuis la lisière,
 case de départ comprise.
+
+### Protocole 27 — Le relais au volet
+
+Commande 36, phase 10 seulement à l’étape 11 (guide interrompu).
+Arrêt vrai pour renoncer. Sinon le second gardien doit être disponible,
+encore à la tâche indiquée et pouvoir atteindre le volet avant la limite.
+Une commande tardive de phase 8 ou 9 reste sans effet. Les étapes 2, 4
+puis 6 servent aussi au relais. Un échec du second gardien termine le
+passage à l’étape 10. Les étapes 8 et 9 distinguent refus et expiration.
+
+Après incident, trois valeurs suivent les douze habituelles dans beacon.
+Motif initial, id du guide (MAX sans guide), motif du second échec (0 si
+aucun). Les motifs 1 à 10 désignent crise, repas, alerte, incendie,
+route coupée, nouvel ordre, manque de repos, gardien hors de combat,
+retard et changement de tâche. En étapes 1 et 11, beacon(true) ajoute
+des groupes de huit valeurs, les six de la v26 puis les risques du
+guide et du volet (masque 1 faim, 2 crise, 4 fatigue, 8 trajet compromis,
+16 effort du volet incertain). Aucune prédiction des tirages.
+
+La fin 0x5254 ajoute l’incident après la traversée et avant le reçu
+éventuel. Sans incident, la fin 0x5253 reste lisible et conserve
+désormais l’échéance pendant le guidage. Si le guide était déjà parti
+en v26, cette date avait été effacée. Il continue, sans délai inventé
+en cas d’interruption. Checkpoints natifs 8 à 26 toujours relus.
