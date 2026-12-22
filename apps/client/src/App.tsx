@@ -121,6 +121,7 @@ import {
   encodeGathering,
   encodeRelieve,
   encodeAssignButcher,
+  encodePortion,
   storyLabel,
   encodeGift,
   encodeHunt,
@@ -1420,7 +1421,7 @@ export function App() {
         const kind = events[o + 2];
         audio.current?.event(kind);
         const arg = events[o + 3];
-        let text = kind >= 51 && kind <= 55 ? [kind === 55 ? "Dépeçage" : kind === 54 ? "Relève" : storyLabel(kind, arg), ...(notes["e" + seq] ?? [])].join(" · ") : eventLabel(kind, arg, names, goodwill, previousNames);
+        let text = kind >= 51 && kind <= 56 ? [kind === 56 ? "Repas" : kind === 55 ? "Dépeçage" : kind === 54 ? "Relève" : storyLabel(kind, arg), ...(notes["e" + seq] ?? [])].join(" · ") : eventLabel(kind, arg, names, goodwill, previousNames);
         // L'annonce de raid (21) ne porte que la manière d'aborder la colonie
         // (`arg`) : la tribu qui la mène est un champ à part du `frame`
         // (`lastRaidFaction`), posé par le sim au même tick que l'événement —
@@ -2981,6 +2982,33 @@ export function App() {
   }, [stats.traderPresent, showTrade]);
 
   const sel = stats.selected;
+  const diner = sel && !sel.hostile ? sel.id : undefined;
+  const [portion, setPortion] = useState<number[]>([]);
+  useEffect(() => {
+    setPortion([]);
+    if (diner === undefined || !session) return;
+    let disposed = false;
+    let timer: number;
+    const inspect = async () => {
+      const row = await bridgeRef.current?.rpc("portionOffer", diner).catch(() => undefined) as Uint32Array | undefined;
+      if (disposed) return;
+      setPortion(Array.from(row ?? []));
+      timer = window.setTimeout(inspect, 400);
+    };
+    void inspect();
+    return () => {
+      disposed = true;
+      window.clearTimeout(timer);
+    };
+  }, [diner, session]);
+  const [mealState, , beneficiary, , , food, amount, foodX, foodY, distance, fresh] = portion;
+  const mealLog = diner === undefined ? [] : eventLogRef.current.filter(e => e.kind === 56 && e.arg === diner).slice(-3);
+  const mealStatus = [
+    "", "Portion disponible", "Réservée · en route", "Remise · en attente du repas",
+    "Réservée · repas autonome", "Pile introuvable", "Pas faim",
+    "Retrait en cours pour " + (stats.names[portion[1]] ?? "un autre colon"), "Indisponible pour le retrait",
+    "Aucun aliment au sol", "Aucune part libre", "Aucun trajet parmi les piles examinées",
+  ][mealState];
   const idle = sel && sel.job === JOB_LABELS[0]
     ? idleContext(sel.id, stats.colonistBadges, stats.raidStatus[0])
     : null;
@@ -3570,6 +3598,20 @@ export function App() {
                   <Bar label="Faim" value={sel.hunger} />
                   <Bar label="Repos" value={sel.rest} />
                   <Bar label="Humeur" value={sel.mood} />
+                  {!!mealState && (mealState !== 6 || mealLog.length > 0) && (
+                    <section className="portion" aria-label="Suivi du repas">
+                      <strong>{sel.name} · {mealStatus}</strong>
+                      {beneficiary === sel.id && <>
+                        <div>{mealState === 4 && "Au plus "}{amount} × {ITEM_NAMES[food]} · fraîcheur {Math.floor(fresh / 10)} %</div>
+                        <button onClick={() => actionsRef.current?.focusTile(foodX, foodY)}>Voir la pile ({foodX}, {foodY}) · {distance} pas</button>
+                        {mealState === 1 && <button className="portion-go" onClick={() => bridgeRef.current?.issue(encodePortion(portion, false))}>
+                          Aller manger maintenant
+                        </button>}
+                        {(mealState === 2 || mealState === 3) && <button onClick={() => bridgeRef.current?.issue(encodePortion(portion, true))}>Annuler le retrait</button>}
+                      </>}
+                      {mealLog.map(e => <div className="portion-event" key={e.seq}>{e.tick} · {e.text.replace(/^Repas · /, "")}</div>)}
+                    </section>
+                  )}
                   <div className="panel-mood">
                     {sel.moodLabel}
                     {sel.breaking ? <b> · craque !</b> : ""}

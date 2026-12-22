@@ -2402,3 +2402,25 @@ la dépouille. En cours, les deux derniers champs sont la phase (0 aller,
 (série, pile, colon). De 5 à 12 le code seul décrit le blocage, dans
 l’ordre danger, poste manquant, occupé, hors de portée, cuisine désactivée,
 travail incompatible, besoin urgent, prise hors de portée.
+
+## Retrait d’une portion (version 14)
+
+Commande 32 Portion. Série, bénéficiaire et pile en u32, métier quitté en
+u8 puis booléen d’annulation. Le moteur vérifie l’offre à réception.
+Une seule mission prioritaire à la fois. La série augmente au départ.
+Pour annuler, reprendre la série active et l’identifiant de la portion
+après séparation. Un ordre concurrent fondé sur la série précédente
+échoue sans débit. Les repas automatiques restent indépendants.
+
+Fin facultative 0x524d. Après le préfixe de la fin 0x524c, le dépeçage
+devient optionnel et la mission contient série, bénéficiaire, pile,
+remise (booléen) et tick de fin optionnel. Événement 56, argument colon,
+texte figé dans story_notes. Le trajet utilise Job::Eat.
+
+portionOffer(id) renvoie un tableau u32. Les états 1 à 4 (offre, en
+route, remis, repas autonome) sont suivis de série, colon, pile, activité,
+genre, quantité, x, y, pas restants, fraîcheur en millièmes. Pour le
+repas autonome la quantité est un plafond. Autres réponses courtes,
+0 colon absent, 5 pile perdue, 6 rassasié, 7 autre retrait suivi de son
+bénéficiaire, 8 indisponible, 9 sans nourriture, 10 tout réservé,
+11 aucune pile accessible parmi les huit essayées.

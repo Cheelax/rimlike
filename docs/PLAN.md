@@ -670,6 +670,16 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-22 — **Aller manger.** Le bénéficiaire se déplace lui-même.
+  Dans le désert 25, Gabriel dort alors que des légumes sont accessibles.
+  Son retrait avance le repas de 815 ticks. La fiche du colon permet de
+  quitter une activité compatible et de réserver seulement sa part, même
+  dans le surplus d’une pile réservée pour un autre repas. Le trajet reste
+  celui du métier Eat. La pile au sol conserve sa fraîcheur et reste
+  exposée aux retraits de stock. Remise sur place puis consommation
+  effective sont deux gestes distincts. Aucune pause ni priorité globale
+  nouvelle. [Mesures et limites](benchmarks/recits/portion.md).
+
 - 2026-12-22 — **De la chasse à la viande.** Le joueur peut confier une
   dépouille libre à un cuisinier. Le moteur réserve les deux extrémités et
   réutilise le travail ordinaire. Le journal distingue mission confiée,

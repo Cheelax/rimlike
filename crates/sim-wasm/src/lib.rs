@@ -899,6 +899,18 @@ impl WasmSim {
     pub fn has_carcass(&self) -> bool {
         self.inner.has_carcass()
     }
+    pub fn portion_offer(&self, pawn: u32) -> Vec<u32> {
+        self.inner.portion_offer(pawn)
+    }
+    pub fn encode_portion(serial: u32, pawn: u32, item: u32, job: u8, cancel: bool) -> Vec<u8> {
+        encode(&sim::Command::Portion {
+            serial,
+            pawn,
+            item,
+            job,
+            cancel,
+        })
+    }
     pub fn butcher_offer(&self) -> Vec<u32> {
         self.inner.butcher_offer()
     }
