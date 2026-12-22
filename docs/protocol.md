@@ -2762,7 +2762,8 @@ La phase observée arbitre deux ordres du même bundle. Seul un départ
 valide change la phase, l’arrêt vaut refus avant tout départ. Job 39,
 événement 58 avec note du carnet indexée par séquence.
 Le marqueur 0x5252 ajoute la balise après les données de secours, leur
-suivi, le contrat et le reçu optionnels. Sans balise les octets sont
+suivi et le contrat optionnel. Le reçu éventuel reste dans les 14 derniers
+octets pour le serveur monde. Sans balise les octets sont
 inchangés. Le lecteur accepte encore les anciennes fins.
 
 La trame beacon est vide ou contient phase, x, y, ticks restants,
