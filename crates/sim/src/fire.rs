@@ -626,6 +626,11 @@ impl Sim {
     /// Brûle qui se tient dans les flammes, **tout camp confondu** : colon,
     /// pillard, marchand ou bête. Aucun modificateur de dégâts, comme pour un
     /// piège à pointes : le feu ne choisit pas qui passe.
+    /// Lutte, repli, autre colon, bétail, autres. Impacts et sévérité brute.
+    pub fn burn_stats(&self) -> [[u64; 2]; 5] {
+        self.burns.map(|r| r.map(crate::WorkCounter::get))
+    }
+
     fn burn_pawns(&mut self) {
         for i in 0..self.pawns.len() {
             if !self.pawns[i].is_alive() {
@@ -641,7 +646,17 @@ impl Sim {
             }
             let part = health::part_for_roll(self.rng.below(HIT_WEIGHT_TOTAL));
             // Une brûlure ne saigne pas : elle fait mal et cicatrise, point.
-            self.pawns[i].add_injury(part, BURN_SEVERITY * u32::from(level), 0);
+            let role = match self.pawns[i].job {
+                Job::Firefight { .. } => 0,
+                Job::Retreat { .. } => 1,
+                _ if self.pawns[i].is_colonist() => 2,
+                _ if self.pawns[i].is_livestock() => 3,
+                _ => 4,
+            };
+            let severity = BURN_SEVERITY * u32::from(level);
+            self.burns[role][0].add(1);
+            self.burns[role][1].add(severity.into());
+            self.pawns[i].add_injury(part, severity, 0);
             // Une bête qui prend feu détale, sanglier compris : personne à
             // charger (même règle que `Sim::inflict_injury`).
             self.animal_hit(i, None);

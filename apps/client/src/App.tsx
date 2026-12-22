@@ -3402,6 +3402,7 @@ export function App() {
             {ownCamp && front && worldNet && roomTile !== null &&
               <Prairie key={roomTile + "-" + front.day} front={front} tile={roomTile} net={worldNet}
                 names={stats.names} herd={stats.livestockCount} fires={stats.fireCount}
+                relief={async id => await bridgeRef.current?.rpc("fireRelief",id) as Uint32Array}
                 watch={async () => await bridgeRef.current?.rpc("fireWatch") as Uint32Array}
                 plan={async id => await bridgeRef.current?.rpc("prairiePlan",id,front.wind) as Uint32Array}
                 draw={points => rendererRef.current?.setAidRoute(points,points.length/2,true)}

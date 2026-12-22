@@ -551,6 +551,16 @@ describe("validation", () => {
     }
   });
 
+  it("lie la relève à deux personnes distinctes et au foyer affiché", () => {
+    const order = { type: "aid_order", action: "relief", camp: 20, donor: 964, serial: 0,
+      count: 1, pawn: 2, helper: 1, job: 1, target: [30, 1] };
+    expect(validateClientMessage(order)).toEqual(order);
+    for (const change of [{ count: 2 }, { helper: 2 }, { helper: undefined }, { target: [192, 1] },
+      { target: [1] }, { job: 37 }, { pawn: -1 }]) {
+      expect(validateClientMessage({ ...order, ...change })).toBeNull();
+    }
+  });
+
   it("valide la version de protocole", () => {
     // Un message sans version est refusé, comme une version différente.
     expect(isCompatibleProtocol(undefined)).toBe(false);

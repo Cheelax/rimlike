@@ -45,6 +45,11 @@ export class AidLedger {
     bytes[0] = MUTUAL_AID_COMMAND;
     randomBytes(8).copy(bytes, 1);
     bytes[1] = op.front.wind;
+    // Lier la décision au foyer affiché, même si le pompier repart entre-temps.
+    if (op.helper !== undefined && op.target) {
+      bytes.set(op.target, 1);
+      bytes.writeUInt32LE(op.helper, 5);
+    }
     bytes[9] = op.action;
     bytes[10] = op.count;
     bytes.writeUInt32LE(op.pawn, 11);
@@ -72,7 +77,10 @@ export class AidLedger {
     const s = op.side;
     delete s.until;
     const spot: [number, number] = receipt ? [receipt.readUInt16LE(10), receipt.readUInt16LE(12)] : [0,0];
-    if (op.action === 8) {
+    if (op.action === 9) {
+      s.recall = receipt?.[9] === 1 ? "relieved" : receipt?.[9] === 2 ? "blocked" :
+        receipt?.[9] === 3 ? "unavailable" : "late";
+    } else if (op.action === 8) {
       s.recall = receipt?.[9] === 1 ? "returning" : receipt?.[9] === 2 ? "blocked" : "late";
     } else if (op.action === 7) {
       if (!receipt) s.absent = true;
@@ -199,7 +207,7 @@ export class AidLedger {
 
   order(key: string, order: AidOrder, reject: Pending["reject"]) {
     const { camp, donor, serial, count, action } = order;
-    if (action === "recall") {
+    if (action === "recall" || action === "relief") {
       const front = this.state.fronts.find(f => f.day === serial &&
         ((f.up.tile === camp && f.down.tile === donor) || (f.down.tile === camp && f.up.tile === donor)));
       const side = front && (front.up.tile === camp ? front.up : front.down);
@@ -208,6 +216,12 @@ export class AidLedger {
       if (!side || !front || this.state.settlementAt(camp)?.owner !== key || order.pawn === undefined ||
           !room?.readyForAid || room.aidBlocked || this.pending.has(name)) return reject("Rappel réservé au propriétaire du camp disponible.");
       const fire = this.fires.get(name);
+      if (action === "relief") {
+        if (fire || side.until || !side.fires || order.helper === undefined || !order.target || order.job === undefined)
+          return reject("Relève impossible ou ordre déjà en cours.");
+        this.launch({ front, side, action: 9, count: order.job, pawn: order.pawn, helper: order.helper, target: order.target });
+        return;
+      }
       if (order.job === 35 && fire && fire.side === side && fire.action >= 4 && fire.action <= 6 &&
           fire.tick !== Infinity && !fire.recalling) {
         const bytes = Buffer.from(fire.bytes);
@@ -430,6 +444,9 @@ export class AidLedger {
               return true;
             }
           }
+          // Le nonce ne doit jamais dupliquer celui du dernier reçu vérifié.
+          if (fire.action === 9 && fire.bytes.subarray(1,9).equals(data.subarray(-14,-6)))
+            fire.bytes[3] = fire.bytes[3]! ^ 1;
           fire.tick = room.submitAid(fire.bytes, fire.action >= 7 ? 1 : 300);
         } else {
           const receipt = Buffer.from(data.subarray(-14));

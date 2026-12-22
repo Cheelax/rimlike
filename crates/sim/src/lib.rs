@@ -756,6 +756,9 @@ pub struct Sim {
     /// **hors état**, ni snapshot, ni hash, ni égalité.
     #[serde(skip)]
     firefight_paths: WorkCounter,
+    /// Impacts et sévérité par rôle, hors état comme firefight_paths.
+    #[serde(skip)]
+    burns: [[WorkCounter; 2]; 5],
     /// A\* lancés par la **recherche de travail** depuis le début de la partie
     /// (`jobs::Sim::reach_tile` et `reach_adjacent`, les seules recherches de
     /// chemin bornées par un budget). Même facture que `haul_scans` :
@@ -984,6 +987,7 @@ impl Sim {
             settlement: SettlementObservation::default(),
             bury_scans: WorkCounter::default(),
             firefight_paths: WorkCounter::default(),
+            burns: Default::default(),
             job_paths: WorkCounter::default(),
             bond_counts: Default::default(),
             #[cfg(feature = "job-metrics")]

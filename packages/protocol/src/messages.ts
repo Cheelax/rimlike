@@ -37,7 +37,8 @@
 // Version 19 : commande interne d’entraide et reçu de stock.
 // Version 20 : reconnaissance du passage de Basile.
 // Version 22 : rappel de garde et retour des pompiers.
-export const PROTOCOL_VERSION = 22;
+// Version 23 : relève des pompiers.
+export const PROTOCOL_VERSION = 23;
 
 /** Ticks de simulation par seconde. Contrat partagé par tous les clients. */
 export const TICK_RATE = 60;
@@ -708,7 +709,9 @@ export interface GoodwillReportMessage {
 
 export interface AidOrder {
   type: "aid_order";
-  action: "ask" | "send" | "decline" | "propose" | "safe" | "scout" | "break" | "herd" | "beat" | "recall";
+  action: "ask" | "send" | "decline" | "propose" | "safe" | "scout" | "break" | "herd" | "beat" | "recall" | "relief";
+  helper?: number;
+  target?: [number, number];
   pawn?: number;
   job?: number;
   camp: number;
@@ -746,7 +749,7 @@ export interface AidEntry {
 }
 
 export interface FireSide {
-  recall?: "withdrawn" | "returning" | "blocked" | "late";
+  recall?: "relieved" | "unavailable" | "withdrawn" | "returning" | "blocked" | "late";
   until?: number;
   tile: number;
   action?: "break" | "herd" | "beat";

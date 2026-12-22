@@ -28,9 +28,11 @@ function story(s: FireSide) {
         ? s.fires + (s.fires === 1 ? " foyer a pris." : " foyers ont pris.")
         : "Aucun départ de feu.";
   const recall = s.recall && {
+    relieved: "Relève envoyée. La lutte reprend à l’arrivée du renfort.",
+    unavailable: "Renfort indisponible ou tâche modifiée. Aucun échange.",
     withdrawn: "Garde rappelée avant la fin. Cette sortie ne réduit pas les volées.",
     returning: "Repli ordonné après impact. Les efforts déjà accomplis restent acquis.",
-    blocked: "Retour impossible vers le centre. Le rappel a échoué.",
+    blocked: "Trajet impossible. Aucun échange ni rappel.",
     late: "Rappel trop tardif ou mission interrompue.",
   }[s.recall];
   return [work, end, recall].filter(Boolean).join(" ") || "En attente.";
@@ -45,6 +47,7 @@ export function Prairie({
   follow,
   plan,
   watch,
+  relief,
   draw,
   herd,
   fires,
@@ -56,6 +59,7 @@ export function Prairie({
   send: (o: AidOrder) => void;
   focus: (x: number, y: number) => void;
   follow: (id: number) => void;
+  relief: (id: number) => Promise<Uint32Array>;
   watch: () => Promise<Uint32Array>;
   plan: (id: number) => Promise<Uint32Array>;
   draw: (points: Uint32Array) => void;
@@ -106,6 +110,9 @@ export function Prairie({
     draw(route);
     return () => draw(new Uint32Array());
   }, [active, preview, status]);
+  const [decision, decide] = useState<number>();
+  const [choice, setChoice] = useState<Uint32Array>(new Uint32Array());
+  const [leg, selectLeg] = useState(0);
   const [watching, track] = useState<number>();
   const [data, updateWatch] = useState(new Uint32Array());
   useEffect(() => {
@@ -126,12 +133,34 @@ export function Prairie({
     guards.push({ id, job, hp, distance, phase, blocked, path });
     i += 7 + length * 2;
   }
+  const selected = guards.find(g => g.id === decision && g.job === 27);
+  useEffect(() => {
+    setChoice(new Uint32Array());
+    selectLeg(0);
+    if (!open || !selected) return;
+    let live = true;
+    const poll = async () => {
+      const row = await relief(selected.id).catch(() => undefined);
+      if (live && row) setChoice(row);
+    };
+    void poll();
+    const timer = setInterval(poll, 500);
+    return () => { live = false; clearInterval(timer); };
+  }, [open, selected?.id]);
+  const routes: { id: number; job: number; ready: number; ticks: number; exposed: number; peak: number; x: number; y: number; path: Uint32Array }[] = [];
+  for (let i = 3; i < choice.length;) {
+    const [id, job, ready, ticks, exposed, peak, x, y, length] = choice.subarray(i, i + 9);
+    const path = choice.subarray(i + 9, i + 9 + length * 2);
+    routes.push({ id, job, ready, ticks, exposed, peak, x, y, path });
+    i += 9 + length * 2;
+  }
   const tracked = guards.find(g => g.id === watching);
   useEffect(() => {
-    if (!open || !tracked) return;
-    draw(tracked.path);
+    const path = selected ? routes[leg]?.path : tracked?.path;
+    if (!open || !path) return;
+    draw(path);
     return () => draw(new Uint32Array());
-  }, [open, watching, data]);
+  }, [open, watching, data, choice, leg]);
   const roster = [];
   for (let i = 1; i <= status[0] * 3; i += 3)
     roster.push({ id: status[i], job: status[i + 1], ready: !!status[i + 2] });
@@ -175,15 +204,44 @@ export function Prairie({
             {done ? "Le front est passé." : "Jusqu’à deux foyers par camp sur sol sec."} {owner(up)} → {owner(down)}
           </p>
           {guards.map(({id, job, hp, distance, phase, blocked, path}) => (
-            <section key={id}>
-              <strong>{names[id]} · {["En mission", "En repli", "À destination", "Retour bloqué · sur place", "Retour impossible · garde maintenue"][phase]} · {hp} PV</strong>
+            <section key={"guard-" + id}>
+              <strong>{names[id]} nº {id} · {["En mission", "En repli", "À destination", "Retour bloqué · sur place", "Retour impossible · garde maintenue"][phase]} · {hp} PV</strong>
               {distance === 0xffffffff ? "Aucune flamme" : distance === 0 ? "En feu !" : "Feu à " + distance + (distance === 1 ? " case" : " cases")}
               {blocked ? " · trajet menacé ou impraticable" : ""}
-              <button onClick={() => { track(watching === id ? undefined : id); follow(id); }}>
+              <button onClick={() => { decide(undefined); track(watching === id ? undefined : id); follow(id); }}>
                 {watching === id ? "Masquer" : "Suivre"} le trajet · {path.length / 2 - 1} pas
               </button>
               {!phase && (job === 35 || !!me.fires) && <>
+                {job === 27 && (decision !== id ?
+                  <button onClick={() => { track(undefined); decide(id); follow(id); }}>Comparer les renforts</button> :
+                  <div className="fire-routes">
+                    {routes.length > 0 && <>
+                      <b>Foyer ({choice[0]}, {choice[1]}) · {Math.floor(choice[2] / 100)} ticks acquis</b>
+                      <small>Temps de marche estimé. Exposition à une case des flammes, départ compris.</small>
+                      {routes.map((r, i) => {
+                        const possible = r.ticks !== 0xffffffff;
+                        return <div key={i}>
+                          <button disabled={!possible} aria-pressed={leg === i} onClick={() => selectLeg(i)}>
+                            {i === 0 ? "Aller actuel" : i === 1 ? "Retour au camp" : names[r.id] + " nº " + r.id + " · " + JOB_LABELS[r.job]}
+                            {" · "}{!r.ready ? "indisponible" : !possible ? "bloqué" : (r.ticks / 60).toFixed(1) + " s"}
+                          </button>
+                          {possible && <small>{r.exposed ?
+                            r.exposed + (r.exposed === 1 ? " position exposée" : " positions exposées") + " · intensité " + r.peak + "/3 près de (" + r.x + ", " + r.y + ")" :
+                            "Aucune flamme à proximité"}</small>}
+                          {i >= 2 && possible && <button disabled={routes[1].ticks === 0xffffffff} onClick={() => {
+                            send({ type:"aid_order", action:"relief", serial:day, camp:tile, donor:other.tile,
+                              count:1, pawn:id, helper:r.id, job:r.job, target:[choice[0],choice[1]] });
+                            decide(undefined); track(r.id);
+                          }}>Envoyer {names[r.id]} nº {r.id} en relève</button>}
+                        </div>;
+                      })}
+                      {!routes.slice(2).some(r => r.ticks !== 0xffffffff) && <small>Aucun renfort disponible.</small>}
+                      <small>La relève quitte sa tâche. Le foyer reste sans intervention pendant sa marche.</small>
+                    </>}
+                    <button onClick={() => { decide(undefined); track(id); }}>Maintenir {names[id]}</button>
+                  </div>)}
                 <button onClick={() => {
+                  decide(undefined);
                   track(id);
                   send({type:"aid_order", action:"recall", serial:day, camp:tile, donor:other.tile, count:1, pawn:id, job});
                 }}>Rappeler {names[id]}</button>
@@ -207,7 +265,7 @@ export function Prairie({
           )}
           {up.action === "break" && !!up.work && (
             <p>
-              Grâce au coupe-feu de {up.name}, une seule volée atteint {owner(down)}.
+              Grâce au coupe-feu de {up.name ?? owner(up)}, une seule volée atteint {owner(down)}.
             </p>
           )}
           {!me.action && left > 0 && !done && (

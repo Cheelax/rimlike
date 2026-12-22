@@ -452,3 +452,8 @@ Contrats ajoutés le 2026-12-22 (rappel face au feu) :
   de Chebyshev au feu (MAX sans feu), phase (mission, retour, arrivé,
   bloqué, rappel impossible pendant la garde), danger sur le chemin, nombre de points, puis couples x,y
   depuis la case actuelle. Voir docs/protocol.md.
+
+Contrats ajoutés le 2026-12-22 (relève des pompiers) :
+- Protocole 23, commande interne 34 action 9. Même fin de snapshot.
+- fire_relief(id) à la demande dans le Worker. Cible, progression puis
+  trajets aller, retour et renforts. Voir docs/protocol.md pour le format.

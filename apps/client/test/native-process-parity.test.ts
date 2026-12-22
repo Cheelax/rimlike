@@ -16,6 +16,40 @@ beforeAll(async () => {
 afterAll(async () => { await native?.close(); });
 
 describe("le vrai processus natif produit le même état que le WASM", () => {
+  it("transfère une seule fois le foyer et restaure les deux marches", async () => {
+    const browser = wasm.WasmSim.new_scaled(6n,64,64,5,30);
+    const map = "releve";
+    try {
+      browser.set_climate(340,0);
+      browser.step(601);
+      browser.apply_encoded(Uint8Array.of(34,1,2,3,4,5,6,7,8,4,0,1,0,0,0));
+      browser.step(300);
+      browser.apply_encoded(Uint8Array.of(34,1,2,3,4,5,6,7,9,7,1,0,0,0,0));
+      browser.step(240);
+      expect(browser.fire_relief(2)[0]).toBe(30);
+      await native.restore(map,browser.snapshot());
+      const change = Uint8Array.of(34,30,1,4,5,1,0,0,0,9,1,2,0,0,0);
+      const competing = Uint8Array.of(34,30,1,3,4,3,0,0,0,9,1,2,0,0,0);
+      for (const n of [1,100,500]) {
+        const orders = n === 1 ? [change,change,competing] : [];
+        for (const b of orders) browser.apply_encoded(b);
+        await native.step(map,browser.tick(),Array.from({length:n},(_,i) => i ? [] : orders));
+        browser.step(n);
+        const snapshot = (await native.snapshot(map)).data;
+        expect(Buffer.from(snapshot).equals(browser.snapshot())).toBe(true);
+        if (n === 1) {
+          expect(browser.fire_relief(1)[0]).toBe(30);
+          expect(browser.fire_relief(3)).toHaveLength(0);
+          await native.remove(map);
+          await native.restore(map,snapshot);
+        }
+      }
+    } finally {
+      browser.free();
+      await native.remove(map);
+    }
+  });
+
   it("reprend le retour de garde entre deux pas, y compris avec rappel en double", async () => {
     const browser = wasm.WasmSim.new_scaled(1n,64,64,5,30);
     const map = "retour";

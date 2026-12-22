@@ -670,6 +670,14 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-22 — **Relève des pompiers.** En v23 le propriétaire compare
+  les marches et peut transférer un foyer réservé à un renfort disponible.
+  Le progrès reste sur le foyer, sans travail pendant le trajet. Le
+  pompier rentre dès la décision validée. Un changement de cible ou de
+  tâche annule l’échange. Les deux marches utilisent les jobs existants.
+  Les [saisons appariées](benchmarks/recits/prairie.md) justifient de
+  laisser le choix au joueur, sans automatiser le rappel.
+
 - 2026-12-22 — **Rappeler la garde.** Le décès du banc sec survient
   après le coupe-feu, sur un trajet de lutte devenu dangereux. Les
   pompiers refusent une case en feu et revérifient le pas. Le joueur

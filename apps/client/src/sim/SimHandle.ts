@@ -193,6 +193,7 @@ export class SimHandle implements SimLike {
   gathering(): number[] { return Array.from(this.inner.gathering()); }
   canGather(x: number, y: number): number { return Number(this.inner.can_gather(x, y)); }
   story(): string[] { return this.inner.story(); }
+  fireRelief(id: number): Uint32Array { return this.inner.fire_relief(id); }
   fireWatch(): Uint32Array { return this.inner.fire_watch(); }
   prairiePlan(id: number, wind: number): Uint32Array { return this.inner.prairie_plan(id, wind); }
   aidStatus(): number[] { return Array.from(this.inner.aid_status()); }

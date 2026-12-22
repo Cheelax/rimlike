@@ -92,6 +92,144 @@ impl Sim {
         };
     }
 
+    fn available_for_fire(&self, p: &crate::Pawn) -> bool {
+        p.is_colonist()
+            && p.is_alive()
+            && !p.is_downed()
+            && !p.is_starving()
+            && p.carrying.is_none()
+            && p.carrying_pawn.is_none()
+            && !matches!(p.job, Job::Move { manual: true })
+            && matches!(self.displayed_job(p), 0..=5 | 8..=10 | 18 | 24 | 25)
+            && !self.raider_alive()
+    }
+
+    fn relief_path(&self, p: &crate::Pawn, at: (u32, u32)) -> Option<Vec<Tile>> {
+        let mut sites = vec![];
+        for x in at.0.saturating_sub(1)..=(at.0 + 1).min(self.map.width() - 1) {
+            for y in at.1.saturating_sub(1)..=(at.1 + 1).min(self.map.height() - 1) {
+                if (x, y) != at && self.map.passable_for(x, y, Walker::FIREFIGHTER) {
+                    sites.push((crate::map::chebyshev(p.tile(), (x, y)), x, y));
+                }
+            }
+        }
+        sites.sort_unstable();
+        sites.into_iter().find_map(|(_, x, y)| {
+            path::find_path_for(&self.map, p.tile(), (x, y), Walker::FIREFIGHTER)
+        })
+    }
+
+    /// Les deux chemins et la réservation sont validés avant toute mutation.
+    pub(crate) fn replace_firefighter(
+        &mut self,
+        id: u32,
+        helper: u32,
+        job: u8,
+        target: (u32, u32),
+    ) -> u8 {
+        let Some(i) = self
+            .pawns
+            .iter()
+            .position(|p| p.id == id && p.is_colonist() && p.is_alive() && !p.is_downed())
+        else {
+            return 0;
+        };
+        let Job::Firefight { at, progress } = self.pawns[i].job else {
+            return 0;
+        };
+        if at != target
+            || self.map.fire_at(at.0, at.1) == 0
+            || !self
+                .reservations
+                .iter()
+                .any(|r| r.pawn == id && (r.x, r.y) == at)
+        {
+            return 0;
+        }
+        let Some(j) = self.pawns.iter().position(|p| {
+            p.id == helper && self.available_for_fire(p) && p.job.code() == i32::from(job)
+        }) else {
+            return 3;
+        };
+        let Some(path) = self.relief_path(&self.pawns[j], at) else {
+            return 2;
+        };
+        let status = self.recall_fire(id, 27);
+        if status != 1 {
+            return status;
+        }
+        self.abandon_job(j);
+        self.reservations.push(crate::Reservation {
+            x: at.0,
+            y: at.1,
+            pawn: helper,
+        });
+        self.pawns[j].set_path(path);
+        self.pawns[j].job = Job::Firefight { at, progress };
+        1
+    }
+
+    /// Pas exposés (feu à une case, départ compris), intensité maximale
+    /// et première case à cette intensité. La prévision ne simule pas le vent.
+    pub fn route_risk(&self, from: (u32, u32), route: &[Tile]) -> [u32; 4] {
+        let mut risk = [0; 4];
+        for (x, y) in std::iter::once(from).chain(route.iter().map(|&(x, y)| (x.into(), y.into())))
+        {
+            let mut peak = 0;
+            for a in x.saturating_sub(1)..=(x + 1).min(self.map.width() - 1) {
+                for b in y.saturating_sub(1)..=(y + 1).min(self.map.height() - 1) {
+                    peak = peak.max(u32::from(self.map.fire_at(a, b)));
+                }
+            }
+            risk[0] += u32::from(peak > 0);
+            if peak > risk[1] {
+                risk[1..].copy_from_slice(&[peak, x, y]);
+            }
+        }
+        risk
+    }
+
+    /// Cible et travail, puis mission, retour et au plus douze candidats.
+    pub fn fire_relief(&self, id: u32) -> Vec<u32> {
+        let Some(p) = self.pawns.iter().find(|p| p.id == id) else {
+            return vec![];
+        };
+        let Job::Firefight { at, progress } = p.job else {
+            return vec![];
+        };
+        let mut out = vec![at.0, at.1, progress];
+        let mut row = |q: &crate::Pawn, ready: bool, route: Option<Vec<Tile>>| {
+            let eta = route
+                .as_ref()
+                .and_then(|path| self.walk_ticks(&mut q.clone(), path));
+            let path = route.unwrap_or_default();
+            let (x, y) = q.tile();
+            out.extend([
+                q.id,
+                self.displayed_job(q) as u32,
+                u32::from(ready),
+                eta.unwrap_or(u32::MAX),
+            ]);
+            out.extend(self.route_risk((x, y), &path));
+            out.extend([path.len() as u32 + 1, x, y]);
+            for (a, b) in path {
+                out.extend([u32::from(a), u32::from(b)]);
+            }
+        };
+        row(p, true, Some(p.path.iter().rev().copied().collect()));
+        row(p, true, self.fire_home(p.tile()).map(|r| r.1));
+        for q in self
+            .pawns
+            .iter()
+            .filter(|q| q.id != id && q.is_alive() && q.is_colonist())
+            .take(12)
+        {
+            let ready = self.available_for_fire(q);
+            row(q, ready, ready.then(|| self.relief_path(q, at)).flatten());
+        }
+        out
+    }
+
     /// Une ligne par sortie, foyer ou retour. L'interface affiche la route
     /// réellement suivie, sans lancer une recherche par rafraîchissement.
     pub fn fire_watch(&self) -> Vec<u32> {

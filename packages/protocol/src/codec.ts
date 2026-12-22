@@ -683,9 +683,16 @@ export function validateClientMessage(value: unknown): ClientMessage | null {
     case "aid_order": {
       const { action, camp, donor, serial, count } = value;
       if ((action !== "ask" && action !== "send" && action !== "decline" && action !== "propose" &&
-          action !== "safe" && action !== "scout" && action !== "break" && action !== "herd" && action !== "beat" && action !== "recall") ||
+          action !== "safe" && action !== "scout" && action !== "break" && action !== "herd" && action !== "beat" && action !== "recall" && action !== "relief") ||
         !isTileId(camp) || !isTileId(donor) || camp === donor ||
         !isInRange(serial, 0, 0xffffffff) || !isInRange(count, 1, 6)) return null;
+      if (action === "relief") {
+        const { pawn, helper, job, target } = value;
+        if (count !== 1 || !isInRange(pawn, 0, 0xffffffff) || !isInRange(helper, 0, 0xffffffff) ||
+            helper === pawn || !isInRange(job, 0, 36) || !Array.isArray(target) || target.length !== 2 ||
+            !isInRange(target[0], 0, 191) || !isInRange(target[1], 0, 191)) return null;
+        return { type: "aid_order", action, camp, donor, serial, count, pawn, helper, job, target: [target[0], target[1]] };
+      }
       if (action === "scout" || action === "break" || action === "herd" || action === "beat" || action === "recall") {
         const { pawn, job } = value;
         if (!isInRange(pawn, 0, 0xffffffff) || !isInRange(job, 0, 36) || (action === "recall" && (count !== 1 || (job !== 35 && job !== 27)))) return null;
@@ -967,7 +974,7 @@ export function validateServerMessage(value: unknown): ServerMessage | null {
       const { fronts } = value;
       const spot = (v: unknown) => v === undefined || (Array.isArray(v) && v.length === 2 && v.every(n => isInRange(n, 0, 191)));
       const side = (s: unknown) => isRecord(s) && isTileId(s.tile) && orders(s.orders) &&
-        (s.recall === undefined || s.recall === "withdrawn" || s.recall === "returning" || s.recall === "blocked" || s.recall === "late") &&
+        (s.recall === undefined || s.recall === "relieved" || s.recall === "unavailable" || s.recall === "withdrawn" || s.recall === "returning" || s.recall === "blocked" || s.recall === "late") &&
         (s.until === undefined || isInRange(s.until, 0, Number.MAX_SAFE_INTEGER)) &&
         (s.action === undefined || s.action === "break" || s.action === "herd" || s.action === "beat") &&
         (s.name === undefined || typeof s.name === "string") && spot(s.spot) && spot(s.origin) &&

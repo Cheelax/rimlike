@@ -662,6 +662,9 @@ impl WasmSim {
     pub fn story_notes(&self) -> Vec<String> {
         self.inner.story_notes()
     }
+    pub fn fire_relief(&self, id: u32) -> Vec<u32> {
+        self.inner.fire_relief(id)
+    }
     pub fn fire_watch(&self) -> Vec<u32> {
         self.inner.fire_watch()
     }
