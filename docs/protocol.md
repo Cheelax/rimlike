@@ -2895,3 +2895,19 @@ identiques ont le même effet qu’un seul. Cet ordre concerne le terrain,
 sans réservation de la pile. Si la situation change en transit, les
 mêmes règles que pour un tracé manuel s’appliquent, y compris si un
 autre joueur a changé la zone ou si la pile a disparu.
+
+### Premier panier · protocole 31
+
+Commande 39 `HarvestMeal` puis booléen postcard (0 garder, 1 partager).
+Premier choix valide du bundle uniquement. Aucun effet sans offre active.
+Job 42 `Feast`. Événement 56 au partage effectif avec entrée du journal.
+Le marqueur final 0x5258 ajoute le panier et le repas animal facultatif
+avant les données communes, reçu monde toujours en dernier. Les formats
+antérieurs restent inchangés sans récolte.
+
+`frame.harvestMeal` est vide avant la récolte. Ensuite, dix entiers
+donnent phase (0 proposition, 1 retrait, 2 trajet et présence, 3 partage
+achevé, 4 refus, 5 expiration, 6 interruption), identifiants du récoltant
+et du convive, x, y, légumes libres, coût, solde théorique borné à zéro,
+partage possible et ticks restants. La clé `basket` de `storyNotes`
+conserve la page achevée avec les noms du jeu, même après sortie du journal.

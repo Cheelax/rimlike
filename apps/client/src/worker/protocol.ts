@@ -250,6 +250,7 @@ export interface FrameMessage {
   /** Balise (six entiers) puis traversée de Lise éventuelle, voir docs/protocol.md. */
   /** Bête, espèce, x, y, gel, réservées, hors stock, issue, délai,
    * puis tant que la faim persiste, réservées, hors stock, stock, [x, y, réservataire éventuel]. */
+  readonly harvestMeal: number[];
   readonly missedMeal: number[];
   readonly frost: number[];
   readonly beacon: number[];

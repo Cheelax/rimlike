@@ -1,7 +1,8 @@
 import { MissedMeal } from "./MissedMeal";
 import { FrostPage } from "./FrostPage";
 import { BeaconPage } from "./BeaconPage";
-import { encodeBringFodder, encodeFrost, encodeBeacon } from "./sim/commands";
+import { HarvestPage } from "./HarvestPage";
+import { encodeHarvestMeal, encodeBringFodder, encodeFrost, encodeBeacon } from "./sim/commands";
 import { MealRoutes } from "./MealRoutes";
 import { CommandDock } from "./ui/CommandDock";
 import { Icon } from "./ui/Icon";
@@ -439,6 +440,7 @@ interface Stats {
   aidStatus: number[];
   contract: string[];
   storyNotes: Record<string, string[]>;
+  harvestMeal: number[];
   missedMeal: number[];
   frost: number[];
   beacon: number[];
@@ -538,6 +540,7 @@ const INITIAL: Stats = {
   aidStatus: [],
   contract: [],
   storyNotes: {},
+  harvestMeal: [],
   missedMeal: [],
   frost: [],
   beacon: [],
@@ -944,6 +947,9 @@ export function App() {
 
   const [comparison, compare] = useState<import("@rimlike/world").Passage | null>(null);
   const [foldedMeal, foldMeal] = useState(-1);
+  const basket = stats.harvestMeal;
+  const [foldedBasket, foldBasket] = useState(-1);
+  useEffect(() => { if (!basket.length) foldBasket(-1); }, [basket.length]);
   const meal = stats.missedMeal;
   const mealOpen = meal.length > 0 && foldedMeal !== meal[7];
   const [hiddenNight, hideNight] = useState("");
@@ -954,6 +960,8 @@ export function App() {
   const passage = stats.beacon[6];
   const showBeacon = passage ? passage < 6 || !crossingClosed : stats.beacon[0] < 4 || !beaconClosed;
   const [bookOpen, openBook] = useState(false);
+  const showBasket = basket.length > 0 && basket[0] !== 5 && foldedBasket !== basket[0]
+    && pageVisible && !bookOpen && !mealOpen && (!nightOpen || !!stats.frost[14]);
   const multi = session?.mode === "multi";
   /** Case du globe jouée en ce moment, `null` en solo ou en salle nommée. */
   const roomTile = session?.mode === "multi" ? tileOfRoom(session.room) : null;
@@ -1601,7 +1609,8 @@ export function App() {
         lastFire = m.fire;
       },
       onFrame: (f) => {
-        renderer.setGathering(f.gathering);
+        renderer.setGathering(f.gathering.length || ![1, 2].includes(f.harvestMeal[0])
+          ? f.gathering : f.harvestMeal.slice(3, 5));
         renderer.setBeacon(f.beacon);
         const now = performance.now();
         if (freshSim) {
@@ -2772,6 +2781,7 @@ export function App() {
         aidStatus: f.aidStatus,
         contract: f.contract,
         storyNotes: f.storyNotes,
+        harvestMeal: f.harvestMeal,
         missedMeal: f.missedMeal,
         frost: f.frost,
         beacon: f.beacon,
@@ -3434,6 +3444,10 @@ export function App() {
                 draw={points => rendererRef.current?.setAidRoute(points,points.length/2,true)}
                 send={o => worldRef.current?.orderAid(o)} focus={(x,y) => actionsRef.current?.focusTile(x,y)}
                 follow={id => actionsRef.current?.focusPawn(id)} />}
+            {basket.length > 0 && !showBasket && basket[0] <= 3 &&
+              <button onClick={() => { foldMeal(meal[7]); hideNight(nightKey); foldBasket(-1); closePanel(); actionsRef.current?.clearSelection(); openBook(false); }}>
+                {basket[0] === 3 ? "Carnet · Premier panier" : "Premier panier"}
+              </button>}
             {ownCamp && <button aria-expanded={bookOpen} onClick={() => openBook(!bookOpen)}>
               <strong>Entraide{requests ? " · " + requests + (requests === 1 ? " demande" : " demandes") : ""}</strong>
             </button>}
@@ -3557,13 +3571,18 @@ export function App() {
           {ownCamp && bookOpen && globe && worldNet && roomTile !== null &&
             <AidPanel session={net} compare={compare} key={"aid-" + roomTile} tile={roomTile} net={worldNet} globe={globe} contract={stats.contract}
               status={stats.aidStatus} send={o => worldRef.current?.orderAid(o)} close={() => openBook(false)} />}
-          {meal.length > 0 && activePanel === null && !stats.inspect && !bookOpen &&
+          {showBasket &&
+            <HarvestPage data={basket} names={stats.names} memory={stats.storyNotes.basket?.[0]}
+              focus={(x,y) => rendererRef.current?.frameOn(x + .5, y + .5, 1.6)}
+              answer={share => bridgeRef.current?.issue(encodeHarvestMeal(share))}
+              fold={() => foldBasket(basket[0])} />}
+          {!showBasket && meal.length > 0 && activePanel === null && !stats.inspect && !bookOpen &&
             (mealOpen ? <MissedMeal data={meal} close={() => foldMeal(meal[7])}
               focus={(x,y) => rendererRef.current?.frameOn(x + .5, y + .5, 1.6)}
               tool={name => { foldMeal(0); setTool(name); }}
               store={(x,y) => bridgeRef.current?.issue(encodeSetZone(ZONE.Stockpile,x,y,x,y))} /> :
               !meal[7] && <button className="meal-return" onClick={() => foldMeal(-1)}>Repas manqué</button>)}
-          {!mealOpen && stats.frost.length > 0 && activePanel === null && !stats.inspect && !bookOpen &&
+          {!showBasket && !mealOpen && stats.frost.length > 0 && activePanel === null && !stats.inspect && !bookOpen &&
             (nightOpen ? <FrostPage data={stats.frost} names={stats.names}
               read={async () => await bridgeRef.current?.rpc("frost", true) as number[]}
               focus={(x, y) => rendererRef.current?.frameOn(x + .5, y + .5, 1.6)}
@@ -3571,7 +3590,7 @@ export function App() {
               order={(action, id, job) => bridgeRef.current?.issue(encodeFrost(action, id, job))}
               close={() => hideNight(nightKey)} /> :
               !stats.frost[14] && <aside className="first-steps beacon-page frost-return"><button onClick={() => hideNight("")}>La première gelée</button></aside>)}
-          {!mealOpen && !nightOpen && stats.beacon.length > 0 && showBeacon && activePanel === null && !stats.inspect && !bookOpen &&
+          {!showBasket && !mealOpen && !nightOpen && stats.beacon.length > 0 && showBeacon && activePanel === null && !stats.inspect && !bookOpen &&
             <BeaconPage key={passage ? "lise" : "balise"} data={stats.beacon} weather={stats.weather} names={stats.names}
               overview={() => rendererRef.current?.frameBeaconRoute()}
               close={() => passage ? closeCrossing(true) : closeBeacon(true)}

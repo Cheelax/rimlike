@@ -941,6 +941,12 @@ impl WasmSim {
             cancel,
         })
     }
+    pub fn harvest_meal(&self) -> Vec<u32> {
+        self.inner.harvest_meal()
+    }
+    pub fn encode_harvest_meal(share: bool) -> Vec<u8> {
+        encode(&sim::Command::HarvestMeal { share })
+    }
     pub fn missed_meal(&self) -> Vec<u32> {
         self.inner.missed_meal()
     }

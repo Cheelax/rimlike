@@ -320,6 +320,7 @@ pub enum Job {
     Fodder {
         load: Option<crate::ItemStack>,
     },
+    Feast,
 }
 
 impl Job {
@@ -356,6 +357,7 @@ impl Job {
             Job::Beacon => 39,
             Job::Frost => 40,
             Job::Fodder { .. } => 41,
+            Job::Feast => 42,
             Job::Flee => 13,
             Job::Break { .. } => 14,
             Job::Downed => 15,

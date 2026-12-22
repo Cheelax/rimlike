@@ -426,6 +426,7 @@ export const JOB_LABELS = [
   "veille à la balise",
   "veille contre le gel",
   "apporte le fourrage",
+  "partage la récolte",
 ] as const;
 
 // Accords du lexique français de names.rs. Le sim ne fournit pas de genre.

@@ -215,6 +215,7 @@ export function isWellFormedCommand(
       case 23: r.u32(); break;
       case 24: r.byte(2); r.byte(18); r.u32(0xffffffff, 1); break;
       case 33: r.u32(); r.u32(); r.u32(); r.u32(); r.byte(33); r.byte(1); break;
+      case 39: r.byte(1); break;
       case 38: r.u32(); r.byte(39); r.u32(); r.u32(5, 1); break;
       case 37: check([1, 2, 3].includes(r.byte())); r.u32(); r.byte(39); break;
       case 36: check([0, 1, 2, 3, 8, 9, 10].includes(r.byte())); r.u32(); r.byte(39); r.byte(1); break;

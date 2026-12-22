@@ -10,7 +10,7 @@ type Point = (u32, u32);
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) struct Gathering {
-    at: Point,
+    pub(super) at: Point,
     fire: bool,
     walks: Vec<Walk>,
 }

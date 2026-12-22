@@ -184,3 +184,9 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
 .meal-page .meal-now { padding: 8px; background: #e2e8dd; color: #233f35; }
 .meal-page .meal-now button { display: block; width: 100%; margin-top: 6px; }
 .meal-return { position: absolute; top: 148px; left: 16px; pointer-events: auto; z-index: 6; }
+
+.first-steps.basket-page { border-color: #667537; overflow-y: auto; }
+.basket-page .basket-count { display: grid; gap: 3px; background: #e2e8dd; color: #233f35; padding: 10px; }
+.basket-page > button { display: block; width: 100%; margin-top: 6px; }
+.basket-page button.beacon-go { background: #415426; }
+.basket-page button:disabled { opacity: .58; }

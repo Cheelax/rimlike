@@ -487,3 +487,7 @@ Contrats ajoutés le 2026-12-22 (repas manqué sous le toit) :
 - Protocole 30, fin 0x5257 après le premier échec sous toit seulement.
 - frame.missedMeal décrit la tentative et le premier repas de la même
   bête. Lecture seule, rangement par SetZone. Voir docs/protocol.md.
+
+Contrats ajoutés le 2026-12-22 (premier panier) :
+- Protocole 31, commande 39 HarvestMeal, job 42, fin 0x5258.
+- frame.harvestMeal et souvenir basket, voir docs/protocol.md.

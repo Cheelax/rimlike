@@ -306,7 +306,7 @@ impl Sim {
                 via,
                 nonce,
             } => self.tick_scout(i, remaining, home, via, nonce),
-            Job::Fodder { .. } | Job::Frost | Job::Beacon | Job::AidTraveler => {
+            Job::Feast | Job::Fodder { .. } | Job::Frost | Job::Beacon | Job::AidTraveler => {
                 if self.pawns[i].path.last().is_some_and(|&(x, y)| {
                     !self.map.passable_for(x.into(), y.into(), Walker::COLONIST)
                         || self.map.fire_at(x.into(), y.into()) != 0
@@ -2074,6 +2074,12 @@ impl Sim {
         self.pawns[i].job = Job::Idle;
     }
 
+    pub(super) fn nourish(&mut self, i: usize, kind: ItemKind, nutrition: u32) {
+        let p = &mut self.pawns[i];
+        p.hunger = (p.hunger + nutrition).min(NEED_MAX);
+        p.last_meal_quality = kind.meal_quality();
+    }
+
     pub(super) fn do_eat(&mut self, i: usize, item: u32) {
         if self.stop_portion(i, item) {
             self.abandon_job(i);
@@ -2102,8 +2108,7 @@ impl Sim {
         let hunger = self.pawns[i].hunger;
         let wanted = (NEED_MAX - hunger).div_ceil(per_unit).max(1);
         let n = wanted.min(kind.max_per_meal()).min(self.items[k].count);
-        self.pawns[i].hunger = (hunger + n * per_unit).min(NEED_MAX);
-        self.pawns[i].last_meal_quality = kind.meal_quality();
+        self.nourish(i, kind, n * per_unit);
         self.finish_portion(i, item, n);
         self.items[k].count -= n;
         self.items[k].reserved_by = None;
@@ -3529,6 +3534,7 @@ impl Sim {
             self.crops.retain(|c| (c.x, c.y) != (x, y));
             self.record_harvest();
             self.spawn_item(ItemKind::Vegetables, farm::CROP_YIELD, x, y);
+            self.first_harvest(i, (x, y));
         }
         let id = self.pawns[i].id;
         self.reservations.retain(|r| r.pawn != id);
@@ -3671,11 +3677,13 @@ impl Sim {
         } else {
             u32::MAX
         };
+        let feast = self.feast_stack();
         let ration = self.night_ration();
         if let Some(s) = self.items.iter_mut().find(|s| {
             (s.x, s.y) == (x, y)
                 && s.kind == kind
                 && s.count + count <= STACK_MAX
+                && feast != Some(s.id)
                 && ration != Some(s.id)
                 && !self
                     .tail
