@@ -525,3 +525,8 @@ Contrats ajoutés le 2026-12-22 (piste conservée) :
 - Protocole 38, commande 43 inchangée. Phase 10 en attente, 11 à 15
   terminales sous 0x525b. frame.stars[34] donne le motif, [36] le
   délai de conservation pendant le choix. Trajet dès [37]. Voir docs/protocol.md.
+
+Contrats ajoutés le 2026-12-22 (relais de la piste) :
+- Protocole 39, commande 43/3 en phase 10. En attente uniquement,
+  stars[37..] décrit la disponibilité et le trajet du second observateur,
+  note stoneOther. Voir docs/protocol.md. Snapshot inchangé.

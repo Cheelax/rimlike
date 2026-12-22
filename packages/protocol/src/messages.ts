@@ -49,7 +49,8 @@
 // Version 36 : nuit des étoiles filantes.
 // Version 37 : piste de la pierre du matin.
 // Version 38 : accord différé sur la piste.
-export const PROTOCOL_VERSION = 38;
+// Version 39 : relais de la piste entre les deux témoins.
+export const PROTOCOL_VERSION = 39;
 
 /** Ticks de simulation par seconde. Contrat partagé par tous les clients. */
 export const TICK_RATE = 60;

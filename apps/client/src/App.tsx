@@ -1704,7 +1704,8 @@ export function App() {
           speed = 1;
           setSlowdown(f.slowdown);
         }
-        if (f.slowdown || lastFrame?.stars[0] !== f.stars[0] || lastFrame?.stars[18] !== f.stars[18] || lastFrame?.lesson[0] !== f.lesson[0] || lastFrame?.lesson[15] !== f.lesson[15] || lastFrame?.harvestMeal[0] !== f.harvestMeal[0] ||
+        if (f.slowdown || lastFrame?.stars[0] !== f.stars[0] || lastFrame?.stars[18] !== f.stars[18] ||
+            (f.stars[18] === 10 && lastFrame?.stars[38] !== f.stars[38]) || lastFrame?.lesson[0] !== f.lesson[0] || lastFrame?.lesson[15] !== f.lesson[15] || lastFrame?.harvestMeal[0] !== f.harvestMeal[0] ||
             contractChanged(lastFrame?.contract ?? INITIAL.contract, f.contract) ||
             (freshSim && f.contract.length)) {
           setStats(prev => ({

@@ -18,6 +18,7 @@ type Pages = { stars?: number[] } & Pick<FrameMessage, "lesson" | "harvestMeal" 
 // évoluent sans ouvrir de nouvelle décision.
 export function timedChoices({ stars, lesson, harvestMeal: basket, story, contract, traveler, beacon, frost }: Pages) {
   const choices = new Map<string, string>();
+  if (stars?.[18] === 10 && stars[38] === 0) choices.set("stoneRelay", "Passer la piste");
   if (stars?.[18] === 0) choices.set("stone", "La pierre du matin");
   if (stars?.[0] === 0) choices.set("stars", "La nuit des étoiles filantes");
   if (lesson[0] === 0) choices.set("lesson", "Premier chantier à deux");
