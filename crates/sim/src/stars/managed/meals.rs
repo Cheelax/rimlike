@@ -470,3 +470,119 @@ fn raw_meat_is_not_held_for_the_fire() {
     assert_eq!(a.kind[0], ItemKind::Meal as u8);
     assert_eq!(s.kitchen()[13], 2);
 }
+
+#[test]
+#[ignore = "Trois jours, deux régimes à ordres identiques"]
+fn ration_pairs() {
+    SUPPLY.set(true);
+    println!(
+        "pair,k,biome,seed,on,tick,alive,ground,stock,energy,wood,eating,cooking,work,first1,first2,first3,zero1,zero2,zero3,urgent,urgent_meals,raw,plates,hunger,limited,left,gain"
+    );
+    for line in include_str!("../../../../../docs/benchmarks/recits/feu-repas.csv")
+        .lines()
+        .skip(2)
+        .step_by(2)
+    {
+        let row: Vec<_> = line.split(',').collect();
+        let col = |i: usize| row[i].parse::<u64>().unwrap();
+        let k = col(0) as u32;
+        let seed = col(2);
+        let b = if row[1] == "Desert" {
+            Biome::Desert
+        } else {
+            Biome::TemperateForest
+        };
+        let end = if k == 1 { 22081 } else { 538801 };
+        let initial = Sim::new_scaled(seed, 48, 48, b, k);
+        let mut fixed = Trace::default();
+        fixed.run(&mut initial.clone(), end, k, 1);
+        let Command::Build { x0, y0, x1, y1, .. } = &mut fixed.tape.get_mut(&0).unwrap()[1] else {
+            panic!()
+        };
+        (*x0, *y0, *x1, *y1) = (col(6) as i32, col(7) as i32, col(6) as i32, col(7) as i32);
+        for on in [false, true] {
+            let mut s = initial.clone();
+            if on {
+                fixed
+                    .tape
+                    .get_mut(&0)
+                    .unwrap()
+                    .push(Command::Ration { enabled: true });
+            }
+            let mut zero = [0u64; 3];
+            let mut first = [0u64; 3];
+            let (mut urgent, mut emergency, mut raw, mut plates, mut eat, mut cook, mut work) =
+                (0, 0, 0, 0, 0, 0, 0);
+            for stop in [end, 3 * u64::from(s.ticks_per_day())] {
+                while s.tick() < stop {
+                    let mut before = [None; 3];
+                    for p in s.pawns().iter().filter(|p| p.is_colonist() && p.is_alive()) {
+                        match p.job {
+                            Job::Eat { item } => {
+                                eat += 1;
+                                if let Some(q) = s.items().iter().find(|q| q.id == item) {
+                                    before[p.id as usize - 1] = Some((p.hunger, q.kind));
+                                }
+                            }
+                            Job::Cook { .. } => cook += 1,
+                            Job::Idle | Job::Sleep { .. } => {}
+                            _ => work += 1,
+                        }
+                    }
+                    s.step(fixed.tape.get(&s.tick()).map_or(&[], Vec::as_slice));
+                    for p in s.pawns().iter().filter(|p| p.is_colonist() && p.is_alive()) {
+                        let j = p.id as usize - 1;
+                        zero[j] += u64::from(p.hunger == 0);
+                        urgent += u32::from(p.is_starving());
+                        if let Some((h, kind)) = before[j]
+                            && p.hunger > h
+                        {
+                            if first[j] == 0 {
+                                first[j] = s.tick();
+                            }
+                            if kind == ItemKind::Meal {
+                                plates += 1;
+                            } else {
+                                raw += 1;
+                            }
+                            if h < crate::pawn::STARVING {
+                                emergency += 1;
+                            }
+                        }
+                    }
+                }
+                if !on && stop == end {
+                    for j in 0..3 {
+                        assert_eq!((first[j], zero[j]), (col(31 + j * 4), col(33 + j * 4)));
+                    }
+                }
+                let [alive, hunger, _, ground, ..] = stats(&s);
+                let totals = s.stored_totals();
+                let stock = totals[2] + totals[3] + totals[4] + totals[12];
+                let energy: u64 = s
+                    .items()
+                    .iter()
+                    .map(|q| u64::from(q.kind.nutrition().unwrap_or(0)) * u64::from(q.count))
+                    .sum();
+                let d = s.rations();
+                // Le relevé du banc concerne les colons encore présents au bilan.
+                let sum = |j: usize| {
+                    d[2..]
+                        .chunks_exact(5)
+                        .filter(|a| s.pawns().iter().any(|p| p.is_colonist() && p.id == a[0]))
+                        .map(|a| a[j])
+                        .sum::<u32>()
+                };
+                let [a, b1, c] = first;
+                let [x, y, z] = zero;
+                println!(
+                    "pair,{k},{b:?},{seed},{on},{stop},{alive},{ground},{stock},{energy},{},{eat},{cook},{work},{a},{b1},{c},{x},{y},{z},{urgent},{emergency},{raw},{plates},{hunger},{},{},{}",
+                    totals[0],
+                    sum(1),
+                    sum(4),
+                    sum(3)
+                );
+            }
+        }
+    }
+}

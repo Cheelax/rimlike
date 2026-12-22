@@ -50,7 +50,8 @@
 // Version 37 : piste de la pierre du matin.
 // Version 38 : accord différé sur la piste.
 // Version 39 : relais de la piste entre les deux témoins.
-export const PROTOCOL_VERSION = 39;
+// Version 40 : rationnement volontaire des aliments crus.
+export const PROTOCOL_VERSION = 40;
 
 /** Ticks de simulation par seconde. Contrat partagé par tous les clients. */
 export const TICK_RATE = 60;

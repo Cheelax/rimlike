@@ -387,3 +387,9 @@ l’offre**, réponse comprise. Le plancher laisse une minute à ×1 sur
 carte rapide. La partie proportionnelle couvre trois heures de besoins
 à K30, soit quinze minutes à ×1. Départ strictement avant l’échéance,
 puis limite de sortie indépendante de 2 400 ticks.
+
+## Rationnement
+
+Un jour glissant de besoins, soit 14 400 × K ticks à partir de la commande
+incluse. L’échéance est exclue. Les ticks de gel rattrapés comptent.
+Un deuxième ordre d’activation pendant ce délai ne le prolonge pas.

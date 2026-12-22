@@ -63,3 +63,35 @@ export function Kitchen({ data, names, focus, build, cancel, tool }: KitchenProp
     <small>La fiche ne distingue pas les baies d’une absence de prise. Un colon affamé peut manger avant la cuisson.</small>
   </section>;
 }
+
+export function Rations({ data, names, day, change }: {
+  data: number[];
+  names: Record<number, string>;
+  day: number;
+  change(enabled: boolean): void;
+}) {
+  const [status, remaining, ...people] = data;
+  const active = status === 1;
+  const minutes = Math.ceil(1440 * remaining / day);
+  const rows = [];
+  for (let i = 0; i < people.length; i += 5) {
+    const [id, raw, cooked, gain, left] = people.slice(i, i + 5);
+    rows.push(<tr key={id}><th>{names[id] ?? "Absent"} · {id}</th><td>{raw}</td><td>{cooked}</td>
+      <td>+{(gain / 10000).toLocaleString("fr", { maximumFractionDigits: 2 })} %</td><td>{left}</td></tr>);
+  }
+  return <section className="kitchen rations" aria-label="Rationnement">
+    <strong>{active ? "Rations réduites" : "Régime normal"}</strong>
+    {active && <div>Retour automatique dans {Math.floor(minutes / 60)} h {String(minutes % 60).padStart(2, "0")} de jeu</div>}
+    <div>En rationnant, chacun prend au plus deux aliments crus par repas pendant un jour. Il peut en rester pour les autres, mais la faim revient plus vite.</div>
+    <small>Plats entiers, portions prioritaires et repas sous 10 % de satiété inchangés.</small>
+    <div className="kitchen-actions"><button onClick={() => change(!active)}>
+      {active ? "Annuler le rationnement" : "Rationner pendant un jour"}
+    </button></div>
+    {status > 0 && <>
+      <div>{["", "Depuis le début", "Jour terminé", "Rationnement annulé"][status]} · prises individuelles</div>
+      <table><thead><tr><th>Colon</th><th>Cru</th><th>Plats</th><th>Satiété</th><th>Laissé</th></tr></thead>
+        <tbody>{rows}</tbody></table>
+      <small>Gains cumulés. Les unités laissées sur la pile peuvent être reprises ou cuisinées.</small>
+    </>}
+  </section>;
+}

@@ -944,6 +944,12 @@ impl WasmSim {
     pub fn stars(&self) -> Vec<u32> {
         self.inner.stars()
     }
+    pub fn rations(&self) -> Vec<u32> {
+        self.inner.rations()
+    }
+    pub fn encode_ration(enabled: bool) -> Vec<u8> {
+        encode(&sim::Command::Ration { enabled })
+    }
     pub fn encode_seek_stone(choice: u8) -> Vec<u8> {
         encode(&sim::Command::SeekStone { choice })
     }

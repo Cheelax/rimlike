@@ -19,6 +19,35 @@ beforeAll(async () => {
 afterAll(async () => { await native?.close(); });
 
 describe("le vrai processus natif produit le même état que le WASM", () => {
+  it("restaure les rations en cours et tranche les ordres concurrents", async () => {
+    const sim = desertMeal(memory);
+    const map = "rations";
+    const on = wasm.WasmSim.encode_ration(true);
+    const off = wasm.WasmSim.encode_ration(false);
+    try {
+      await native.restore(map, sim.snapshot());
+      for (let i = 0; i < 13; i++) {
+        const commands = i === 0 ? [on, off, on, wasm.WasmSim.encode_build(5, 0, 20, 24, 20, 24)]
+          : i === 12 ? [off, on] : [];
+        commands.forEach(command => sim.apply_encoded(command));
+        sim.step(600);
+        await native.step(map, sim.tick() - 600, Array.from({ length: 600 }, (_, j) => j ? [] : commands));
+        const snapshot = (await native.snapshot(map)).data;
+        expect(Buffer.from(snapshot).equals(sim.snapshot())).toBe(true);
+        const copy = wasm.WasmSim.restore(snapshot);
+        try {
+          expect(copy.rations()).toEqual(sim.rations());
+          expect(copy.rations()[0]).toBe(i === 12 ? 3 : 1);
+        } finally { copy.free(); }
+        if (i === 10) {
+          expect(sim.rations().slice(2).some((v, j) => j % 5 === 3 && v > 0)).toBe(true);
+          await native.remove(map);
+          await native.restore(map, sim.snapshot());
+        }
+      }
+    } finally { sim.free(); await native.remove(map); }
+  });
+
   it("reprend le feu après deux placements simultanés et compare la consommation", async () => {
     const sim = desertMeal(memory);
     const map = "feu";

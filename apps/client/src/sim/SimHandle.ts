@@ -218,6 +218,7 @@ export class SimHandle implements SimLike {
   firstAid(id: number): Uint32Array { return this.inner.first_aid(id); }
   mealPlan(id: number): Uint32Array { return this.inner.meal_plan(id); }
   portionOffer(id: number): Uint32Array { return this.inner.portion_offer(id); }
+  rations(): Uint32Array { return this.inner.rations(); }
   kitchen(): Uint32Array { return this.inner.kitchen(); }
   butcherOffer(): Uint32Array { return this.inner.butcher_offer(); }
 

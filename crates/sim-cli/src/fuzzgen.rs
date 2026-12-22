@@ -10,7 +10,7 @@ use sim::{
 };
 
 /// Nombre de variantes de `Command` couvertes par le générateur.
-pub const VARIANT_COUNT: usize = 43;
+pub const VARIANT_COUNT: usize = 44;
 
 /// Noms des variantes, dans l'ordre choisi par `random_command` (utilisé
 /// pour l'indice renvoyé). Sert uniquement à l'affichage des statistiques.
@@ -58,6 +58,7 @@ pub const VARIANT_NAMES: [&str; VARIANT_COUNT] = [
     "AssignBuild",
     "WatchStars",
     "SeekStone",
+    "Ration",
 ];
 
 const TRIGGER_RAID_VARIANT: usize = 8;
@@ -537,6 +538,9 @@ pub fn random_command(rng: &mut Rng, sim: &Sim, size: u32) -> (Command, usize) {
                 random_goodwill(rng),
                 random_goodwill(rng),
             ],
+        },
+        43 => Command::Ration {
+            enabled: rng.below(2) == 1,
         },
         42 => Command::SeekStone {
             choice: rng.below(5) as u8,
