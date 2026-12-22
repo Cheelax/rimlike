@@ -109,6 +109,7 @@ export interface RunnerSim extends SimLike {
   raidStatus(): Uint32Array;
   hasCarcass(): boolean;
   foodShortage(): Uint32Array;
+  lesson(): number[];
   harvestMeal(): number[];
   missedMeal(): number[];
   frost(): number[];
@@ -446,6 +447,7 @@ export class SimRunner {
       raidStatus: sim.raidStatus(),
       foodShortage: sim.foodShortage(),
       hasCarcass: sim.hasCarcass(),
+      lesson: sim.lesson(),
       harvestMeal: sim.harvestMeal(),
       missedMeal: sim.missedMeal(),
       frost: sim.frost(),
@@ -526,6 +528,7 @@ export class SimRunner {
 
 function readChoices(sim: RunnerSim) {
   return timedChoices({
+    lesson: sim.lesson(),
     harvestMeal: sim.harvestMeal(), traveler: sim.traveler(), story: sim.story(),
     contract: sim.contract(), frost: sim.frost(), beacon: sim.beacon(),
   });

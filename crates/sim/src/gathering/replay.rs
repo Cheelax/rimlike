@@ -302,6 +302,9 @@ fn desert_intervention() {
     assert!(expected.harvest_meal().is_empty());
     assert_eq!(&s.harvest_meal()[..5], &[7, 1, 3, 30, 28]);
     expected.tail.feast = s.tail.feast.clone();
+    // Sans réponse, seul le souvenir de la fenêtre fermée s’ajoute.
+    assert_eq!(s.lesson()[0], 6);
+    expected.tail.lesson = s.tail.lesson.clone();
     expected.tail.beacon = s.tail.beacon;
     let pos = expected.events.iter().position(|e| e.seq == 14).unwrap();
     for event in &mut expected.events[pos..] {

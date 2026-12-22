@@ -16,6 +16,29 @@ beforeAll(async () => {
 afterAll(async () => { await native?.close(); });
 
 describe("le vrai processus natif produit le même état que le WASM", () => {
+  it("reprend le premier chantier pendant la démonstration et la pratique", async () => {
+    const browser = wasm.WasmSim.restore(readFileSync(new URL("../../../crates/sim/tests/fixtures/lesson-v34.bin", import.meta.url)));
+    const map = "chantier";
+    try {
+      await native.restore(map, browser.snapshot());
+      for (const n of [1, 100, 200, 400]) {
+        const commands = [true, false].map(v => wasm.WasmSim.encode_teach_build(v));
+        for (const command of commands) browser.apply_encoded(command);
+        await native.step(map, browser.tick(), Array.from({ length: n }, (_, i) => i ? [] : commands));
+        browser.step(n);
+        const snapshot = (await native.snapshot(map)).data;
+        expect(Buffer.from(snapshot).equals(browser.snapshot())).toBe(true);
+        await native.remove(map);
+        await native.restore(map, snapshot);
+      }
+      expect(browser.lesson()[0]).toBe(4);
+      expect(browser.lesson()[11]).toBe(442);
+    } finally {
+      browser.free();
+      await native.remove(map);
+    }
+  });
+
   it.each(["first-v32", "basket-v31", "return-v32", "waiting-v32"])("reprend le panier %s sans doubler le repas", async (fixture) => {
     const browser = wasm.WasmSim.restore(readFileSync(new URL(`../../../crates/sim/tests/fixtures/${fixture}.bin`, import.meta.url)));
     const map = "panier";

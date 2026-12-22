@@ -670,6 +670,13 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-22 — **Premier chantier à deux.** Une seule occasion sur un
+  chantier approvisionné des deux premiers jours. La réservation reste
+  au bâtisseur, qui poursuit sans réponse. Après accord, le trajet et la
+  démonstration suspendent le travail. L’apprenti termine à son rythme
+  et reçoit seul l’expérience des gestes restants. La page du carnet et
+  les deux souvenirs exigent la finition effective. [Essais et témoins](benchmarks/recits/chantier.md).
+
 - 2026-12-22 — **Ralentir pour un choix.** En solo, une option mémorisée
   et décochée par défaut ramène à ×1 au premier tick d’une nouvelle décision
   à délai. Le Worker interrompt le lot accéléré, car sur D4 sa fin peut déjà

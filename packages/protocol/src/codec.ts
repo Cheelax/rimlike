@@ -1058,7 +1058,7 @@ export function isCompatibleProtocol(version: number | undefined): boolean {
  * `crates/sim-wasm` (test `le_nombre_de_variantes_est_celui_du_protocole`),
  * à augmenter à chaque variante ajoutée en fin d'enum.
  */
-export const COMMAND_VARIANT_COUNT = 40;
+export const COMMAND_VARIANT_COUNT = 41;
 /** Ordre interne, exclu des commandes entrantes des joueurs. */
 export const MUTUAL_AID_COMMAND = 34;
 

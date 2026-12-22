@@ -501,3 +501,8 @@ Contrats ajoutés le 2026-12-22 (accord au premier panier) :
 - Protocole 33, commande 39 inchangée. Phase 8 dès la première invitation,
   9 après annulation. Motif d’attente en indice 13 de frame.harvestMeal.
   Voir docs/protocol.md pour le traitement des ordres au même tick.
+
+Contrats ajoutés le 2026-12-22 (premier chantier à deux) :
+- Protocole 34, commande 40 TeachBuild, job 43 Apprentice, fin 0x5259.
+- frame.lesson transporte la proposition et la progression. Les clés lesson
+  et p + id portent les souvenirs. Détails dans docs/protocol.md.

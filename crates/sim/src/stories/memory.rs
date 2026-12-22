@@ -201,6 +201,7 @@ impl Sim {
                 lines.extend([format!("p{id}"), format!("{skill} · {past}")]);
             }
         }
+        self.lesson_notes(&mut lines);
         self.feast_notes(&mut lines);
         self.bond_notes(&mut lines);
         self.crossing_notes(&mut lines);

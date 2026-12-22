@@ -346,6 +346,7 @@ export class Renderer {
   private traveler?: THREE.Group;
   private escort: number | null = null;
 
+  private lesson: readonly number[] = [];
   /** Nom de chaque pawn vivant, par id (voir `worker/protocol.ts::FrameMessage.names`). */
   private names: Record<number, string> = {};
   /** Arme équipée par id (`frame.weapons`), absent des mains nues. */
@@ -959,6 +960,10 @@ export class Renderer {
     for (const view of this.pawns.values()) view.gestures?.resetMeal();
   }
 
+  setLesson(data: readonly number[]): void {
+    this.lesson = data;
+  }
+
   /** Nom de chaque pawn vivant, par id. Recopié tel quel : `syncPawns` s'en sert au prochain rendu. */
   setNames(names: Record<number, string>): void {
     this.names = names;
@@ -1294,16 +1299,23 @@ export class Renderer {
       view.spear.visible = weapon === WEAPON_KIND.Spear;
       view.bow.visible = weapon === WEAPON_KIND.Bow;
       const held = view.club.visible ? view.club : view.spear.visible ? view.spear : view.bow.visible ? view.bow : undefined;
-      const action = view.gestures?.update(time, cur[o + 7], flags, cur[o + 4], view.carry, held) ?? "";
+      const [phase, teacher, pupil] = this.lesson;
+      const inLesson = phase <= 3 && (teacher === id || pupil === id);
+      // Le guide garde le plan, mais le marteau change de main après la démonstration.
+      const swinging = (phase === 2 && teacher === id) || (phase === 3 && pupil === id);
+      const gestureJob = inLesson && phase > 0 ? (swinging ? 9 : 0) : cur[o + 7];
+      const action = view.gestures?.update(time, gestureJob, flags, cur[o + 4], view.carry, held) ?? "";
       const name = this.names[id];
       view.nameSprite.visible = false;
-      if (!view.animal && showNames && name) {
+      if (!view.animal && (showNames || inLesson) && name) {
         const point = this.notePoint.set(x, lyingDown ? 0.35 : 0.6, z).project(this.camera);
         const gap = Math.min(0.21 * pxPerTile, 26);
         const side = placeNote((point.x + 1) * this.viewportWidth / 2,
           (1 - point.y) * this.viewportHeight / 2, this.viewportWidth, this.viewportHeight, used, gap);
         if (side) {
-          const caption = action || JOB_LABELS[cur[o + 7]] || "Au repos";
+          const caption = inLesson && phase > 0
+            ? (id === teacher ? ["", "Guide", "Montre le geste", "Conseille"] : ["", "Rejoint le chantier", "Observe", "Construit"])[phase]
+            : action || JOB_LABELS[cur[o + 7]] || "Au repos";
           const note = view.nameSprite;
           note.visible = true;
           note.scale.set(NOTE_WIDTH / pxPerTile, NOTE_HEIGHT / pxPerTile, 1);

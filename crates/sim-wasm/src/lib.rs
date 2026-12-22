@@ -941,6 +941,12 @@ impl WasmSim {
             cancel,
         })
     }
+    pub fn lesson(&self) -> Vec<u32> {
+        self.inner.lesson()
+    }
+    pub fn encode_teach_build(teach: bool) -> Vec<u8> {
+        encode(&sim::Command::TeachBuild { teach })
+    }
     pub fn harvest_meal(&self) -> Vec<u32> {
         self.inner.harvest_meal()
     }

@@ -44,7 +44,8 @@
 // Version 29 : apport de fourrage sous abri.
 // Version 30 : première tentative de repas manquée sous abri.
 // Version 33 : accord anticipé et annulation du premier panier.
-export const PROTOCOL_VERSION = 33;
+// Version 34 : premier chantier à deux.
+export const PROTOCOL_VERSION = 34;
 
 /** Ticks de simulation par seconde. Contrat partagé par tous les clients. */
 export const TICK_RATE = 60;

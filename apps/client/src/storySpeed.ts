@@ -12,12 +12,13 @@ export function saveStorySpeed(enabled: boolean): void {
   catch { /* Le réglage reste valable pour cette session. */ }
 }
 
-type Pages = Pick<FrameMessage, "harvestMeal" | "story" | "contract" | "traveler" | "beacon" | "frost">;
+type Pages = Pick<FrameMessage, "lesson" | "harvestMeal" | "story" | "contract" | "traveler" | "beacon" | "frost">;
 
 // Les compteurs, les motifs d'attente et la disponibilité des boutons
 // évoluent sans ouvrir de nouvelle décision.
-export function timedChoices({ harvestMeal: basket, story, contract, traveler, beacon, frost }: Pages) {
+export function timedChoices({ lesson, harvestMeal: basket, story, contract, traveler, beacon, frost }: Pages) {
   const choices = new Map<string, string>();
+  if (lesson[0] === 0) choices.set("lesson", "Premier chantier à deux");
   if (basket[0] === 0 && basket[9] > 0) {
     choices.set("basket:" + basket[10], basket[10] ? "Retour du panier" : "Premier panier");
   }

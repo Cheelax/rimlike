@@ -242,6 +242,7 @@ class FakeSim implements RunnerSim {
   story(): string[] { return []; }
   aidStatus() { return []; }
   contract() { return []; }
+  lesson(): number[] { return []; }
   harvestMeal(): number[] { return []; }
   missedMeal() { return []; }
   frost() { return []; }
@@ -660,6 +661,18 @@ describe("Retour à ×1 pour les récits", () => {
     runner.advance(0);
     return { sim, runner };
   }
+
+  it("ralentit une seule fois à la proposition de chantier", () => {
+    const { sim, runner } = start();
+    runner.setStorySpeed(true);
+    sim.lesson = () => [0];
+    expect(runner.advance(20).frame?.slowdown?.reason).toBe("Premier chantier à deux");
+    expect(runner.speed).toBe(1);
+    runner.setSpeed(10);
+    sim.lesson = () => [1];
+    runner.advance(40);
+    expect(runner.speed).toBe(10);
+  });
 
   it("reste facultatif et ne réagit pas à une offre déjà affichée", () => {
     const { sim, runner } = start();
