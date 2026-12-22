@@ -5,6 +5,7 @@ mod merchant;
 use crate::{Biome, EventKind, ItemKind, Sim};
 pub(crate) use bond::Bond;
 pub(crate) use memory::History;
+pub(crate) use merchant::Contract;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -139,6 +140,15 @@ impl Sim {
     }
 
     pub(super) fn choose_story(&mut self, serial: u32, choice: u8) {
+        if self
+            .tail
+            .contract
+            .as_ref()
+            .is_some_and(|c| c.serial == serial)
+        {
+            self.answer_contract(choice);
+            return;
+        }
         let Some(book) = self.tail.stories.as_ref() else {
             return;
         };
@@ -182,6 +192,7 @@ impl Sim {
     }
 
     pub(super) fn tick_stories(&mut self) {
+        self.tick_contract();
         self.tick_bond();
         if self.tick < FIRST
             || self
@@ -194,7 +205,7 @@ impl Sim {
         }
         let mut book = self.tail.stories.take().unwrap_or_default();
         if book.scene.as_ref().is_some_and(|s| merchant::valid(s.page)) {
-            self.merchant_deadline(&mut book);
+            self.refuse_offer(&mut book, "Basile a passé son chemin, sans engagement");
         } else if let Some(scene) = book.scene.take() {
             let mut arg = u32::from(scene.page);
             if let Some(c) = scene.choice {
@@ -286,6 +297,7 @@ impl Sim {
             0
         } else if self.tick >= 28800
             && self.map.growing_count() > 0
+            && self.tail.contract.is_none()
             && !b.recent.contains(&merchant::OFFER)
             && self.goodwill()[2] >= -50
         {
@@ -396,7 +408,11 @@ impl Sim {
             return self.bond_page(b.serial);
         };
         if merchant::valid(s.page) {
-            return self.merchant_page(b, s);
+            return if s.page == merchant::OFFER {
+                self.merchant_page(b.serial, b.due, s)
+            } else {
+                vec![]
+            };
         }
         let p = &BOOK[s.page as usize];
         let recall = self.tail.history.recall(s.page);

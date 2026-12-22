@@ -240,6 +240,7 @@ class FakeSim implements RunnerSim {
   raidStatusValue = new Uint32Array([0, 0, 0, 0, 0, 0xffffffff]);
 
   story() { return []; }
+  contract() { return []; }
   gathering() { return []; }
   storyNotes() { return {}; }
   traveler() { return new Uint32Array(); }

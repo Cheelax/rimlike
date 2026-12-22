@@ -662,6 +662,9 @@ impl WasmSim {
     pub fn story_notes(&self) -> Vec<String> {
         self.inner.story_notes()
     }
+    pub fn contract(&self) -> Vec<String> {
+        self.inner.contract()
+    }
     pub fn story(&self) -> Vec<String> {
         self.inner.story()
     }

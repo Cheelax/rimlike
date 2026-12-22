@@ -420,3 +420,8 @@ Contrats ajoutés le 2026-12-22 (La part du marchand) :
 - Protocole 17. Commande 28 inchangée, indices de scène 21 à 27 réservés.
   Événements 51 à 53, argument 21. story()[14] décrit le délai du contrat.
   Voir docs/protocol.md et docs/benchmarks/recits/marchand.md.
+
+Contrats ajoutés le 2026-12-22 (volet Contrats) :
+- Protocole 18. Commande 28 inchangée. story() porte l’offre et les autres
+  récits, contract() la dette et le retour, au même format. Un seul compteur
+  réserve le numéro du retour dès l’accord. Fin facultative 0x5250.

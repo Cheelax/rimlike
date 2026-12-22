@@ -47,3 +47,65 @@ ni une stratégie de survie complète en toundra ni la fréquence sur le globe
 à K = 30. La page occupe le carnet pendant deux jours, soit quatre heures à
 cette échelle. Une suite utile serait de garder les contrats dans un volet
 consultable pendant les autres récits.
+
+## Contrats du carnet
+
+À partir de la v18, le bouton **Contrats · Basile** reste sous la carte.
+Une fois le marché accepté, le carnet tire ses autres pages normalement.
+Le rappel change au retour, sans pause ni changement de page. Le volet
+propose un lien vers le récit en cours. Les deux délais continuent de courir.
+
+### Même départ aux deux échelles
+
+Lancer `cargo run --release -p sim-cli --example merchant -- --contracts`.
+Même carte, mêmes zones et graines 1 à 12 par biome. Accepter la première
+offre observée au plus tard au troisième jour, puis ne rien choisir.
+Observer le carnet toutes les 120 unités (2 s à ×1) pendant deux jours.
+Chaque ligne donne K, biome, graine, tick de l’accord, nombre de séries
+distinctes observées pendant la dette, délai du premier autre récit en
+ticks, délai du retour et présence d’un récit à ce moment.
+
+| K | Biome | Accords / 12 | Autres récits | Premier récit à ×1, min–max | Récit au retour |
+|---|---|---:|---:|---:|---:|
+| 1 | Forêt tempérée | 12 | 41 | 2–122 s | 1 |
+| 1 | Désert | 12 | 42 | 40–142 s | 2 |
+| 1 | Toundra | 6 | 19 | 62–152 s | 2 |
+| 30 | Forêt tempérée | 12 | 50 | 62 s | 0 |
+| 30 | Désert | 12 | 50 | 62 s | 0 |
+| 30 | Toundra | 12 | 48 | 62 s | 0 |
+
+Les 66 accords ont tous laissé place à un autre récit. Médiane 62 s
+aux deux échelles, à 2 s près. Une dispute peut arriver avant la fin
+du repos. Basile revient au pas prévu, après 28 800 ou 864 000 ticks
+(8 min ou 4 h à ×1). Le délai de réponse reste de 4 200 ticks (70 s).
+Aucune deuxième offre pendant la dette. Le témoin v17 réservait la page
+pendant tout ce temps. Les six absences d’offre à K1 limitent la
+comparaison directe en toundra. Ce test local ne mesure pas le globe.
+
+### Partie jouée dans Chromium
+
+Forêt tempérée, graine 2, K1 et zones du test ci-dessus. Charger le
+snapshot de l’offre au tick 28 920 avec le crochet de développement,
+cliquer dans le carnet et avancer entre les décisions. La sauvegarde
+`crates/sim/tests/fixtures/debt-v17.bin` provient du même départ sur
+8965821, juste après acceptation au tick 28 921.
+
+1. [Consulter le contrat](marchand/contrat.jpg) signé avec Hugo.
+2. À 32 640, [finir la mouture](marchand/rencontre.jpg) avec Louis.
+3. Relancer à ×1 au tick 57 700. [Basile revient](marchand/rappel.jpg)
+   pendant « Le repas des absents ». Au tick 57 788, le temps tourne
+   toujours. Pause manuelle pour les captures.
+4. [Ouvrir les deux choix de Basile](marchand/choix.jpg) et payer.
+   Le stock passe de 194 à 188 légumes, la Guilde gagne cinq points.
+5. [Retrouver les deux choix de Louis](marchand/suite.jpg) et choisir
+   « Sculpter des couverts ». La promesse figure une fois dans le journal.
+
+### Coût du suivi
+
+Même campagne de sept jours à K1 que ci-dessus, sans argument, release
+Windows GNU, un job, hors compilation. Sur 8965821 puis v18, les 36 parties
+avec accord passent de 2,51 à 2,65 s (+5,2 %), celles avec refus de
+2,37 à 2,53 s (+6,9 %). Les résultats de survie et les 22 paiements,
+7 remises et 1 rupture sont inchangés. Un seul passage par version,
+lecture des pages et sorties incluses. La variation comparable du témoin
+refus et les trajectoires différentes empêchent d’isoler le coût par tick.

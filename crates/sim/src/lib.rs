@@ -967,6 +967,7 @@ impl Sim {
             job_metrics: Default::default(),
             biome: biome.for_colony(),
             tail: traveler::Tail {
+                contract: None,
                 butchery: None,
                 portion: None,
                 aid: Default::default(),
@@ -1056,6 +1057,7 @@ impl Sim {
     /// avant la mise à jour du monde. Le lockstep garantit que tous les
     /// clients reçoivent la même liste dans le même ordre pour ce tick.
     pub fn step(&mut self, commands: &[Command]) {
+        self.migrate_contract();
         for command in commands {
             self.apply(command);
         }

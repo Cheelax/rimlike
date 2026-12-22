@@ -428,6 +428,7 @@ interface Stats {
   wealth: number;
   /** Posture et préavis calculés dans le sim. */
   story: string[];
+  contract: string[];
   storyNotes: Record<string, string[]>;
   traveler: Uint32Array;
   witnesses: string[];
@@ -522,6 +523,7 @@ const INITIAL: Stats = {
   difficulty: DIFFICULTY.Normal,
   wealth: 0,
   story: [],
+  contract: [],
   storyNotes: {},
   traveler: new Uint32Array(),
   witnesses: [],
@@ -704,6 +706,9 @@ export function App() {
   const [material, setMaterialState] = useState<number>(0);
   const [stats, setStats] = useState<Stats>(INITIAL);
   const pickCamp = useRef<((tile: { x: number; y: number } | null) => void) | null>(null);
+  const [contractId, showContract] = useState<string>();
+  const inContracts = !!stats.contract.length && contractId === stats.contract[0];
+  const page = inContracts ? stats.contract : stats.story;
   const [travelerVisit, openTraveler] = useState(0);
   const [butcherOpen, setButcherOpen] = useState(false);
   const [cut, setCut] = useState<number[]>([]);
@@ -711,6 +716,7 @@ export function App() {
   const [offer, setOffer] = useState<number[]>([]);
   // Un seul panneau ouvert ; la référence garde les raccourcis à jour dans la boucle de jeu.
   const [activePanel, setActivePanel] = useState<PanelId | null>(null);
+  const pageVisible = activePanel === null && !stats.inspect && !stats.selection.length;
   const panelRef = useRef<PanelId | null>(null);
   const showHelpRef = useRef(false);
   type PanelToggle = boolean | ((open: boolean) => boolean);
@@ -2721,6 +2727,7 @@ export function App() {
         difficulty: f.difficulty,
         wealth: f.wealth,
         story: f.story,
+        contract: f.contract,
         storyNotes: f.storyNotes,
         traveler: f.traveler,
         witnesses: f.witnesses,
@@ -3364,10 +3371,18 @@ export function App() {
             <button className="all-stock" aria-expanded={activePanel === "stock"} onClick={() => setPanel("stock", (v) => !v)}><Icon name="box" size={16} /><span>Toutes les réserves</span></button>
           </div>
           <div className="colony-status">
+            {stats.contract.length > 0 && <button aria-pressed={inContracts && pageVisible} aria-live="polite"
+              className={stats.contract[3] ? "contract-return" : undefined}
+              onClick={() => {
+                actionsRef.current?.clearSelection();
+                closePanel();
+                showContract(inContracts && pageVisible ? undefined : stats.contract[0]);
+              }}>Contrats · {stats.contract[3] ? "Basile est de retour" : "Basile"}</button>}
             {(stats.story.length > 0 || stats.traveler.length > 0) && (activePanel !== null || stats.inspect || stats.selection.length > 0) && (
               <button onClick={() => {
                 actionsRef.current?.clearSelection();
                 closePanel();
+                showContract(undefined);
                 openTraveler((n) => n + 1);
               }}>{stats.story[1] ?? "Le foulard rouge"}</button>
             )}
@@ -3469,11 +3484,12 @@ export function App() {
               completed={firstStepsCompleted} onHide={hideFirstSteps} onTool={setTool} onCraft={() => setShowCraft(true)} speed={stats.speed} onSpeed={(value) => actionsRef.current?.changeSpeed(value)} />
           )}
 
-          {stats.story.length > 0 && activePanel === null && !stats.inspect && !stats.selection.length &&
-            <StoryPage key={stats.story[0]} data={stats.story}
+          {page.length > 0 && pageVisible &&
+            <StoryPage key={page[0]} data={page}
+            contract={inContracts} back={() => showContract(undefined)} other={stats.story[1]}
             focus={(x,y) => rendererRef.current?.focusOn(x + 0.5, y + 0.5)}
             choose={(serial, choice) => bridgeRef.current?.issue(encodeChooseStory(serial, choice))} />}
-          {stats.story.length === 0 && stats.traveler.length > 0 && (
+          {page.length === 0 && stats.traveler.length > 0 && (
             <TravelerPage key={travelerVisit} hidden={activePanel !== null || !!stats.inspect || stats.selection.length > 0}
               resume={() => actionsRef.current?.togglePause()} data={stats.traveler} witnesses={stats.witnesses} colonists={stats.colonistBadges}
               biome={BIOME_NAMES[stats.biome as keyof typeof BIOME_NAMES]} paused={stats.paused}

@@ -21,9 +21,10 @@ function wrap(sim: WasmSim, offset: number, places: number[]) {
   };
 }
 
-it.each([0, 28_920, 19_801, 13_201, 47_204, 100_800])("retrouve le même choix et le même hash après coupure au tick %i", async (offset) => {
+it.each([0, 28_920, 57_721, 19_801, 13_201, 47_204, 100_800])("retrouve le même choix et le même hash après coupure au tick %i", async (offset) => {
   initSync({ module: readFileSync(new URL("../src/wasm/sim_bg.wasm", import.meta.url)) });
-  const merchant = offset === 28_920;
+  const returned = offset === 57_721;
+  const merchant = offset === 28_920 || returned;
   const quick = offset === 100_800;
   const server = await startServer({ port: 0, worldDayScale: merchant || quick || offset === 13_201 ? 1 : 30, log: () => {}, roomOptions: { tickRate: 1200, bundleTicks: 18 } });
   const clients: LockstepClient[] = [];
@@ -48,7 +49,13 @@ it.each([0, 28_920, 19_801, 13_201, 47_204, 100_800])("retrouve le même choix e
           sim.set_zone(1, 12, 16, 20, 20);
           sim.set_zone(2, 12, 11, 20, 15);
         }
-        if (!quick) sim.step(offset);
+        if (returned) {
+          sim.step(28_920);
+          sim.apply_encoded(WasmSim.encode_choose_story(Number(sim.story()[0]), 0));
+          sim.step(3_720);
+          sim.apply_encoded(WasmSim.encode_choose_story(Number(sim.story()[0]), 0));
+          sim.step(25_081);
+        } else if (!quick) sim.step(offset);
         return wrap(sim, offset, places);
       },
       restoreSim: async (bytes) => {
@@ -81,15 +88,42 @@ it.each([0, 28_920, 19_801, 13_201, 47_204, 100_800])("retrouve le même choix e
     if (merchant) a.client.startGame(2, 32, 32);
     else a.client.startGame(quick ? 1 : offset === 47_204 ? 7 : offset === 13_201 ? 5 : 42, 64, 64);
     await until(() => clients.every((c) => c.tick >= 3 && c.sim !== null));
+    if (returned) {
+      b.drop();
+      await until(() => b.restored() > 0 && b.client.state.phase === "running" && a.client.tick === b.client.tick);
+      expect(b.sim().contract()).toEqual(a.sim().contract());
+      expect(b.sim().contract()[3]).toContain("Honorer");
+      expect(b.sim().story()[1]).toBe("Le repas des absents");
+      const pay = WasmSim.encode_choose_story(Number(b.sim().contract()[0]), 0);
+      a.client.issue(pay);
+      b.client.issue(WasmSim.encode_choose_story(Number(b.sim().story()[0]), 1));
+      b.client.issue(pay);
+      await until(() => !a.sim().contract().length && !!a.sim().story()[6] && a.client.tick === b.client.tick);
+      expect(b.sim().story()[6]).toContain("Sculpter");
+      expect(b.sim().story_notes().filter(t => t.includes("Promesse tenue"))).toHaveLength(1);
+      expect(b.sim().hash()).toBe(a.sim().hash());
+      expect(errors).toEqual([]);
+      return;
+    }
     if (merchant) {
       expect(a.sim().story()[1]).toBe("La part du marchand");
       const serial = Number(a.sim().story()[0]);
       for (const peer of [a, b]) peer.client.issue(WasmSim.encode_choose_story(serial, 0));
-      await until(() => !!b.sim().story()[6] && a.client.tick === b.client.tick);
+      await until(() => !!b.sim().contract()[6] && !!b.sim().story()[3] && a.client.tick === b.client.tick);
       b.drop();
       await until(() => b.restored() > 0 && b.client.state.phase === "running" && a.client.tick === b.client.tick);
+      expect(b.sim().contract()).toEqual(a.sim().contract());
+      const story = b.sim().story();
+      expect(story[1]).toBeTruthy();
+      expect(story[0]).not.toBe(b.sim().contract()[0]);
       expect(b.sim().story()).toEqual(a.sim().story());
       expect(b.sim().story_notes().filter(t => t.includes("reçoit deux repas"))).toHaveLength(1);
+      const choice = story[11] ? 1 : 0;
+      a.client.issue(WasmSim.encode_choose_story(serial, 1));
+      b.client.issue(WasmSim.encode_choose_story(Number(story[0]), choice));
+      await until(() => !!a.sim().story()[6] && a.client.tick === b.client.tick);
+      expect(story[3 + choice]).toContain(a.sim().story()[6]);
+      expect(a.sim().contract()[6]).toBeTruthy();
       expect(b.sim().hash()).toBe(a.sim().hash());
       expect(errors).toEqual([]);
       return;
