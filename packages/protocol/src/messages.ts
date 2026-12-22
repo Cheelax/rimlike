@@ -30,7 +30,8 @@
 // Version 11 : lieu de rassemblement et trajets facultatifs.
 // Version 12 : relève à la chasse. Version 13 : dépeçage confié.
 // Version 14 : retrait prioritaire d’une portion.
-export const PROTOCOL_VERSION = 14;
+// Version 15 : pansement sur ordre.
+export const PROTOCOL_VERSION = 15;
 
 /** Ticks de simulation par seconde. Contrat partagé par tous les clients. */
 export const TICK_RATE = 60;

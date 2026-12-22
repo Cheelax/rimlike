@@ -242,7 +242,12 @@ impl Sim {
         if self.pawns[i].is_downed() {
             return;
         }
-        self.defend_if_threatened(i);
+        // Comme un déplacement manuel, un pansement ordonné expose le
+        // secouriste. Les besoins vitaux et la mise à terre restent prioritaires.
+        let ordered = self.tail.aid.assigned(self.pawns[i].id);
+        if !ordered {
+            self.defend_if_threatened(i);
+        }
         if self.pawns[i].is_starving()
             && !matches!(
                 self.pawns[i].job,
@@ -268,7 +273,9 @@ impl Sim {
         // Et la bande annoncée fait lâcher le travail pour la même raison :
         // un bûcheron à vingt cases des murs ne rentrera jamais si personne
         // ne lui dit de poser sa hache (voir `combat::Stance`).
-        self.drop_work_for_raid(i);
+        if !ordered {
+            self.drop_work_for_raid(i);
+        }
         // Le compagnon peut être entré en conversation avant son propre
         // tour. Réexaminer ses urgences même entre deux recherches de métier.
         if self.tail.gathering.is_some()
@@ -527,6 +534,7 @@ impl Sim {
     pub(crate) fn abandon_job(&mut self, i: usize) {
         self.interrupt_butchery(i);
         self.interrupt_portion(i);
+        self.interrupt_aid(i);
         let id = self.pawns[i].id;
         self.reservations.retain(|r| r.pawn != id);
         for s in &mut self.items {
@@ -1021,6 +1029,14 @@ impl Sim {
             self.abandon_job(i);
             return;
         };
+        if self.aid_blocked(i, target) {
+            self.end_aid(
+                self.pawns[i].id,
+                "interrompu · trajet bloqué ou besoin vital",
+            );
+            self.abandon_job(i);
+            return;
+        }
         if !self.pawns[k].needs_tending() {
             self.abandon_job(i);
             return;
@@ -1030,6 +1046,7 @@ impl Sim {
             return;
         }
         if chebyshev(self.pawns[i].tile(), self.pawns[k].tile()) > 1 {
+            self.end_aid(self.pawns[i].id, "interrompu · blessé hors de portée");
             self.abandon_job(i);
             return;
         }
@@ -1047,6 +1064,9 @@ impl Sim {
         // (`fire::EXTINGUISH_TICKS`). Voir `docs/time.md` et le §15.4 de
         // `CAMPAIGN-FINDINGS.md`.
         if progress >= HEMOSTASIS_TICKS * 100 {
+            if self.pawns[k].is_bleeding() {
+                self.compress_aid(i, target);
+            }
             for inj in &mut self.pawns[k].injuries {
                 inj.close();
             }
@@ -1062,6 +1082,7 @@ impl Sim {
         // Le même chevet soigne la maladie : elle passe deux fois plus vite.
         self.tend_illness(k);
         self.pawns[i].job = Job::Idle;
+        self.finish_aid(i, target);
         self.push_event(EventKind::ColonistTended, target);
     }
 

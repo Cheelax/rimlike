@@ -623,3 +623,17 @@ effacé) est une identité perdue, sans recours simple.
 - Pas d'orientation des colons à l'écran : une position, jamais un sens de
   déplacement figuré.
 - Pas de mods ni d'extensions : aucun contenu tiers ne se charge.
+
+### Secours pendant un raid
+
+Cliquez sur le blessé ou son alerte. Sur sa fiche, le tracé bleu suit le
+secouriste affiché. Comparez les trajets avec « Voir le trajet ». Un ennemi
+compté à portée peut se déplacer, tout comme le blessé. Le niveau de mêlée
+indique ce que le camp perd en défense. Le temps de compression dépend
+du trajet et de la recherche en médecine. Un bandage peut encore être
+interrompu après la compression.
+
+« Envoyer » suspend la défense du secouriste. « Annuler l’ordre » rend la
+main au triage, qui peut reprendre le même blessé. Pour conserver le triage
+automatique, laissez simplement la partie avancer. Le journal (N) conserve
+le résultat. [Exemple dans le désert](benchmarks/recits/secours.md).

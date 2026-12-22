@@ -670,6 +670,15 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-22 — **Secours en combat.** La fiche du blessé permet de détourner un
+  défenseur vers un pansement. Sur les 63 raids comparables, la défense réflexe
+  empêchait toute fin de pansement sur ordre. Le secouriste choisi s'expose
+  donc comme lors d'une marche manuelle. Le triage spontané garde ses règles.
+  Seul le job réserve le blessé. On montre la mêlée sacrifiée et la manipulation
+  disponible, sans leur attribuer un effet médical inexistant. La compression
+  précoce ne garantit ni le bandage ni la survie. Voir les
+  [essais appariés](benchmarks/recits/secours.md).
+
 - 2026-12-22 — **Aller manger.** Le bénéficiaire se déplace lui-même.
   Dans le désert 25, Gabriel dort alors que des légumes sont accessibles.
   Son retrait avance le repas de 815 ticks. La fiche du colon permet de

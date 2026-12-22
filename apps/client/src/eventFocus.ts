@@ -89,6 +89,7 @@ export function eventTarget(kind: number, arg: number, ctx: EventFocusCtx): Even
     case 6: // ColonistBreak
     case 8: // ColonistDowned
     case 9: // ColonistRescued
+    case 57: // FirstAid
     case 10: // ColonistTended
     case 19: // BoarAttacks
     case 23: // Illness

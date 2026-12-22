@@ -899,6 +899,26 @@ impl WasmSim {
     pub fn has_carcass(&self) -> bool {
         self.inner.has_carcass()
     }
+    pub fn first_aid(&self, id: u32) -> Vec<u32> {
+        self.inner.first_aid(id)
+    }
+    pub fn encode_first_aid(
+        serial: u32,
+        seen: u32,
+        patient: u32,
+        helper: u32,
+        job: u8,
+        cancel: bool,
+    ) -> Vec<u8> {
+        encode(&sim::Command::FirstAid {
+            serial,
+            seen,
+            patient,
+            helper,
+            job,
+            cancel,
+        })
+    }
     pub fn portion_offer(&self, pawn: u32) -> Vec<u32> {
         self.inner.portion_offer(pawn)
     }

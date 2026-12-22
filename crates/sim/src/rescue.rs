@@ -1,0 +1,304 @@
+//! Ordre ponctuel de pansement. Le job reste la seule réservation du blessé.
+use crate::{
+    Command, EventKind, ItemKind, Job, Pawn, Sim, Tech, health::*, map::chebyshev, path, research,
+};
+use serde::{Deserialize, Serialize};
+
+#[derive(Default, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) struct Orders {
+    pub serial: u32,
+    active: Vec<Mission>,
+}
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+struct Mission {
+    patient: u32,
+    helper: u32,
+    start: u64,
+    label: String,
+}
+
+impl Orders {
+    pub(super) fn assigned(&self, id: u32) -> bool {
+        self.active.iter().any(|m| m.helper == id)
+    }
+}
+impl Sim {
+    fn aid_candidate(&self, p: &Pawn) -> bool {
+        p.is_alive()
+            && p.is_colonist()
+            && !p.is_downed()
+            && !p.is_starving()
+            && p.rest > 0
+            && p.carrying.is_none()
+            && self.displayed_job(p) != 33
+            && matches!(
+                p.job,
+                Job::Idle
+                    | Job::Move { manual: false }
+                    | Job::Defend { .. }
+                    | Job::Attack { .. }
+                    | Job::Work { .. }
+                    | Job::Build { .. }
+                    | Job::Research { .. }
+                    | Job::Hunt { .. }
+                    | Job::Farm { .. }
+                    | Job::Sleep { .. }
+                    | Job::Chat { .. }
+            )
+    }
+    fn medic(&self, id: u32) -> Option<&Pawn> {
+        self.pawns
+            .iter()
+            .find(|p| matches!(p.job,Job::Tend{target,..}|Job::Rescue{target,..} if target==id))
+    }
+    fn patient(&self, id: u32) -> Option<&Pawn> {
+        self.pawns
+            .iter()
+            .find(|p| p.id == id && p.is_colonist() && p.is_alive() && p.needs_tending())
+    }
+
+    /// Série, tick, état (1 libre, 2 choisi, 3 automatique, 4 transport),
+    /// délai d'hémorragie, puis lignes décrites dans docs/protocol.md.
+    pub fn first_aid(&self, id: u32) -> Vec<u32> {
+        let Some(patient) = self.patient(id) else {
+            return vec![];
+        };
+        let owner = self.medic(id);
+        let state = match owner.map(|p| &p.job) {
+            None => 1,
+            Some(Job::Rescue { .. }) => 4,
+            _ if self.tail.aid.active.iter().any(|m| m.patient == id) => 2,
+            _ => 3,
+        };
+        let mut out = vec![
+            self.tail.aid.serial,
+            self.tick as u32,
+            state,
+            patient.ticks_to_bleed_out(),
+        ];
+        if state == 4 {
+            return out;
+        }
+        let step = research::tend_step(TEND_STEP, self.research.is_done(Tech::Medicine));
+        let mut rows = Vec::new();
+        for p in &self.pawns {
+            if p.id == id {
+                continue;
+            }
+            let (route, progress) = if let Some(current) = owner {
+                if current.id != p.id {
+                    continue;
+                }
+                let Job::Tend { progress, .. } = p.job else {
+                    continue;
+                };
+                (p.path.iter().rev().copied().collect::<Vec<_>>(), progress)
+            } else {
+                if !self.aid_candidate(p) {
+                    continue;
+                }
+                let Some(route) = self.aid_path(p.tile(), patient.tile()) else {
+                    continue;
+                };
+                (route, 0)
+            };
+            let Some(walk) = self.walk_ticks(&mut p.clone(), &route) else {
+                continue;
+            };
+            let finish = walk
+                + (self.scaled(TEND_TICKS) * 100)
+                    .saturating_sub(progress)
+                    .div_ceil(step);
+            let first = if patient.is_bleeding() {
+                walk + (HEMOSTASIS_TICKS * 100)
+                    .saturating_sub(progress)
+                    .div_ceil(step)
+            } else {
+                finish
+            };
+            let points: Vec<_> = std::iter::once(p.tile())
+                .chain(route.iter().map(|&(x, y)| (x.into(), y.into())))
+                .collect();
+            let danger = self
+                .pawns
+                .iter()
+                .filter(|e| {
+                    e.is_raider_like()
+                        && e.is_alive()
+                        && !e.is_downed()
+                        && points.iter().any(|&t| {
+                            chebyshev(e.tile(), t)
+                                <= if e.weapon == Some(ItemKind::Bow) {
+                                    crate::combat::BOW_RANGE
+                                } else {
+                                    1
+                                }
+                        })
+                })
+                .count();
+            let mut row = vec![
+                p.id,
+                p.job.code() as u32,
+                p.melee.level as u32,
+                p.manipulation_percent(),
+                danger as u32,
+                walk,
+                first,
+                finish,
+                points.len() as u32,
+            ];
+            for (x, y) in points {
+                row.extend([x, y])
+            }
+            rows.push(row);
+        }
+        rows.sort_unstable_by_key(|r| (r[6], r[0]));
+        for row in rows {
+            out.extend(row)
+        }
+        out
+    }
+
+    pub(super) fn order_aid(&mut self, c: &Command) {
+        let Command::FirstAid {
+            serial,
+            seen,
+            patient,
+            helper,
+            job,
+            cancel,
+        } = *c
+        else {
+            return;
+        };
+        if serial != self.tail.aid.serial || (self.tick as u32).wrapping_sub(seen) > 120 {
+            return;
+        }
+        let Some(i) = self.pawns.iter().position(|p| p.id == helper) else {
+            return;
+        };
+        if cancel {
+            if matches!(self.pawns[i].job,Job::Tend{target,..} if target==patient)
+                && self
+                    .tail
+                    .aid
+                    .active
+                    .iter()
+                    .any(|m| m.patient == patient && m.helper == helper)
+            {
+                self.end_aid(helper, "annulé · retour au triage");
+                self.abandon_job(i);
+            }
+            return;
+        }
+        let Some(v) = self.patient(patient) else {
+            return;
+        };
+        let p = &self.pawns[i];
+        if helper == patient
+            || self.medic(patient).is_some()
+            || !self.aid_candidate(p)
+            || p.job.code() != i32::from(job)
+        {
+            return;
+        }
+        let Some(route) = self.aid_path(p.tile(), v.tile()) else {
+            return;
+        };
+        let mission = Mission {
+            helper,
+            patient,
+            start: self.tick,
+            label: format!("{} → {}", p.name, v.name),
+        };
+        self.abandon_job(i);
+        self.pawns[i].job = Job::Tend {
+            target: patient,
+            progress: 0,
+        };
+        self.pawns[i].set_path(route);
+        self.tail.aid.serial = self.tail.aid.serial.wrapping_add(1).max(1);
+        self.aid_note(&mission, "ordre reçu", false);
+        self.tail.aid.active.push(mission);
+    }
+    fn aid_note(&mut self, m: &Mission, reason: &str, completed_tick: bool) {
+        self.tail.history.note(
+            self.next_event_seq,
+            format!(
+                "{} · {} (+{} ticks)",
+                m.label,
+                reason,
+                self.tick.saturating_sub(m.start) + u64::from(completed_tick)
+            ),
+        );
+        self.push_event(EventKind::FirstAid, m.patient);
+    }
+    pub(super) fn end_aid(&mut self, helper: u32, reason: &str) {
+        if let Some(i) = self.tail.aid.active.iter().position(|m| m.helper == helper) {
+            let m = self.tail.aid.active.remove(i);
+            self.aid_note(&m, reason, false);
+        }
+    }
+    pub(super) fn interrupt_aid(&mut self, i: usize) {
+        if !self.tail.aid.active.is_empty() {
+            self.end_aid(self.pawns[i].id, "interrompu")
+        }
+    }
+    pub(super) fn compress_aid(&mut self, i: usize, target: u32) {
+        if let Some(m) = self
+            .tail
+            .aid
+            .active
+            .iter()
+            .find(|m| m.helper == self.pawns[i].id && m.patient == target)
+            .cloned()
+        {
+            self.aid_note(&m, "saignement arrêté", true)
+        }
+    }
+    pub(super) fn finish_aid(&mut self, i: usize, target: u32) {
+        if let Some(index) = self
+            .tail
+            .aid
+            .active
+            .iter()
+            .position(|m| m.patient == target && m.helper == self.pawns[i].id)
+        {
+            let m = self.tail.aid.active.remove(index);
+            self.aid_note(&m, "pansement terminé", true)
+        }
+    }
+    pub(super) fn aid_blocked(&self, i: usize, target: u32) -> bool {
+        let p = &self.pawns[i];
+        self.tail
+            .aid
+            .active
+            .iter()
+            .any(|m| m.patient == target && m.helper == p.id)
+            && (p.is_starving()
+                || p.rest == 0
+                || self.map.fire_at(p.tile().0, p.tile().1) > 0
+                || p.path.last().is_some_and(|&(x, y)| {
+                    !self
+                        .map
+                        .passable_for(x.into(), y.into(), path::Walker::COLONIST)
+                        || self.map.fire_at(x.into(), y.into()) > 0
+                }))
+    }
+    pub(super) fn check_aid(&mut self) {
+        for i in (0..self.tail.aid.active.len()).rev() {
+            let m = &self.tail.aid.active[i];
+            if self.patient(m.patient).is_none()
+                || self.medic(m.patient).is_none_or(|p| p.id != m.helper)
+            {
+                let (helper, patient) = (m.helper, m.patient);
+                self.end_aid(helper, "interrompu · blessé ou secouriste indisponible");
+                if let Some(k) = self.pawns.iter().position(|p| {
+                    p.id == helper && matches!(p.job,Job::Tend{target,..} if target==patient)
+                }) {
+                    self.abandon_job(k)
+                }
+            }
+        }
+    }
+}
