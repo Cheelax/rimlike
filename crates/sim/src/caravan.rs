@@ -246,6 +246,16 @@ impl Sim {
     /// Partagé avec le troc (`trade`) : vendre au marchand, c'est charger une
     /// caravane qui n'irait pas plus loin que l'étal.
     pub(crate) fn take_from_stock(&mut self, kind: ItemKind, wanted: u32, from: (u32, u32)) -> u32 {
+        self.take_stock_matching(kind, wanted, from, false)
+    }
+
+    pub(crate) fn take_stock_matching(
+        &mut self,
+        kind: ItemKind,
+        wanted: u32,
+        from: (u32, u32),
+        free_only: bool,
+    ) -> u32 {
         if wanted == 0 {
             return 0;
         }
@@ -254,7 +264,11 @@ impl Sim {
             .items
             .iter()
             .enumerate()
-            .filter(|(_, s)| s.kind == kind && self.map.zone(s.x, s.y) == Zone::Stockpile)
+            .filter(|(_, s)| {
+                s.kind == kind
+                    && (!free_only || s.reserved_by.is_none())
+                    && self.map.zone(s.x, s.y) == Zone::Stockpile
+            })
             .map(|(k, s)| (chebyshev(from, (s.x, s.y)), s.x, s.y, s.id, k))
             .collect();
         candidates.sort_unstable();

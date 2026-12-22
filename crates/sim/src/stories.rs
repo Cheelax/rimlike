@@ -1,6 +1,7 @@
 //! Les feuillets du carnet. Les indices publiés sont stables (journal et sauvegardes).
 mod bond;
 mod memory;
+mod merchant;
 use crate::{Biome, EventKind, ItemKind, Sim};
 pub(crate) use bond::Bond;
 pub(crate) use memory::History;
@@ -96,10 +97,10 @@ pub(super) struct Stories {
 
 impl Stories {
     pub(super) fn valid(&self) -> bool {
-        self.scene
-            .as_ref()
-            .is_none_or(|s| usize::from(s.page) < BOOK.len() && s.choice.is_none_or(|c| c < 2))
-            && self.recent.len() <= 5
+        self.scene.as_ref().is_none_or(|s| {
+            (usize::from(s.page) < BOOK.len() && s.choice.is_none_or(|c| c < 2))
+                || (merchant::valid(s.page) && s.choice.is_none())
+        }) && self.recent.len() <= 5
             && self
                 .sequel
                 .is_none_or(|n| BOOK.get(n as usize).is_some_and(|p| p.2 == Sequel))
@@ -152,6 +153,10 @@ impl Sim {
             return;
         }
         let page = scene.page;
+        if merchant::valid(page) {
+            self.answer_merchant(choice);
+            return;
+        }
         if let Some((kind, n)) = Self::story_cost(page, choice) {
             // Les ordres antérieurs du même bundle peuvent avoir vidé la réserve.
             if self.stored_totals()[kind as usize] < n {
@@ -188,7 +193,9 @@ impl Sim {
             return;
         }
         let mut book = self.tail.stories.take().unwrap_or_default();
-        if let Some(scene) = book.scene.take() {
+        if book.scene.as_ref().is_some_and(|s| merchant::valid(s.page)) {
+            self.merchant_deadline(&mut book);
+        } else if let Some(scene) = book.scene.take() {
             let mut arg = u32::from(scene.page);
             if let Some(c) = scene.choice {
                 let offer = &BOOK[scene.page as usize].3[c as usize];
@@ -277,6 +284,12 @@ impl Sim {
         } else if !b.milo && fate.is_some() {
             b.milo = true;
             0
+        } else if self.tick >= 28800
+            && self.map.growing_count() > 0
+            && !b.recent.contains(&merchant::OFFER)
+            && self.goodwill()[2] >= -50
+        {
+            merchant::OFFER
         } else {
             let stock = self.stored_totals();
             let scarce =
@@ -315,7 +328,12 @@ impl Sim {
         if b.recent.len() > 5 {
             b.recent.remove(0);
         }
-        if BOOK[page as usize].3[0].3.is_some() {
+        if page == merchant::OFFER {
+            self.tail.history.note(
+                self.next_event_seq,
+                format!("Basile propose à {witness} deux repas contre six légumes."),
+            );
+        } else if BOOK[page as usize].3[0].3.is_some() {
             self.tail.history.meet(speaker.id, witness.clone());
         } else if BOOK[page as usize].2 == Sequel {
             let line = self.tail.history.recall(page);
@@ -346,6 +364,9 @@ impl Sim {
     }
 
     pub fn story_label(kind: u8, arg: u32) -> String {
+        if arg == u32::from(merchant::OFFER) {
+            return merchant::TITLE.into();
+        }
         if arg == bond::PAGE {
             return bond::TITLE.into();
         }
@@ -374,6 +395,9 @@ impl Sim {
         let Some(s) = &b.scene else {
             return self.bond_page(b.serial);
         };
+        if merchant::valid(s.page) {
+            return self.merchant_page(b, s);
+        }
         let p = &BOOK[s.page as usize];
         let recall = self.tail.history.recall(s.page);
         let lead = if s.page == 0 {

@@ -670,6 +670,16 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-22 — **La part du marchand.** Après le prologue, si le camp a une zone
+  de culture et que la Guilde est non hostile, Basile passe après les suites et Milo.
+  Le récit attend cinq autres pages avant de revenir. Basile est un personnage
+  du carnet, sans visite à l’étal ni intervention sur les caravanes du globe.
+  Pour deux repas, le camp promet six légumes dans deux jours. Seules les
+  récoltes terminées entre accord et retour comptent pour la négociation.
+  Le paiement vérifie séparément le stock libre à l’exécution. Le carnet garde
+  cette page pendant la dette, ce qui décale les autres récits. Aucun ordre
+  automatique, aucune pause ajoutée. Voir [mesures et captures](benchmarks/recits/marchand.md).
+
 - 2026-12-22 — **Rejoindre un blessé mobile.** En forêt, 58 ordres sur 62
   finissaient hors de portée. À la rupture de contact, autoriser deux
   reprises de huit pas au plus, sans traverser le feu ni exposer le

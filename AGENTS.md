@@ -415,3 +415,8 @@ Contrats ajoutés le 2026-12-22 (secours en combat) :
 Contrats ajoutés le 2026-12-22 (suivi du blessé) :
 - Protocole 16, même commande 33 et même lecture firstAid. Fin 0x524f
   pendant une reprise de trajet, voir docs/protocol.md.
+
+Contrats ajoutés le 2026-12-22 (La part du marchand) :
+- Protocole 17. Commande 28 inchangée, indices de scène 21 à 27 réservés.
+  Événements 51 à 53, argument 21. story()[14] décrit le délai du contrat.
+  Voir docs/protocol.md et docs/benchmarks/recits/marchand.md.

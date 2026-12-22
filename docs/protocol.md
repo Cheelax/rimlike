@@ -2455,3 +2455,15 @@ avec une liste vide. Les checkpoints natifs v8 à v15 restent lisibles.
 Le chemin courant et le travail accompli restent dans le colon et son Tend.
 Les durées supposent que le blessé reste sur place, avec arrêt à portée
 pendant la reprise. La portée géométrique inclut le départ et la destination.
+
+### Version 17 — La part du marchand
+
+La commande 28 conserve ses deux réponses. La page 21 propose le marché
+(0 accepte, 1 refuse). Les pages 22 à 24 ignorent les ordres pendant la
+dette et comptent zéro, une ou au moins deux cases récoltées. Les pages 25
+à 27 figent ces trois états au retour avec un nouveau numéro de série.
+0 paie sur les piles libres de la zone de stockage, 1 négocie sur 25 et 26
+ou rompt sur 27. Le premier choix valide ferme le dialogue. Les événements
+51 à 53 portent l’argument 21 et leur texte dans story_notes.
+Le format de Scene reste inchangé. Les checkpoints v8 à v16 se relisent.
+Un pair v16 ne sait pas jouer ces pages et doit être refusé.

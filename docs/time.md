@@ -300,6 +300,8 @@ Après ces 90 ticks, les métiers ordinaires et le choix social sont réessayés
 
 Le retrait d’une portion suit le trajet physique du repas. Une fois sur la case, la remise et la consommation occupent chacune un pas de simulation sans échelle. La péremption continue selon la température.
 
+La part du marchand laisse deux jours de culture (2 × ticks_per_day) après accord. Les deux dialogues durent chacun 4 200 ticks physiques comme les autres pages. Le gel du monde compte dans le délai.
+
 Le secours sur ordre suit les durées de Tend. La fenêtre de validité de
 l'offre est de 120 ticks physiques, soit deux secondes à ×1, indépendamment
 de K. La marche rejoue Pawn::advance sur une copie à santé constante.

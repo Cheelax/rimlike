@@ -241,7 +241,7 @@ export interface FrameMessage {
   /** Pénurie [colon, piles réservées, gibier] ou MAX × 3, puis éventuellement [colon, cible, fatigue]. Vide sans alerte. */
   readonly hasCarcass: boolean;
   readonly foodShortage: Uint32Array;
-  /** Série, titre, récit, deux choix, ticks restants, choix retenu, x et y, deux coûts puis deux motifs de blocage (vide si disponible). En 13, libellé de centrage pour une personne. */
+  /** Série, titre, récit, deux choix, ticks restants, choix retenu, x et y, deux coûts puis deux motifs de blocage (vide si disponible). En 13, libellé de centrage pour une personne. En 14, texte du délai si la page ne prévoit pas de dépôt différé. */
   readonly story: string[];
   /** x, y puis colons présents dans le carré de trois cases de côté. */
   readonly gathering: number[];
