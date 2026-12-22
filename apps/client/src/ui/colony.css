@@ -292,7 +292,7 @@ body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-hei
   line-height: 1.45;
 }
 .portion strong { color: var(--ui-accent); }
-.portion button { margin-top: 6px; width: 100%; }
+.panel .portion button { margin-top: 6px; width: 100%; background: #faedce; color: #302316; border: 1px solid #816443; }
 .portion-event { border-top: 1px solid var(--ui-line); margin-top: 5px; padding-top: 4px; }
 .panel .portion .portion-go { background: #743719; color: #fff5dc; font-weight: 700; }
 .panel .portion button:hover { background: #e6cc92; color: #24291e; }
