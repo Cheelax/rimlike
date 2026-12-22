@@ -83,6 +83,7 @@ function frame(): FrameMessage {
     traveler: new Uint32Array([1, 2, 3]),
     witnesses: ["Lea"],
     raidStatus: new Uint32Array([2, 6, 600, 24, 120, 7]),
+    foodShortage: new Uint32Array([3, 0, 7]),
     traderPresent: 9,
     traderLeavesIn: 3600,
     traderOffers: new Int32Array([6, 3, 40, 12, 10, 5]),
@@ -253,14 +254,15 @@ describe("protocole du Worker de simulation", () => {
   it("annonce des tampons distincts, transférables sans copie", () => {
     const original = frame();
     const transfer = transferablesOf(original);
-    // Vingt tampons, tous différents : un tampon transféré deux fois lèverait.
-    expect(transfer.length).toBe(20);
-    expect(new Set(transfer).size).toBe(20);
+    // Un tampon transféré deux fois lèverait.
+    expect(transfer.length).toBe(21);
+    expect(new Set(transfer).size).toBe(21);
 
     const clone = structuredClone(original, { transfer });
     expect(Array.from(clone.stored)).toEqual([9, 8, 7, 6, 5, 4, 0, 0, 0]);
     expect(clone.pawns[11]).toBe(1000);
     expect(Array.from(clone.raidStatus)).toEqual([2, 6, 600, 24, 120, 7]);
+    expect(Array.from(clone.foodShortage)).toEqual([3, 0, 7]);
     expect(Array.from(clone.traveler)).toEqual([1, 2, 3]);
     expect(clone.witnesses).toEqual(["Lea"]);
     expect(original.raidStatus.byteLength).toBe(0);

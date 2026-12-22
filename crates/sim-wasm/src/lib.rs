@@ -882,6 +882,14 @@ impl WasmSim {
         self.inner.difficulty() as u8
     }
 
+    pub fn food_shortage(&self) -> Vec<u32> {
+        self.inner
+            .food_shortage()
+            .map_or_else(Vec::new, |(id, reserved, game)| {
+                vec![id, u32::from(reserved), game.unwrap_or(u32::MAX)]
+            })
+    }
+
     /// Posture, hostiles, préavis, forces alliées/ennemies, id à observer.
     pub fn raid_status(&self) -> Vec<u32> {
         self.inner.raid_status().to_vec()

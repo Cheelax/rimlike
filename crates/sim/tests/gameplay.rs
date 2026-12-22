@@ -232,6 +232,48 @@ fn hungry_pawn_eats_available_berries() {
 }
 
 #[test]
+fn shortage_names_one_colonist_without_reserving_anything() {
+    let mut s = clearing();
+    assert_eq!(s.food_shortage(), None);
+    let a = s.pawns()[0].id;
+    let b = s.pawns()[1].id;
+    s.pawn_mut(a).unwrap().hunger = 1000;
+    s.pawn_mut(b).unwrap().hunger = 500;
+    let deer = s.spawn_animal(2, 6, Species::Deer);
+    assert_eq!(s.food_shortage(), Some((b, false, None)));
+    s.map_mut().set_feature(8, 3, Feature::CraftingSpot);
+    let bytes = s.snapshot();
+    assert_eq!(s.food_shortage(), Some((b, false, Some(deer))));
+    assert_eq!(s.snapshot(), bytes);
+    s.spawn_item(ItemKind::Meal, 1, 1, 1);
+    assert_eq!(s.food_shortage(), None);
+    s.step(&[Command::Hunt {
+        animal: deer,
+        on: true,
+    }]);
+    assert_eq!(s.food_shortage(), Some((b, true, None)));
+}
+
+#[test]
+fn unreachable_meal_does_not_restart_harvest_every_tick() {
+    let mut s = walled_clearing();
+    s.spawn_item(ItemKind::Meal, 1, 6, 4);
+    for id in [s.pawns()[1].id, s.pawns()[2].id] {
+        s.pawn_mut(id).unwrap().hunger = 0;
+    }
+    s.map_mut().set_feature(1, 1, Feature::Bush);
+    s.step(&[Command::Designate {
+        kind: Designation::Harvest,
+        x0: 1,
+        y0: 1,
+        x1: 1,
+        y1: 1,
+    }]);
+    assert!(run_until(&mut s, 1000, |s| s.map().feature(1, 1)
+        == Feature::BushUnripe));
+}
+
+#[test]
 fn starvation_beats_sleep_only_with_reachable_food() {
     for bed in [false, true] {
         let mut s = clearing();

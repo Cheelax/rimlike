@@ -238,6 +238,8 @@ export interface FrameMessage {
   readonly wealth: number;
   /** [posture (0 libre, 1 tenir, 2 veille), hostiles, préavis, forces, id]. */
   readonly raidStatus: Uint32Array;
+  /** Vide ou [colon, aliments au sol tous réservés, gibier ou u32::MAX]. */
+  readonly foodShortage: Uint32Array;
   /** Série, titre, récit, deux choix, ticks restants, choix retenu, x et y, deux coûts puis deux motifs de blocage (vide si disponible). En 13, libellé de centrage pour une personne. */
   readonly story: string[];
   /** x, y puis colons présents dans le carré de trois cases de côté. */
@@ -330,6 +332,7 @@ export function transferablesOf(message: WorkerToMain): ArrayBuffer[] {
     case "frame":
       return [
         message.raidStatus.buffer as ArrayBuffer,
+        message.foodShortage.buffer as ArrayBuffer,
         message.traveler.buffer as ArrayBuffer,
         message.pawns.buffer as ArrayBuffer,
         message.items.buffer as ArrayBuffer,
