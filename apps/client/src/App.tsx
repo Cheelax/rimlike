@@ -2,6 +2,8 @@ import { MissedMeal } from "./MissedMeal";
 import { FrostPage } from "./FrostPage";
 import { BeaconPage } from "./BeaconPage";
 import { HarvestPage } from "./HarvestPage";
+import { StarPage } from "./StarPage";
+import { encodeStars } from "./sim/commands";
 import { LessonPage } from "./LessonPage";
 import { encodeAssignBuild, encodeTeachBuild, encodeHarvestMeal, encodeBringFodder, encodeFrost, encodeBeacon } from "./sim/commands";
 import { MealRoutes } from "./MealRoutes";
@@ -445,6 +447,7 @@ interface Stats {
   aidStatus: number[];
   contract: string[];
   storyNotes: Record<string, string[]>;
+  stars: number[];
   lesson: number[];
   harvestMeal: number[];
   missedMeal: number[];
@@ -546,6 +549,7 @@ const INITIAL: Stats = {
   aidStatus: [],
   contract: [],
   storyNotes: {},
+  stars: [],
   lesson: [],
   harvestMeal: [],
   missedMeal: [],
@@ -769,7 +773,7 @@ export function App() {
   const setShowOptions = (value: PanelToggle) => setPanel("options", value);
   const showHelp = activePanel === "help";
   const setShowHelp = (value: PanelToggle) => setPanel("help", value);
-  const albumFrame = useRef<Pick<FrameMessage, "lesson" | "harvestMeal" | "storyNotes" | "events" | "ticksPerDay" | "tick" | "timeOfDay"> | null>(null);
+  const albumFrame = useRef<Pick<FrameMessage, "stars" | "lesson" | "harvestMeal" | "storyNotes" | "events" | "ticksPerDay" | "tick" | "timeOfDay"> | null>(null);
   const [album, setAlbum] = useState<Keepsake[] | null>(null);
   const albumTick = useRef(0);
   const localPins = useRef<Keepsake[]>([]);
@@ -987,7 +991,7 @@ export function App() {
     setShowJournal(true);
     albumTick.current = frame.tick;
     setAlbum(keepsakes({
-      lesson: frame.lesson, basket: frame.harvestMeal, notes: frame.storyNotes, entries,
+      stars: frame.stars, lesson: frame.lesson, basket: frame.harvestMeal, notes: frame.storyNotes, entries,
       ticksPerDay: frame.ticksPerDay,
       clockOffsetTicks: (frame.timeOfDay - frame.tick % frame.ticksPerDay + frame.ticksPerDay) % frame.ticksPerDay,
     }));
@@ -995,8 +999,13 @@ export function App() {
   const [foldedLesson, foldLesson] = useState(-1);
   useEffect(() => { if (!lesson.length) foldLesson(-1); }, [lesson.length]);
   const lessonKey = lesson[15] === 8 ? 8 : lesson[0];
-  const showLesson = lesson.length > 0 && foldedLesson !== lessonKey && pageVisible && !bookOpen;
-  const showBasket = !showLesson && basket.length > 0 && foldedBasket !== basketKey
+  const [foldedStars, foldStars] = useState(-1);
+  const stars = stats.stars;
+  const starKey = stars[0] < 3 ? 0 : stars[0];
+  useEffect(() => { if (!stars.length) foldStars(-1); }, [stars.length]);
+  const showStars = stars.length > 0 && foldedStars !== starKey && pageVisible && !bookOpen && !showJournal;
+  const showLesson = !showStars && lesson.length > 0 && foldedLesson !== lessonKey && pageVisible && !bookOpen;
+  const showBasket = !showStars && !showLesson && basket.length > 0 && foldedBasket !== basketKey
     && pageVisible && !bookOpen && !mealOpen && (!nightOpen || !!stats.frost[14]);
   const multi = session?.mode === "multi";
   /** Case du globe jouée en ce moment, `null` en solo ou en salle nommée. */
@@ -1523,7 +1532,7 @@ export function App() {
         const kind = events[o + 2];
         audio.current?.event(kind);
         const arg = events[o + 3];
-        let text = kind >= 51 && kind <= 59 ? [kind === 59 ? "Gel" : kind === 58 ? "Balise" : kind === 57 ? "Secours" : kind === 56 ? "Repas" : kind === 55 ? "Dépeçage" : kind === 54 ? "Relève" : storyLabel(kind, arg), ...(notes["e" + seq] ?? [])].join(" · ") : eventLabel(kind, arg, names, goodwill, previousNames);
+        let text = kind >= 51 && kind <= 60 ? [kind === 60 ? "Étoiles" : kind === 59 ? "Gel" : kind === 58 ? "Balise" : kind === 57 ? "Secours" : kind === 56 ? "Repas" : kind === 55 ? "Dépeçage" : kind === 54 ? "Relève" : storyLabel(kind, arg), ...(notes["e" + seq] ?? [])].join(" · ") : eventLabel(kind, arg, names, goodwill, previousNames);
         // L'annonce de raid (21) ne porte que la manière d'aborder la colonie
         // (`arg`) : la tribu qui la mène est un champ à part du `frame`
         // (`lastRaidFaction`), posé par le sim au même tick que l'événement —
@@ -1663,6 +1672,7 @@ export function App() {
         renderer.setGathering(f.gathering.length || ![1, 2].includes(f.harvestMeal[0])
           ? f.gathering : f.harvestMeal.slice(3, 5));
         albumFrame.current = f;
+        renderer.setStars(f.stars);
         renderer.setLesson(f.lesson);
         renderer.setBeacon(f.beacon);
         const now = performance.now();
@@ -1693,11 +1703,11 @@ export function App() {
           speed = 1;
           setSlowdown(f.slowdown);
         }
-        if (f.slowdown || lastFrame?.lesson[0] !== f.lesson[0] || lastFrame?.lesson[15] !== f.lesson[15] || lastFrame?.harvestMeal[0] !== f.harvestMeal[0] ||
+        if (f.slowdown || lastFrame?.stars[0] !== f.stars[0] || lastFrame?.lesson[0] !== f.lesson[0] || lastFrame?.lesson[15] !== f.lesson[15] || lastFrame?.harvestMeal[0] !== f.harvestMeal[0] ||
             contractChanged(lastFrame?.contract ?? INITIAL.contract, f.contract) ||
             (freshSim && f.contract.length)) {
           setStats(prev => ({
-            ...prev, lesson: f.lesson, workSkills: f.skills, storyNotes: f.storyNotes,
+            ...prev, stars: f.stars, lesson: f.lesson, workSkills: f.skills, storyNotes: f.storyNotes,
             harvestMeal: f.harvestMeal, names: f.names, contract: f.contract, story: f.story, paused, speed,
           }));
         }
@@ -2866,7 +2876,7 @@ export function App() {
         aidStatus: f.aidStatus,
         contract: f.contract,
         storyNotes: f.storyNotes,
-        lesson: f.lesson,
+        stars: f.stars, lesson: f.lesson,
         harvestMeal: f.harvestMeal,
         missedMeal: f.missedMeal,
         frost: f.frost,
@@ -3535,6 +3545,7 @@ export function App() {
                 draw={points => rendererRef.current?.setAidRoute(points,points.length/2,true)}
                 send={o => worldRef.current?.orderAid(o)} focus={(x,y) => actionsRef.current?.focusTile(x,y)}
                 follow={id => actionsRef.current?.focusPawn(id)} />}
+            {stars.length > 0 && !showStars && <button onClick={() => { foldStars(-1); closePanel(); actionsRef.current?.clearSelection(); openBook(false); setShowJournal(false); }}>✦ Nuit des étoiles</button>}
             {lesson.length > 0 && !showLesson && lesson[0] <= 4 &&
               <button onClick={() => { foldLesson(-1); closePanel(); actionsRef.current?.clearSelection(); openBook(false); }}>
                 {lesson[0] === 4 ? "Carnet · Premier chantier" : "Premier chantier à deux"}
@@ -3666,6 +3677,9 @@ export function App() {
           {ownCamp && bookOpen && globe && worldNet && roomTile !== null &&
             <AidPanel session={net} compare={compare} key={"aid-" + roomTile} tile={roomTile} net={worldNet} globe={globe} contract={stats.contract}
               status={stats.aidStatus} send={o => worldRef.current?.orderAid(o)} close={() => openBook(false)} />}
+          {showStars && <StarPage data={stars} names={stats.storyNotes.stars?.[0]} result={stats.storyNotes.starsResult?.[0]}
+            renderer={rendererRef} order={choice => bridgeRef.current?.issue(encodeStars(choice))}
+            fold={() => foldStars(starKey)} album={openAlbum} />}
           {showLesson && <LessonPage openAlbum={openAlbum} levels={levels} data={lesson} names={stats.names} memory={stats.storyNotes.lesson?.[0]}
             result={stats.storyNotes.soloBuild?.[0]}
             assign={site => bridgeRef.current?.issue(encodeAssignBuild(site))}
@@ -3678,13 +3692,13 @@ export function App() {
               focus={(x,y) => rendererRef.current?.frameOn(x + .5, y + .5, 1.6)}
               answer={share => bridgeRef.current?.issue(encodeHarvestMeal(share))}
               fold={() => foldBasket(basketKey)} />}
-          {!showLesson && !showBasket && meal.length > 0 && activePanel === null && !stats.inspect && !bookOpen &&
+          {!showStars && !showLesson && !showBasket && meal.length > 0 && activePanel === null && !stats.inspect && !bookOpen &&
             (mealOpen ? <MissedMeal data={meal} close={() => foldMeal(meal[7])}
               focus={(x,y) => rendererRef.current?.frameOn(x + .5, y + .5, 1.6)}
               tool={name => { foldMeal(0); setTool(name); }}
               store={(x,y) => bridgeRef.current?.issue(encodeSetZone(ZONE.Stockpile,x,y,x,y))} /> :
               !meal[7] && <button className="meal-return" onClick={() => foldMeal(-1)}>Repas manqué</button>)}
-          {!showLesson && !showBasket && !mealOpen && stats.frost.length > 0 && activePanel === null && !stats.inspect && !bookOpen &&
+          {!showStars && !showLesson && !showBasket && !mealOpen && stats.frost.length > 0 && activePanel === null && !stats.inspect && !bookOpen &&
             (nightOpen ? <FrostPage data={stats.frost} names={stats.names}
               read={async () => await bridgeRef.current?.rpc("frost", true) as number[]}
               focus={(x, y) => rendererRef.current?.frameOn(x + .5, y + .5, 1.6)}
@@ -3692,7 +3706,7 @@ export function App() {
               order={(action, id, job) => bridgeRef.current?.issue(encodeFrost(action, id, job))}
               close={() => hideNight(nightKey)} /> :
               !stats.frost[14] && <aside className="first-steps beacon-page frost-return"><button onClick={() => hideNight("")}>La première gelée</button></aside>)}
-          {!showLesson && !showBasket && !mealOpen && !nightOpen && stats.beacon.length > 0 && showBeacon && activePanel === null && !stats.inspect && !bookOpen &&
+          {!showStars && !showLesson && !showBasket && !mealOpen && !nightOpen && stats.beacon.length > 0 && showBeacon && activePanel === null && !stats.inspect && !bookOpen &&
             <BeaconPage key={passage ? "lise" : "balise"} data={stats.beacon} weather={stats.weather} names={stats.names}
               overview={() => rendererRef.current?.frameBeaconRoute()}
               close={() => passage ? closeCrossing(true) : closeBeacon(true)}
@@ -3703,7 +3717,7 @@ export function App() {
                 ? rendererRef.current?.frameOn(stats.beacon[7] + .5, stats.beacon[8] + .5, 3)
                 : actionsRef.current?.focusTile(stats.beacon[1], stats.beacon[2])}
               order={(id, job, stop, phase = stats.beacon[0]) => bridgeRef.current?.issue(encodeBeacon(phase, id, job, stop))} />}
-          {page.length > 0 && pageVisible && !(ownCamp && bookOpen) &&
+          {!showStars && page.length > 0 && pageVisible && !(ownCamp && bookOpen) &&
             <StoryPage key={page[0]} data={page}
             requested={requested}
             aid={ownCamp ? () => openBook(true) : undefined}

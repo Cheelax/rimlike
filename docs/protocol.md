@@ -3007,3 +3007,24 @@ Les anciennes variantes restent lisibles. Le suivi conserve la contribution
 par id de plan tant qu’il existe. La somme des gestes doit couvrir tout
 le travail au moment de la finition, quelle que soit la provenance de
 l’ordre. La disparition du bâtiment est définitive pour ce souvenir.
+### La nuit des étoiles filantes (v36)
+
+WatchStars (42) prend un octet. 0 préserve le repos, 1 choisit le point
+proche, 2 l’horizon, 3 écourte une sortie déjà commencée. Le premier
+octet valide du tick tranche, les suivants sont ignorés. Une invitation
+n’autorise que 0 à 2. Les clients plus anciens ne connaissent pas le
+job Stargaze (44). La fin 0x525a ajoute la nuit au groupe du chantier,
+la leçon y est optionnelle et le reçu monde reste en dernière position.
+Les sauvegardes sans nuit gardent leur format.
+
+La trame stars est vide avant l’offre. Ensuite viennent la phase
+(0 invitation, 1 marche, 2 veille, 3 réussite, 4 repos, 5 expiration,
+6 nuages, 7 interruption, 8 passage ou vue perdus, 9 sortie écourtée),
+les deux ids, le délai restant, le site (0 proche, 1 horizon), les ticks
+observés ensemble, le compte et la période. Puis pour chaque site x, y,
+durée du trajet le plus long, nombre de passages visibles et perte estimée
+en points de repos arrondie au supérieur. Les places sont (x,y) et (x+1,y).
+L’événement 60 conserve le compte. Les notes stars et starsResult portent
+le duo et le dénouement, p + id les souvenirs individuels, e + séquence
+la ligne du journal. L’album local ne retient que le type 3, deux indices
+du catalogue de prénoms, le nombre observé et le site.

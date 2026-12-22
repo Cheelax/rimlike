@@ -941,6 +941,12 @@ impl WasmSim {
             cancel,
         })
     }
+    pub fn stars(&self) -> Vec<u32> {
+        self.inner.stars()
+    }
+    pub fn encode_watch_stars(choice: u8) -> Vec<u8> {
+        encode(&sim::Command::WatchStars { choice })
+    }
     pub fn lesson(&self) -> Vec<u32> {
         self.inner.lesson()
     }

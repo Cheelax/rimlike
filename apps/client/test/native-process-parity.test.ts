@@ -16,6 +16,31 @@ beforeAll(async () => {
 afterAll(async () => { await native?.close(); });
 
 describe("le vrai processus natif produit le même état que le WASM", () => {
+  it("reprend la nuit en chemin puis sous les étoiles", async () => {
+    const browser = wasm.WasmSim.new_scaled(3n, 48, 48, 4, 1);
+    const map = "etoiles";
+    try {
+      browser.step(8281);
+      await native.restore(map, browser.snapshot());
+      for (const n of [1, 50, 180, 400, 500]) {
+        const commands = [2, 0].map(choice => wasm.WasmSim.encode_watch_stars(choice));
+        for (const command of commands) browser.apply_encoded(command);
+        await native.step(map, browser.tick(), Array.from({ length: n }, (_, i) => i ? [] : commands));
+        browser.step(n);
+        if (n === 1) expect(browser.stars()[0]).toBe(1);
+        const snapshot = (await native.snapshot(map)).data;
+        expect(Buffer.from(snapshot).equals(browser.snapshot())).toBe(true);
+        await native.remove(map);
+        await native.restore(map, snapshot);
+      }
+      expect(browser.stars()[0]).toBe(3);
+      expect(browser.stars()[4]).toBe(1);
+    } finally {
+      browser.free();
+      await native.remove(map);
+    }
+  });
+
   it("reprend le premier chantier pendant la démonstration et la pratique", async () => {
     const browser = wasm.WasmSim.restore(readFileSync(new URL("../../../crates/sim/tests/fixtures/lesson-v34.bin", import.meta.url)));
     const map = "chantier";

@@ -35,6 +35,7 @@ const events = new Map<number, Memory>([
 ]);
 
 export interface AlbumSource {
+  stars?: readonly number[];
   lesson: readonly number[];
   basket: readonly number[];
   notes: Record<string, string[]>;
@@ -75,6 +76,10 @@ export function restoreFact(facts: number[]): Keepsake {
       ? `${who} ont partagé deux légumes après un premier report.`
       : `${who} ont partagé deux légumes de la première récolte.` };
   }
+  if (kind === 3 && facts.length === 5 && first && second && (d === 0 ? c === 2 : d === 1 && (c === 4 || c === 5))) {
+    return { facts, key: "stars", title: "La nuit des étoiles filantes", art: 16,
+      body: `${first} et ${second} ont compté ${c} étoiles filantes ${d ? "à l’horizon" : "près du camp"}.` };
+  }
   const memory = events.get(kind);
   if (memory && facts.length === 5 && c > 0 && c <= 1728000 && c % 14400 === 0 && d <= c)
     return { facts, key: `${b}/${a}/${kind}`, ...memory, time: formatEventTime(b, c, d) };
@@ -89,8 +94,14 @@ export function memories(source: AlbumSource): Memory[] {
   return keepsakes(source).map(printable);
 }
 
-export function keepsakes({ lesson, basket, notes, entries, ticksPerDay, clockOffsetTicks }: AlbumSource): Keepsake[] {
+export function keepsakes({ stars, lesson, basket, notes, entries, ticksPerDay, clockOffsetTicks }: AlbumSource): Keepsake[] {
   const result: Keepsake[] = [];
+  if (stars?.[0] === 3) {
+    const pair = notes.stars?.[0]?.match(/^(\w+) et (\w+)$/);
+    if (pair && names.has(pair[1]) && names.has(pair[2])) {
+      result.push(restoreFact([3, person(pair[1]), person(pair[2]), stars[6], stars[4]]));
+    }
+  }
   if (lesson[0] === 4 && works[lesson[5]]) {
     const pair = notes.lesson?.[0]?.match(/^Premier chantier à deux · [\p{L} ]+ \(\d+, \d+\)\. (\w+) a guidé (\w+) jusqu’au dernier geste \(\+\d+ XP en construction\)\.$/u);
     const known = pair && names.has(pair[1]) && names.has(pair[2]);

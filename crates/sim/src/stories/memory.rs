@@ -202,6 +202,7 @@ impl Sim {
             }
         }
         self.lesson_notes(&mut lines);
+        self.star_notes(&mut lines);
         self.feast_notes(&mut lines);
         self.bond_notes(&mut lines);
         self.crossing_notes(&mut lines);

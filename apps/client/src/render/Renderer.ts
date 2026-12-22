@@ -350,6 +350,16 @@ export class Renderer {
   private traveler?: THREE.Group;
   private escort: number | null = null;
 
+  private starData: readonly number[] = [];
+  setStars(data: readonly number[]) { this.starData = data; }
+
+  get starObservation() { return this.starData; }
+
+  starPoint(x: number, y: number) {
+    const p = this.notePoint.set(x + 1, 0.1, y + .5).project(this.camera);
+    return [(1 + p.x) * this.viewportWidth / 2, (1 - p.y) * this.viewportHeight / 2];
+  }
+
   private lesson: readonly number[] = [];
   /** Nom de chaque pawn vivant, par id (voir `worker/protocol.ts::FrameMessage.names`). */
   private names: Record<number, string> = {};
@@ -1273,9 +1283,14 @@ export class Renderer {
       const portrait = view.portrait;
       // Sous 40 px par case, garder les silhouettes et les animations.
       if (view.belt) view.belt.visible = pxPerTile >= 40;
+      const [watch, first, second] = this.starData;
+      const watching = (watch === 1 || watch === 2) && (id === first || id === second);
+      const looking = watching && watch === 2;
+      if (looking) g.rotation.y = this.azimuth + (id === first ? .65 : -.65);
       const profileLeft = Math.sin(g.rotation.y - this.azimuth) < 0;
       portrait.material.map = this.portraits.region(view.portraitIndex, profileLeft);
-      portrait.material.rotation = lyingDown ? Math.PI / 2 : 0;
+      portrait.material.rotation = lyingDown ? Math.PI / 2 : looking
+        ? (profileLeft ? -.28 : .28) + Math.sin(time * 2 + id) * .06 : 0;
       if (view.animal) {
         const bounce = flags & PAWN_FLAGS.MOVING ? Math.abs(Math.sin(time * 8 + id)) * 0.06 : 0;
         portrait.position.y = (view.portraitIndex === 10 ? 0.26 : 0.38) + bounce;
@@ -1311,17 +1326,17 @@ export class Renderer {
       const inLesson = phase <= 3 && (teacher === id || pupil === id);
       // Le guide garde le plan, mais le marteau change de main après la démonstration.
       const swinging = (phase === 2 && teacher === id) || (phase === 3 && pupil === id);
-      const gestureJob = inLesson && phase > 0 ? (swinging ? 9 : 0) : cur[o + 7];
+      const gestureJob = watching && !looking ? 0 : inLesson && phase > 0 ? (swinging ? 9 : 0) : cur[o + 7];
       const action = view.gestures?.update(time, gestureJob, flags, cur[o + 4], view.carry, held) ?? "";
       const name = this.names[id];
       view.nameSprite.visible = false;
-      if (!view.animal && (showNames || inLesson) && name) {
+      if (!view.animal && (showNames || inLesson || watching) && name) {
         const point = this.notePoint.set(x, lyingDown ? 0.35 : 0.6, z).project(this.camera);
         const gap = Math.min(0.21 * pxPerTile, 26);
         const side = placeNote((point.x + 1) * this.viewportWidth / 2,
           (1 - point.y) * this.viewportHeight / 2, this.viewportWidth, this.viewportHeight, used, gap);
         if (side) {
-          const caption = inLesson && phase > 0
+          const caption = watching ? (watch === 1 ? "Vers le point de vue" : id === first ? "Scrute le ciel" : "Compte les étoiles") : inLesson && phase > 0
             ? (id === teacher ? ["", "Guide", "Montre le geste", "Conseille"] : ["", "Rejoint le chantier", "Observe", "Construit"])[phase]
             : action || JOB_LABELS[cur[o + 7]] || "Au repos";
           const note = view.nameSprite;

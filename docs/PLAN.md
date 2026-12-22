@@ -670,6 +670,12 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-22 — **La nuit des étoiles filantes.** À 21 h, une occasion
+  unique si le ciel, deux colons et deux sites s’y prêtent. L’invitation
+  ne réserve personne. La marche et la veille sont jouées sur la carte.
+  Le repos est débité par passage vu et le lien ne progresse qu’au terme
+  de la veille. [Mesures et témoins](benchmarks/recits/etoiles.md).
+
 - 2026-12-22 — **Album personnel.** Les épingles restent dans le navigateur,
   séparées du snapshot. En solo elles suivent le point de sauvegarde.
   En multi la fondation publique de la salle distingue les parties.
