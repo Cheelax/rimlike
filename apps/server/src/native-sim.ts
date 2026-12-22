@@ -20,6 +20,8 @@ export interface NativeState {
   readonly hash: string;
   readonly snapshot_bytes: number;
   readonly colonists: number;
+  readonly settlement?: [number, boolean] | null;
+  readonly contract_serial?: number | null;
   readonly scouts?: import("@rimlike/protocol").Scout[];
   readonly raid_status: readonly number[];
 }

@@ -3,6 +3,7 @@ import { TICK_RATE, MUTUAL_AID_COMMAND, type AidEntry, type AidOrder, type Scout
 import { findRoute, mountainPass, type World } from "@rimlike/world";
 import type { Room, RoomSnapshotReport } from "./room.js";
 import { AidEngine, type AidReference } from "./aid-reference.js";
+import type { NativeState } from "./native-sim.js";
 import type { WorldState } from "./world.js";
 
 interface Pending {
@@ -49,12 +50,37 @@ export class AidLedger {
   }
 
   constructor(private state: WorldState, private globe: World, private rooms: Map<string, Room>,
-    private changed: () => void, private refresh: () => void) {
+    private changed: () => Promise<boolean>, private refresh: () => void) {
+    for (const e of state.aid) this.interruptStock(e);
     // Le snapshot peut déjà contenir le colon en marche. Ne jamais le renvoyer.
     for (const e of state.aid) if (e.path === "scouting") {
       e.path = "interrupted";
       e.recovery = true;
     }
+  }
+
+  private interruptStock(e: AidEntry) {
+    if (!e.pendingStock) return;
+    e.interruptedStock = e.pendingStock;
+    delete e.pendingStock;
+  }
+
+  // Ne jamais déduire un paiement du solde, de l'heure du globe ou du clic.
+  // Le témoin est produit par le rejeu qui a donné le snapshot accepté.
+  private reconcile(tile: number, observation?: NativeState) {
+    if (!observation) return false;
+    let changed = false;
+    for (const e of this.state.aid) {
+      if (e.camp !== tile || e.payment === "paid" || e.payment === "closed") continue;
+      const result = observation.settlement;
+      const payment = result?.[0] === e.serial ? (result[1] ? "paid" : "closed")
+        : observation.contract_serial === e.serial ? "due" : undefined;
+      if (payment && e.payment !== payment) {
+        e.payment = payment;
+        changed = true;
+      }
+    }
+    return changed;
   }
 
   expireOffers() {
@@ -71,11 +97,12 @@ export class AidLedger {
     if (p) {
       clearTimeout(p.timer);
       this.pending.delete(name);
+      this.interruptStock(p.entry);
       if (p.action === 3) {
         p.entry.path = "interrupted";
         p.entry.recovery = true;
-        this.changed();
       }
+      if (p.action !== 0) void this.changed();
       this.notify(p.entry, p.action === 3 ? "Sortie interrompue. La caisse continue par le détour."
         : "Connexion interrompue. Aucun mouvement confirmé. Rouvrez le camp.");
     }
@@ -117,7 +144,8 @@ export class AidLedger {
         return reject("Le passage est déjà décidé ou dépassé.");
       if (action === "safe") {
         existing.path = "refused";
-        return this.changed();
+        void this.changed();
+        return;
       }
       const candidate = existing.scouts?.find(s => s[0] === order.pawn);
       if (!candidate || order.job === undefined) return reject("Éclaireur inconnu.");
@@ -127,7 +155,8 @@ export class AidLedger {
         this.state.hours >= existing.deadline) return reject("Demande close ou quantité invalide.");
     if (action === "decline") {
       existing.state = "declined";
-      return this.changed();
+      void this.changed();
+      return;
     }
     if (action === "propose") {
       const now = this.state.hours;
@@ -167,6 +196,10 @@ export class AidLedger {
     const timer = setTimeout(() => this.suspend(name, room, "Référence indisponible"), 15_000);
     this.pending.set(name, { entry, action, count, nonce, tick: Infinity, bytes, timer, reject,
       propose: order?.action === "propose" });
+    if (action === 1 || action === 2) {
+      entry.pendingStock = action === 1 ? "debit" : "credit";
+      void this.changed();
+    }
     if (action === 3) {
       entry.scout = entry.scouts!.find(s => s[0] === order!.pawn)!;
       entry.path = "scouting";
@@ -182,11 +215,12 @@ export class AidLedger {
     clearTimeout(p.timer);
     this.pending.delete(name);
     room.receivedAid();
+    this.interruptStock(p.entry);
     if (p.action === 3) {
       p.entry.path = "interrupted";
       p.entry.recovery = true;
-      this.changed();
     }
+    if (p.action !== 0) void this.changed();
     // Après diffusion, la partie locale contient potentiellement un débit
     // ou un crédit provisoire. Ne plus la laisser avancer ni la sauvegarder.
     room.aidBlocked = p.tick === Infinity && !divergent ? "orders" : "room";
@@ -197,28 +231,34 @@ export class AidLedger {
 
   /** Pendant la sortie, le reçu final n’est pas encore disponible. Conserver
    * chaque lot non vide depuis la référence native avant de le diffuser. */
-  protectOrders(name: string, tick: number, ref: AidReference, biome: number, save: () => Promise<boolean>) {
+  protectOrders(name: string, tick: number, ref: AidReference, biome: number, receipts: string[], save: () => Promise<boolean>) {
     const p = this.pending.get(name);
     if (p && p.action !== 3 && p.tick !== Infinity) return;
     const room = this.rooms.get(name)!;
     const base = this.state.snapshotFor(name);
     if (!base?.verifiedAid) return;
     const entry = p?.entry ?? this.state.aid.find(e => touches(e, room.tileId!) &&
-      (e.state === "travelling" || e.state === "arrived" || (e.camp === room.tileId && e.state === "delivered" && this.state.hours < e.deadline)));
+      (e.state === "travelling" || e.state === "arrived" || (e.camp === room.tileId && e.state !== "declined" && (e.payment === "due" || (!e.payment && this.state.hours < e.deadline)))));
     if (!entry) return;
     const replay = ref.at(tick);
     const protect = async () => {
       try {
         if (!replay) throw Error("Journal absent");
         const { width, height } = base;
+        let observation: NativeState | undefined;
         const data = await this.engine.reproduce(replay, tick, {
           seed: room.seed!, biome, dayScale: room.dayScale, width, height,
-        });
+        }, state => { observation = state; });
         if (room !== this.rooms.get(name)) return false;
         if (!this.state.saveSnapshot(name, { width, height, tick, data, verifiedAid: true }))
           throw Error("État déjà dépassé");
         if (p?.action === 3) entry.savedTick = tick;
-        if (!await save()) throw Error("Sauvegarde impossible");
+        if (receipts.length) {
+          const field = entry.camp === room.tileId ? "campOrders" : "donorOrders";
+          entry[field] = [...entry[field] ?? [], ...receipts].slice(-64);
+        }
+        const changed = this.reconcile(room.tileId!, observation);
+        if (!await (changed || p?.action === 3 || receipts.length ? this.changed() : save())) throw Error("Sauvegarde impossible");
         if (!ref.busy && ref.at(tick)) ref.compact(tick, data);
         return true;
       } catch {
@@ -248,20 +288,25 @@ export class AidLedger {
     ref.busy = true;
     try {
       if (!replay) throw Error("Journal absent");
+      let observation: NativeState | undefined;
       const data = await this.engine.reproduce(replay, report.tick, {
         seed: room.seed!, biome, dayScale: room.dayScale, width: report.width, height: report.height,
-      }, p && p.tick === Infinity && (p.action === 0 || p.action === 3)
-        ? roster => { p.roster = roster; } : undefined);
+      }, p || ref.verified ? state => {
+        observation = state;
+        if (p && p.tick === Infinity) p.roster = state.scouts ?? [];
+      } : undefined);
       if (this.rooms.get(name) !== room || (p && this.pending.get(name) !== p)) return false;
       if (!Buffer.from(data).equals(report.data)) {
         this.suspend(name, room, "Désaccord avec le moteur du serveur", true);
         return false;
       }
+      if (report.tick < (this.state.snapshotFor(name)?.tick ?? 0)) return false;
       ref.compact(report.tick, data);
       ref.verified ||= !!p;
       const verified = { ...report, data, verifiedAid: ref.verified };
-      if (p && p.tick !== Infinity) return this.commit(name, verified, p);
+      if (p && p.tick !== Infinity) return this.commit(name, verified, p, observation);
       if (!this.state.saveSnapshot(name, verified)) return false;
+      if (this.reconcile(room.tileId!, observation)) void this.changed();
       if (p) {
         if (p.action === 1 && this.state.hours >= p.entry.deadline) {
           this.suspend(name, room, "Demande expirée");
@@ -275,8 +320,8 @@ export class AidLedger {
             room.receivedAid();
             this.pending.delete(name);
             p.entry.path = "interrupted";
-            this.notify(p.entry);
             this.changed();
+            this.notify(p.entry);
             return true;
           }
           this.changed();
@@ -295,12 +340,15 @@ export class AidLedger {
     }
   }
 
-  private commit(name: string, report: RoomSnapshotReport, p: Pending) {
+  private commit(name: string, report: RoomSnapshotReport, p: Pending, observation?: NativeState) {
     const receipt = Buffer.from(report.data.subarray(-14));
     if (receipt.length !== 14 || !receipt.subarray(0, 8).equals(p.nonce) || receipt[8] !== p.action) return false;
     const n = receipt[9]!;
     if (n > p.count || (p.action !== 0 && n !== 0 && n !== p.count)) return false;
     if (!this.state.saveSnapshot(name, report)) return false;
+    this.reconcile(this.rooms.get(name)!.tileId!, observation);
+    delete p.entry.pendingStock;
+    if (n) delete p.entry.interruptedStock;
     clearTimeout(p.timer);
     this.pending.delete(name);
     this.rooms.get(name)?.receivedAid();
@@ -309,11 +357,12 @@ export class AidLedger {
       e.gain = n && e.state === "travelling" && this.state.hours < e.deadline
         ? this.state.caravans.scoutPassage(e.caravan) : 0;
       e.path = e.gain ? "fast" : n ? "expired" : "interrupted";
-      this.notify(e);
       this.changed();
+      this.notify(e);
       return true;
     }
     if (!n) {
+      void this.changed();
       this.notify(p.entry, "Contrat clos ou stock libre insuffisant. Aucun débit.");
       p.reject("Contrat clos ou stock libre modifié. Vérifiez les réserves.");
       return true;
@@ -321,6 +370,7 @@ export class AidLedger {
     const e = p.entry;
     const ticks = receipt.readUInt32LE(10);
     if (p.action === 0) {
+      e.payment = "due";
       e.scouts = p.roster ?? [];
       e.wanted = n;
       e.deadline = this.state.hours + ticks * 1000 / (TICK_RATE * this.state.clock.hourMs);

@@ -55,6 +55,15 @@ impl Sim {
         }
     }
 
+    /// Numéro et paiement effectif. Aucune règle ne consulte ce témoin.
+    pub fn last_settlement(&self) -> Option<(u32, bool)> {
+        self.settlement.0
+    }
+
+    pub fn contract_serial(&self) -> Option<u32> {
+        self.tail.contract.as_ref().map(|c| c.serial)
+    }
+
     pub fn contract(&self) -> Vec<String> {
         if let Some(c) = &self.tail.contract {
             return self.merchant_page(c.serial, c.due, &c.scene);
@@ -211,6 +220,7 @@ impl Sim {
             self.tail.contract = Some(c);
             return;
         }
+        let serial = c.serial;
         match (s.page, choice) {
             (RETURN..=FULL, 0) if self.vegetables_available() >= SHARE => {
                 let taken = self.take_stock_matching(Vegetables, SHARE, s.site, true);
@@ -228,6 +238,9 @@ impl Sim {
                 -2,
             ),
             _ => self.tail.contract = Some(c),
+        }
+        if self.tail.contract.is_none() {
+            self.settlement.0 = Some((serial, choice == 0));
         }
     }
 
@@ -256,6 +269,7 @@ impl Sim {
             .is_some_and(|c| self.tick >= c.due)
         {
             let c = self.tail.contract.take().unwrap();
+            self.settlement.0 = Some((c.serial, false));
             self.settle(
                 c.scene,
                 "Sans réponse, Basile considère la promesse rompue",
@@ -522,6 +536,8 @@ mod tests {
             },
         ]);
         assert_eq!(s.goodwill()[2], rep + 5);
+        assert_eq!(s.last_settlement(), Some((2, true)));
+        assert_eq!(resume(&s).last_settlement(), None);
         assert_eq!(s.stored_totals()[Vegetables as usize], 13);
         assert_eq!(s.next_trader_at, visit);
         assert!(

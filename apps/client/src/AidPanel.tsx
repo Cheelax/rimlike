@@ -2,6 +2,7 @@ import { JOB_LABELS } from "./render/terrain";
 import { useMemo, useState } from "react";
 import { TICK_RATE, type AidOrder } from "@rimlike/protocol";
 import { findRoute, mountainPass, type Passage, type World } from "@rimlike/world";
+import type { LockstepState } from "./net/LockstepClient";
 import type { WorldClientState } from "./net/WorldClient";
 
 function duration(ms: number) {
@@ -9,7 +10,8 @@ function duration(ms: number) {
   return [s >= 3600 && Math.floor(s / 3600) + " h", s >= 60 && Math.floor(s / 60) % 60 + " min", s % 60 + " s"].filter(Boolean).join(" ");
 }
 
-export function AidPanel({ tile, net, globe, contract, status, send, close, compare }: {
+export function AidPanel({ tile, net, session, globe, contract, status, send, close, compare }: {
+  session: LockstepState | null;
   compare: (pass: Passage) => void;
   tile: number; net: WorldClientState; globe: World; contract: string[];
   status: number[]; send: (o: AidOrder) => void; close: () => void;
@@ -23,6 +25,9 @@ export function AidPanel({ tile, net, globe, contract, status, send, close, comp
   const donor = others.find(s => s.tile === selected)?.tile ?? others[0]?.tile;
   const entries = useMemo(() => book.entries.filter(e => e.camp === tile || e.donor === tile).reverse()
     .map(e => ({ ...e, route: e.state === "open" ? findRoute(globe, e.donor, e.camp) : null })), [book, globe, tile]);
+  const pending = session?.lastReconnectUnconfirmed ?? 0;
+  const found = session?.missingReceipts?.filter(id => entries.some(e =>
+    (e.camp === tile ? e.campOrders : e.donorOrders)?.includes(id))).length ?? 0;
   const route = useMemo(() => donor === undefined ? null : findRoute(globe, donor, tile), [globe, donor, tile]);
   const now = book.hours + (performance.now() - book.received) / book.hourMs;
   const name = (id: number) => net.settlements.find(s => s.tile === id)?.ownerName + " · case " + id;
@@ -51,6 +56,13 @@ export function AidPanel({ tile, net, globe, contract, status, send, close, comp
   }
   return <aside className="first-steps aid-panel" aria-label="Carnet d’entraide">
     <div className="first-steps-heading"><strong>CARNET · ENTRAIDE</strong><button onClick={close}>Fermer</button></div>
+    {net.reconnecting || book.persistence === "uncertain" ? <p role="alert">
+      Décision incertaine · reprise en attente. Ne répétez pas vos ordres.
+    </p> : <>
+    {book.persistence === "disk" ? <small>Carnet sauvegardé sur le serveur</small>
+      : <small>{book.persistence === "memory" ? "En mémoire seulement · perdu au redémarrage" : "Sauvegarde non vérifiée"}</small>}
+    {pending > 0 && <p role="status">Après la coupure · {found} sur {pending} {pending === 1 ? "ordre retrouvé" : "ordres retrouvés"} dans le journal.
+      {found < pending && " Résultat incertain pour le reste."} Aucun renvoi automatique.</p>}
     {book.notice && <p role="status"><strong>{book.notice}</strong></p>}
     <h2>{free} légumes libres</h2>
     <p>Hors réservations · la caisse part sans colon, sans rappel possible.</p>
@@ -107,8 +119,13 @@ export function AidPanel({ tile, net, globe, contract, status, send, close, comp
           <p>Passage proposé · réponse sous {duration((e.decideBy! - now) * book.hourMs)}. Sans accord, le convoi garde le détour.</p>
           {!giving && <button onClick={() => order("safe")}>Refuser le passage</button>}
         </>}
-        {e.recovery && <p role="status">Reprise après coupure{e.savedTick !== undefined && " · sauvegarde au tick " + e.savedTick}.
-          Les ordres sans confirmation peuvent manquer. Vérifiez vos consignes. Le passage reste fermé.</p>}
+        {e.pendingStock && <p role="status">{e.pendingStock === "debit" ? "Envoi" : "Déchargement"} en vérification · mouvement non confirmé.</p>}
+        {e.interruptedStock && <p role="status">{e.interruptedStock === "debit"
+          ? "Envoi interrompu · aucun débit enregistré." : "Déchargement interrompu · caisse en attente."}</p>}
+        {e.sent > 0 && <p>{e.sent} légumes débités · {e.state === "delivered" || e.state === "late"
+          ? e.sent + " reçus au camp" : "caisse en transit"}</p>}
+        {e.recovery && <p role="status">Reprise après coupure{e.savedTick !== undefined && " · état au tick " + e.savedTick}.
+          Le passage reste fermé. Aucune seconde sortie.</p>}
         {e.path && !choosing && <p><strong>{({
           safe: "Détour sûr · aucun colon mobilisé", refused: "Passage refusé · détour sûr",
           offered: "Sans réponse · détour sûr", expired: "Délai dépassé · détour sûr",
@@ -119,7 +136,7 @@ export function AidPanel({ tile, net, globe, contract, status, send, close, comp
           {e.passage && <><br /><button onClick={() => compare(e.passage!)}>Revoir les tracés</button></>}
           {!!e.gain && <><br />Temps gagné · {duration(e.gain * book.hourMs)}</>}
         </p>}
-        {e.state === "open" && (left <= 0 ? <p>Demande expirée</p> : <>
+        {e.state === "open" && !e.pendingStock && (left <= 0 ? <p>Demande expirée</p> : <>
           {giving ? <>
             <p>Coût · {n} légumes. Guilde +1 au départ (plafond 100).</p>
             <select aria-label="Quantité à donner" value={n} onChange={event => setAmount({ ...amount, [e.camp]: Number(event.target.value) })}>
@@ -134,10 +151,15 @@ export function AidPanel({ tile, net, globe, contract, status, send, close, comp
         {e.state === "travelling" && <><p>Caravane partie · {e.caravan}</p>
           {trip && !choosing && forecast(Math.max(0, trip.arrivesAt - now), left)}</>}
         {e.state === "arrived" && <p>Arrivée · déchargement à la réouverture du camp</p>}
-        {e.state === "delivered" && <p>Livraison à temps · paiement manuel</p>}
+        {e.state === "delivered" && <p>Livraison à temps</p>}
+        {e.payment === "paid" && <p><strong>Basile payé · 6 légumes remis</strong></p>}
+        {e.payment === "closed" && <p>Contrat clos sans paiement</p>}
+        {e.state === "delivered" && e.payment !== "paid" && e.payment !== "closed" &&
+          <p>{e.payment === "due" ? "Paiement manuel en attente" : "Paiement incertain · vérifiez le contrat avant tout ordre."}</p>}
         {e.state === "late" && <p>Contrat clos · livraison tardive conservée au camp</p>}
       </section>;
     })}
-    <small>Livraison au dépôt ou au centre du camp. Le paiement de Basile reste manuel.</small>
+    <small>Livraison au dépôt ou au centre du camp.</small>
+    </>}
   </aside>;
 }

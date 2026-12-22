@@ -670,6 +670,12 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-22 — **Reprise de Basile.** Le carnet attend le renommage du monde
+  et indique une écriture en échec ou un monde en mémoire. Le règlement
+  est observé pendant le rejeu Rust et conservé avec le stock. Les ordres
+  récents portent un reçu borné pour retrouver les lots traités sans les
+  renvoyer. Voir [les coupures et les coûts](benchmarks/recits/reprise.md).
+
 - 2026-12-22 — **Le passage de Basile.** La caisse part dès le don. Le
   destinataire choisit seul son éclaireur si le donateur propose le passage.
   Seul le retour prouvé par le rejeu natif avant la bifurcation ouvre un

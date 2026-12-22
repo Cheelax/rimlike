@@ -14,6 +14,7 @@ import {
 } from "./messages.js";
 
 interface PendingCommand {
+  readonly receipt?: string;
   readonly player: PlayerId;
   readonly payload: Uint8Array;
   /** Instant d'arrivée au serveur, en millisecondes. */
@@ -67,8 +68,8 @@ export class Scheduler {
    * `receivedAt` est fourni par l'appelant (le serveur passe `Date.now()`) :
    * le scheduler ne lit jamais l'horloge lui-même.
    */
-  submit(player: PlayerId, payload: Uint8Array, receivedAt: number): number {
-    this.pending.push({ player, payload, receivedAt, seq: this.seq++ });
+  submit(player: PlayerId, payload: Uint8Array, receivedAt: number, receipt?: string): number {
+    this.pending.push({ player, payload, receivedAt, receipt, seq: this.seq++ });
     return this.nextFrom;
   }
 
@@ -85,7 +86,7 @@ export class Scheduler {
     const ready = onlyPlayer === undefined ? this.pending : this.pending.filter(c => c.player === onlyPlayer);
     if (ready.length > 0) {
       const ordered = [...ready].sort(compareArrival);
-      const commands: TickCommand[] = ordered.map((c) => ({ player: c.player, payload: c.payload }));
+      const commands: TickCommand[] = ordered.map((c) => ({ player: c.player, payload: c.payload, ...(c.receipt && { receipt: c.receipt }) }));
       ticks.push({ tick: from, commands });
       this.pending = onlyPlayer === undefined ? [] : this.pending.filter(c => c.player !== onlyPlayer);
     }
