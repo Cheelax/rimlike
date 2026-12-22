@@ -112,8 +112,8 @@ fn play(seed: u64, biome: Biome, policy: &str) {
         }
         for e in s.events().iter().rev().take_while(|e| e.tick == tick) {
             let id = (e.arg & 255) as u8;
-            // La page sociale ne propose aucun bien.
-            if id == 20
+            // La dispute et le contrat ne sont pas des livraisons du catalogue.
+            if usize::from(id) >= hits.len()
                 && matches!(
                     e.kind,
                     EventKind::StoryOpened | EventKind::StoryChosen | EventKind::StorySettled

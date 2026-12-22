@@ -16,6 +16,35 @@ beforeAll(async () => {
 afterAll(async () => { await native?.close(); });
 
 describe("le vrai processus natif produit le même état que le WASM", () => {
+  it("retrouve le contrat avant et après le retour de Basile", async () => {
+    const map = "basile";
+    const browser = new wasm.WasmSim(2n, 32, 32);
+    try {
+      browser.set_zone(1, 12, 16, 20, 20);
+      browser.set_zone(2, 12, 11, 20, 15);
+      browser.step(28_920);
+      expect(browser.story()[1]).toBe("La part du marchand");
+      for (const label of ["Accepter", "Honorer"]) {
+        expect(browser.story()[3]).toContain(label);
+        await native.restore(map, browser.snapshot());
+        const tick = browser.tick();
+        const orders = [0, 1].map(c => wasm.WasmSim.encode_choose_story(Number(browser.story()[0]), c));
+        for (const order of orders) browser.apply_encoded(order);
+        browser.step(1);
+        await native.step(map, tick, [orders]);
+        const resumed = wasm.WasmSim.restore((await native.snapshot(map)).data);
+        expect(resumed.hash()).toBe(browser.hash());
+        expect(resumed.story()).toEqual(browser.story());
+        resumed.free();
+        await native.remove(map);
+        if (label === "Accepter") browser.step(28_800);
+      }
+      expect(browser.story_notes().join(" ")).toContain("Promesse tenue");
+    } finally {
+      browser.free();
+    }
+  });
+
   it("reprend les deux trajets de secours depuis la v15", async () => {
     const browser = wasm.WasmSim.restore(readFileSync(new URL("../../../crates/sim/tests/fixtures/aid-v15.bin", import.meta.url)));
     try {

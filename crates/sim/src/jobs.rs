@@ -3498,6 +3498,7 @@ impl Sim {
         } else {
             self.map.set_feature(x, y, Feature::None);
             self.crops.retain(|c| (c.x, c.y) != (x, y));
+            self.record_harvest();
             self.spawn_item(ItemKind::Vegetables, farm::CROP_YIELD, x, y);
         }
         let id = self.pawns[i].id;

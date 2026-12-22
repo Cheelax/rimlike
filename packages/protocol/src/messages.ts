@@ -32,7 +32,8 @@
 // Version 14 : retrait prioritaire d’une portion.
 // Version 15 : pansement sur ordre.
 // Version 16 : reprise du trajet de secours.
-export const PROTOCOL_VERSION = 16;
+// Version 17 : contrat de récolte du carnet.
+export const PROTOCOL_VERSION = 17;
 
 /** Ticks de simulation par seconde. Contrat partagé par tous les clients. */
 export const TICK_RATE = 60;
