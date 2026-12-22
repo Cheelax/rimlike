@@ -5,7 +5,7 @@ import "./stars.css";
 const labels = ["Près du camp", "Horizon dégagé"];
 const seconds = (ticks: number) => (ticks / 60).toFixed(1).replace(".", ",");
 
-function Marker({ renderer, x, y, label, active, select }: {
+export function Marker({ renderer, x, y, label, active, select }: {
   renderer: RefObject<Renderer | null>; x: number; y: number; label: string;
   active: boolean; select: () => void;
 }) {

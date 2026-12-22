@@ -3,7 +3,8 @@ import { FrostPage } from "./FrostPage";
 import { BeaconPage } from "./BeaconPage";
 import { HarvestPage } from "./HarvestPage";
 import { StarPage } from "./StarPage";
-import { encodeStars } from "./sim/commands";
+import { StonePage } from "./StonePage";
+import { encodeStars, encodeStone } from "./sim/commands";
 import { LessonPage } from "./LessonPage";
 import { encodeAssignBuild, encodeTeachBuild, encodeHarvestMeal, encodeBringFodder, encodeFrost, encodeBeacon } from "./sim/commands";
 import { MealRoutes } from "./MealRoutes";
@@ -1001,7 +1002,7 @@ export function App() {
   const lessonKey = lesson[15] === 8 ? 8 : lesson[0];
   const [foldedStars, foldStars] = useState(-1);
   const stars = stats.stars;
-  const starKey = stars[0] < 3 ? 0 : stars[0];
+  const starKey = stars.length > 18 ? 20 + Math.max(3, stars[18]) : stars[0] < 3 ? 0 : stars[0];
   useEffect(() => { if (!stars.length) foldStars(-1); }, [stars.length]);
   const showStars = stars.length > 0 && foldedStars !== starKey && pageVisible && !bookOpen && !showJournal;
   const showLesson = !showStars && lesson.length > 0 && foldedLesson !== lessonKey && pageVisible && !bookOpen;
@@ -1532,7 +1533,7 @@ export function App() {
         const kind = events[o + 2];
         audio.current?.event(kind);
         const arg = events[o + 3];
-        let text = kind >= 51 && kind <= 60 ? [kind === 60 ? "Étoiles" : kind === 59 ? "Gel" : kind === 58 ? "Balise" : kind === 57 ? "Secours" : kind === 56 ? "Repas" : kind === 55 ? "Dépeçage" : kind === 54 ? "Relève" : storyLabel(kind, arg), ...(notes["e" + seq] ?? [])].join(" · ") : eventLabel(kind, arg, names, goodwill, previousNames);
+        let text = kind >= 51 && kind <= 61 ? [kind === 61 ? "Piste" : kind === 60 ? "Étoiles" : kind === 59 ? "Gel" : kind === 58 ? "Balise" : kind === 57 ? "Secours" : kind === 56 ? "Repas" : kind === 55 ? "Dépeçage" : kind === 54 ? "Relève" : storyLabel(kind, arg), ...(notes["e" + seq] ?? [])].join(" · ") : eventLabel(kind, arg, names, goodwill, previousNames);
         // L'annonce de raid (21) ne porte que la manière d'aborder la colonie
         // (`arg`) : la tribu qui la mène est un champ à part du `frame`
         // (`lastRaidFaction`), posé par le sim au même tick que l'événement —
@@ -1703,7 +1704,7 @@ export function App() {
           speed = 1;
           setSlowdown(f.slowdown);
         }
-        if (f.slowdown || lastFrame?.stars[0] !== f.stars[0] || lastFrame?.lesson[0] !== f.lesson[0] || lastFrame?.lesson[15] !== f.lesson[15] || lastFrame?.harvestMeal[0] !== f.harvestMeal[0] ||
+        if (f.slowdown || lastFrame?.stars[0] !== f.stars[0] || lastFrame?.stars[18] !== f.stars[18] || lastFrame?.lesson[0] !== f.lesson[0] || lastFrame?.lesson[15] !== f.lesson[15] || lastFrame?.harvestMeal[0] !== f.harvestMeal[0] ||
             contractChanged(lastFrame?.contract ?? INITIAL.contract, f.contract) ||
             (freshSim && f.contract.length)) {
           setStats(prev => ({
@@ -3545,7 +3546,7 @@ export function App() {
                 draw={points => rendererRef.current?.setAidRoute(points,points.length/2,true)}
                 send={o => worldRef.current?.orderAid(o)} focus={(x,y) => actionsRef.current?.focusTile(x,y)}
                 follow={id => actionsRef.current?.focusPawn(id)} />}
-            {stars.length > 0 && !showStars && <button onClick={() => { foldStars(-1); closePanel(); actionsRef.current?.clearSelection(); openBook(false); setShowJournal(false); }}>✦ Nuit des étoiles</button>}
+            {stars.length > 0 && !showStars && <button onClick={() => { foldStars(-1); closePanel(); actionsRef.current?.clearSelection(); openBook(false); setShowJournal(false); }}>{stars.length > 18 ? "◆ La pierre du matin" : "✦ Nuit des étoiles"}</button>}
             {lesson.length > 0 && !showLesson && lesson[0] <= 4 &&
               <button onClick={() => { foldLesson(-1); closePanel(); actionsRef.current?.clearSelection(); openBook(false); }}>
                 {lesson[0] === 4 ? "Carnet · Premier chantier" : "Premier chantier à deux"}
@@ -3677,7 +3678,10 @@ export function App() {
           {ownCamp && bookOpen && globe && worldNet && roomTile !== null &&
             <AidPanel session={net} compare={compare} key={"aid-" + roomTile} tile={roomTile} net={worldNet} globe={globe} contract={stats.contract}
               status={stats.aidStatus} send={o => worldRef.current?.orderAid(o)} close={() => openBook(false)} />}
-          {showStars && <StarPage data={stars} names={stats.storyNotes.stars?.[0]} result={stats.storyNotes.starsResult?.[0]}
+          {showStars && stars.length > 18 && <StonePage data={stars} notes={stats.storyNotes}
+            renderer={rendererRef} order={choice => bridgeRef.current?.issue(encodeStone(choice))}
+            fold={() => foldStars(starKey)} album={openAlbum} />}
+          {showStars && stars.length === 18 && <StarPage data={stars} names={stats.storyNotes.stars?.[0]} result={stats.storyNotes.starsResult?.[0]}
             renderer={rendererRef} order={choice => bridgeRef.current?.issue(encodeStars(choice))}
             fold={() => foldStars(starKey)} album={openAlbum} />}
           {showLesson && <LessonPage openAlbum={openAlbum} levels={levels} data={lesson} names={stats.names} memory={stats.storyNotes.lesson?.[0]}

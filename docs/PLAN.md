@@ -670,6 +670,12 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-22 — **La pierre du matin.** À 10 h après une veille réussie,
+  occasion unique pour un observateur en état de partir. Le site influe
+  sur la durée et les chances de la fouille. Le choix reste facultatif
+  et la découverte n’entre en jeu qu’au retour, sous forme d’un minerai
+  à ranger. Protocole 37. [Mesures et parcours](benchmarks/recits/pierre.md).
+
 - 2026-12-22 — **La nuit des étoiles filantes.** À 21 h, une occasion
   unique si le ciel, deux colons et deux sites s’y prêtent. L’invitation
   ne réserve personne. La marche et la veille sont jouées sur la carte.

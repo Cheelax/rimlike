@@ -515,3 +515,8 @@ Contrats ajoutés le 2026-12-22 (La nuit des étoiles filantes) :
 - Protocole 36, commande 42 WatchStars, job 44 Stargaze, événement 60.
 - Fin facultative 0x525a et trame stars. Les fiches, le journal et
   l’album utilisent les clés de storyNotes. Voir docs/protocol.md.
+
+Contrats ajoutés le 2026-12-22 (La pierre du matin) :
+- Protocole 37, commande 43 SeekStone, job 45, événement 61.
+- Piste sous 0x525b, suite facultative de frame.stars à l’indice 18.
+  Notes seeker, stone et p + id. Voir docs/protocol.md.

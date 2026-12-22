@@ -80,6 +80,13 @@ export function restoreFact(facts: number[]): Keepsake {
     return { facts, key: "stars", title: "La nuit des étoiles filantes", art: 16,
       body: `${first} et ${second} ont compté ${c} étoiles filantes ${d ? "à l’horizon" : "près du camp"}.` };
   }
+  if (kind === 4 && facts.length === 4 && first && b >= 4 && b <= 9 && c <= 1) {
+    const ending = ["a rapporté un fragment de minerai.", "a fouillé la terre sans rien rapporter.",
+      "a préféré garder ses forces.", "a laissé la piste se perdre.",
+      "a interrompu la sortie sans rien rapporter.", "a perdu la piste devant un obstacle."];
+    return { facts, key: "stone", title: "La pierre du matin", art: b === 4 ? 17 : 18,
+      body: (c ? "Après la veille à l’horizon, " : "Après la veille près du camp, ") + first + " " + ending[b - 4] };
+  }
   const memory = events.get(kind);
   if (memory && facts.length === 5 && c > 0 && c <= 1728000 && c % 14400 === 0 && d <= c)
     return { facts, key: `${b}/${a}/${kind}`, ...memory, time: formatEventTime(b, c, d) };
@@ -97,6 +104,9 @@ export function memories(source: AlbumSource): Memory[] {
 export function keepsakes({ stars, lesson, basket, notes, entries, ticksPerDay, clockOffsetTicks }: AlbumSource): Keepsake[] {
   const result: Keepsake[] = [];
   if (stars?.[0] === 3) {
+    const seeker = person(notes.seeker?.[0]);
+    if (seeker && stars[18] >= 4 && stars[18] <= 9)
+      result.push(restoreFact([4, seeker, stars[18], stars[4]]));
     const pair = notes.stars?.[0]?.match(/^(\w+) et (\w+)$/);
     if (pair && names.has(pair[1]) && names.has(pair[2])) {
       result.push(restoreFact([3, person(pair[1]), person(pair[2]), stars[6], stars[4]]));

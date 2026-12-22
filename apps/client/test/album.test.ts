@@ -64,3 +64,17 @@ it("ne garde que le duo et les étoiles réellement observées", () => {
   expect(keepsakes({ ...empty, stars: [7, ...stars.slice(1)], notes })).toEqual([]);
   expect(() => restoreFact([3, 1, 2, 8, 1])).toThrow();
 });
+
+it("illustre la piste avec un prénom du catalogue et le résultat uniquement", () => {
+  const stars = Array(30).fill(987654);
+  stars[0] = 3;
+  stars[4] = 1;
+  for (const leg of [4, 5, 6, 7, 8, 9]) {
+    stars[18] = leg;
+    const [item] = keepsakes({ ...empty, stars, notes: { seeker: ["Tom"], stone: ["secret"] } });
+    expect(item.body.includes("un fragment")).toBe(leg === 4);
+    expect(restoreFact(item.facts)).toEqual(item);
+    expect(JSON.stringify(item)).not.toMatch(/987654|secret/);
+  }
+  expect(keepsakes({ ...empty, stars, notes: { seeker: ["intrus"] } })).toEqual([]);
+});

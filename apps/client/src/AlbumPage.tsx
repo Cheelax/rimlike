@@ -46,7 +46,26 @@ function illustrate({ title, parts }: ReturnType<typeof pageOf>, sheet: HTMLImag
     const w = image.naturalWidth / 4, h = image.naturalHeight / (portrait ? 3 : 4);
     g.fillStyle = "#a58b60";
     g.fillRect(90, y, 900, 2);
-    if (art === 16) {
+    if (art === 17 || art === 18) {
+      g.save();
+      g.translate(75, y + 10);
+      g.beginPath(); g.arc(84, 84, 82, 0, 2 * Math.PI); g.clip();
+      const dawn = g.createLinearGradient(0, 0, 0, 98);
+      dawn.addColorStop(0, "#759aac"); dawn.addColorStop(1, "#ffcb81");
+      g.fillStyle = dawn; g.fillRect(0, 0, 168, 168);
+      g.fillStyle = "#fff2bc";
+      g.beginPath(); g.arc(108, 72, 26, 0, 2 * Math.PI); g.fill();
+      g.fillStyle = "#815134";
+      g.fill(new Path2D("M0 64 L80 95 L168 72 V168 H0Z"));
+      g.fillStyle = "#40362e";
+      g.fill(new Path2D("M0 118 L120 91 L168 106 V168 H0Z"));
+      if (art === 17) {
+        g.fillStyle = "#98adbb"; g.fill(new Path2D("M47 125 L64 95 L99 83 L117 118 L92 135Z"));
+        g.fillStyle = "#516779"; g.fill(new Path2D("M64 95 L94 107 L99 83 L117 118 L92 135Z"));
+        g.fillStyle = "#ffda88"; g.fill(new Path2D("M76 90 L93 110 L73 101 L58 120Z"));
+      }
+      g.restore();
+    } else if (art === 16) {
       g.save();
       g.translate(75, y + 10);
       const sky = g.createLinearGradient(0, 0, 0, 168);

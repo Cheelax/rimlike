@@ -377,3 +377,7 @@ de construction mis à l’échelle et le gain ordinaire d’une XP par geste.
 À 21 h selon l’échelle du jour. Fenêtre de 900 ticks réels et passages
 espacés de 90 ticks réels, comme une animation jouée sur place. Marche
 ordinaire, besoins au rythme K, effort supplémentaire par passage observé.
+
+### La pierre du matin
+
+À 10 h le lendemain uniquement. Décision de 1 800 ticks et fouille de 240 ou 420 ticks hors échelle comme la veille. Besoins ordinaires à K et effort fixe par geste de 60 ticks.

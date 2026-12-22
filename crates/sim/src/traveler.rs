@@ -38,6 +38,7 @@ pub(super) struct Encounter {
 /// Le même décodage sert à postcard, au processus natif et au WASM.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Tail {
+    pub trail: Option<crate::stars::Trail>,
     pub stars: Option<crate::stars::Night>,
     pub lesson: Option<crate::lesson::Lesson>,
     pub feast: Option<crate::feast::Meal>,
@@ -58,6 +59,7 @@ pub(super) struct Tail {
     pub bond: Option<crate::stories::Bond>,
     pub history: crate::stories::History,
 }
+const TRAIL_MARKER: u32 = 0x525b;
 const STARS_MARKER: u32 = 0x525a;
 const LESSON_MARKER: u32 = 0x5259;
 const MEAL_MARKER: u32 = 0x5258;
@@ -103,6 +105,23 @@ impl Serialize for Tail {
                 &self.portion,
                 &self.aid,
             );
+            if let (Some(stars), Some(trail)) = (&self.stars, &self.trail) {
+                return (
+                    TRAIL_MARKER,
+                    (trail, stars, &self.lesson, &self.feast, &self.missed),
+                    (
+                        data,
+                        &self.aid.follow,
+                        &self.contract,
+                        &self.beacon,
+                        &self.crossing,
+                        self.crossing.as_ref().and_then(|c| c.incident),
+                        self.frost.as_ref().map(|n| (n, &n.feed)),
+                        &self.receipt,
+                    ),
+                )
+                    .serialize(s);
+            }
             if let Some(stars) = &self.stars {
                 return (
                     STARS_MARKER,
@@ -353,7 +372,8 @@ impl<'de> Deserialize<'de> for Tail {
                 let tag = seq.next_element::<u32>().ok().flatten().unwrap_or(1);
                 if matches!(
                     tag,
-                    STARS_MARKER
+                    TRAIL_MARKER
+                        | STARS_MARKER
                         | LESSON_MARKER
                         | MEAL_MARKER
                         | MISSED_MARKER
@@ -371,6 +391,7 @@ impl<'de> Deserialize<'de> for Tail {
                     || tag == RECEIPT_MARKER
                     || tag == CONTRACT_MARKER
                 {
+                    let mut trail = None;
                     let mut stars = None;
                     let mut lesson = None;
                     let mut feast = None;
@@ -387,7 +408,8 @@ impl<'de> Deserialize<'de> for Tail {
                         == AID_MARKER
                         || matches!(
                             tag,
-                            STARS_MARKER
+                            TRAIL_MARKER
+                                | STARS_MARKER
                                 | LESSON_MARKER
                                 | MEAL_MARKER
                                 | MISSED_MARKER
@@ -403,9 +425,22 @@ impl<'de> Deserialize<'de> for Tail {
                     {
                         let (data, follow) = if matches!(
                             tag,
-                            STARS_MARKER | LESSON_MARKER | MEAL_MARKER | MISSED_MARKER
+                            TRAIL_MARKER
+                                | STARS_MARKER
+                                | LESSON_MARKER
+                                | MEAL_MARKER
+                                | MISSED_MARKER
                         ) {
-                            if tag == STARS_MARKER {
+                            if tag == TRAIL_MARKER {
+                                let (t, n, l, f, m) = seq
+                                    .next_element()?
+                                    .ok_or_else(|| serde::de::Error::custom("piste absente"))?;
+                                trail = Some(t);
+                                stars = Some(n);
+                                lesson = l;
+                                feast = f;
+                                missed = m;
+                            } else if tag == STARS_MARKER {
                                 let (n, l, f, m) = seq
                                     .next_element()?
                                     .ok_or_else(|| serde::de::Error::custom("nuit absente"))?;
@@ -585,6 +620,7 @@ impl<'de> Deserialize<'de> for Tail {
                         return Err(serde::de::Error::custom("récits invalides"));
                     }
                     return Ok(Tail {
+                        trail,
                         stars,
                         lesson,
                         feast,
@@ -623,6 +659,7 @@ impl<'de> Deserialize<'de> for Tail {
                         receipt: None,
                         contract: None,
                         butchery: None,
+                        trail: None,
                         stars: None,
                         lesson: None,
                         feast: None,
@@ -657,6 +694,7 @@ impl<'de> Deserialize<'de> for Tail {
                         receipt: None,
                         contract: None,
                         butchery: None,
+                        trail: None,
                         stars: None,
                         lesson: None,
                         feast: None,
@@ -686,6 +724,7 @@ impl<'de> Deserialize<'de> for Tail {
                         receipt: None,
                         contract: None,
                         butchery: None,
+                        trail: None,
                         stars: None,
                         lesson: None,
                         feast: None,
@@ -709,6 +748,7 @@ impl<'de> Deserialize<'de> for Tail {
                         receipt: None,
                         contract: None,
                         butchery: None,
+                        trail: None,
                         stars: None,
                         lesson: None,
                         feast: None,
@@ -734,6 +774,7 @@ impl<'de> Deserialize<'de> for Tail {
                     receipt: None,
                     contract: None,
                     butchery: None,
+                    trail: None,
                     stars: None,
                     lesson: None,
                     feast: None,
