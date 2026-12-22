@@ -164,6 +164,14 @@ fn yield_of(kind: Designation, feature: Feature) -> Option<(ItemKind, u32)> {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum JobCheck {
+    Timed,
+    Orders,
+    #[cfg(test)]
+    EveryTick,
+}
+
 impl Sim {
     pub(crate) fn tick_pawn(
         &mut self,
@@ -171,7 +179,7 @@ impl Sim {
         outdoor: i32,
         corpses: u32,
         salvo: &mut crate::fire::Salvo,
-        ordered: bool,
+        check: JobCheck,
     ) {
         if !self.pawns[i].is_alive() {
             return;
@@ -257,9 +265,17 @@ impl Sim {
         // un bûcheron à vingt cases des murs ne rentrera jamais si personne
         // ne lui dit de poser sa hache (voir `combat::Stance`).
         self.drop_work_for_raid(i);
+        // Le compagnon peut être entré en conversation avant son propre
+        // tour. Réexaminer ses urgences même entre deux recherches de métier.
+        if self.tail.gathering.is_some()
+            && matches!(self.pawns[i].job, Job::Chat { .. })
+            && self.gathering_interrupted(i)
+        {
+            self.pawns[i].job = Job::Idle;
+        }
         self.break_if_desperate(i);
         match self.pawns[i].job.clone() {
-            Job::Idle => self.find_job(i, salvo, ordered),
+            Job::Idle => self.find_job(i, salvo, check),
             Job::AidTraveler => {
                 if self.pawns[i].path.last().is_some_and(|&(x, y)| {
                     !self.map.passable_for(x.into(), y.into(), Walker::COLONIST)
@@ -328,7 +344,13 @@ impl Sim {
                 picked,
             } => self.do_bury(i, corpse, grave, picked),
             Job::Research { bench } => self.do_research(i, bench),
-            Job::Chat { with, ticks } => self.do_chat(i, with, ticks),
+            Job::Chat { with, ticks } => {
+                // Un ordre peut fournir du travail à un seul membre du duo.
+                // Une recherche vide laisse la conversation intacte.
+                if check != JobCheck::Orders || !self.try_priority_work(i) {
+                    self.do_chat(i, with, ticks);
+                }
+            }
             Job::RearmTrap { at, progress } => self.do_rearm(i, at, progress),
             Job::Firefight { at, progress } => self.do_firefight(i, at, progress),
             Job::Tame {
@@ -501,7 +523,7 @@ impl Sim {
     // Recherche de travail
     // ------------------------------------------------------------------
 
-    fn find_job(&mut self, i: usize, salvo: &mut crate::fire::Salvo, ordered: bool) {
+    fn find_job(&mut self, i: usize, salvo: &mut crate::fire::Salvo, check: JobCheck) {
         let at = self.pawns[i].tile();
         if self.map.room(at.0, at.1) == 0 && self.take_post(i) {
             return;
@@ -559,7 +581,7 @@ impl Sim {
         // Cinq divise RETRY_TICKS : les métiers déjà cadencés gardent leur tour.
         // Aucun nouveau dialogue avant d’avoir revérifié les métiers.
         if self.tail.gathering.is_some()
-            && !ordered
+            && check == JobCheck::Timed
             && self.pawns[i].idle_ticks >= 90
             && (self.tick + u64::from(self.pawns[i].id)) % 5 != 0
         {
@@ -571,13 +593,8 @@ impl Sim {
             self.job_metrics[0].add(1);
             (self.job_paths(), self.haul_scans())
         };
-        // Priorité 1 d'abord, et à priorité égale l'ordre de `WorkType::ORDER`.
-        for prio in 1..=4 {
-            for work in WorkType::ORDER {
-                if self.pawns[i].priorities[work as usize] == prio && self.try_start(work, i) {
-                    return;
-                }
-            }
+        if self.try_priority_work(i) {
+            return;
         }
         // Plus rien à faire : c'est le moment de bavarder. Le bavardage n'est
         // pas un travail (aucun `WorkType`, aucune priorité) mais un besoin
@@ -588,7 +605,9 @@ impl Sim {
             self.job_metrics[2].add(self.job_paths() - before.0);
             self.job_metrics[3].add(self.haul_scans() - before.1);
         }
-        if self.try_start_chat(i) {
+        // Laisser aussi les voisins examiner les nouveaux ordres avant de
+        // leur proposer de bavarder. Sans lieu, conserver le choix historique.
+        if check != JobCheck::Orders && self.try_start_chat(i) {
             return;
         }
         if !self.join_gathering(i) {
@@ -600,6 +619,19 @@ impl Sim {
     #[cfg(feature = "job-metrics")]
     pub fn job_metrics(&self) -> [u64; 4] {
         self.job_metrics.map(crate::WorkCounter::get)
+    }
+
+    fn try_priority_work(&mut self, i: usize) -> bool {
+        // Priorité 1 d'abord, et à priorité égale l'ordre de `WorkType::ORDER`.
+        for prio in 1..=4 {
+            for work in WorkType::ORDER {
+                if self.pawns[i].priorities[work as usize] == prio && self.try_start(work, i) {
+                    return true;
+                }
+            }
+        }
+
+        false
     }
 
     /// Tente de démarrer un travail de la famille demandée.

@@ -206,6 +206,9 @@ impl Sim {
     /// c'est sa mémoire qui compte. Un avis évincé (voir `MAX_OPINIONS`) fait
     /// donc repartir le délai à zéro — on a oublié qu'on s'était parlé.
     pub(crate) fn try_start_chat(&mut self, i: usize) -> bool {
+        if self.tail.gathering.is_some() && self.gathering_interrupted(i) {
+            return false;
+        }
         let me = self.pawns[i].id;
         let from = self.pawns[i].tile();
         // Un sociable renoue plus vite : c'est le seul trait qui joue ici.
@@ -228,7 +231,11 @@ impl Sim {
                 Job::Chat { with, .. } => with == me,
                 _ => false,
             };
-            if !free || self.chat_blocked(me, p.id) {
+            if !free
+                || self.chat_blocked(me, p.id)
+                || (self.tail.gathering.is_some()
+                    && (p.idle_ticks == 0 || p.is_hungry() || p.is_tired() || p.sick))
+            {
                 continue;
             }
             let distance = chebyshev(from, p.tile());
