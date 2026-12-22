@@ -938,6 +938,9 @@ export function App() {
 
   const [comparison, compare] = useState<import("@rimlike/world").Passage | null>(null);
   const [beaconClosed, closeBeacon] = useState(false);
+  const [crossingClosed, closeCrossing] = useState(false);
+  const passage = stats.beacon[6];
+  const showBeacon = passage ? passage < 6 || !crossingClosed : stats.beacon[0] < 4 || !beaconClosed;
   const [bookOpen, openBook] = useState(false);
   const multi = session?.mode === "multi";
   /** Case du globe jouée en ce moment, `null` en solo ou en salle nommée. */
@@ -3540,13 +3543,17 @@ export function App() {
           {ownCamp && bookOpen && globe && worldNet && roomTile !== null &&
             <AidPanel session={net} compare={compare} key={"aid-" + roomTile} tile={roomTile} net={worldNet} globe={globe} contract={stats.contract}
               status={stats.aidStatus} send={o => worldRef.current?.orderAid(o)} close={() => openBook(false)} />}
-          {stats.beacon.length > 0 && (!beaconClosed || stats.beacon[0] < 4) && activePanel === null && !stats.inspect && !bookOpen &&
-            <BeaconPage data={stats.beacon} weather={stats.weather} names={stats.names} close={() => closeBeacon(true)}
+          {stats.beacon.length > 0 && showBeacon && activePanel === null && !stats.inspect && !bookOpen &&
+            <BeaconPage key={passage ? "lise" : "balise"} data={stats.beacon} weather={stats.weather} names={stats.names}
+              overview={() => rendererRef.current?.frameBeaconRoute()}
+              close={() => passage ? closeCrossing(true) : closeBeacon(true)}
               route={async id => await bridgeRef.current?.rpc("beaconRoute", id) as Uint32Array}
               draw={points => rendererRef.current?.setBeaconRoute(points)}
               read={async () => await bridgeRef.current?.rpc("beacon", true) as number[]}
-              focus={() => actionsRef.current?.focusTile(stats.beacon[1], stats.beacon[2])}
-              order={(id, job, stop) => bridgeRef.current?.issue(encodeBeacon(stats.beacon[0], id, job, stop))} />}
+              focus={() => passage
+                ? rendererRef.current?.frameOn(stats.beacon[7] + .5, stats.beacon[8] + .5, 3)
+                : actionsRef.current?.focusTile(stats.beacon[1], stats.beacon[2])}
+              order={(id, job, stop, phase = stats.beacon[0]) => bridgeRef.current?.issue(encodeBeacon(phase, id, job, stop))} />}
           {page.length > 0 && pageVisible && !(ownCamp && bookOpen) &&
             <StoryPage key={page[0]} data={page}
             requested={requested}

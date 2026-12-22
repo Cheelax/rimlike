@@ -21,11 +21,12 @@ function wrap(sim: WasmSim, offset: number, places: number[]) {
   };
 }
 
-it.each([0, 28_920, 57_721, 19_801, 13_201, 47_204, 100_800, 24_401, 7_600])("retrouve le même choix et le même hash après coupure au tick %i", async (offset) => {
+it.each([0, 28_920, 57_721, 19_801, 13_201, 47_204, 100_800, 24_401, 7_600, 9_027])("retrouve le même choix et le même hash après coupure au tick %i", async (offset) => {
   initSync({ module: readFileSync(new URL("../src/wasm/sim_bg.wasm", import.meta.url)) });
   const returned = offset === 57_721;
   const merchant = offset === 28_920 || returned;
-  const rain = offset === 7_600;
+  const lise = offset === 9_027;
+  const rain = offset === 7_600 || lise;
   const beacon = rain || offset === 24_401;
   const quick = offset === 100_800;
   const server = await startServer({ port: 0, worldDayScale: merchant || quick || beacon || offset === 13_201 ? 1 : 30, log: () => {}, roomOptions: { tickRate: 1200, bundleTicks: 18 } });
@@ -57,6 +58,12 @@ it.each([0, 28_920, 57_721, 19_801, 13_201, 47_204, 100_800, 24_401, 7_600])("re
           sim.step(3_720);
           sim.apply_encoded(WasmSim.encode_choose_story(Number(sim.story()[0]), 0));
           sim.step(25_081);
+        } else if (lise) {
+          sim.step(7600);
+          sim.apply_encoded(WasmSim.encode_beacon(0, 2, 0, false));
+          sim.step(398);
+          sim.apply_encoded(WasmSim.encode_beacon(2, 3, 1, false));
+          sim.step(1029);
         } else if (!quick) sim.step(offset);
         return wrap(sim, offset, places);
       },
@@ -91,6 +98,22 @@ it.each([0, 28_920, 57_721, 19_801, 13_201, 47_204, 100_800, 24_401, 7_600])("re
     else if (rain) a.client.startGame(4, 128, 128);
     else a.client.startGame(beacon ? 38 : quick ? 1 : offset === 47_204 ? 7 : offset === 13_201 ? 5 : 42, 64, 64);
     await until(() => clients.every((c) => c.tick >= 3 && c.sim !== null));
+    if (lise) {
+      const row = a.sim().beacon(true);
+      expect(row[6]).toBe(1);
+      expect(row.length).toBeGreaterThan(12);
+      a.client.issue(WasmSim.encode_beacon(9, row[12], row[13], false));
+      b.client.issue(WasmSim.encode_beacon(8, row[12], row[13], false));
+      await until(() => a.sim().beacon(false)[6] > 1);
+      b.drop();
+      await until(() => b.restored() > 0 && b.client.state.phase === "running" &&
+        a.sim().beacon(false)[6] >= 6 && a.client.tick === b.client.tick);
+      expect([6, 7]).toContain(a.sim().beacon(false)[6]);
+      expect(b.sim().hash()).toBe(a.sim().hash());
+      expect(b.sim().story_notes().filter(t => /va chercher Lise|répondre à Lise/.test(t))).toHaveLength(1);
+      expect(errors).toEqual([]);
+      return;
+    }
     if (beacon) {
       const row = a.sim().beacon(true);
       expect(row[0]).toBe(0);

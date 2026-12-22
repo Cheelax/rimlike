@@ -331,3 +331,9 @@ est alors tiré, elle se prolonge de la première moitié de sa durée. Un
 orage direct offre la même demi-période. Ces durées sont déjà à l’échelle
 du jour. Marche ordinaire sans multiplication par K. La date
 limite absolue est exclusive et survit à la restauration.
+
+### Le miroir de Lise
+Après l’allumage, arrivée après 600 × K ticks, réponse pendant 3 600 × K
+ticks (fin exclusive). Le souvenir revient 1 800 × K ticks après l’issue.
+La marche ne change pas avec K. Seule, Lise avance d’une case du sentier
+tous les 18 ticks physiques. Accompagnée, elle suit les pas du guide.

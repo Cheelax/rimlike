@@ -467,3 +467,8 @@ Contrats ajoutés le 2026-12-22 (lanterne du col) :
 - Protocole 25, commande 36 Beacon, job 39 et événement 58.
 - Fin 0x5252 uniquement avec balise. Trame beacon et lectures à la
   demande beacon(true), beaconRoute(id). Voir docs/protocol.md.
+
+Contrats ajoutés le 2026-12-22 (le miroir de Lise) :
+- Protocole 26, commande 36 phases 8 et 9. Fin facultative 0x5253.
+  La trame beacon conserve ses six premiers entiers et la lampe en phase 4.
+  Voir docs/protocol.md pour le trajet et les candidats.

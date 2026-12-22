@@ -10,17 +10,24 @@ function riskText(bits: number) {
   ].filter(Boolean).join(" · ");
 }
 
-export function BeaconPage({ data, weather, names, read, focus, order, close, route, draw }: {
+interface BeaconProps {
   data: number[];
   weather: number;
   names: Record<number, string>;
   read(): Promise<number[]>;
+  overview(): void;
   focus(): void;
   close(): void;
   route(id: number): Promise<Uint32Array>;
   draw(points: Uint32Array): void;
-  order(id: number, job: number, stop: boolean): void;
-}) {
+  order(id: number, job: number, stop: boolean, phase?: number): void;
+}
+
+export function BeaconPage(props: BeaconProps) {
+  return props.data[6] ? <CrossingPage {...props} /> : <LanternPage {...props} />;
+}
+
+function LanternPage({ data, weather, names, read, focus, order, close, route, draw }: BeaconProps) {
   const [phase, , , left, first, second] = data;
   const [folded, fold] = useState(false);
   const [selected, select] = useState("");
@@ -100,6 +107,67 @@ export function BeaconPage({ data, weather, names, read, focus, order, close, ro
         <button onClick={focus}>Voir la balise</button>
         {phase < 4 ? <button onClick={() => order(0, 0, true)}>{phase ? "Rappeler" : "Décliner"}</button>
           : <button onClick={close}>Fermer</button>}
+      </div>
+    </>}
+  </aside>;
+}
+
+function CrossingPage(props: BeaconProps) {
+  const { data, names, order, close, focus } = props;
+  const [stage, x, y, left, storm, lead] = data.slice(6);
+  const [folded, fold] = useState(false);
+  const [rows, update] = useState<number[]>([]);
+  const latest = useRef(props);
+  latest.current = props;
+  useEffect(() => {
+    if (stage >= 6 || folded) return;
+    let active = true;
+    const { route, draw } = latest.current;
+    void route(0).then(points => { if (active && points) draw(points); }).catch(() => {});
+    const refresh = async () => {
+      const row = await latest.current.read().catch(() => undefined);
+      if (active && row?.[6] === 1) update(row.slice(12));
+    };
+    if (stage === 1) void refresh();
+    const timer = stage === 1 ? setInterval(refresh, 750) : undefined;
+    return () => { active = false; clearInterval(timer); draw(new Uint32Array()); };
+  }, [stage, folded]);
+  const options = [];
+  for (let i = 0; i < rows.length; i += 6) {
+    const [id, job, rest, lamp, trip, fed] = rows.slice(i, i + 6);
+    const time = (ticks: number) => ticks === 0xffffffff ? "inaccessible" : Math.ceil(ticks / 60) + " s";
+    options.push(<div key={id} className="crossing-keeper">
+      <b>{names[id]}</b> · {job ? "interrompt « " + JOB_LABELS[job] + " »" : "disponible"}
+      <br />Repos {rest} % · satiété {fed} %
+      <div className="first-steps-actions">
+        <button disabled={lamp === 0xffffffff} onClick={() => order(id, job, false, 8)}>
+          Signaler · {lamp === 0xffffffff ? "indisponible" : time(lamp)}</button>
+        <button disabled={trip === 0xffffffff} onClick={() => order(id, job, false, 9)}>Guider · {time(trip)}</button>
+      </div>
+    </div>);
+  }
+  const who = names[lead] ?? "Le guide";
+  const line = ["", "", who + " monte au volet.", who + " va à la rencontre de Lise.",
+    "Trois éclats. Lise avance seule vers la lampe. Le gardien est libre (−8 points de repos).",
+    "Lise suit " + who + " jusqu’au col.", "Lise a reconnu le signal et franchi le col seule.",
+    "Lise a franchi le col avec " + who + ".", "On a dit non. Lise fait demi-tour.",
+    "Le miroir ne brille plus. Lise est partie sans réponse.", "Le passage s’est interrompu. Lise rebrousse chemin."][stage];
+  return <aside className="first-steps beacon-page" data-open={!folded} aria-label="Le miroir de Lise">
+    <div className="first-steps-heading"><strong>Le miroir de Lise{stage === 1 && " · " + Math.ceil(left / 60) + " s à ×1"}</strong>
+      <button onClick={() => fold(!folded)}>{folded ? "Ouvrir" : "Replier"}</button></div>
+    {!folded && <>
+      {stage === 1 ? <>
+        <h2>Un éclat à la lisière</h2>
+        <p>« J’ai vu votre lampe {storm ? "dans l’orage" : "sous la pluie"}. Par où monter ? »</p>
+        <p><b>Signaler</b> depuis le col coûte 8 points de repos. Lise marchera seule.
+          <br /><b>Guider</b> mobilise un gardien jusqu’au retour. Temps de marche estimés à ×1.</p>
+        {options.length ? options : <p>Aucun des deux gardiens disponible pour l’instant.</p>}
+      </> : <p>{line}</p>}
+      <div className="first-steps-actions">
+        {stage < 6 && <button onClick={focus}>Voir Lise ({x}, {y})</button>}
+        {stage < 6 && <button onClick={props.overview}>Sentier</button>}
+        {stage === 1 && <button onClick={() => order(0, 0, true, 8)}>Refuser</button>}
+        {stage >= 6 && <button onClick={close}>Fermer</button>}
       </div>
     </>}
   </aside>;

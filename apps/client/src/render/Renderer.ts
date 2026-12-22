@@ -240,6 +240,7 @@ export class Renderer {
   /** Case inspectée hors pawn (`inspect.ts`), teintée comme une note au crayon rouge. */
   private readonly beaconRoute = new THREE.Line(new THREE.BufferGeometry(),
     new THREE.LineBasicMaterial({ color: 0xffdc83, transparent: true, depthTest: false, depthWrite: false }));
+  private readonly lise = new THREE.Group();
   private readonly beacon = new THREE.Group();
   private readonly glass = new THREE.Mesh(new THREE.CylinderGeometry(.3,.34,.65,8), new THREE.MeshBasicMaterial());
   private readonly glow = new THREE.Mesh(
@@ -444,7 +445,23 @@ export class Renderer {
     this.beacon.visible = false;
     this.beaconRoute.renderOrder = 20;
     this.beaconRoute.visible = false;
-    this.scene.add(this.beacon, this.beaconRoute);
+    this.lise.visible = false;
+    // Manteau de voyage, miroir et anneau visibles même sous la pluie.
+    const cloak = new Model();
+    for (const x of [-.11, .11]) cloak.box(.15, .26, .21, 0x613719, x, .14, .04);
+    cloak.add(new THREE.CylinderGeometry(.17, .29, .46, 8), 0x147e78, 0, .42, 0);
+    cloak.box(.14, .38, .14, 0x1d9a95, .25, .48, .05);
+    cloak.box(.06, .48, .06, 0xeec673, .33, .71, .05);
+    cloak.add(new THREE.OctahedronGeometry(.15), 0xb9ffff, .33, .96, .05);
+    const face = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.portraits.region(portraitIndex(8, false, false)), alphaTest: .25 }));
+    face.scale.setScalar(.64);
+    face.position.y = .87;
+    const halo = new THREE.Mesh(new THREE.RingGeometry(.62, .70, 40).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0x62fff1, transparent: true, depthTest: false, depthWrite: false }));
+    halo.position.y = .09;
+    halo.renderOrder = 21;
+    this.lise.add(halo, face, new THREE.Mesh(cloak.finish(), new THREE.MeshBasicMaterial({ vertexColors: true })));
+    this.scene.add(this.beacon, this.beaconRoute, this.lise);
     this.inspectMark.visible = false;
     this.scene.add(this.hover, this.dragRect, this.placementGrid, this.inspectMark);
 
@@ -1662,6 +1679,14 @@ export class Renderer {
     if (tile) this.inspectMark.position.set(tile.x + 0.5, 0.023, tile.y + 0.5);
   }
 
+  frameBeaconRoute(): void {
+    if (!this.beaconRoute.visible) return;
+    const box = new THREE.Box3().setFromObject(this.beaconRoute);
+    const centre = box.getCenter(new THREE.Vector3());
+    const size = box.getSize(new THREE.Vector3()).length();
+    this.frameOn(centre.x, centre.z, VIEW_HEIGHT / (size + 16));
+  }
+
   setBeaconRoute(points: Uint32Array): void {
     this.beaconRoute.visible = points.length > 2;
     if (!this.beaconRoute.visible) return;
@@ -1672,7 +1697,9 @@ export class Renderer {
     this.beaconRoute.geometry = new THREE.BufferGeometry().setFromPoints(path);
   }
 
-  setBeacon([phase, x, y]: readonly number[]): void {
+  setBeacon([phase, x, y, , , , stage, u, v]: readonly number[]): void {
+    this.lise.visible = stage > 0 && stage < 6;
+    if (this.lise.visible) this.lise.position.set(u + .5, 0, v + (stage === 5 ? 1.25 : .5));
     this.beacon.visible = phase !== undefined;
     if (!this.beacon.visible) return;
     this.beacon.position.set(x + .5, 0, y + .5);

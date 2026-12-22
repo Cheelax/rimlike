@@ -1016,6 +1016,7 @@ impl Sim {
                 portion: None,
                 aid: Default::default(),
                 relief: None,
+                crossing: None,
                 beacon: None,
                 gathering: None,
                 scale: day_scale,

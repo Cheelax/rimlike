@@ -1,5 +1,7 @@
 //! La lanterne du col. Une seule occasion au premier front pluvieux ou orageux près des rochers.
+mod crossing;
 use crate::{EventKind, Job, Sim, map::Feature, weather::Weather};
+pub(super) use crossing::Crossing;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -102,7 +104,7 @@ impl Sim {
         p.is_colonist()
             && p.is_alive()
             && !p.is_downed()
-            && p.id != b.first
+            && (b.phase == 4 || p.id != b.first)
             && p.carrying.is_none()
             && self.displayed_job(p) != 33
             && matches!(
@@ -117,6 +119,13 @@ impl Sim {
             )
     }
     pub fn beacon_route(&self, pawn: u32) -> Vec<u32> {
+        if let Some(c) = &self.tail.crossing {
+            return c
+                .route
+                .iter()
+                .flat_map(|&(x, y)| [x.into(), y.into()])
+                .collect();
+        }
         let Some(b) = self.tail.beacon.filter(|b| matches!(b.phase, 0 | 2)) else {
             return vec![];
         };
@@ -167,6 +176,9 @@ impl Sim {
             b.first,
             b.second,
         ];
+        if self.tail.crossing.is_some() {
+            self.crossing_row(&mut row, routes);
+        }
         if routes && matches!(b.phase, 0 | 2) {
             for (i, p) in self.pawns.iter().enumerate() {
                 if self.keeper(i, b) {
@@ -205,6 +217,10 @@ impl Sim {
         let Some(mut b) = self.tail.beacon else {
             return;
         };
+        if phase == 8 || phase == 9 {
+            self.order_crossing(phase, pawn, job, stop);
+            return;
+        }
         if phase != b.phase || phase > 3 || self.tick >= b.until {
             return;
         }
@@ -272,6 +288,7 @@ impl Sim {
     pub(super) fn check_beacon(&mut self) {
         let Some(b) = self.tail.beacon else { return };
         if b.phase >= 4 {
+            self.check_crossing(b);
             return;
         }
         if self.tick >= b.until || !matches!(self.weather, Weather::Rain | Weather::Storm) {
@@ -319,6 +336,7 @@ impl Sim {
                 };
                 self.signal(format!("{} a tenu le volet. {} a rallumé la balise {when}. Depuis le camp, on voit le col. (+8 d’avis mutuel)",self.pawns[i].name,self.pawns[j].name));
                 self.end_beacon(4);
+                self.start_crossing(b);
             }
         }
     }
@@ -492,5 +510,142 @@ mod tests {
         let s = Sim::restore(bytes).unwrap();
         assert!(s.beacon(false).is_empty());
         assert_eq!(s.snapshot(), bytes);
+    }
+
+    fn lit() -> Sim {
+        let mut s = scene();
+        for phase in [0, 2] {
+            s.step(&[order(&s, phase / 2, false)]);
+            for _ in 0..500 {
+                if s.beacon(false)[0] == phase as u32 + 2 {
+                    break;
+                }
+                s.step(&[])
+            }
+        }
+        assert_eq!(s.beacon(false)[0], 4);
+        s.force_weather(Weather::Clear, 12000);
+        for _ in 0..600 {
+            s.step(&[])
+        }
+        assert_eq!(s.beacon(false)[6], 1);
+        s
+    }
+    fn answer(s: &Sim, phase: u8) -> Command {
+        let row = s.beacon(true);
+        Command::Beacon {
+            phase,
+            pawn: row[12],
+            job: row[13] as u8,
+            stop: false,
+        }
+    }
+    #[test]
+    fn crossing_first_choice_replay_and_echo() {
+        for phase in [8, 9] {
+            let mut s = lit();
+            s.tail.receipt = Some([1; 14]);
+            s.step(&[answer(&s, phase), answer(&s, 17 - phase)]);
+            assert_eq!(s.beacon(false)[6], u32::from(phase) - 6);
+            let bytes = s.snapshot();
+            assert!(bytes.ends_with(&[1; 14]));
+            let mut copy = Sim::restore(&bytes).unwrap();
+            for _ in 0..2500 {
+                s.step(&[]);
+                copy.step(&[])
+            }
+            assert_eq!(s.state_hash(), copy.state_hash());
+            assert_eq!(s.beacon(false)[6], u32::from(phase) - 2);
+            let notes = s.story_notes();
+            for p in &s.pawns[..2] {
+                assert!(notes.contains(&format!("p{}", p.id)))
+            }
+            assert!(notes.join(" ").contains("la lampe dans l’orage"));
+            assert_eq!(notes.join(" ").contains("−8 points"), phase == 8);
+        }
+    }
+    #[test]
+    fn no_retroactive_visit_or_phantom_witnesses() {
+        let mut s = lit();
+        s.tail.crossing = None;
+        let old = s.snapshot();
+        let mut s = Sim::restore(&old).unwrap();
+        assert_eq!(old, s.snapshot());
+        for _ in 0..5000 {
+            s.step(&[])
+        }
+        assert_eq!(s.beacon(false).len(), 6);
+        for refuse in [false, true] {
+            let mut s = lit();
+            if refuse {
+                s.step(&[
+                    order(&s, 0, true),
+                    Command::Beacon {
+                        phase: 8,
+                        pawn: 0,
+                        job: 0,
+                        stop: true,
+                    },
+                ]);
+            }
+            s.pawns.remove(0);
+            for _ in 0..5500 {
+                s.step(&[])
+            }
+            assert_eq!(s.beacon(false)[6], if refuse { 8 } else { 9 });
+            assert!(s.story_notes().join(" ").contains("se souvient du jour"));
+        }
+    }
+
+    #[test]
+    fn lost_guide_and_extinguished_lamp_cannot_complete_the_crossing() {
+        let mut s = scene();
+        s.step(&[order(&s, 0, true)]);
+        for _ in 0..1000 {
+            s.step(&[])
+        }
+        assert!(s.tail.crossing.is_none());
+        let mut s = lit();
+        let id = s.beacon(true)[12];
+        s.step(&[answer(&s, 9)]);
+        s.pawns.iter_mut().find(|p| p.id == id).unwrap().gone = true;
+        s.check_beacon();
+        assert_eq!(s.beacon(false)[6], 10);
+        for p in &mut s.pawns {
+            p.hp = 0
+        }
+        s.tick += 1800;
+        s.check_beacon();
+        assert!(
+            s.story_notes()
+                .join(" ")
+                .contains("Le carnet garde la trace")
+        );
+        assert!(!s.story_notes().contains(&format!("p{id}")));
+    }
+
+    #[test]
+    fn crossing_rejects_exhaustion_and_stops_at_new_obstacle() {
+        let mut s = lit();
+        let id = s.beacon(true)[12];
+        let i = s.pawns.iter().position(|p| p.id == id).unwrap();
+        s.pawns[i].rest = 1;
+        s.apply(&answer(&s, 8));
+        assert_eq!(s.beacon(false)[6], 1);
+        s.pawns[i].rest = 900_000;
+        s.step(&[answer(&s, 8)]);
+        for _ in 0..500 {
+            if s.beacon(false)[6] == 4 {
+                break;
+            }
+            s.step(&[])
+        }
+        assert_eq!(s.beacon(false)[6], 4);
+        let path = s.beacon_route(0);
+        s.map.set_feature(path[2], path[3], Feature::Rock);
+        for _ in 0..18 {
+            s.step(&[])
+        }
+        assert_eq!(s.beacon(false)[6], 10);
     }
 }

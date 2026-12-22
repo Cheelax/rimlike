@@ -670,6 +670,14 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-22 — **Le miroir de Lise.** Seul le pas où le duo réussit
+  la montée peut ouvrir une traversée. La météo de cet instant et le
+  chemin depuis la lisière restent dans la sauvegarde. Aucune hypothèse
+  sur le ciel des anciennes parties. Le volet coûte du repos, le guide
+  prend le temps de faire le détour. Le carnet garde aussi les refus,
+  seuls les témoins encore là peuvent se souvenir du passage.
+  [Mesures et captures](benchmarks/recits/lise.md).
+
 - 2026-12-22 — **La lanterne du col.** Une seule occasion après
   le premier quart de jour, sous la pluie ou l’orage, si deux colons peuvent
   gagner un affleurement. La pluie annonce un risque incertain jusqu’au

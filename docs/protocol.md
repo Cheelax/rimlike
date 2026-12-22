@@ -2776,3 +2776,25 @@ supplémentaires si le colon tient jusqu’à l’échéance. Au second, elle
 concerne la personne au volet pendant la marche du porteur. Bits 1 faim
 critique, 2 humeur sous le seuil de crise, 4 fatigue, 8 feu sur le trajet.
 beaconRoute(id) donne les couples x,y depuis la case du colon.
+
+### Protocole 26 — Le miroir de Lise
+
+La commande 36 conserve ses quatre champs. Dans la fenêtre de Lise,
+8 envoie un gardien au volet et 9 à la lisière. L’arrêt vaut refus.
+Seul le premier ordre valide passe. Le numéro de tâche évite d’interrompre
+une nouvelle activité sur une lecture périmée. L’activité reste 39.
+Les notes du carnet utilisent 58 et les souvenirs les clés p + id.
+La fin 0x5253 insère la traversée entre la balise et le reçu éventuel.
+Les fins antérieures restent lisibles. Une lampe déjà allumée dans une
+ancienne partie n’a ni ciel mémorisé ni traversée.
+
+La phase de la balise reste 4. Dès la visite, beacon ajoute six entiers
+après les six habituels. Étape, x et y de Lise, ticks avant la prochaine
+échéance, orage à l’allumage (0 pluie, 1 orage), id du gardien ou MAX.
+Étapes 1 attente, 2 montée au volet, 3 vers la lisière, 4 marche seule,
+5 marche ensemble, 6 arrivée seule, 7 arrivée avec guide, 8 refus,
+9 silence, 10 interruption. Pendant l’attente, beacon(true) ajoute pour
+chaque gardien disponible id, tâche, repos en %, durée jusqu’au volet,
+durée du trajet par la lisière, satiété en %. MAX marque une option
+indisponible. beaconRoute(0) rend le trajet de Lise depuis la lisière,
+case de départ comprise.

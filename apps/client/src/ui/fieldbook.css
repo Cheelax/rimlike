@@ -161,10 +161,13 @@ body:has(.traveler[data-open="true"]) .minimap { visibility: hidden; }
 }
 body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: hidden; }
 @media (max-width: 760px) {
-  body:has(.beacon-page[data-open="true"]) .first-steps.traveler { visibility: hidden; }
+  body:has(.traveler[data-open="true"]) .first-steps.beacon-page { visibility: visible; }
+  body:has(.beacon-page[data-open="true"]) .first-steps.traveler { top: 116px; max-height: 60px; }
   body:has(.beacon-page[data-open="false"]) .first-steps.traveler { top: 247px; max-height: calc(100dvh - 350px); }
 }
 
 .beacon-page .beacon-risk { display: block; color: #892c17; }
 .beacon-page button[aria-pressed="true"] { border-color: #88491d; }
 .beacon-page .beacon-go { margin-top: 4px; background: #663614; color: #fff3da; width: 100%; }
+
+.crossing-keeper { border-top: 1px solid #aa631b66; margin-top: 8px; padding-top: 6px; }
