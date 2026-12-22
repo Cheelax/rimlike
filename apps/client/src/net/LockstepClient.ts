@@ -219,6 +219,8 @@ export interface LockstepState {
    * signaler », comme `frozenTicks`.
    */
   readonly lastReconnectLostCommands: number;
+  /** Envoyées avant la coupure mais sans retour dans un bundle. */
+  readonly lastReconnectUnconfirmed?: number;
 }
 
 export interface LockstepOptions {
@@ -336,6 +338,8 @@ export class LockstepClient {
   private lastReconnectAtValue: number | null = null;
   /** Voir `LockstepState.lastReconnectLostCommands`. */
   private lastReconnectLostCommandsValue = 0;
+  private unconfirmed = 0;
+  private lastReconnectUnconfirmed = 0;
 
   constructor(options: LockstepOptions) {
     this.transport = options.transport;
@@ -443,6 +447,7 @@ export class LockstepClient {
       this.lostCommandsValue += 1;
       return;
     }
+    this.unconfirmed++;
     this.send({ type: "command", payload: bytes });
   }
 
@@ -656,6 +661,8 @@ export class LockstepClient {
           this.attemptsValue = 0;
           this.reconnectCount += 1;
           this.lastReconnectAtValue = this.reconnectCount;
+          this.lastReconnectUnconfirmed = this.unconfirmed;
+          this.unconfirmed = 0;
           this.lastReconnectLostCommandsValue = this.lostCommandsValue;
           this.lostCommandsValue = 0;
         }
@@ -825,6 +832,12 @@ export class LockstepClient {
         `bundle ${bundle.from}..${bundle.to} alors que le tick ${this.expectFrom} était attendu`,
       );
     }
+    for (const row of bundle.ticks) {
+      if (row.tick <= this.lastReceivedTick) continue;
+      for (const command of row.commands) {
+        if (command.player === this.playerId && this.unconfirmed > 0) this.unconfirmed--;
+      }
+    }
     this.queue.push(bundle);
     this.expectFrom = bundle.to + 1;
     this.lastReceivedTick = Math.max(this.lastReceivedTick, bundle.to);
@@ -929,6 +942,7 @@ export class LockstepClient {
       attempts: this.attemptsValue,
       lastReconnectAt: this.lastReconnectAtValue,
       lastReconnectLostCommands: this.lastReconnectLostCommandsValue,
+      lastReconnectUnconfirmed: this.lastReconnectUnconfirmed,
     });
   }
 }

@@ -1039,6 +1039,11 @@ describe("reconnexion (docs/protocol.md §4, §8)", () => {
 
   it("compte les commandes perdues pendant la coupure et les signale à la reconnexion", async () => {
     const { transport, client } = await ready();
+    client.issue(bytes(0x10));
+    transport.deliver({ type: "bundle", from: 0, to: 2, ticks: [
+      { tick: 0, commands: [{player: client.state.playerId!, payload: bytes(0x10)}] },
+    ] });
+    client.issue(bytes(0x12));
     client.reconnect();
 
     transport.sent.length = 0;
@@ -1061,6 +1066,7 @@ describe("reconnexion (docs/protocol.md §4, §8)", () => {
     expect(client.state.reconnecting).toBe(false);
     expect(client.state.lastReconnectAt).toBe(1);
     expect(client.state.lastReconnectLostCommands).toBe(2);
+    expect(client.state.lastReconnectUnconfirmed).toBe(1);
 
     // Une fois reconnecté, `issue` repart normalement.
     transport.sent.length = 0;

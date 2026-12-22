@@ -1539,7 +1539,12 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         }
         return pending;
       },
-      onBundle: bundle => reference.record(bundle),
+      onBundle: bundle => {
+        reference.record(bundle);
+        if (store && bundle.ticks.length) {
+          return aid.protectOrders(name, bundle.to + 1, reference, biome, () => store.saveChecked(worldState));
+        }
+      },
       onSnapshot: async (report) => {
         if (await aid.checkpoint(name, report, reference, biome)) {
           store?.scheduleSave(worldState);

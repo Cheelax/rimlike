@@ -172,7 +172,7 @@ export interface RoomOptions {
   /** Rouvre depuis un snapshot ; exige `tile` ou `restore.seed`. */
   readonly restore?: RoomRestore;
   /** Journal d’entraide, dans l’ordre exact diffusé aux clients. */
-  readonly onBundle?: (bundle: Bundle) => void;
+  readonly onBundle?: (bundle: Bundle) => void | Promise<boolean>;
   /** Appelé quand l'hôte remonte un snapshot de conservation. */
   readonly onSnapshot?: (snapshot: RoomSnapshotReport) => void;
   /**
@@ -658,25 +658,52 @@ export class Room {
   /** Identifiant réservé, indépendant des départs de joueurs. */
   aidBlocked: "orders" | "room" | undefined;
   private receiptTick = Infinity;
+  private waitingStock = false;
   private thawing = false;
 
   get readyForAid() { return this.isRunning() && this.host !== null && !this.thawing; }
 
+  /** Réessayer si un checkpoint demandé pendant une écriture est déjà périmé. */
+  prepareAid(): void {
+    this.receiptTick = this.tick + 15;
+    this.requestKeepSnapshot();
+  }
+
   submitAid(payload: Uint8Array, duration = 1): number {
     const tick = this.scheduler.submit(0xffffffff, payload, this.now());
+    this.waitingStock = duration === 1;
     this.receiptTick = tick + duration - 1;
     return this.receiptTick;
   }
 
-  receivedAid(): void { this.receiptTick = Infinity; }
+  receivedAid(): void {
+    this.waitingStock = false;
+    this.receiptTick = Infinity;
+  }
+
+  private savingBundle = false;
 
   private emitBundle(): void {
-    const bundle = this.scheduler.emitBundle();
+    if (this.savingBundle) return;
+    const bundle = this.scheduler.emitBundle(this.waitingStock ? 0xffffffff : undefined);
+    const saved = this.onBundle?.(bundle);
+    if (saved) {
+      this.savingBundle = true;
+      void saved.then(ok => {
+        this.savingBundle = false;
+        if (ok && this.stopClock !== null) this.publishBundle(bundle);
+        else this.stop();
+      });
+      return;
+    }
+    this.publishBundle(bundle);
+  }
+
+  private publishBundle(bundle: Bundle): void {
     // Une caisse déposée avant FastForward vieillirait pendant le gel.
     if (this.thawing && bundle.ticks.some(t => t.commands.some(c => c.payload[0] === 12))) {
       this.thawing = false;
     }
-    this.onBundle?.(bundle);
     this.history.push(bundle);
     const message: ServerMessage = { type: "bundle", ...bundle };
     const text = encodeMessage(message);

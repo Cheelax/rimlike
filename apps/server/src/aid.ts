@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { TICK_RATE, MUTUAL_AID_COMMAND, type AidEntry, type AidOrder, type Scout } from "@rimlike/protocol";
-import { findRoute, type World } from "@rimlike/world";
+import { findRoute, mountainPass, type World } from "@rimlike/world";
 import type { Room, RoomSnapshotReport } from "./room.js";
 import { AidEngine, type AidReference } from "./aid-reference.js";
 import type { WorldState } from "./world.js";
@@ -50,8 +50,11 @@ export class AidLedger {
 
   constructor(private state: WorldState, private globe: World, private rooms: Map<string, Room>,
     private changed: () => void, private refresh: () => void) {
-    // Une sortie sans reçu sur disque reprend avant le départ du colon.
-    for (const e of state.aid) if (e.path === "scouting") e.path = "interrupted";
+    // Le snapshot peut déjà contenir le colon en marche. Ne jamais le renvoyer.
+    for (const e of state.aid) if (e.path === "scouting") {
+      e.path = "interrupted";
+      e.recovery = true;
+    }
   }
 
   expireOffers() {
@@ -70,9 +73,11 @@ export class AidLedger {
       this.pending.delete(name);
       if (p.action === 3) {
         p.entry.path = "interrupted";
+        p.entry.recovery = true;
         this.changed();
       }
-      this.notify(p.entry, "Connexion interrompue. Aucun mouvement confirmé. Rouvrez le camp.");
+      this.notify(p.entry, p.action === 3 ? "Sortie interrompue. La caisse continue par le détour."
+        : "Connexion interrompue. Aucun mouvement confirmé. Rouvrez le camp.");
     }
   }
 
@@ -108,7 +113,7 @@ export class AidLedger {
     }
     if (action === "safe" || action === "scout") {
       if (!existing || existing.donor !== donor || existing.state !== "travelling" ||
-          existing.path !== "offered" || this.state.hours >= existing.decideBy!)
+          existing.path !== "offered" || !existing.passage || this.state.hours >= existing.decideBy!)
         return reject("Le passage est déjà décidé ou dépassé.");
       if (action === "safe") {
         existing.path = "refused";
@@ -123,6 +128,13 @@ export class AidLedger {
     if (action === "decline") {
       existing.state = "declined";
       return this.changed();
+    }
+    if (action === "propose") {
+      const now = this.state.hours;
+      const route = findRoute(this.globe, donor, camp);
+      const pass = route && mountainPass(this.globe, route, now);
+      if (!pass || Math.min(pass.forkHours, existing.deadline - now) * this.state.clock.hourMs <= 5000)
+        return reject("Aucun col accessible à temps. Choisissez le détour.");
     }
     this.schedule(b.room, existing, 1, count, reject, order);
   }
@@ -161,7 +173,7 @@ export class AidLedger {
       this.changed();
     }
     this.notify(entry, action === 3 ? "Reconnaissance en cours. Le convoi continue." : "Vérification en cours. Aucun mouvement confirmé.");
-    room.requestKeepSnapshot();
+    room.prepareAid();
   }
 
   private suspend(name: string, room: Room, reason: string, divergent = false) {
@@ -172,6 +184,7 @@ export class AidLedger {
     room.receivedAid();
     if (p.action === 3) {
       p.entry.path = "interrupted";
+      p.entry.recovery = true;
       this.changed();
     }
     // Après diffusion, la partie locale contient potentiellement un débit
@@ -180,6 +193,45 @@ export class AidLedger {
     if (room.aidBlocked === "room") room.stop();
     this.notify(p.entry, reason + (p.action === 2 ? ". Caisse en attente." : ". Aucun débit.") +
       " Rouvrez le camp " + name.slice(5) + " depuis la dernière sauvegarde.");
+  }
+
+  /** Pendant la sortie, le reçu final n’est pas encore disponible. Conserver
+   * chaque lot non vide depuis la référence native avant de le diffuser. */
+  protectOrders(name: string, tick: number, ref: AidReference, biome: number, save: () => Promise<boolean>) {
+    const p = this.pending.get(name);
+    if (p && p.action !== 3 && p.tick !== Infinity) return;
+    const room = this.rooms.get(name)!;
+    const base = this.state.snapshotFor(name);
+    if (!base?.verifiedAid) return;
+    const entry = p?.entry ?? this.state.aid.find(e => touches(e, room.tileId!) &&
+      (e.state === "travelling" || e.state === "arrived" || (e.camp === room.tileId && e.state === "delivered" && this.state.hours < e.deadline)));
+    if (!entry) return;
+    const replay = ref.at(tick);
+    const protect = async () => {
+      try {
+        if (!replay) throw Error("Journal absent");
+        const { width, height } = base;
+        const data = await this.engine.reproduce(replay, tick, {
+          seed: room.seed!, biome, dayScale: room.dayScale, width, height,
+        });
+        if (room !== this.rooms.get(name)) return false;
+        if (!this.state.saveSnapshot(name, { width, height, tick, data, verifiedAid: true }))
+          throw Error("État déjà dépassé");
+        if (p?.action === 3) entry.savedTick = tick;
+        if (!await save()) throw Error("Sauvegarde impossible");
+        if (!ref.busy && ref.at(tick)) ref.compact(tick, data);
+        return true;
+      } catch {
+        if (room === this.rooms.get(name)) {
+          room.stop();
+          room.aidBlocked = "room";
+          this.drop(name);
+          this.notify(entry, "Échec de sauvegarde. Ordres en attente non confirmés. Rouvrez le camp.");
+        }
+        return false;
+      }
+    };
+    return protect();
   }
 
   async checkpoint(name: string, report: RoomSnapshotReport, ref: AidReference, biome: number) {
@@ -220,6 +272,7 @@ export class AidLedger {
           if (candidate) p.entry.scout = candidate;
           if (!candidate?.[3] || candidate[2] !== p.bytes[10] || this.state.hours >= p.entry.decideBy!) {
             clearTimeout(p.timer);
+            room.receivedAid();
             this.pending.delete(name);
             p.entry.path = "interrupted";
             this.notify(p.entry);
@@ -275,7 +328,7 @@ export class AidLedger {
     } else if (p.action === 1) {
       // Route immuable et deux colonies protégées contre l'abandon depuis schedule.
       const result = this.state.caravans.depart({
-        owner: this.state.settlementAt(e.donor)!.owner, fromTile: e.donor, toTile: e.camp,
+        timed: true, owner: this.state.settlementAt(e.donor)!.owner, fromTile: e.donor, toTile: e.camp,
         manifest: Uint8Array.of(1, 0, 0, 1, 3, n), summary: { pawns: 0, items: [[3, n]] },
       });
       if (!result.ok) throw Error("Route d’entraide disparue");
@@ -283,8 +336,15 @@ export class AidLedger {
       e.sent = n;
       e.state = "travelling";
       e.safeArrival = result.caravan.arrivesAt;
-      e.decideBy = Math.min(e.deadline, (result.caravan.departedAt + e.safeArrival) / 2);
-      e.path = p.propose ? "offered" : "safe";
+      const { departedAt } = result.caravan;
+      const pass = mountainPass(this.globe, findRoute(this.globe, e.donor, e.camp)!, departedAt);
+      if (pass) {
+        e.passage = pass;
+        e.decideBy = Math.max(departedAt,
+          Math.min(e.deadline, departedAt + pass.forkHours) - 5000 / this.state.clock.hourMs);
+      }
+      const available = pass && e.decideBy! > departedAt;
+      e.path = !p.propose ? "safe" : available ? "offered" : "expired";
     } else {
       this.state.caravans.markDelivered(e.caravan);
       e.state = ticks ? "delivered" : "late";

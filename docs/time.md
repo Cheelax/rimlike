@@ -308,5 +308,6 @@ de K. La marche rejoue Pawn::advance sur une copie à santé constante.
 
 Le passage de Basile mobilise le colon 300 ticks physiques, soit 5 secondes
 à ×1 quelle que soit K. Il dispose de 150 ticks pour atteindre le poste et
-observer, puis de 150 pour rentrer. Le choix reste ouvert jusqu’au milieu
-du trajet initial ou à l’échéance du contrat si elle survient avant.
+observer, puis de 150 pour rentrer. La réponse doit laisser 5 secondes
+avant la bifurcation ou la clôture du contrat, au premier des deux termes.
+Le col demande six heures du globe. La traversée doit finir avant l’hiver.

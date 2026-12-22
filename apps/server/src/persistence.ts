@@ -297,11 +297,17 @@ export class WorldStore {
    * écriture différée par `scheduleSave` : cette écriture-ci la rend obsolète.
    */
   save(state: WorldState): Promise<void> {
+    return this.saveChecked(state).then(() => {});
+  }
+
+  /** Le relais ne confirme le bundle qu’après le renommage du fichier. */
+  saveChecked(state: WorldState): Promise<boolean> {
     this.cancelScheduled();
     // Une seule écriture à la fois, y compris si l'arrêt arrive pendant un rename.
     this.lastWriteAt = this.now();
-    this.writing = this.writing.then(() => this.write(state));
-    return this.writing;
+    const result = this.writing.then(() => this.write(state));
+    this.writing = result.then(() => {});
+    return result;
   }
 
   /** Attend seulement les écritures déjà lancées (utile avec un minuteur injecté). */
@@ -309,7 +315,7 @@ export class WorldStore {
     await this.writing;
   }
 
-  private async write(state: WorldState): Promise<void> {
+  private async write(state: WorldState): Promise<boolean> {
     try {
       const payload: WorldStateFile = {
         version: WORLD_STATE_FILE_VERSION,
@@ -324,8 +330,10 @@ export class WorldStore {
       await writeFile(tmp, JSON.stringify(payload), "utf8");
       await rename(tmp, this.file);
       this.lastSavedAtValue = payload.savedAt;
+      return true;
     } catch (error) {
       this.log(`[monde] échec de sauvegarde de l'état (${this.file}) : ${String(error)}`);
+      return false;
     }
   }
 

@@ -958,6 +958,11 @@ export function validateServerMessage(value: unknown): ServerMessage | null {
         && typeof s[1] === "string" && isInRange(s[2], 0, 34) && typeof s[3] === "boolean";
       if (!Array.isArray(entries) || !isGameHours(hours) || !isGameHours(hourMs) || !isGameHours(tickMs) ||
         !entries.every(e => isRecord(e) && isTileId(e.camp) && isTileId(e.donor) &&
+          (e.savedTick === undefined || isGameHours(e.savedTick)) &&
+          (e.recovery === undefined || typeof e.recovery === "boolean") &&
+          (e.passage === undefined || (isRecord(e.passage) && asRoute(e.passage.safe) &&
+            asRoute(e.passage.guided) && isTileId(e.passage.fork) && isTileId(e.passage.pass) &&
+            isGameHours(e.passage.forkHours) && isGameHours(e.passage.guidedHours) && isGameHours(e.passage.safeHours))) &&
           (e.scouts === undefined || (Array.isArray(e.scouts) && e.scouts.length <= 12 && e.scouts.every(scout))) &&
           (e.scout === undefined || scout(e.scout)) &&
           (e.path === undefined || (typeof e.path === "string" &&
