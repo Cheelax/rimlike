@@ -813,6 +813,7 @@ export type ClientMessage =
 /** Réponse à `join`. `tick` = prochain tick à exécuter côté serveur. */
 export interface WelcomeMessage {
   readonly type: "welcome";
+  readonly foundedAt?: number;
   readonly protocol: number;
   readonly playerId: PlayerId;
   readonly isHost: boolean;

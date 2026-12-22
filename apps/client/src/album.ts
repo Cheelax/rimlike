@@ -38,50 +38,84 @@ export interface AlbumSource {
   lesson: readonly number[];
   basket: readonly number[];
   notes: Record<string, string[]>;
-  entries: readonly { kind: number; tick: number }[];
+  entries: readonly { kind: number; tick: number; seq?: number }[];
   ticksPerDay: number;
   clockOffsetTicks: number;
 }
 
-export function memories({ lesson, basket, notes, entries, ticksPerDay, clockOffsetTicks }: AlbumSource): Memory[] {
-  const result: Memory[] = [];
+// Seuls ces entiers sont conservés. Les textes et les illustrations sont
+// reconstruits par le même catalogue pour les épingles et les faits récents.
+export interface Keepsake extends Memory {
+  key: string;
+  facts: number[];
+}
+const catalog = [...names];
+const person = (name?: string) => name ? catalog.indexOf(name) + 1 : 0;
+
+export function restoreFact(facts: number[]): Keepsake {
+  if (!Array.isArray(facts) || facts.some(n => !Number.isSafeInteger(n) || n < 0 || n > 0xffffffff))
+    throw Error("Fait invalide");
+  const [kind, a, b, c, d] = facts;
+  const first = catalog[a - 1], second = catalog[b - 1];
+  if (kind === 0 && facts.length === 5 && (first && second || !a && !b) && works[c] && d <= 7) {
+    return { facts, key: "lesson", title: "La leçon",
+      body: first ? `${first} a montré le geste à ${second}. Le duo a terminé ${works[c]}.`
+        : `À deux, le guide et l’apprenti ont terminé ${works[c]}.`,
+      art: d, portrait: true };
+  }
+  if (kind === 1 && facts.length === 5 && (!a || first) && works[b] && c <= 7 && d <= 1) {
+    return { facts, key: "work", title: "Premier ouvrage en autonomie",
+      body: `${first ?? "L’apprenti"} a réalisé ${works[b]} sans aide, du premier au dernier geste.` +
+        (d ? " L’ouvrage a depuis disparu." : ""),
+      art: c, portrait: true };
+  }
+  if (kind === 2 && facts.length === 4 && (first && second || !a && !b) && c <= 1) {
+    const who = first ? first + " et " + second : "Deux convives";
+    return { facts, key: "basket", title: "Le panier", art: 6, body: c
+      ? `${who} ont partagé deux légumes après un premier report.`
+      : `${who} ont partagé deux légumes de la première récolte.` };
+  }
+  const memory = events.get(kind);
+  if (memory && facts.length === 5 && c > 0 && c <= 1728000 && c % 14400 === 0 && d <= c)
+    return { facts, key: `${b}/${a}/${kind}`, ...memory, time: formatEventTime(b, c, d) };
+  throw Error("Souvenir inconnu");
+}
+
+function printable({ title, body, art, portrait, time }: Memory): Memory {
+  return { title, body, art, portrait, time };
+}
+
+export function memories(source: AlbumSource): Memory[] {
+  return keepsakes(source).map(printable);
+}
+
+export function keepsakes({ lesson, basket, notes, entries, ticksPerDay, clockOffsetTicks }: AlbumSource): Keepsake[] {
+  const result: Keepsake[] = [];
   if (lesson[0] === 4 && works[lesson[5]]) {
     const pair = notes.lesson?.[0]?.match(/^Premier chantier à deux · [\p{L} ]+ \(\d+, \d+\)\. (\w+) a guidé (\w+) jusqu’au dernier geste \(\+\d+ XP en construction\)\.$/u);
     const known = pair && names.has(pair[1]) && names.has(pair[2]);
-    const pupil = known ? pair[2] : "L’apprenti";
-    result.push({
-      title: "La leçon",
-      body: known ? `${pair[1]} a montré le geste à ${pupil}. Le duo a terminé ${works[lesson[5]]}.`
-        : `À deux, le guide et l’apprenti ont terminé ${works[lesson[5]]}.`,
-      art: portraitIndex(lesson[1], false, false), portrait: true,
-    });
+    const pupil = known ? person(pair[2]) : 0;
+    result.push(restoreFact([0, known ? person(pair[1]) : 0, pupil, lesson[5], portraitIndex(lesson[1], false, false)]));
     if ((lesson[15] === 8 || lesson[15] === 9) && works[lesson[19]]) {
-      result.push({
-        title: "Premier ouvrage en autonomie",
-        body: `${pupil} a réalisé ${works[lesson[19]]} sans aide, du premier au dernier geste.` +
-          (lesson[15] === 9 ? " L’ouvrage a depuis disparu." : ""),
-        art: portraitIndex(lesson[2], false, false), portrait: true,
-      });
+      result.push(restoreFact([1, pupil, lesson[19], portraitIndex(lesson[2], false, false), Number(lesson[15] === 9)]));
     }
   }
   if (basket[0] === 3) {
     const pair = notes.basket?.[0]?.match(/^(\w+) et (\w+) ont partagé deux légumes (?:de la première récolte|après le report pour faim)\.$/);
-    const who = pair && names.has(pair[1]) && names.has(pair[2]) ? pair[1] + " et " + pair[2] : "Deux convives";
-    result.push({ title: "Le panier", art: 6, body: basket[10]
-      ? `${who} ont partagé deux légumes après un premier report.`
-      : `${who} ont partagé deux légumes de la première récolte.` });
+    const known = pair && names.has(pair[1]) && names.has(pair[2]);
+    result.push(restoreFact([2, known ? person(pair[1]) : 0, known ? person(pair[2]) : 0, Number(!!basket[10])]));
   }
   // Aucun tick pour les souvenirs personnels. Les entrées du journal
   // gardent leur propre chronologie, y compris à tick égal.
-  for (const { kind, tick } of entries) {
-    const memory = events.get(kind);
-    if (memory) result.push({ ...memory, time: formatEventTime(tick, ticksPerDay, clockOffsetTicks) });
-  }
+  entries.forEach(({ kind, tick, seq }, index) => {
+    if (events.has(kind)) result.push(restoreFact([kind, seq ?? index, tick, ticksPerDay, clockOffsetTicks]));
+  });
   return result;
 }
 
 export function pageOf(source: readonly Memory[], chosen: readonly number[]) {
-  const parts = source.filter((_, i) => chosen.includes(i)).slice(0, 3);
+  const parts = source.filter((_, i) => chosen.includes(i)).slice(0, 3)
+    .map(printable);
   const title = parts[0]?.title === "La leçon" && parts[1]?.title === "Premier ouvrage en autonomie"
     ? "D’un chantier à l’autre" : "Carnet de colonie";
   const text = [title, ...parts.map(p => [p.title, p.time].filter(Boolean).join(" · ") + "\n" + p.body)].join("\n\n");

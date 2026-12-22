@@ -55,6 +55,7 @@ export interface LockstepError {
 
 /** Photo de l'état réseau, figée : le HUD la lit sans pouvoir la modifier. */
 export interface LockstepState {
+  readonly foundedAt?: number;
   readonly phase: LockstepPhase;
   readonly room: string;
   readonly playerId: PlayerId | null;
@@ -284,6 +285,7 @@ export class LockstepClient {
   private roomName = "";
   /** Mémorisé pour `reconnect()` : `join` se rejoue avec le même nom. */
   private playerName = "";
+  private foundedAt?: number;
   private playerId: PlayerId | null = null;
   private hostId: PlayerId | null = null;
   private players: readonly PlayerInfo[] = [];
@@ -655,6 +657,7 @@ export class LockstepClient {
   private handle(message: ServerMessage): void {
     switch (message.type) {
       case "welcome":
+        this.foundedAt = message.foundedAt;
         this.playerId = message.playerId;
         this.players = message.players;
         this.hostId = message.isHost ? message.playerId : this.hostId;
@@ -928,6 +931,7 @@ export class LockstepClient {
       phase: this.phase,
       room: this.roomName,
       playerId: this.playerId,
+      foundedAt: this.foundedAt,
       hostId: this.hostId,
       isHost: this.playerId !== null && this.playerId === this.hostId,
       players: Object.freeze([...this.players]),
