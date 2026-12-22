@@ -949,6 +949,7 @@ export function App() {
   const [foldedMeal, foldMeal] = useState(-1);
   const basket = stats.harvestMeal;
   const [foldedBasket, foldBasket] = useState(-1);
+  const basketKey = basket[0] + (basket[10] ? 10 : 0);
   useEffect(() => { if (!basket.length) foldBasket(-1); }, [basket.length]);
   const meal = stats.missedMeal;
   const mealOpen = meal.length > 0 && foldedMeal !== meal[7];
@@ -960,7 +961,7 @@ export function App() {
   const passage = stats.beacon[6];
   const showBeacon = passage ? passage < 6 || !crossingClosed : stats.beacon[0] < 4 || !beaconClosed;
   const [bookOpen, openBook] = useState(false);
-  const showBasket = basket.length > 0 && basket[0] !== 5 && foldedBasket !== basket[0]
+  const showBasket = basket.length > 0 && basket[0] !== 5 && foldedBasket !== basketKey
     && pageVisible && !bookOpen && !mealOpen && (!nightOpen || !!stats.frost[14]);
   const multi = session?.mode === "multi";
   /** Case du globe jouée en ce moment, `null` en solo ou en salle nommée. */
@@ -3444,9 +3445,9 @@ export function App() {
                 draw={points => rendererRef.current?.setAidRoute(points,points.length/2,true)}
                 send={o => worldRef.current?.orderAid(o)} focus={(x,y) => actionsRef.current?.focusTile(x,y)}
                 follow={id => actionsRef.current?.focusPawn(id)} />}
-            {basket.length > 0 && !showBasket && basket[0] <= 3 &&
+            {basket.length > 0 && !showBasket && (basket[0] <= 3 || basket[0] >= 7) &&
               <button onClick={() => { foldMeal(meal[7]); hideNight(nightKey); foldBasket(-1); closePanel(); actionsRef.current?.clearSelection(); openBook(false); }}>
-                {basket[0] === 3 ? "Carnet · Premier panier" : "Premier panier"}
+                {basket[0] === 7 ? "Panier reporté" : basket[10] ? "Retour du panier" : basket[0] === 3 ? "Carnet · Premier panier" : "Premier panier"}
               </button>}
             {ownCamp && <button aria-expanded={bookOpen} onClick={() => openBook(!bookOpen)}>
               <strong>Entraide{requests ? " · " + requests + (requests === 1 ? " demande" : " demandes") : ""}</strong>
@@ -3575,7 +3576,7 @@ export function App() {
             <HarvestPage data={basket} names={stats.names} memory={stats.storyNotes.basket?.[0]}
               focus={(x,y) => rendererRef.current?.frameOn(x + .5, y + .5, 1.6)}
               answer={share => bridgeRef.current?.issue(encodeHarvestMeal(share))}
-              fold={() => foldBasket(basket[0])} />}
+              fold={() => foldBasket(basketKey)} />}
           {!showBasket && meal.length > 0 && activePanel === null && !stats.inspect && !bookOpen &&
             (mealOpen ? <MissedMeal data={meal} close={() => foldMeal(meal[7])}
               focus={(x,y) => rendererRef.current?.frameOn(x + .5, y + .5, 1.6)}

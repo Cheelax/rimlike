@@ -298,9 +298,9 @@ fn desert_intervention() {
     assert_eq!(expected.snapshot(), old);
     assert!(expected.beacon(false).is_empty());
     assert_eq!(s.beacon(false), [0, 58, 56, 6100, u32::MAX, u32::MAX]);
-    // L’invitation a expiré sans intervention ni événement.
+    // La faim a reporté le panier sans intervention ni événement.
     assert!(expected.harvest_meal().is_empty());
-    assert_eq!(&s.harvest_meal()[..5], &[5, 1, 3, 30, 28]);
+    assert_eq!(&s.harvest_meal()[..5], &[7, 1, 3, 30, 28]);
     expected.tail.feast = s.tail.feast.clone();
     expected.tail.beacon = s.tail.beacon;
     let pos = expected.events.iter().position(|e| e.seq == 14).unwrap();

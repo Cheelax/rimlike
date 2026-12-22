@@ -16,22 +16,25 @@ beforeAll(async () => {
 afterAll(async () => { await native?.close(); });
 
 describe("le vrai processus natif produit le même état que le WASM", () => {
-  it("reprend le premier panier sans doubler le repas", async () => {
-    const browser = wasm.WasmSim.restore(readFileSync(new URL("../../../crates/sim/tests/fixtures/basket-v31.bin", import.meta.url)));
+  it.each(["basket-v31", "return-v32", "waiting-v32"])("reprend le panier %s sans doubler le repas", async (fixture) => {
+    const browser = wasm.WasmSim.restore(readFileSync(new URL(`../../../crates/sim/tests/fixtures/${fixture}.bin`, import.meta.url)));
     const map = "panier";
     const share = wasm.WasmSim.encode_harvest_meal(true);
     try {
+      // La cuisine a déjà réservé la récolte. L'accord attend le prochain surplus.
+      if (fixture === "return-v32") browser.step(1);
       await native.restore(map, browser.snapshot());
-      for (const n of [1, 200, 200]) {
+      for (const n of fixture === "return-v32" ? [1, 800, 800, 800, 500, 700] : [1, 200, 200, 200]) {
         browser.apply_encoded(share);
         await native.step(map, browser.tick(), Array.from({length: n}, (_, i) => i ? [] : [share]));
         browser.step(n);
+        if (n === 1 && fixture === "return-v32") expect(browser.harvest_meal()[0]).toBe(8);
         const snapshot = (await native.snapshot(map)).data;
         expect(Buffer.from(snapshot).equals(browser.snapshot())).toBe(true);
         await native.remove(map);
         await native.restore(map, snapshot);
       }
-      expect(browser.harvest_meal()[0]).toBe(3);
+      expect(browser.harvest_meal()[0]).toBe(fixture === "waiting-v32" ? 7 : 3);
     } finally {
       browser.free();
       await native.remove(map);

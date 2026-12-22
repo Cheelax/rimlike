@@ -2911,3 +2911,25 @@ achevé, 4 refus, 5 expiration, 6 interruption), identifiants du récoltant
 et du convive, x, y, légumes libres, coût, solde théorique borné à zéro,
 partage possible et ticks restants. La clé `basket` de `storyNotes`
 conserve la page achevée avec les noms du jeu, même après sortie du journal.
+
+### Panier reporté · protocole 32
+
+Même commande et même marqueur. Les variantes internes 7 à 12 ajoutées
+à la suite des phases v31 représentent le suivi de faim, le report et
+les quatre étapes du retour (offre, retrait, trajet, partage achevé).
+La variante interne 13 (phase publique 8) mémorise un accord au retour
+quand le départ immédiat est impossible. Le premier choix valide gagne,
+y compris devant un refus ou un doublon dans le même tick. Le moteur
+revérifie les conditions après la mise à jour des métiers. Sans départ
+avant l’échéance, le repas est interrompu. Aucune réservation en attente.
+Une offre v31 sans historique reste jouable mais ne pourra pas être
+reportée. Les sauvegardes sans panier gardent leur format.
+
+La trame conserve les dix premiers entiers, avec la phase publique 7
+pour l’attente d’une récolte ultérieure. Elle ajoute trois entiers
+pour le retour (1 pendant les quatre étapes et l’accord en attente), le minimum de légumes
+libres à garder et le suivi de faim continue (1 tant qu’au moins un
+des deux convives a eu faim à chaque tick observable de la première
+offre). Les refus, interruptions et expirations sont définitifs.
+Une commande pendant le report est sans effet. L’ordre ne contient
+pas de numéro d’offre et porte sur celle active au tick d’application.

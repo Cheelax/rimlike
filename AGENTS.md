@@ -491,3 +491,8 @@ Contrats ajoutés le 2026-12-22 (repas manqué sous le toit) :
 Contrats ajoutés le 2026-12-22 (premier panier) :
 - Protocole 31, commande 39 HarvestMeal, job 42, fin 0x5258.
 - frame.harvestMeal et souvenir basket, voir docs/protocol.md.
+
+Contrats ajoutés le 2026-12-22 (panier reporté) :
+- Protocole 32, même commande 39, nouvelles phases postcard en fin
+  d’enum sous 0x5258. La phase publique 7 indique le report, 8 l’accord en attente.
+  `frame.harvestMeal` ajoute retour, réserve minimale et faim continue.

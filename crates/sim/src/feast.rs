@@ -13,6 +13,34 @@ enum Stage {
     Kept,
     Expired,
     Interrupted,
+    // Après les phases v31. Une offre ancienne n'a pas d'historique de faim.
+    Tracking,
+    Deferred,
+    Return,
+    ReturnFetch,
+    ReturnWalk,
+    ReturnShared,
+    Queued,
+}
+
+impl Stage {
+    fn phase(self) -> u32 {
+        match self {
+            Self::Tracking | Self::Return => 0,
+            Self::ReturnFetch => 1,
+            Self::ReturnWalk => 2,
+            Self::ReturnShared => 3,
+            Self::Deferred => 7,
+            Self::Queued => 8,
+            _ => self as u32,
+        }
+    }
+    fn second(self) -> bool {
+        matches!(
+            self,
+            Self::Return | Self::ReturnFetch | Self::ReturnWalk | Self::ReturnShared | Self::Queued
+        )
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -35,11 +63,40 @@ struct Plan {
 }
 
 impl Sim {
+    // Garder au minimum un légume par colon vivant qui n'a pas déjà
+    // un repas cuisiné libre. Les piles réservées ne comptent jamais.
+    fn reserve_floor(&self) -> u32 {
+        let meals = self
+            .items
+            .iter()
+            .filter(|s| s.kind == ItemKind::Meal && s.reserved_by.is_none())
+            .map(|s| s.count)
+            .sum::<u32>();
+        let alive = self
+            .pawns
+            .iter()
+            .filter(|p| p.is_colonist() && p.is_alive())
+            .count() as u32;
+        alive.saturating_sub(meals)
+    }
+    fn colony_hungry(&self) -> bool {
+        self.pawns
+            .iter()
+            .any(|p| p.is_colonist() && p.is_alive() && p.is_hungry())
+    }
+    fn surplus(&self, cost: u32) -> bool {
+        self.vegetables().map(|(_, s)| s.count).sum::<u32>() >= self.reserve_floor() + cost
+    }
+
     // Même contrôle pour le bouton et l’ordre reçu. Les chemins seront
     // revérifiés au retrait puis à chaque pas si le terrain change.
     fn feast_plan(&self, m: &Meal) -> Option<Plan> {
         let [a, b] = self.diners(m)?;
-        if !self.ready_for_meal(a) || !self.ready_for_meal(b) {
+        if !self.ready_for_meal(a)
+            || !self.ready_for_meal(b)
+            || !self.surplus(COST)
+            || (m.stage.second() && self.colony_hungry())
+        {
             return None;
         }
         let spot = self.meeting_point();
@@ -69,14 +126,28 @@ impl Sim {
     }
 
     pub(super) fn first_harvest(&mut self, i: usize, at: Point) {
-        if self.tail.feast.is_some() {
+        let second = self.tail.feast.is_some();
+        if second
+            && (!matches!(
+                self.tail.feast.as_ref().map(|m| m.stage),
+                Some(Stage::Deferred)
+            ) || self.colony_hungry()
+                || !self.ready_for_meal(i))
+        {
             return;
         }
         let a = &self.pawns[i];
         let guest = self
             .pawns
             .iter()
-            .filter(|p| p.id != a.id && p.is_colonist() && p.is_alive())
+            .enumerate()
+            .filter(|(j, p)| {
+                p.id != a.id
+                    && p.is_colonist()
+                    && p.is_alive()
+                    && (!second || self.ready_for_meal(*j))
+            })
+            .map(|(_, p)| p)
             .min_by_key(|p| {
                 (
                     p.is_downed() || p.sick,
@@ -86,7 +157,7 @@ impl Sim {
                     p.id,
                 )
             });
-        self.tail.feast = Some(Meal {
+        let meal = Meal {
             pair: [a.id, guest.map_or(a.id, |p| p.id)],
             names: [
                 a.name.clone(),
@@ -94,15 +165,20 @@ impl Sim {
             ],
             at,
             spot: None,
-            stage: if guest.is_some() {
-                Stage::Offer
+            stage: if second {
+                Stage::Return
+            } else if guest.is_some() {
+                Stage::Tracking
             } else {
                 Stage::Expired
             },
             until: self.tick + u64::from(self.ticks_per_day() / 2),
             item: 0,
             together: 0,
-        });
+        };
+        if !second || (guest.is_some() && self.feast_plan(&meal).is_some()) {
+            self.tail.feast = Some(meal);
+        }
     }
     fn meeting_point(&self) -> Option<Point> {
         self.tail.gathering.as_ref().map(|g| g.at)
@@ -142,14 +218,14 @@ impl Sim {
         self.tail
             .feast
             .as_ref()
-            .filter(|m| matches!(m.stage, Stage::Fetch | Stage::Walk))
+            .filter(|m| matches!(m.stage.phase(), 1 | 2))
             .map(|m| m.item)
     }
     pub fn harvest_meal(&self) -> Vec<u32> {
         let Some(m) = &self.tail.feast else {
             return vec![];
         };
-        let (x, y) = if m.stage == Stage::Offer {
+        let (x, y) = if m.stage.phase() == 0 {
             self.meeting_point()
         } else {
             m.spot
@@ -161,12 +237,10 @@ impl Sim {
             free += s.count;
             enough |= s.count >= COST;
         }
-        let ready = m.stage == Stage::Offer
-            && enough
-            && self.tick < m.until
-            && self.feast_plan(m).is_some();
+        let ready =
+            m.stage.phase() == 0 && enough && self.tick < m.until && self.feast_plan(m).is_some();
         vec![
-            m.stage as u32,
+            m.stage.phase(),
             m.pair[0],
             m.pair[1],
             x,
@@ -176,6 +250,9 @@ impl Sim {
             free.saturating_sub(COST),
             u32::from(ready),
             m.until.saturating_sub(self.tick) as u32,
+            u32::from(m.stage.second()),
+            self.reserve_floor(),
+            u32::from(m.stage == Stage::Tracking),
         ]
     }
     pub(super) fn answer_feast(&mut self, share: bool) {
@@ -183,7 +260,7 @@ impl Sim {
             .tail
             .feast
             .as_ref()
-            .filter(|m| m.stage == Stage::Offer && self.tick < m.until)
+            .filter(|m| m.stage.phase() == 0 && self.tick < m.until)
         else {
             return;
         };
@@ -191,21 +268,34 @@ impl Sim {
             self.tail.feast.as_mut().unwrap().stage = Stage::Kept;
             return;
         }
-        let Some(Plan {
+        let plan = self.feast_plan(m);
+        if plan.is_none() && m.stage == Stage::Return {
+            // Le retour peut n'être praticable qu'un tick avant la cuisine.
+            // Seul le consentement est mémorisé. Aucune pile n'est bloquée.
+            self.tail.feast.as_mut().unwrap().stage = Stage::Queued;
+        }
+        if let Some(plan) = plan {
+            self.start_feast(plan);
+        }
+    }
+
+    fn start_feast(&mut self, plan: Plan) {
+        let Plan {
             pair: [a, b],
             stack: k,
             path,
             guest,
-        }) = self.feast_plan(m)
-        else {
-            return;
-        };
+        } = plan;
         let spot = self.meeting_point();
         self.abandon_job(a);
         self.abandon_job(b);
         let k = self.reserve_part(k, COST, self.pawns[a].id);
         let m = self.tail.feast.as_mut().unwrap();
-        m.stage = Stage::Fetch;
+        m.stage = if m.stage.second() {
+            Stage::ReturnFetch
+        } else {
+            Stage::Fetch
+        };
         m.item = self.items[k].id;
         m.spot = spot;
         for (i, p) in [(a, path), (b, guest)] {
@@ -215,13 +305,37 @@ impl Sim {
     }
     pub(super) fn tick_feast(&mut self) {
         let Some(m) = &self.tail.feast else { return };
-        if m.stage == Stage::Offer {
-            if self.tick >= m.until || self.diners(m).is_none() {
-                self.tail.feast.as_mut().unwrap().stage = Stage::Expired;
+        if m.stage == Stage::Queued {
+            if self.tick + 1 >= m.until || self.diners(m).is_none() {
+                self.tail.feast.as_mut().unwrap().stage = Stage::Interrupted;
+            } else if let Some(plan) = self.feast_plan(m) {
+                self.start_feast(plan);
             }
             return;
         }
-        if !matches!(m.stage, Stage::Fetch | Stage::Walk) {
+        if m.stage.phase() == 0 {
+            // Le prochain état observable est celui du tick + 1.
+            let stage = match self.diners(m) {
+                None => Stage::Expired,
+                Some(_) if self.tick + 1 >= m.until => {
+                    if m.stage == Stage::Tracking {
+                        Stage::Deferred
+                    } else {
+                        Stage::Expired
+                    }
+                }
+                Some(pair)
+                    if m.stage == Stage::Tracking
+                        && !pair.into_iter().any(|i| self.pawns[i].is_hungry()) =>
+                {
+                    Stage::Offer
+                }
+                _ => return,
+            };
+            self.tail.feast.as_mut().unwrap().stage = stage;
+            return;
+        }
+        if !matches!(m.stage.phase(), 1 | 2) {
             return;
         }
         let mut meal = self.tail.feast.take().unwrap();
@@ -247,6 +361,8 @@ impl Sim {
     fn advance_feast(&mut self, m: &mut Meal) -> Option<()> {
         let [a, b] = self.diners(m)?;
         if self.tick >= m.until
+            || !self.surplus(0)
+            || (m.stage.second() && self.colony_hungry())
             || self.meeting_point() != m.spot
             || [a, b].into_iter().any(|i| {
                 !matches!(self.pawns[i].job, Job::Feast)
@@ -264,7 +380,7 @@ impl Sim {
         })?;
         let at = m.spot.unwrap_or(m.at);
         let here = self.pawns[a].tile();
-        if m.stage == Stage::Fetch {
+        if m.stage.phase() == 1 {
             if self.pawns[a].is_moving() {
                 return Some(());
             }
@@ -273,7 +389,11 @@ impl Sim {
             }
             let path = self.colonist_adjacent(here, at)?;
             self.pawns[a].set_path(path);
-            m.stage = Stage::Walk;
+            m.stage = if m.stage.second() {
+                Stage::ReturnWalk
+            } else {
+                Stage::Walk
+            };
         }
         // La pile suit le porteur et reste périssable. En cas d'arrêt elle reste sur place.
         (self.items[k].x, self.items[k].y) = here;
@@ -294,29 +414,40 @@ impl Sim {
             self.pawns[i].remember(other, 5, self.tick);
             self.pawns[i].job = Job::Idle;
         }
-        m.stage = Stage::Shared;
+        m.stage = if m.stage.second() {
+            Stage::ReturnShared
+        } else {
+            Stage::Shared
+        };
         self.tail.history.note(
             self.next_event_seq,
             format!(
-                "Première récolte · {} et {} ont partagé deux légumes.",
-                m.names[0], m.names[1]
+                "{} · {} et {} ont partagé deux légumes.",
+                if m.stage.second() {
+                    "Panier reporté"
+                } else {
+                    "Première récolte"
+                },
+                m.names[0],
+                m.names[1]
             ),
         );
         self.push_event(EventKind::Portion, m.pair[0]);
         Some(())
     }
     pub(crate) fn feast_notes(&self, out: &mut Vec<String>) {
-        if let Some(m) = self
-            .tail
-            .feast
-            .as_ref()
-            .filter(|m| m.stage == Stage::Shared)
-        {
+        if let Some(m) = self.tail.feast.as_ref().filter(|m| m.stage.phase() == 3) {
             out.extend([
                 "basket".into(),
                 format!(
-                    "{} et {} ont partagé deux légumes de la première récolte.",
-                    m.names[0], m.names[1]
+                    "{} et {} ont partagé deux légumes {}.",
+                    m.names[0],
+                    m.names[1],
+                    if m.stage.second() {
+                        "après le report pour faim"
+                    } else {
+                        "de la première récolte"
+                    }
                 ),
             ]);
             for i in 0..2 {
@@ -350,6 +481,7 @@ mod tests {
         s.spawn_item(ItemKind::Vegetables, 6, 3, 3);
         assert!(s.harvest_meal().is_empty());
         s.first_harvest(0, (3, 3));
+        s.tick_feast();
         s.set_gathering(Some((10, 3)));
         s
     }
@@ -466,6 +598,101 @@ mod tests {
         assert!(bytes.ends_with(&receipt));
         assert_eq!(Sim::restore(&bytes).unwrap().snapshot(), bytes);
     }
+    #[test]
+    fn only_unbroken_hunger_defers_once() {
+        let mut s = scene();
+        s.pawns[0].hunger = 0;
+        s.tail.feast = None;
+        s.first_harvest(0, (3, 3));
+        s.tail.feast.as_mut().unwrap().until = 3;
+        s.tick_feast();
+        let mut silent = s.clone();
+        let mut refused = s.clone();
+        refused.answer_feast(false);
+        silent.pawns[0].hunger = 500_000;
+        silent.tick = 1;
+        silent.tick_feast();
+        silent.pawns[0].hunger = 0;
+        for sim in [&mut silent, &mut refused, &mut s] {
+            sim.tick = 2;
+            sim.tick_feast();
+            sim.pawns[0].hunger = 500_000;
+            sim.tick = 3;
+        }
+        silent.first_harvest(0, (4, 3));
+        refused.first_harvest(0, (4, 3));
+        assert_eq!(silent.harvest_meal()[0], 5);
+        assert_eq!(refused.harvest_meal()[0], 4);
+        assert_eq!(s.harvest_meal()[0], 7);
+        let mut s = Sim::restore(&s.snapshot()).unwrap();
+        s.items[0].reserved_by = Some(999);
+        s.first_harvest(0, (4, 3));
+        assert_eq!(s.harvest_meal()[0], 7);
+        s.items[0].reserved_by = None;
+        s.items[0].count = 3;
+        s.first_harvest(0, (4, 3));
+        assert_eq!(s.harvest_meal()[0], 7);
+        s.items[0].count = 6;
+        s.first_harvest(0, (4, 3));
+        assert_eq!(s.harvest_meal()[10], 1);
+        let mut refused = s.clone();
+        refused.step(&[NO, YES]);
+        refused.first_harvest(0, (4, 3));
+        assert_eq!(refused.harvest_meal()[0], 4);
+        s.pawns[0].hunger = 0;
+        s.tick = s.tail.feast.as_ref().unwrap().until;
+        s.tick_feast();
+        s.pawns[0].hunger = 500_000;
+        s.first_harvest(0, (4, 3));
+        assert_eq!(s.harvest_meal()[0], 5);
+    }
+
+    #[test]
+    fn return_rechecks_reserve_and_never_repeats() {
+        let bytes = include_bytes!("../tests/fixtures/return-v32.bin");
+        let mut s = Sim::restore(bytes).unwrap();
+        assert_eq!(s.snapshot(), bytes);
+        let mut denied = s.clone();
+        denied.answer_feast(true);
+        for stack in &mut denied.items {
+            if stack.kind.is_food() && stack.reserved_by.is_none() {
+                stack.reserved_by = Some(999);
+            }
+        }
+        denied.tick_feast();
+        assert_eq!(denied.harvest_meal()[0], 6);
+        assert_eq!(count(&denied), 6);
+        let mut other = s.clone();
+        s.step(&[YES, NO, YES]);
+        other.step(&[YES]);
+        for _ in 0..600 {
+            s.step(&[]);
+            other.step(&[]);
+        }
+        assert_eq!(s.snapshot(), other.snapshot());
+        assert_eq!(s.harvest_meal()[0], 3);
+        s.first_harvest(0, (5, 3));
+        assert_eq!(s.harvest_meal()[0], 3);
+    }
+
+    #[test]
+    fn queued_return_restores_without_preempting_cooking() {
+        let mut s = Sim::restore(include_bytes!("../tests/fixtures/return-v32.bin")).unwrap();
+        s.step(&[]);
+        let mut control = s.clone();
+        s.step(&[YES, NO, YES]);
+        control.step(&[]);
+        assert_eq!(s.harvest_meal()[0], 8);
+        assert_eq!(s.items, control.items);
+        let mut restored = Sim::restore(&s.snapshot()).unwrap();
+        for _ in 0..3600 {
+            s.step(&[]);
+            restored.step(&[]);
+        }
+        assert_eq!(s.snapshot(), restored.snapshot());
+        assert_eq!(s.harvest_meal()[0], 3);
+    }
+
     #[test]
     fn campaign_snapshot() {
         let bytes = include_bytes!("../tests/fixtures/basket-v31.bin");

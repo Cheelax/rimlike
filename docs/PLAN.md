@@ -670,6 +670,16 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-22 — **Panier reporté.** Dans le désert rapide, deux fenêtres
+  apparemment fermées offrent en fait un et six ticks de partage. On ne
+  réinvite que si au moins un convive a faim à chaque tick de la première
+  fenêtre. Une récolte ultérieure peut alors ouvrir un unique retour si
+  personne n’a faim et que le partage est praticable. Les deux offres
+  gardent au moins un légume ou un repas libre par colon vivant après
+  le coût. Cette marge minimale ne garantit pas un repas complet.
+  Au retour, l’accord peut attendre un surplus sans bloquer la cuisine.
+  [Huit jours depuis la fondation](benchmarks/recits/panier-reporte.md).
+
 - 2026-12-22 — **Premier panier.** La première récolte terminée ouvre
   une seule invitation. Deux légumes libres réservés après accord suivent
   le récoltant au rassemblement facultatif ou près du champ. Seule la
