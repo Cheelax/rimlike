@@ -1,3 +1,4 @@
+import { desertMeal } from "./desertMeal";
 import { desertTrail } from "./desertTrail";
 /**
  * Preuve directe, sans hash recopié : le processus Rust piloté depuis Node
@@ -8,15 +9,42 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { NativeSimProcess } from "../../server/src/native-sim";
 
 let wasm: typeof import("../src/wasm/sim.js");
+let memory: WebAssembly.Memory;
 let native: NativeSimProcess;
 beforeAll(async () => {
   wasm = await import("../src/wasm/sim.js");
-  wasm.initSync({ module: readFileSync(new URL("../src/wasm/sim_bg.wasm", import.meta.url)) });
+  memory = wasm.initSync({ module: readFileSync(new URL("../src/wasm/sim_bg.wasm", import.meta.url)) }).memory;
   native = await NativeSimProcess.start();
 });
 afterAll(async () => { await native?.close(); });
 
 describe("le vrai processus natif produit le même état que le WASM", () => {
+  it("reprend le chantier du poste et suit les trois premières prises crues", async () => {
+    const sim = desertMeal(memory);
+    const map = "repas";
+    try {
+      expect(sim.has_carcass()).toBe(true);
+      await native.restore(map, sim.snapshot());
+      for (let i = 0; i < 10; i++) {
+        const commands = i ? [] : [0, 1].map(() => wasm.WasmSim.encode_build(5, 0, 20, 24, 20, 24));
+        for (const command of commands) sim.apply_encoded(command);
+        await native.step(map, sim.tick(), Array.from({ length: 600 }, (_, j) => j ? [] : commands));
+        sim.step(600);
+        const snapshot = (await native.snapshot(map)).data;
+        expect(Buffer.from(snapshot).equals(sim.snapshot())).toBe(true);
+        if (!i) {
+          await native.remove(map);
+          await native.restore(map, sim.snapshot());
+        }
+      }
+      const pawns = new Int32Array(memory.buffer, sim.pawns_ptr(), sim.pawns_len());
+      for (const i of [4, 16, 28]) expect(pawns[i]).toBeGreaterThan(500);
+    } finally {
+      sim.free();
+      await native.remove(map);
+    }
+  });
+
   it("passe la piste en désert après restauration de l’attente", async () => {
     const sim = desertTrail();
     const map = "relais-pierre";

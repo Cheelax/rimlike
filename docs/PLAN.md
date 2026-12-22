@@ -670,6 +670,11 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-22 — **Du gibier au premier repas.** Le banc de chasse oubliait
+  le poste de fabrication. La fiche Dépouille propose le placement manuel
+  ou le suivi du chantier, même si la prise est réservée. Sans nouveau
+  signal ni ordre automatique. [48 fondations appariées et onze offres](benchmarks/recits/repas-poste.md).
+
 - 2026-12-22 — **Passer la piste.** Les sept pertes désertiques
   viennent du plafond de marche franchi pendant une promenade ou une
   crise. Recalcul au départ, sans abandon sur un détour temporaire.

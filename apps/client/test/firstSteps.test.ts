@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { FirstStepsPanel } from "../src/FirstStepsPanel";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { emptyFoodStocks, hasShelter, hasShelterPlans, FIRST_STEPS, loadFirstSteps, nextStep, saveFirstSteps, SPEED_UP_AFTER, suggestSpeedUp, type FirstStepId, type FirstStepsFrame, type FirstStepsMapLayers } from "../src/firstSteps";
+import { craftingPlan, emptyFoodStocks, hasShelter, hasShelterPlans, FIRST_STEPS, loadFirstSteps, nextStep, saveFirstSteps, SPEED_UP_AFTER, suggestSpeedUp, type FirstStepId, type FirstStepsFrame, type FirstStepsMapLayers } from "../src/firstSteps";
 import { ANIMAL_STRIDE, BLUEPRINT_STRIDE, BUILD_KIND, DESIGNATION, FACTION, FEATURE, ZONE } from "../src/render/terrain";
 import { PAWN_STRIDE } from "../src/render/Renderer";
 import { TOOLS } from "../src/tools";
@@ -241,4 +241,11 @@ describe("proposition de passer à ×2", () => {
     expect(suggestSpeedUp(["stockpile", "chop"], 2)).toBe(false);
     expect(suggestSpeedUp(["stockpile", "chop", "campfire"], 10)).toBe(false);
   });
+});
+
+it("distingue le poste du feu et suit le bois déjà livré", () => {
+  const fire = [1, BUILD_KIND.Campfire, 0, 5, 6, 8, 8, 0];
+  expect(craftingPlan(Int32Array.from(fire))).toBeNull();
+  expect(craftingPlan(Int32Array.from([...fire, 2, BUILD_KIND.CraftingSpot, 0, 20, 24, 6, 10, 0])))
+    .toEqual({ x: 20, y: 24, delivered: 6, cost: 10 });
 });
