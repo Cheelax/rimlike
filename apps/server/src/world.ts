@@ -156,6 +156,8 @@ export interface WorldPlayerJson {
  * `seed`, `width` et `height` ensemble ou pas du tout.
  */
 export interface RoomSnapshot {
+  readonly replay?: import("./aid-reference.js").Replay | null;
+  readonly verifiedAid?: boolean;
   /** Prochain tick à exécuter, donc nombre de ticks déjà appliqués. */
   readonly tick: number;
   readonly data: Uint8Array;
@@ -321,6 +323,8 @@ export interface WorldStateJson {
   readonly settlements: readonly StoredSettlement[];
   readonly snapshots: readonly {
     readonly room: string;
+    readonly replay?: RoomSnapshot["replay"];
+    readonly verifiedAid?: boolean;
     readonly tick: number;
     /** Octets du snapshot en base64 (le JSON ne transporte pas de binaire). */
     readonly data: string;
@@ -780,6 +784,8 @@ export class WorldState {
           room,
           tick: snapshot.tick,
           data: bytesToBase64(snapshot.data),
+          replay: snapshot.replay,
+          verifiedAid: snapshot.verifiedAid,
           width: snapshot.width,
           height: snapshot.height,
           savedAt: snapshot.savedAt,
@@ -883,6 +889,8 @@ export class WorldState {
       }
       state.snapshots.set(entry.room, {
         tick: entry.tick,
+        replay: entry.replay,
+        verifiedAid: entry.verifiedAid,
         data,
         width: entry.width,
         height: entry.height,

@@ -31,6 +31,7 @@ export function AidPanel({ tile, net, globe, contract, status, send, close }: {
   }
   return <aside className="first-steps aid-panel" aria-label="Carnet d’entraide">
     <div className="first-steps-heading"><strong>CARNET · ENTRAIDE</strong><button onClick={close}>Fermer</button></div>
+    {book.notice && <p role="status"><strong>{book.notice}</strong></p>}
     <h2>{free} légumes libres</h2>
     <p>Les lots réservés sont exclus. Le don voyage sans colon et ne peut pas être rappelé.</p>
     {!!contract.length && !entries.some(e => e.camp === tile && e.serial === Number(contract[0])) &&

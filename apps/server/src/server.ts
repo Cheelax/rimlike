@@ -38,6 +38,7 @@ import {
   type WorldErrorCode,
   type WorldPlayerInfo,
 } from "@rimlike/protocol";
+import { AidReference } from "./aid-reference.js";
 import { AidLedger } from "./aid.js";
 import { WORLD_WIRE_VERSION, climateForTile, serializeWorld } from "@rimlike/world";
 import { WebSocketServer, type WebSocket } from "ws";
@@ -69,6 +70,7 @@ export interface ServerOptions {
     | "log"
     | "tile"
     | "restore"
+    | "onBundle"
     | "onSnapshot"
     | "onHostReady"
     | "createdAt"
@@ -905,14 +907,14 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     if (!key) return;
     const entries = worldState.aid.filter(e => worldState.settlementAt(e.camp)?.owner === key ||
       worldState.settlementAt(e.donor)?.owner === key);
-    send(member.socket, encodeMessage({ type: "aid_book", entries, hours: worldState.hours,
+    send(member.socket, encodeMessage({ type: "aid_book", entries, notice: aid.notice(key), hours: worldState.hours,
       hourMs: worldState.clock.hourMs, tickMs: caravanTickMs }));
   };
   const aid = new AidLedger(worldState, globe, rooms, () => {
     void store?.save(worldState);
     for (const member of worldMembers) sendBook(member);
     broadcastCaravans();
-  });
+  }, () => { for (const member of worldMembers) sendBook(member); });
 
   const caravansChanged = (): void => {
     if (Date.now() - lastCaravanBroadcast >= caravanTickMs) {
@@ -1471,6 +1473,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       return null;
     }
     const snapshot = worldState.snapshotFor(name);
+    const reference = new AidReference(snapshot);
     // La colonie hérite du climat de sa case (docs/world.md §7,
     // docs/protocol.md §3.2) : dérivé à la volée depuis le globe partagé,
     // rien à persister — `climateForTile` est une fonction pure de la case.
@@ -1535,8 +1538,9 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         }
         return pending;
       },
-      onSnapshot: (report) => {
-        if (aid.checkpoint(name, report)) {
+      onBundle: bundle => reference.record(bundle),
+      onSnapshot: async (report) => {
+        if (await aid.checkpoint(name, report, reference, biome)) {
           store?.scheduleSave(worldState);
         }
       },
@@ -1776,6 +1780,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
           savedRooms.freeze(room.name);
         }
         rooms.clear();
+        await aid.close();
         worldMembers.clear();
         for (const connection of connections) {
           connection.socket.terminate();

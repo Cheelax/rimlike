@@ -2,8 +2,7 @@
  * Client du processus Rust natif. Une seule file stdin/stdout pour plusieurs
  * cartes, commandes postcard opaques, et aucune règle de jeu dans Node.
  *
- * Le relais actuel ne l'active pas encore : cette frontière se teste et se
- * mesure séparément avant de faire du serveur l'autorité des salles.
+ * Le relais l’utilise à la demande pour contrôler les transferts de Basile.
  */
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { fileURLToPath } from "node:url";

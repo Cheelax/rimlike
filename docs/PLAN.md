@@ -670,6 +670,13 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-22 — **Contrôle natif des dons.** Le relais rejoue les commandes
+  ordonnées depuis la graine ou le dernier état de référence. Avant et après
+  chaque opération de Basile, il compare les octets complets au moteur natif.
+  Le reçu du client seul ne prouve plus un mouvement. Aucun changement de
+  simulation solo. Voir [le protocole](protocol.md#entraide-pour-basile)
+  et [les mesures locales](benchmarks/recits/dons-natifs.md).
+
 - 2026-12-22 — **Entraide pour Basile.** Une seule demande par contrat,
   adressée à un autre propriétaire. Le donateur peut refuser ou envoyer
   une partie du manque. La caravane transporte uniquement la caisse,

@@ -952,7 +952,8 @@ export function validateServerMessage(value: unknown): ServerMessage | null {
           isInRange(e.serial, 0, 0xffffffff) && isInRange(e.wanted, 1, 6) &&
           isInRange(e.sent, 0, e.wanted) && isGameHours(e.deadline) && typeof e.caravan === "string" &&
           typeof e.state === "string" && ["open","declined","travelling","arrived","delivered","late"].includes(e.state))) return null;
-      return { type: "aid_book", entries, hours, hourMs, tickMs };
+      return { type: "aid_book", entries, hours, hourMs, tickMs,
+        ...(typeof value.notice === "string" ? { notice: value.notice } : {}) };
     }
     case "world_caravans": {
       const caravans = asCaravans(value.caravans);
