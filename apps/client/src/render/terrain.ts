@@ -418,6 +418,7 @@ export const JOB_LABELS = [
   "pille des ressources",
   "secourt Milo",
   "écrit un mot d’excuse",
+  "reconnaît le passage",
 ] as const;
 
 // Accords du lexique français de names.rs. Le sim ne fournit pas de genre.

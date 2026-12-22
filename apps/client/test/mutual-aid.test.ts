@@ -38,7 +38,7 @@ it("rejoue depuis la graine malgré un snapshot intermédiaire falsifié et une 
   }
 });
 
-it.each(["normal", "coupure", "avant", "débit", "réception", "indisponible"])(
+it.each(["normal", "coupure", "avant", "débit", "réception", "indisponible", "passage", "refus", "silence", "sortie"])(
   "vérifie le don malgré concurrence, coupure et redémarrages · %s", async scenario => {
   initSync({ module: readFileSync(new URL("../src/wasm/sim_bg.wasm", import.meta.url)) });
   const dir = mkdtempSync(join(tmpdir(), "rimlike-aid-"));
@@ -92,7 +92,7 @@ it.each(["normal", "coupure", "avant", "débit", "réception", "indisponible"])(
     return socket;
   };
   const until = async (test: () => boolean) => {
-    for (let i = 0; i < 500; i++) {
+    for (let i = 0; i < 2000; i++) {
       for (const c of clients) c.pump(64);
       if (test()) return;
       await new Promise(resolve => setTimeout(resolve, 5));
@@ -148,7 +148,9 @@ it.each(["normal", "coupure", "avant", "débit", "réception", "indisponible"])(
     const second = room(5);
     await until(() => clients.every(c => c.sim !== null));
     const ask: AidOrder = { type: "aid_order", action: "ask", serial: Number(debt.contract()[0]), camp: 4, donor: 5, count: 6 };
-    const send = encodeMessage({ ...ask, action: "send", count: 3 });
+    const propose = ["passage", "refus", "silence", "sortie"].includes(scenario);
+    const amount = scenario === "passage" ? 6 : 3;
+    const send = encodeMessage({ ...ask, action: propose ? "propose" : "send", count: amount });
     expect(isWellFormedCommand(Uint8Array.of(34, 1, 2, 3, 4, 5, 6, 7, 8, 2, 3, 0, 0, 0, 0))).toBe(false);
     bob.send(encodeMessage(ask));
     await until(() => errors.length === 1);
@@ -157,8 +159,10 @@ it.each(["normal", "coupure", "avant", "débit", "réception", "indisponible"])(
     await until(() => server.world.aid.length === 1 && errors.length === 2);
     alice.send(send);
     await until(() => errors.length === 3);
-    first.simulateDrop();
-    await until(() => !server.room("tile-4"));
+    if (!propose || scenario === "silence") {
+      first.simulateDrop();
+      await until(() => !server.room("tile-4"));
+    }
     bob.send(send);
     bob.send(send);
     if (scenario === "coupure") {
@@ -185,16 +189,47 @@ it.each(["normal", "coupure", "avant", "débit", "réception", "indisponible"])(
       bob.send(send);
     }
     await until(() => server.world.aid[0]?.state === "travelling" && errors.length === 4);
-    expect(stock(5)).toBe(11);
+    expect(stock(5)).toBe(14 - amount);
     expect(server.world.caravans.count).toBe(1);
-    await persisted("travelling", 5, 11);
+    await persisted("travelling", 5, 14 - amount);
+    const entry = server.world.aid[0]!;
+    if (propose) {
+      expect(entry.path).toBe("offered");
+      const [pawn,,job] = entry.scouts!.find(s => s[3])!;
+      const scout = encodeMessage({ ...ask, action: "scout", pawn, job });
+      const safe = encodeMessage({ ...ask, action: "safe" });
+      bob.send(scout);
+      await until(() => errors.length === 5);
+      if (scenario === "silence") {
+        now += Math.ceil(entry.decideBy! * server.world.clock.hourMs);
+        await until(() => entry.path === "expired");
+        alice.send(scout);
+      } else {
+        alice.send(scenario === "refus" ? safe : scout);
+        alice.send(scenario === "refus" ? scout : safe);
+        if (scenario === "sortie") {
+          await until(() => sims.some(s => s.aid_status().includes(34)));
+          first.simulateDrop();
+          await until(() => entry.path === "interrupted");
+        } else if (scenario === "passage") {
+          await until(() => entry.path === "fast");
+          expect(entry.gain).toBeGreaterThan(0);
+          expect(server.world.caravans.get(entry.caravan)?.arrivesAt).toBe(entry.safeArrival! / 2);
+        } else await until(() => entry.path === "refused");
+      }
+      await until(() => errors.length === 6);
+      if (scenario !== "passage") expect(server.world.caravans.get(entry.caravan)?.arrivesAt).toBe(entry.safeArrival);
+      expect(errors).toEqual(Array(6).fill("not_owner"));
+    }
     await restart();
+    expect(server.world.aid[0]?.path).toBe(entry.path);
+    expect(server.world.caravans.get(entry.caravan)?.arrivesAt).toBe(entry.safeArrival! - (entry.gain ?? 0));
     now += 500_000;
     await until(() => server.world.caravans.pendingArrivals(4).length === 1);
     const again = connect(b.name, b.token);
     again.send(send);
     again.send(encodeMessage({ type: "caravan_delivered", id: server.world.aid[0]!.caravan }));
-    await until(() => errors.length === 6);
+    await until(() => errors.length === (propose ? 8 : 6));
     room(4);
     if (scenario === "réception") {
       await until(() => !!notices.get(b.name)?.includes("Caisse en attente"));
@@ -204,17 +239,32 @@ it.each(["normal", "coupure", "avant", "débit", "réception", "indisponible"])(
       await restart();
       room(4);
     }
-    await until(() => server.world.aid[0]?.state === "delivered");
-    expect(stock(4)).toBe(3);
-    await persisted("delivered", 4, 3);
+    // Le camp fermé pendant le silence rattrape aussi les heures écoulées avant la reprise.
+    const arrival = scenario === "silence" ? "late" : "delivered";
+    await until(() => server.world.aid[0]?.state === arrival);
+    expect(stock(4)).toBe(amount);
+    await persisted(arrival, 4, amount);
     await restart();
     room(4);
     await until(() => clients[0]!.sim !== null);
     expect(server.world.caravans.pendingArrivals(4)).toEqual([]);
-    expect([stock(4), stock(5)]).toEqual([3, 11]);
+    expect([stock(4), stock(5)]).toEqual([amount, 14 - amount]);
+    if (scenario === "passage") {
+      const paid = WasmSim.restore(server.world.snapshotFor("tile-4")!.data);
+      sims.push(paid);
+      expect(paid.contract()[3]).toContain("Honorer");
+      const reputation = paid.goodwill()[2];
+      const pay = WasmSim.encode_choose_story(ask.serial, 0);
+      paid.apply_encoded(pay);
+      paid.apply_encoded(pay);
+      paid.step(1);
+      expect(paid.aid_status()[0]).toBe(0);
+      expect(paid.goodwill()[2]).toBe(reputation + 5);
+      expect(paid.contract()).toEqual([]);
+    }
   } finally {
     await server.close();
     for (const s of sims) s.free();
     rmSync(dir, { recursive: true, force: true });
   }
-}, 15000);
+}, 25000);

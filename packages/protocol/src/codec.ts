@@ -450,6 +450,7 @@ function asCaravans(value: unknown): Caravan[] | null {
       toTile: entry.toTile,
       route,
       departedAt: entry.departedAt,
+      ...(isGameHours(entry.remainingHours) ? { remainingHours: entry.remainingHours } : {}),
       arrivesAt: entry.arrivesAt,
       progress: entry.progress,
       currentTile: entry.currentTile,
@@ -673,9 +674,15 @@ export function validateClientMessage(value: unknown): ClientMessage | null {
       return { type: "world_leave" };
     case "aid_order": {
       const { action, camp, donor, serial, count } = value;
-      if ((action !== "ask" && action !== "send" && action !== "decline") ||
+      if ((action !== "ask" && action !== "send" && action !== "decline" && action !== "propose" &&
+          action !== "safe" && action !== "scout") ||
         !isTileId(camp) || !isTileId(donor) || camp === donor ||
         !isInRange(serial, 0, 0xffffffff) || !isInRange(count, 1, 6)) return null;
+      if (action === "scout") {
+        const { pawn, job } = value;
+        if (!isInRange(pawn, 0, 0xffffffff) || !isInRange(job, 0, 34)) return null;
+        return { type: "aid_order", action, camp, donor, serial, count, pawn, job };
+      }
       return { type: "aid_order", action, camp, donor, serial, count };
     }
     case "caravan_depart": {
@@ -947,8 +954,15 @@ export function validateServerMessage(value: unknown): ServerMessage | null {
     }
     case "aid_book": {
       const { entries, hours, hourMs, tickMs } = value;
+      const scout = (s: unknown) => Array.isArray(s) && s.length === 4 && isInRange(s[0], 0, 0xffffffff)
+        && typeof s[1] === "string" && isInRange(s[2], 0, 34) && typeof s[3] === "boolean";
       if (!Array.isArray(entries) || !isGameHours(hours) || !isGameHours(hourMs) || !isGameHours(tickMs) ||
         !entries.every(e => isRecord(e) && isTileId(e.camp) && isTileId(e.donor) &&
+          (e.scouts === undefined || (Array.isArray(e.scouts) && e.scouts.length <= 12 && e.scouts.every(scout))) &&
+          (e.scout === undefined || scout(e.scout)) &&
+          (e.path === undefined || (typeof e.path === "string" &&
+            ["safe","offered","refused","expired","scouting","interrupted","fast"].includes(e.path))) &&
+          [e.decideBy, e.safeArrival, e.gain].every(v => v === undefined || isGameHours(v)) &&
           isInRange(e.serial, 0, 0xffffffff) && isInRange(e.wanted, 1, 6) &&
           isInRange(e.sent, 0, e.wanted) && isGameHours(e.deadline) && typeof e.caravan === "string" &&
           typeof e.state === "string" && ["open","declined","travelling","arrived","delivered","late"].includes(e.state))) return null;

@@ -305,3 +305,8 @@ La part du marchand laisse deux jours de culture (2 × ticks_per_day) après acc
 Le secours sur ordre suit les durées de Tend. La fenêtre de validité de
 l'offre est de 120 ticks physiques, soit deux secondes à ×1, indépendamment
 de K. La marche rejoue Pawn::advance sur une copie à santé constante.
+
+Le passage de Basile mobilise le colon 300 ticks physiques, soit 5 secondes
+à ×1 quelle que soit K. Il dispose de 150 ticks pour atteindre le poste et
+observer, puis de 150 pour rentrer. Le choix reste ouvert jusqu’au milieu
+du trajet initial ou à l’échéance du contrat si elle survient avant.

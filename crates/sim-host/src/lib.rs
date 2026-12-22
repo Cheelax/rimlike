@@ -116,6 +116,7 @@ fn inspect(sim: &Sim) -> serde_json::Value {
         "snapshot_bytes": sim.snapshot().len(),
         "colonists": sim.pawns().iter().filter(|p| p.is_alive() && p.is_colonist()).count(),
         "raid_status": sim.raid_status(),
+        "scouts": sim.scouts(),
     })
 }
 

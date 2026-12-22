@@ -301,6 +301,10 @@ body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-hei
 .first-aid .aid-warning { color: var(--ui-accent); font-weight: bold; }
 
 .first-steps.aid-panel { left: auto; right: 16px; top: 180px; max-height: calc(100dvh - 290px); z-index: 6; width: min(335px, calc(100% - 32px)); background: var(--ui-panel); font-size: 13px; }
+.aid-routes { margin: 10px 0; padding: 9px; border-radius: 6px; background: var(--ui-raised); font-variant-numeric: tabular-nums; }
+.aid-routes div, .aid-scout { display: flex; align-items: center; justify-content: space-between; gap: 5px; padding: 4px 0; }
+.aid-panel small { display: block; color: var(--ui-muted); }
+.aid-panel section button { margin: 3px 0; }
 .aid-panel section { padding: 12px 0; border-top: 1px solid var(--ui-line); }
 .aid-panel section strong, .aid-panel h2 { color: var(--ui-accent); }
 .aid-panel select { margin: 6px 6px 0 0; padding: 5px; background: var(--ui-raised); color: var(--ui-text); border-radius: 4px; max-width: 100%; }

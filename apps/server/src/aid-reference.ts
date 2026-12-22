@@ -59,7 +59,8 @@ export class AidEngine {
   private process?: Promise<NativeSimProcess>;
   private sequence = 0;
 
-  async reproduce(replay: Replay, end: number, create: NativeCreate) {
+  async reproduce(replay: Replay, end: number, create: NativeCreate,
+    roster?: (s: import("@rimlike/protocol").Scout[]) => void) {
     const process = this.process ??= NativeSimProcess.start();
     const map = "aid-" + ++this.sequence;
     try {
@@ -79,6 +80,7 @@ export class AidEngine {
           }
           tick = await native.step(map, tick, frames);
         }
+        if (roster) roster((await native.inspect(map)).scouts ?? []);
         return (await native.snapshot(map)).data;
       } finally {
         await native.remove(map);

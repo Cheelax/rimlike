@@ -101,7 +101,7 @@ export class NativeCheckpointStore {
     // La v19 relit les fins v8 à v18 à l’identique. Un checkpoint
     // ne contient aucun ordre à rejouer.
     const compatible = v.protocolVersion === PROTOCOL_VERSION
-      || (PROTOCOL_VERSION === 19 && integer(v.protocolVersion, 8, 18));
+      || (PROTOCOL_VERSION === 20 && integer(v.protocolVersion, 8, 19));
     if (v.version !== NATIVE_CHECKPOINT_VERSION || !compatible) {
       throw new Error("Version de checkpoint incompatible");
     }

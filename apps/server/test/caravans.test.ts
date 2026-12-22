@@ -65,6 +65,24 @@ function depart(caravans: CaravanRegistry, toTile: number, owner = "alice"): str
   return result.caravan.id;
 }
 
+it("conserve le départ, la progression et le manifeste au changement d’allure puis à la reprise", () => {
+  const { caravans, set } = registry();
+  const id = depart(caravans, farTile.id);
+  const ordinary = depart(caravans, farTile.id);
+  const h = farTile.route.hours;
+  set(h / 4);
+  const before = caravans.get(id)!;
+  expect(caravans.scoutPassage(id)).toBe(3 * h / 8);
+  expect(caravans.scoutPassage(id)).toBe(0);
+  caravans.restore(caravans.toJSON());
+  expect(caravans.get(id)).toMatchObject({ departedAt: 0, progress: before.progress,
+    currentTile: before.currentTile, remainingHours: 3 * h / 8 });
+  set(5 * h / 8);
+  caravans.advance();
+  expect(caravans.arrivalOf(id)?.manifest).toEqual(manifest);
+  expect(caravans.get(ordinary)).toMatchObject({ status: "travelling", arrivesAt: h });
+});
+
 describe("globe de test", () => {
   it("a de quoi voyager et de quoi rester bloqué", () => {
     expect(reachable.length).toBeGreaterThan(2);

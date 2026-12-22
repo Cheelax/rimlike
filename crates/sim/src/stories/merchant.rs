@@ -104,7 +104,11 @@ impl Sim {
         receipt[8] = action;
         // 0 = refus, sinon quantité. Le délai tient sur quatre octets.
         receipt[10..].copy_from_slice(&left.to_le_bytes());
-        if (1..=SHARE).contains(&n) {
+        if action == 3 {
+            if left > 0 {
+                self.start_scout(serial, count, nonce);
+            }
+        } else if (1..=SHARE).contains(&n) {
             receipt[9] = match action {
                 0 if active => SHARE.saturating_sub(free).min(n) as u8,
                 1 if free >= n => {

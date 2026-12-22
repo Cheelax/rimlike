@@ -35,7 +35,8 @@
 // Version 17 : contrat de récolte du carnet.
 // Version 18 : le retour de Basile et les récits avancent indépendamment.
 // Version 19 : commande interne d’entraide et reçu de stock.
-export const PROTOCOL_VERSION = 19;
+// Version 20 : reconnaissance du passage de Basile.
+export const PROTOCOL_VERSION = 20;
 
 /** Ticks de simulation par seconde. Contrat partagé par tous les clients. */
 export const TICK_RATE = 60;
@@ -459,6 +460,7 @@ export interface Caravan {
   readonly route: readonly number[];
   /** Heure de jeu du départ. */
   readonly departedAt: number;
+  readonly remainingHours?: number;
   /** Heure de jeu de l'arrivée prévue (ou constatée). */
   readonly arrivesAt: number;
   /** Avancement dans `[0, 1]`, linéaire sur la durée du trajet. */
@@ -703,14 +705,24 @@ export interface GoodwillReportMessage {
 
 export interface AidOrder {
   type: "aid_order";
-  action: "ask" | "send" | "decline";
+  action: "ask" | "send" | "decline" | "propose" | "safe" | "scout";
+  pawn?: number;
+  job?: number;
   camp: number;
   donor: number;
   serial: number;
   count: number;
 }
 
+export type Scout = [id: number, name: string, job: number, ready: boolean];
+
 export interface AidEntry {
+  scouts?: Scout[];
+  scout?: Scout;
+  path?: "safe" | "offered" | "refused" | "expired" | "scouting" | "interrupted" | "fast";
+  safeArrival?: number;
+  decideBy?: number;
+  gain?: number;
   camp: number;
   donor: number;
   serial: number;

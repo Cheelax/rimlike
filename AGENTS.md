@@ -431,3 +431,9 @@ Contrats ajoutés le 2026-12-22 (entraide pour Basile) :
   les commandes joueur. Fin facultative 0x5251, reçu de 14 octets.
 - aid_status() donne le stock libre de légumes et les ticks restants
   jusqu’à la fin du choix. Voir docs/protocol.md, Entraide pour Basile.
+
+Contrats ajoutés le 2026-12-22 (le passage de Basile) :
+- Protocole 20, commande interne 34, action 3. Job Scout ajouté en fin
+  d’enum, activité 34. Aucun nouveau marqueur de snapshot.
+- aid_status() conserve ses deux premiers entiers et ajoute pendant la
+  dette les triplets id, activité et disponibilité. Voir docs/protocol.md.
