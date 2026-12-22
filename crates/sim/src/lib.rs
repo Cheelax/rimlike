@@ -14,6 +14,7 @@
 #![deny(clippy::disallowed_methods)]
 
 pub mod animals;
+mod beacon;
 pub mod biome;
 pub mod build;
 mod butchery;
@@ -321,6 +322,7 @@ pub enum EventKind {
     Butchery = 55,
     Portion = 56,
     FirstAid = 57,
+    Beacon = 58,
 }
 
 /// `arg` dépend du genre : nombre de pillards pour un raid, id du pawn sinon.
@@ -619,6 +621,12 @@ pub enum Command {
         job: u8,
         helper: u32,
         activity: u8,
+    },
+    Beacon {
+        phase: u8,
+        pawn: u32,
+        job: u8,
+        stop: bool,
     },
 }
 
@@ -1008,6 +1016,7 @@ impl Sim {
                 portion: None,
                 aid: Default::default(),
                 relief: None,
+                beacon: None,
                 gathering: None,
                 scale: day_scale,
                 encounter: None,
@@ -1119,6 +1128,7 @@ impl Sim {
         self.refresh_gathering();
         self.check_relief();
         self.check_butchery();
+        self.check_beacon();
         self.check_portion();
         self.check_aid();
         self.tick += 1;
@@ -1127,6 +1137,12 @@ impl Sim {
     fn apply(&mut self, command: &Command) {
         match *command {
             Command::Nop => {}
+            Command::Beacon {
+                phase,
+                pawn,
+                job,
+                stop,
+            } => self.order_beacon(phase, pawn, job, stop),
             Command::BringMeal {
                 serial,
                 pawn,

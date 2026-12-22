@@ -242,6 +242,7 @@ class FakeSim implements RunnerSim {
   story() { return []; }
   aidStatus() { return []; }
   contract() { return []; }
+  beacon() { return []; }
   gathering() { return []; }
   storyNotes() { return {}; }
   traveler() { return new Uint32Array(); }

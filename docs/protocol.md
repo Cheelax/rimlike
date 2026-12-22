@@ -2755,3 +2755,19 @@ couples x,y, départ inclus. État 11, après le code viennent x,y de la
 frontière puis x,y de la pile. États 12 et 13, approche puis transport,
 les 11 entiers sont suivis de l’id du porteur. En transport la position
 est celle du porteur. Les notes utilisent l’événement 56 de chaque colon.
+
+### Protocole 25 — La lanterne du col
+Commande 36 Beacon (phase u8, colon u32, activité u8, arrêt booléen).
+La phase observée arbitre deux ordres du même bundle. Seul un départ
+valide change la phase, l’arrêt vaut refus avant tout départ. Job 39,
+événement 58 avec note du carnet indexée par séquence.
+Le marqueur 0x5252 ajoute la balise après les données de secours, leur
+suivi, le contrat et le reçu optionnels. Sans balise les octets sont
+inchangés. Le lecteur accepte encore les anciennes fins.
+
+La trame beacon est vide ou contient phase, x, y, ticks restants,
+premier et second id (MAX en leur absence). Phases 0 choix, 1 montée,
+2 volet tenu, 3 mèche en route, 4 allumée, 5 interruption, 6 délai,
+7 refus. La lecture beacon(true) ajoute pour chaque candidat id, tâche
+et durée de marche (MAX si aucun chemin). beaconRoute(id) donne les
+couples x,y depuis la case du colon.

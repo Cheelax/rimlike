@@ -21,12 +21,13 @@ function wrap(sim: WasmSim, offset: number, places: number[]) {
   };
 }
 
-it.each([0, 28_920, 57_721, 19_801, 13_201, 47_204, 100_800])("retrouve le même choix et le même hash après coupure au tick %i", async (offset) => {
+it.each([0, 28_920, 57_721, 19_801, 13_201, 47_204, 100_800, 24_401])("retrouve le même choix et le même hash après coupure au tick %i", async (offset) => {
   initSync({ module: readFileSync(new URL("../src/wasm/sim_bg.wasm", import.meta.url)) });
   const returned = offset === 57_721;
   const merchant = offset === 28_920 || returned;
+  const beacon = offset === 24_401;
   const quick = offset === 100_800;
-  const server = await startServer({ port: 0, worldDayScale: merchant || quick || offset === 13_201 ? 1 : 30, log: () => {}, roomOptions: { tickRate: 1200, bundleTicks: 18 } });
+  const server = await startServer({ port: 0, worldDayScale: merchant || quick || beacon || offset === 13_201 ? 1 : 30, log: () => {}, roomOptions: { tickRate: 1200, bundleTicks: 18 } });
   const clients: LockstepClient[] = [];
   const sims: WasmSim[] = [];
   const errors: string[] = [];
@@ -86,8 +87,25 @@ it.each([0, 28_920, 57_721, 19_801, 13_201, 47_204, 100_800])("retrouve le même
     const b = join("bob");
     await until(() => a.client.state.players.length === 2);
     if (merchant) a.client.startGame(2, 32, 32);
-    else a.client.startGame(quick ? 1 : offset === 47_204 ? 7 : offset === 13_201 ? 5 : 42, 64, 64);
+    else a.client.startGame(beacon ? 38 : quick ? 1 : offset === 47_204 ? 7 : offset === 13_201 ? 5 : 42, 64, 64);
     await until(() => clients.every((c) => c.tick >= 3 && c.sim !== null));
+    if (beacon) {
+      const row = a.sim().beacon(true);
+      expect(row[0]).toBe(0);
+      a.client.issue(WasmSim.encode_beacon(0, row[9], row[10], false));
+      b.client.issue(WasmSim.encode_beacon(0, row[6], row[7], false));
+      await until(() => a.sim().beacon(false)[0] === 1 && a.client.tick === b.client.tick);
+      const winner = a.sim().beacon(false)[4];
+      expect([1, 2]).toContain(winner);
+      expect(b.sim().hash()).toBe(a.sim().hash());
+      b.drop();
+      await until(() => b.restored() > 0 && b.client.state.phase === "running" && a.client.tick === b.client.tick);
+      expect(b.sim().beacon(false)[4]).toBe(winner);
+      expect(b.sim().hash()).toBe(a.sim().hash());
+      expect(b.sim().story_notes().filter(t => t.includes("monte au col"))).toHaveLength(1);
+      expect(errors).toEqual([]);
+      return;
+    }
     if (returned) {
       b.drop();
       await until(() => b.restored() > 0 && b.client.state.phase === "running" && a.client.tick === b.client.tick);

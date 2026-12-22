@@ -462,3 +462,8 @@ Contrats ajoutés le 2026-12-22 (apport de repas) :
 - Protocole 24, commande 35 BringMeal, commande 32 pour annuler.
   Jobs 37 et 38, événements 56. Lecture mealPlan dans le Worker.
   Format des trois marches dans docs/protocol.md. Même fin de snapshot.
+
+Contrats ajoutés le 2026-12-22 (lanterne du col) :
+- Protocole 25, commande 36 Beacon, job 39 et événement 58.
+- Fin 0x5252 uniquement avec balise. Trame beacon et lectures à la
+  demande beacon(true), beaconRoute(id). Voir docs/protocol.md.

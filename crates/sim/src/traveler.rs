@@ -38,6 +38,7 @@ pub(super) struct Encounter {
 /// Le même décodage sert à postcard, au processus natif et au WASM.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Tail {
+    pub beacon: Option<crate::beacon::Beacon>,
     pub aid: crate::rescue::Orders,
     pub portion: Option<crate::portion::Order>,
     pub butchery: Option<crate::butchery::Order>,
@@ -51,6 +52,7 @@ pub(super) struct Tail {
     pub bond: Option<crate::stories::Bond>,
     pub history: crate::stories::History,
 }
+const BEACON_MARKER: u32 = 0x5252;
 const RECEIPT_MARKER: u32 = 0x5251;
 const CONTRACT_MARKER: u32 = 0x5250;
 const FOLLOW_MARKER: u32 = 0x524f;
@@ -65,7 +67,11 @@ const STORY_MARKER: u32 = 0x5247;
 const MARKER: u32 = 0x5246;
 impl Serialize for Tail {
     fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        if self.receipt.is_some() || self.contract.is_some() || self.aid.serial != 0 {
+        if self.beacon.is_some()
+            || self.receipt.is_some()
+            || self.contract.is_some()
+            || self.aid.serial != 0
+        {
             let data = (
                 self.scale.get(),
                 &self.encounter,
@@ -78,6 +84,13 @@ impl Serialize for Tail {
                 &self.portion,
                 &self.aid,
             );
+            if let Some(b) = &self.beacon {
+                return (
+                    BEACON_MARKER,
+                    (data, &self.aid.follow, &self.contract, &self.receipt, b),
+                )
+                    .serialize(s);
+            }
             if let Some(receipt) = self.receipt {
                 return (
                     RECEIPT_MARKER,
@@ -195,7 +208,8 @@ impl<'de> Deserialize<'de> for Tail {
             }
             fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Tail, A::Error> {
                 let tag = seq.next_element::<u32>().ok().flatten().unwrap_or(1);
-                if tag == GATHERING_MARKER
+                if tag == BEACON_MARKER
+                    || tag == GATHERING_MARKER
                     || tag == RELIEF_MARKER
                     || tag == BUTCHERY_MARKER
                     || tag == PORTION_MARKER
@@ -204,6 +218,7 @@ impl<'de> Deserialize<'de> for Tail {
                     || tag == RECEIPT_MARKER
                     || tag == CONTRACT_MARKER
                 {
+                    let mut beacon = None;
                     let mut contract = None;
                     let mut receipt = None;
                     let mut aid = crate::rescue::Orders::default();
@@ -211,11 +226,20 @@ impl<'de> Deserialize<'de> for Tail {
                     let mut butchery = None;
                     let (k, encounter, stories, history, bond, gathering, relief) = if tag
                         == AID_MARKER
+                        || tag == BEACON_MARKER
                         || tag == FOLLOW_MARKER
                         || tag == RECEIPT_MARKER
                         || tag == CONTRACT_MARKER
                     {
-                        let (data, follow) = if tag == RECEIPT_MARKER {
+                        let (data, follow) = if tag == BEACON_MARKER {
+                            let (data, follow, debt, result, b) = seq
+                                .next_element()?
+                                .ok_or_else(|| serde::de::Error::custom("balise absente"))?;
+                            contract = debt;
+                            receipt = result;
+                            beacon = Some(b);
+                            (data, follow)
+                        } else if tag == RECEIPT_MARKER {
                             let (data, follow, debt, result) = seq
                                 .next_element()?
                                 .ok_or_else(|| serde::de::Error::custom("reçu absent"))?;
@@ -284,6 +308,7 @@ impl<'de> Deserialize<'de> for Tail {
                         return Err(serde::de::Error::custom("récits invalides"));
                     }
                     return Ok(Tail {
+                        beacon,
                         scale: DayScale::new(k),
                         encounter,
                         stories,
@@ -315,6 +340,7 @@ impl<'de> Deserialize<'de> for Tail {
                         receipt: None,
                         contract: None,
                         butchery: None,
+                        beacon: None,
                         portion: None,
                         aid: Default::default(),
                         relief: None,
@@ -342,6 +368,7 @@ impl<'de> Deserialize<'de> for Tail {
                         receipt: None,
                         contract: None,
                         butchery: None,
+                        beacon: None,
                         portion: None,
                         aid: Default::default(),
                         relief: None,
@@ -364,6 +391,7 @@ impl<'de> Deserialize<'de> for Tail {
                         receipt: None,
                         contract: None,
                         butchery: None,
+                        beacon: None,
                         portion: None,
                         aid: Default::default(),
                         relief: None,
@@ -380,6 +408,7 @@ impl<'de> Deserialize<'de> for Tail {
                         receipt: None,
                         contract: None,
                         butchery: None,
+                        beacon: None,
                         portion: None,
                         aid: Default::default(),
                         relief: None,
@@ -398,6 +427,7 @@ impl<'de> Deserialize<'de> for Tail {
                     receipt: None,
                     contract: None,
                     butchery: None,
+                    beacon: None,
                     portion: None,
                     aid: Default::default(),
                     relief: None,

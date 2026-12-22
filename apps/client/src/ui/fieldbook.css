@@ -150,3 +150,16 @@ body:has(.traveler[data-open="true"]) .minimap { visibility: hidden; }
 }
 .colony-status button.contract-clock:hover { background: #ebcf99; }
 .colony-status button.contract-return { background: #ffe4a8; border-color: #97612e; color: #682b13; font-weight: bold; }
+
+.first-steps.beacon-page {
+  top: 180px;
+  max-height: calc(100dvh - 310px);
+  border-left: 4px solid #aa631b;
+  z-index: 5;
+  font-size: 13px;
+}
+body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: hidden; }
+@media (max-width: 760px) {
+  body:has(.beacon-page[data-open="true"]) .first-steps.traveler { visibility: hidden; }
+  body:has(.beacon-page[data-open="false"]) .first-steps.traveler { top: 247px; max-height: calc(100dvh - 350px); }
+}

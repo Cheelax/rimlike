@@ -1,3 +1,5 @@
+import { BeaconPage } from "./BeaconPage";
+import { encodeBeacon } from "./sim/commands";
 import { MealRoutes } from "./MealRoutes";
 import { CommandDock } from "./ui/CommandDock";
 import { Icon } from "./ui/Icon";
@@ -435,6 +437,7 @@ interface Stats {
   aidStatus: number[];
   contract: string[];
   storyNotes: Record<string, string[]>;
+  beacon: number[];
   traveler: Uint32Array;
   witnesses: string[];
   raidStatus: number[];
@@ -531,6 +534,7 @@ const INITIAL: Stats = {
   aidStatus: [],
   contract: [],
   storyNotes: {},
+  beacon: [],
   traveler: new Uint32Array(),
   witnesses: [],
   raidStatus: [0, 0, 0, 0, 0, 0xffffffff],
@@ -933,6 +937,7 @@ export function App() {
   const isHostRef = useRef(false);
 
   const [comparison, compare] = useState<import("@rimlike/world").Passage | null>(null);
+  const [beaconClosed, closeBeacon] = useState(false);
   const [bookOpen, openBook] = useState(false);
   const multi = session?.mode === "multi";
   /** Case du globe jouée en ce moment, `null` en solo ou en salle nommée. */
@@ -1444,7 +1449,7 @@ export function App() {
         const kind = events[o + 2];
         audio.current?.event(kind);
         const arg = events[o + 3];
-        let text = kind >= 51 && kind <= 57 ? [kind === 57 ? "Secours" : kind === 56 ? "Repas" : kind === 55 ? "Dépeçage" : kind === 54 ? "Relève" : storyLabel(kind, arg), ...(notes["e" + seq] ?? [])].join(" · ") : eventLabel(kind, arg, names, goodwill, previousNames);
+        let text = kind >= 51 && kind <= 58 ? [kind === 58 ? "Balise" : kind === 57 ? "Secours" : kind === 56 ? "Repas" : kind === 55 ? "Dépeçage" : kind === 54 ? "Relève" : storyLabel(kind, arg), ...(notes["e" + seq] ?? [])].join(" · ") : eventLabel(kind, arg, names, goodwill, previousNames);
         // L'annonce de raid (21) ne porte que la manière d'aborder la colonie
         // (`arg`) : la tribu qui la mène est un champ à part du `frame`
         // (`lastRaidFaction`), posé par le sim au même tick que l'événement —
@@ -1582,6 +1587,7 @@ export function App() {
       },
       onFrame: (f) => {
         renderer.setGathering(f.gathering);
+        renderer.setBeacon(f.beacon);
         const now = performance.now();
         if (freshSim) {
           renderer.resetMeals();
@@ -2751,6 +2757,7 @@ export function App() {
         aidStatus: f.aidStatus,
         contract: f.contract,
         storyNotes: f.storyNotes,
+        beacon: f.beacon,
         traveler: f.traveler,
         witnesses: f.witnesses,
         raidStatus: Array.from(f.raidStatus),
@@ -3533,6 +3540,13 @@ export function App() {
           {ownCamp && bookOpen && globe && worldNet && roomTile !== null &&
             <AidPanel session={net} compare={compare} key={"aid-" + roomTile} tile={roomTile} net={worldNet} globe={globe} contract={stats.contract}
               status={stats.aidStatus} send={o => worldRef.current?.orderAid(o)} close={() => openBook(false)} />}
+          {stats.beacon.length > 0 && (!beaconClosed || stats.beacon[0] < 4) && activePanel === null && !stats.inspect && !bookOpen &&
+            <BeaconPage data={stats.beacon} names={stats.names} close={() => closeBeacon(true)}
+              route={async id => await bridgeRef.current?.rpc("beaconRoute", id) as Uint32Array}
+              draw={points => rendererRef.current?.setBeaconRoute(points)}
+              read={async () => await bridgeRef.current?.rpc("beacon", true) as number[]}
+              focus={() => actionsRef.current?.focusTile(stats.beacon[1], stats.beacon[2])}
+              order={(id, job, stop) => bridgeRef.current?.issue(encodeBeacon(stats.beacon[0], id, job, stop))} />}
           {page.length > 0 && pageVisible && !(ownCamp && bookOpen) &&
             <StoryPage key={page[0]} data={page}
             requested={requested}
