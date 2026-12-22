@@ -1122,6 +1122,7 @@ impl Sim {
                     c,
                     Command::Nop
                         | Command::SetGathering(_)
+                        | Command::Frost { .. }
                         | Command::Relieve { .. }
                         | Command::FirstAid { .. }
                         | Command::Portion { .. }

@@ -134,7 +134,7 @@ impl Sim {
             || self
                 .pawns
                 .iter()
-                .any(|p| p.is_colonist() && p.is_alive() && p.is_downed())
+                .any(|p| p.is_colonist() && p.is_alive() && (p.is_downed() || p.is_bleeding()))
     }
 
     fn available(&self, i: usize) -> bool {
@@ -306,7 +306,7 @@ impl Sim {
     }
 
     pub(super) fn frost_herd(&mut self, i: usize) -> bool {
-        let Some(n) = &self.tail.frost else {
+        let Some(n) = &mut self.tail.frost else {
             return false;
         };
         if !n.working || n.choice != 2 || n.progress == 0 || !n.animals.contains(&self.pawns[i].id)
@@ -320,10 +320,12 @@ impl Sim {
         }
         let id = self.pawns[i].id;
         if !n.called.contains(&id) {
+            // Une seule tentative par bête, même si le chemin vient de se fermer.
+            n.called.push(id);
+            self.pawns[i].path.clear();
             let Some(route) = self.colonist_path(me, at) else {
                 return false;
             };
-            self.tail.frost.as_mut().unwrap().called.push(id);
             self.pawns[i].set_path(route);
         }
         if self.pawns[i]
@@ -568,6 +570,8 @@ mod tests {
     fn refusal_and_emergency() {
         let mut s = scene(1, 1, Biome::TemperateForest);
         s.step(&[]);
+        s.set_gathering(Some((30, 30)));
+        assert!(s.tail.gathering.is_some());
         let mut refused = s.clone();
         let mut emergency = s.clone();
         emergency.step(&orders(&s));
