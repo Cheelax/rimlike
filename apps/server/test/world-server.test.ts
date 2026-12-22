@@ -441,7 +441,7 @@ describe("salle d'une case", () => {
     }
   });
 
-  it.each([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17])("refuse proprement le protocole ancien v%i", async (protocol) => {
+  it.each([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18])("refuse proprement le protocole ancien v%i", async (protocol) => {
     // v2 ignore l'échelle du jour ; v3 ne sait pas relire les jobs de
     // défense et de pillage. La v4 ignore la rencontre du voyageur.
     // La v5 ignore le choix de la case et la v6 les récits.
@@ -456,7 +456,8 @@ describe("salle d'une case", () => {
     // La v15 ne suit pas le blessé.
     // La v16 ignore la part du marchand.
     // La v17 immobilise le carnet pendant la dette.
-    expect(PROTOCOL_VERSION).toBe(18);
+    // La v18 ignore les reçus de caravane.
+    expect(PROTOCOL_VERSION).toBe(19);
     const client = await connect();
     client.send({ type: "join", room: "démo", name: "vieux", protocol });
     const error = await client.next("error");

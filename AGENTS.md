@@ -425,3 +425,9 @@ Contrats ajoutés le 2026-12-22 (volet Contrats) :
 - Protocole 18. Commande 28 inchangée. story() porte l’offre et les autres
   récits, contract() la dette et le retour, au même format. Un seul compteur
   réserve le numéro du retour dès l’accord. Fin facultative 0x5250.
+
+Contrats ajoutés le 2026-12-22 (entraide pour Basile) :
+- Protocole 19, commande 34 MutualAid réservée au relais, refusée dans
+  les commandes joueur. Fin facultative 0x5251, reçu de 14 octets.
+- aid_status() donne le stock libre de légumes et les ticks restants
+  jusqu’à la fin du choix. Voir docs/protocol.md, Entraide pour Basile.

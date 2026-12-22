@@ -412,6 +412,7 @@ export class Room {
         // `frozenTicks` n'est transporté que s'il y a du temps à rattraper :
         // c'est à ce joueur, qui est l'hôte, d'émettre l'avance rapide.
         const frozenTicks = this.frozenTicks?.() ?? opening.frozenTicks ?? 0;
+        this.thawing = frozenTicks > 0;
         const pendingTraders = opening.pendingTraders ?? 0;
         this.sendTo(player, {
           type: "snapshot",
@@ -536,6 +537,7 @@ export class Room {
       case "resync":
         this.handleResync(player);
         return;
+      case "aid_order":
       case "world_join":
       case "settle":
       case "visit":
@@ -648,8 +650,26 @@ export class Room {
     this.notifyHostReady();
   }
 
+  /** Identifiant réservé, indépendant des départs de joueurs. */
+  private receiptTick = Infinity;
+  private thawing = false;
+
+  get readyForAid() { return this.isRunning() && this.host !== null && !this.thawing; }
+
+  submitAid(payload: Uint8Array): number {
+    const tick = this.scheduler.submit(0xffffffff, payload, this.now());
+    this.receiptTick = tick;
+    return tick;
+  }
+
+  receivedAid(): void { this.receiptTick = Infinity; }
+
   private emitBundle(): void {
     const bundle = this.scheduler.emitBundle();
+    // Une caisse déposée avant FastForward vieillirait pendant le gel.
+    if (this.thawing && bundle.ticks.some(t => t.commands.some(c => c.payload[0] === 12))) {
+      this.thawing = false;
+    }
     this.history.push(bundle);
     const message: ServerMessage = { type: "bundle", ...bundle };
     const text = encodeMessage(message);
@@ -658,7 +678,10 @@ export class Room {
         player.send(text);
       }
     }
-    if (bundle.to >= this.nextKeepTick) {
+    if (bundle.to >= this.receiptTick) {
+      this.receiptTick = bundle.to + 15;
+      this.requestKeepSnapshot();
+    } else if (bundle.to >= this.nextKeepTick) {
       while (this.nextKeepTick <= bundle.to) {
         this.nextKeepTick += this.snapshotEveryTicks;
       }

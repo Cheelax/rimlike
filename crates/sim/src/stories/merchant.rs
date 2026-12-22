@@ -78,6 +78,61 @@ impl Sim {
         }
     }
 
+    /// Stock libre et délai total avant la fin du choix, retour compris.
+    pub fn aid_status(&self) -> [u32; 2] {
+        let left = self.tail.contract.as_ref().map_or(0, |c| {
+            let end = c.due + if c.scene.page < RETURN { WINDOW } else { 0 };
+            end.saturating_sub(self.tick) as u32
+        });
+        [self.vegetables_available(), left]
+    }
+
+    pub(crate) fn mutual_aid(&mut self, nonce: [u8; 8], action: u8, count: u8, serial: u32) {
+        if self.tail.receipt.is_some_and(|r| r[..8] == nonce) {
+            return;
+        }
+        let [free, left] = self.aid_status();
+        let active = self
+            .tail
+            .contract
+            .as_ref()
+            .is_some_and(|c| c.serial == serial)
+            && left > 0;
+        let n = u32::from(count);
+        let mut receipt = [0; 14];
+        receipt[..8].copy_from_slice(&nonce);
+        receipt[8] = action;
+        // 0 = refus, sinon quantité. Le délai tient sur quatre octets.
+        receipt[10..].copy_from_slice(&left.to_le_bytes());
+        if (1..=SHARE).contains(&n) {
+            receipt[9] = match action {
+                0 if active => SHARE.saturating_sub(free).min(n) as u8,
+                1 if free >= n => {
+                    let taken = self.take_stock_matching(Vegetables, n, (0, 0), true);
+                    debug_assert_eq!(taken, n);
+                    self.add_goodwill(2, 1);
+                    count
+                }
+                2 => {
+                    // Déchargement au dépôt, même après expiration.
+                    let (x, y) = self
+                        .map
+                        .stockpile_tiles()
+                        .first()
+                        .copied()
+                        .unwrap_or((self.map.width() / 2, self.map.height() / 2));
+                    self.spawn_item(Vegetables, n, x, y);
+                    if !active {
+                        receipt[10..].fill(0);
+                    }
+                    count
+                }
+                _ => 0,
+            };
+        }
+        self.tail.receipt = Some(receipt);
+    }
+
     fn vegetables_available(&self) -> u32 {
         self.items
             .iter()
@@ -373,6 +428,37 @@ mod tests {
             .filter(|i| i.kind == Meal)
             .map(|i| i.count)
             .sum()
+    }
+
+    #[test]
+    fn aid_is_atomic_and_does_not_pay() {
+        let mut a = offer();
+        a.choose_story(1, 0);
+        a.map.set_zone(3, 3, Zone::Stockpile);
+        a.mutual_aid([1; 8], 0, 6, 2);
+        assert_eq!(a.tail.receipt.unwrap()[9], 6);
+        let mut b = offer();
+        b.map.set_zone(3, 3, Zone::Stockpile);
+        b.spawn_item(Vegetables, 12, 3, 3);
+        b.items.last_mut().unwrap().reserved_by = Some(1);
+        b.map.set_zone(4, 4, Zone::Stockpile);
+        b.spawn_item(Vegetables, 4, 4, 4);
+        b.mutual_aid([2; 8], 1, 5, 2);
+        assert_eq!(b.tail.receipt.unwrap()[9], 0);
+        b.mutual_aid([3; 8], 1, 4, 2);
+        let mut b = resume(&b);
+        b.mutual_aid([3; 8], 1, 4, 2);
+        assert_eq!(b.stored_totals()[Vegetables as usize], 12);
+        a.mutual_aid([4; 8], 2, 4, 2);
+        let mut a = resume(&a);
+        a.mutual_aid([4; 8], 2, 4, 2);
+        assert_eq!(a.vegetables_available(), 4);
+        deadline(&mut a);
+        assert!(!a.contract().is_empty());
+        deadline(&mut a);
+        a.mutual_aid([5; 8], 2, 2, 2);
+        assert_eq!(a.vegetables_available(), 6);
+        assert_eq!(&a.tail.receipt.unwrap()[10..], &[0; 4]);
     }
 
     #[test]

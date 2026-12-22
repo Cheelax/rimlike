@@ -17,6 +17,7 @@ import {
   PROTOCOL_VERSION,
   decodeServerMessage,
   encodeMessage,
+  type AidBook, type AidOrder,
   type Caravan,
   type CaravanArriveMessage,
   type CaravanSummary,
@@ -79,6 +80,7 @@ export interface WorldClientState {
    * v1 par nom.
    */
   readonly players: readonly WorldPlayerInfo[];
+  readonly aid?: AidBook & { received: number };
   /**
    * Caravanes en vol, telles que diffusées par `world_caravans`. Liste
    * complète elle aussi : le client remplace la sienne (`docs/protocol.md`
@@ -177,6 +179,7 @@ export class WorldClient {
   private playerKey: string | null = null;
   private settlements: readonly Settlement[] = [];
   private players: readonly WorldPlayerInfo[] = Object.freeze([]);
+  private aid?: AidBook & { received: number };
   private caravans: readonly Caravan[] = Object.freeze([]);
   private merchants: readonly Merchant[] = Object.freeze([]);
   private worldInfo: WorldInfo | null = null;
@@ -407,6 +410,10 @@ export class WorldClient {
         this.players = Object.freeze([...message.players]);
         this.emit();
         return;
+      case "aid_book":
+        this.aid = { ...message, received: performance.now() };
+        this.emit();
+        return;
       case "world_caravans":
         // Liste complète, comme `world_settlements` : on remplace (§12.4).
         this.caravans = Object.freeze([...message.caravans]);
@@ -458,6 +465,8 @@ export class WorldClient {
     }
   }
 
+  orderAid(order: AidOrder) { this.send(order); }
+
   private send(message: ClientMessage): void {
     this.transport.send(encodeMessage(message));
   }
@@ -480,6 +489,7 @@ export class WorldClient {
       name: this.playerName,
       settlements: this.settlements,
       players: this.players,
+      aid: this.aid,
       caravans: this.caravans,
       merchants: this.merchants,
       world: this.worldInfo,

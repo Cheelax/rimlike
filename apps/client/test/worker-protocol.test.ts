@@ -79,7 +79,7 @@ function frame(): FrameMessage {
     wealth: 1240,
     gathering: [],
     story: [],
-    contract: [],
+    contract: [], aidStatus: [],
     storyNotes: {},
     traveler: new Uint32Array([1, 2, 3]),
     witnesses: ["Lea"],

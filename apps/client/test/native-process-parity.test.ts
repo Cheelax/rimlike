@@ -16,6 +16,30 @@ beforeAll(async () => {
 afterAll(async () => { await native?.close(); });
 
 describe("le vrai processus natif produit le même état que le WASM", () => {
+  it("relit le reçu du relais et applique une seule livraison", async () => {
+    const browser = new wasm.WasmSim(2n, 32, 32);
+    const map = "entraide";
+    try {
+      browser.set_zone(1, 12, 16, 20, 20);
+      browser.step(1);
+      await native.restore(map, browser.snapshot());
+      for (const action of [2, 1]) {
+        const order = Uint8Array.of(34, action, 2, 3, 4, 5, 6, 7, 8, action, 4, 0, 0, 0, 0);
+        await native.step(map, browser.tick(), [[order, order]]);
+        browser.apply_encoded(order);
+        browser.apply_encoded(order);
+        browser.step(1);
+        const snapshot = (await native.snapshot(map)).data;
+        expect([...snapshot.slice(-14, -4)]).toEqual([...order.slice(1, 11)]);
+        expect(browser.aid_status()[0]).toBe(action === 2 ? 4 : 0);
+        expect(browser.hash()).toBe((await native.inspect(map)).hash);
+      }
+    } finally {
+      browser.free();
+      await native.remove(map);
+    }
+  });
+
   it("détache la dette v17 au premier pas sans rejouer les repas", async () => {
     const bytes = readFileSync(new URL("../../../crates/sim/tests/fixtures/debt-v17.bin", import.meta.url));
     const browser = wasm.WasmSim.restore(bytes);

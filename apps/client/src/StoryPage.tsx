@@ -1,7 +1,9 @@
 import { useState } from "react";
 
-export function StoryPage({ data, choose, focus, contract, back, other }: {
+export function StoryPage({ data, choose, focus, contract, back, other, aid, requested }: {
   data: string[];
+  aid?: () => void;
+  requested?: boolean;
   contract: boolean;
   back: () => void;
   other?: string;
@@ -22,6 +24,7 @@ export function StoryPage({ data, choose, focus, contract, back, other }: {
     {contract && other && <button className="route" onClick={back}>Récit en cours · {other}</button>}
     {!folded && <>
       <p className="leaf">{line}</p>
+      {contract && aid && <button className="route" onClick={aid}>{requested ? "Suivre l’entraide" : "Demander des légumes · Entraide"}</button>}
       {selected ? <p><b>{selected}</b><br />{deadline ?? `Dépôt dans ${seconds} s à ×1.`}</p> : <>
         <span>{deadline ?? (person
           ? `Encore ${seconds} s à ×1. Sans réponse, la vie reprend son cours.`

@@ -243,6 +243,8 @@ export interface FrameMessage {
   readonly foodShortage: Uint32Array;
   /** Série, titre, récit, deux choix, ticks restants, choix retenu, x et y, deux coûts puis deux motifs de blocage (vide si disponible). En 13, libellé de centrage pour une personne. En 14, texte du délai si la page ne prévoit pas de dépôt différé. */
   readonly story: string[];
+  /** Légumes libres et délai total du contrat en ticks, vide en solo. */
+  readonly aidStatus: number[];
   /** Dette ou retour, au format de story, avec son propre numéro de décision. */
   readonly contract: string[];
   /** x, y puis colons présents dans le carré de trois cases de côté. */

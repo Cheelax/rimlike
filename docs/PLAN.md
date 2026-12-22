@@ -670,6 +670,14 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-22 — **Entraide pour Basile.** Une seule demande par contrat,
+  adressée à un autre propriétaire. Le donateur peut refuser ou envoyer
+  une partie du manque. La caravane transporte uniquement la caisse,
+  sans céder un colon au destinataire. La Guilde accorde un point au
+  départ dans sa limite habituelle. Le contrat reste manuel. Le registre
+  du monde et le snapshot de la carte changent ensemble sur reçu du sim.
+  Voir [le protocole](protocol.md#entraide-pour-basile).
+
 - 2026-12-22 — **Délai de Basile.** Le bouton Contrats distingue le trajet
   du temps pour répondre. Le HUD convertit les ticks restants à la vitesse
   choisie, y compris en pause. Seuls les changements de contrat ou de phase

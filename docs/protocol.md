@@ -2488,3 +2488,41 @@ Un pair v17 doit être refusé car il bloquerait les tirages suivants.
 Le Worker expose contract comme story, vide en l’absence de dette.
 Les indices 0, 5, 6, 9 à 12 et 14 donnent numéro, ticks restants,
 consigne pendant la dette, effets et blocages des choix, puis délai lisible.
+
+## Entraide pour Basile
+
+La version 19 conserve les checkpoints antérieurs. Les snapshots sans
+entraide gardent leurs octets. La fin 0x5251 transporte les données de
+0x5250 avec contrat optionnel et un reçu fixe de 14 octets en dernier.
+
+Sur la connexion monde authentifiée, `aid_order` porte action (ask, send,
+decline), camp (destinataire), donor, serial du contrat et count de 1 à 6.
+Le relais vérifie les deux colonies et la clé du décideur, sans repli sur
+le nom. Il vérifie la route et empêche deux décisions simultanées pour le
+même contrat. `aid_book` remplace le carnet des deux propriétaires à la
+connexion et à chaque changement. Le délai estimé inclut la fenêtre de
+réponse et la fréquence du relais. Seule la carte décide si le contrat
+est encore actif au déchargement.
+
+La commande postcard 34 est interne aux bundles. Elle porte huit octets
+d’identification de l’opération, un octet d’action (0 vérifier le manque,
+1 débiter, 2 livrer), la quantité sur un octet et le numéro du contrat
+sur quatre octets de poids faible en premier. Le reçu reprend identifiant,
+action, quantité réelle (zéro si refus) et délai en ticks sur quatre octets.
+Les clients en lockstep appliquent les mêmes octets. Une seule opération
+par carte peut attendre son snapshot. Le relais redemande le snapshot
+tant que l’hôte n’a pas traité le bundle.
+
+La sauvegarde du monde associe le débit au manifeste de marchandises
+(version 1, origine indicative 0, aucun colon, un lot de légumes), puis
+le crédit au statut livré. Les confirmations et rappels des caravanes
+ordinaires sont refusés pour ces dons. Le dernier checkpoint avant reçu
+ne contient aucun mouvement non confirmé. En cas de coupure, la reprise
+revient à ce checkpoint ou retrouve le mouvement avec sa contrepartie.
+Le déchargement attend le rattrapage du gel. La fermeture du contrat
+n’annule pas la livraison. L’abandon est bloqué pendant le transfert.
+
+Comme les autres sauvegardes de salle, le reçu repose sur un hôte qui
+exécute le moteur du jeu. Le relais ne resimule pas une carte pour
+authentifier un snapshot fabriqué. La reprise sur disque suppose la
+persistance du monde activée et un stockage fonctionnel.

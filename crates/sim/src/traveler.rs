@@ -45,11 +45,13 @@ pub(super) struct Tail {
     pub gathering: Option<crate::gathering::Gathering>,
     pub scale: DayScale,
     pub encounter: Option<Encounter>,
+    pub receipt: Option<[u8; 14]>,
     pub contract: Option<crate::stories::Contract>,
     pub stories: Option<crate::stories::Stories>,
     pub bond: Option<crate::stories::Bond>,
     pub history: crate::stories::History,
 }
+const RECEIPT_MARKER: u32 = 0x5251;
 const CONTRACT_MARKER: u32 = 0x5250;
 const FOLLOW_MARKER: u32 = 0x524f;
 const AID_MARKER: u32 = 0x524e;
@@ -63,7 +65,7 @@ const STORY_MARKER: u32 = 0x5247;
 const MARKER: u32 = 0x5246;
 impl Serialize for Tail {
     fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        if self.contract.is_some() || self.aid.serial != 0 {
+        if self.receipt.is_some() || self.contract.is_some() || self.aid.serial != 0 {
             let data = (
                 self.scale.get(),
                 &self.encounter,
@@ -76,6 +78,13 @@ impl Serialize for Tail {
                 &self.portion,
                 &self.aid,
             );
+            if let Some(receipt) = self.receipt {
+                return (
+                    RECEIPT_MARKER,
+                    (data, &self.aid.follow, &self.contract, receipt),
+                )
+                    .serialize(s);
+            }
             if let Some(contract) = &self.contract {
                 return (CONTRACT_MARKER, (data, &self.aid.follow, contract)).serialize(s);
             }
@@ -192,66 +201,78 @@ impl<'de> Deserialize<'de> for Tail {
                     || tag == PORTION_MARKER
                     || tag == AID_MARKER
                     || tag == FOLLOW_MARKER
+                    || tag == RECEIPT_MARKER
                     || tag == CONTRACT_MARKER
                 {
                     let mut contract = None;
+                    let mut receipt = None;
                     let mut aid = crate::rescue::Orders::default();
                     let mut portion = None;
                     let mut butchery = None;
-                    let (k, encounter, stories, history, bond, gathering, relief) =
-                        if tag == AID_MARKER || tag == FOLLOW_MARKER || tag == CONTRACT_MARKER {
-                            let (data, follow) = if tag == CONTRACT_MARKER {
-                                let (data, follow, debt): (_, _, crate::stories::Contract) = seq
-                                    .next_element()?
-                                    .ok_or_else(|| serde::de::Error::custom("contrat absent"))?;
-                                contract = Some(debt);
-                                (data, follow)
-                            } else if tag == FOLLOW_MARKER {
-                                seq.next_element()?
-                                    .ok_or_else(|| serde::de::Error::custom("suivi absent"))?
-                            } else {
-                                (
-                                    seq.next_element()?.ok_or_else(|| {
-                                        serde::de::Error::custom("secours absent")
-                                    })?,
-                                    Vec::new(),
-                                )
-                            };
-                            let (k, e, s, h, b, g, r, cut, food, orders) = data;
-                            butchery = cut;
-                            portion = food;
-                            aid = orders;
-                            aid.follow = follow;
-                            (k, e, s, h, b, g, r)
-                        } else if tag == PORTION_MARKER {
-                            let (k, e, s, h, b, g, r, cut, order) = seq
+                    let (k, encounter, stories, history, bond, gathering, relief) = if tag
+                        == AID_MARKER
+                        || tag == FOLLOW_MARKER
+                        || tag == RECEIPT_MARKER
+                        || tag == CONTRACT_MARKER
+                    {
+                        let (data, follow) = if tag == RECEIPT_MARKER {
+                            let (data, follow, debt, result) = seq
                                 .next_element()?
-                                .ok_or_else(|| serde::de::Error::custom("portion absente"))?;
-                            butchery = cut;
-                            portion = Some(order);
-                            (k, e, s, h, b, g, r)
-                        } else if tag == BUTCHERY_MARKER {
-                            let (k, e, s, h, b, g, r, order) = seq
+                                .ok_or_else(|| serde::de::Error::custom("reçu absent"))?;
+                            contract = debt;
+                            receipt = Some(result);
+                            (data, follow)
+                        } else if tag == CONTRACT_MARKER {
+                            let (data, follow, debt): (_, _, crate::stories::Contract) = seq
                                 .next_element()?
-                                .ok_or_else(|| serde::de::Error::custom("dépeçage absent"))?;
-                            butchery = Some(order);
-                            (k, e, s, h, b, g, r)
-                        } else if tag == RELIEF_MARKER {
+                                .ok_or_else(|| serde::de::Error::custom("contrat absent"))?;
+                            contract = Some(debt);
+                            (data, follow)
+                        } else if tag == FOLLOW_MARKER {
                             seq.next_element()?
-                                .ok_or_else(|| serde::de::Error::custom("relève absente"))?
+                                .ok_or_else(|| serde::de::Error::custom("suivi absent"))?
                         } else {
-                            let (k, encounter, stories, history, bond, gathering) = seq
-                                .next_element::<(
-                                    u32,
-                                    Option<Encounter>,
-                                    Option<crate::stories::Stories>,
-                                    crate::stories::History,
-                                    Option<crate::stories::Bond>,
-                                    crate::gathering::Gathering,
-                                )>()?
-                                .ok_or_else(|| serde::de::Error::custom("lieu absent"))?;
-                            (k, encounter, stories, history, bond, Some(gathering), None)
+                            (
+                                seq.next_element()?
+                                    .ok_or_else(|| serde::de::Error::custom("secours absent"))?,
+                                Vec::new(),
+                            )
                         };
+                        let (k, e, s, h, b, g, r, cut, food, orders) = data;
+                        butchery = cut;
+                        portion = food;
+                        aid = orders;
+                        aid.follow = follow;
+                        (k, e, s, h, b, g, r)
+                    } else if tag == PORTION_MARKER {
+                        let (k, e, s, h, b, g, r, cut, order) = seq
+                            .next_element()?
+                            .ok_or_else(|| serde::de::Error::custom("portion absente"))?;
+                        butchery = cut;
+                        portion = Some(order);
+                        (k, e, s, h, b, g, r)
+                    } else if tag == BUTCHERY_MARKER {
+                        let (k, e, s, h, b, g, r, order) = seq
+                            .next_element()?
+                            .ok_or_else(|| serde::de::Error::custom("dépeçage absent"))?;
+                        butchery = Some(order);
+                        (k, e, s, h, b, g, r)
+                    } else if tag == RELIEF_MARKER {
+                        seq.next_element()?
+                            .ok_or_else(|| serde::de::Error::custom("relève absente"))?
+                    } else {
+                        let (k, encounter, stories, history, bond, gathering) = seq
+                            .next_element::<(
+                                u32,
+                                Option<Encounter>,
+                                Option<crate::stories::Stories>,
+                                crate::stories::History,
+                                Option<crate::stories::Bond>,
+                                crate::gathering::Gathering,
+                            )>()?
+                            .ok_or_else(|| serde::de::Error::custom("lieu absent"))?;
+                        (k, encounter, stories, history, bond, Some(gathering), None)
+                    };
                     if contract
                         .as_ref()
                         .is_some_and(|c| stories.as_ref().is_none_or(|b| !c.valid(b)))
@@ -266,6 +287,7 @@ impl<'de> Deserialize<'de> for Tail {
                         scale: DayScale::new(k),
                         encounter,
                         stories,
+                        receipt,
                         contract,
                         history,
                         bond,
@@ -290,6 +312,7 @@ impl<'de> Deserialize<'de> for Tail {
                         return Err(serde::de::Error::custom("lien invalide"));
                     }
                     return Ok(Tail {
+                        receipt: None,
                         contract: None,
                         butchery: None,
                         portion: None,
@@ -316,6 +339,7 @@ impl<'de> Deserialize<'de> for Tail {
                         return Err(serde::de::Error::custom("récits invalides"));
                     }
                     return Ok(Tail {
+                        receipt: None,
                         contract: None,
                         butchery: None,
                         portion: None,
@@ -337,6 +361,7 @@ impl<'de> Deserialize<'de> for Tail {
                         return Err(serde::de::Error::custom("récits invalides"));
                     }
                     return Ok(Tail {
+                        receipt: None,
                         contract: None,
                         butchery: None,
                         portion: None,
@@ -352,6 +377,7 @@ impl<'de> Deserialize<'de> for Tail {
                 }
                 if tag != MARKER {
                     return Ok(Tail {
+                        receipt: None,
                         contract: None,
                         butchery: None,
                         portion: None,
@@ -369,6 +395,7 @@ impl<'de> Deserialize<'de> for Tail {
                     .next_element::<(u32, Encounter)>()?
                     .ok_or_else(|| serde::de::Error::custom("rencontre absente"))?;
                 Ok(Tail {
+                    receipt: None,
                     contract: None,
                     butchery: None,
                     portion: None,

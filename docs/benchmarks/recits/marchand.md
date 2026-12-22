@@ -145,3 +145,41 @@ les deux joueurs lisent 1 min 5 s aux ticks 58 058 et 58 064. À
 1 110 236 (3 964 ticks restants). Les captures montrent les choix ouverts quelques secondes plus tard. Dans les deux salles, le second joueur
 paie et le bouton disparaît chez les deux. Ces essais utilisent deux contextes
 Chromium sur le même poste, sans serveur distant.
+
+## Entraide entre colonies du globe
+
+Essai local du 22 décembre 2026 sous Chromium, deux contextes distincts,
+deux propriétaires et deux salles WebSocket. Aube (case 4) reprend
+la dette v17 à K1 avec un dépôt vidé pour l’essai. Orme (case 5)
+dispose de 14 légumes. Globe de graine 1, subdivision 2, trajet de
+44 heures de jeu, relais toutes les 300 ms. Seule l’horloge du globe
+est accélérée pour les captures. À K30 ordinaire la même route prendrait
+3 h 40 réelles, à comparer aux 4 h avant retour puis 70 s de réponse.
+
+- À 136 ms par heure du globe, [Aube demande six légumes](marchand/fast-ask.jpg).
+  [Orme décide](marchand/fast-send.jpg) et [la caravane part](marchand/fast-trip.jpg).
+  Après livraison, [Aube en a six et garde le choix](marchand/fast-0.jpg),
+  [Orme en conserve huit](marchand/fast-1.jpg).
+- À 455 ms par heure, la dette est avancée avant ouverture. [Orme choisit
+  trois malgré le délai](marchand/late-send.jpg). Après expiration,
+  [Aube reçoit trois légumes](marchand/late-0.jpg), [Orme en garde onze](marchand/late-1.jpg).
+  Le total reste de quatorze dans chaque essai.
+
+Le test `mutual-aid.test.ts` emploie le serveur local et le WASM, deux
+ordres concurrents, une coupure, deux reprises depuis le disque et une
+fausse confirmation. Il vérifie les stocks relus. La parité du reçu est
+testée entre le processus natif et le WASM. Le fuzz existant a exercé
+720 000 commandes joueur (3 × 40 000 ticks à 6 ordres par tick).
+L’ordre interne 34 a ses propres tests et ne fait pas partie de ce tirage.
+
+Mesures Windows GNU, Rust 1.88.0, release, même poste. Médiane de cinq
+paires alternées avec `rimlike-sim bench --size 128 --ticks 20000`.
+
+| Scénario | 6094250 (ticks/s) | Entraide (ticks/s) | Écart |
+| --- | ---: | ---: | ---: |
+| Vide | 1 773 317 | 1 759 572 | −0,8 % |
+| Démonstration | 878 233 | 861 505 | −1,9 % |
+| Démonstration + 12 | 204 338 | 202 213 | −1,0 % |
+
+Ces séquences courtes (10 à 101 ms) mesurent le moteur hors transfert.
+Elles ne mesurent ni la charge réseau ni le coût des écritures disque.
