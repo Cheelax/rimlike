@@ -103,6 +103,10 @@ export class SimBridge {
     this.post({ type: "setPaused", paused });
   }
 
+  setStorySpeed(enabled: boolean): void {
+    this.post({ type: "storySpeed", enabled });
+  }
+
   setSpeed(speed: number): void {
     this.post({ type: "setSpeed", speed });
   }

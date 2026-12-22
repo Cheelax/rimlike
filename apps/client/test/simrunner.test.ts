@@ -239,10 +239,10 @@ class FakeSim implements RunnerSim {
 
   raidStatusValue = new Uint32Array([0, 0, 0, 0, 0, 0xffffffff]);
 
-  story() { return []; }
+  story(): string[] { return []; }
   aidStatus() { return []; }
   contract() { return []; }
-  harvestMeal() { return []; }
+  harvestMeal(): number[] { return []; }
   missedMeal() { return []; }
   frost() { return []; }
   beacon() { return []; }
@@ -622,14 +622,19 @@ describe("SimRunner en multi", () => {
   it("refuse la pause et les vitesses : l'horloge du serveur ne s'arrête pas", () => {
     const lockstep = new FakeLockstep();
     const runner = new SimRunner({ lockstep });
-    runner.setSim(new FakeSim());
+    const sim = new FakeSim();
+    runner.setSim(sim);
+    runner.setStorySpeed(true);
+    sim.harvestMeal = () => basket();
     runner.setPaused(true);
     runner.setSpeed(3);
     expect(runner.paused).toBe(false);
     expect(runner.speed).toBe(1);
     runner.advance(0);
     lockstep.available = 3;
-    expect(runner.advance(16).ticks).toBe(3);
+    const output = runner.advance(16);
+    expect(output.ticks).toBe(3);
+    expect(output.frame?.slowdown).toBeUndefined();
   });
 
   it("reporte le retard du lockstep dans le `frame`", () => {
@@ -639,5 +644,83 @@ describe("SimRunner en multi", () => {
     lockstep.lag = 12;
     const out = runner.advance(0);
     expect(out.frame?.lag).toBe(12);
+  });
+});
+
+function basket(second = 0, left = 7200) {
+  return [0, 1, 2, 24, 20, 8, 2, 6, 0, left, second];
+}
+
+describe("Retour à ×1 pour les récits", () => {
+  function start() {
+    const runner = new SimRunner();
+    const sim = new FakeSim();
+    runner.setSim(sim);
+    runner.setSpeed(10);
+    runner.advance(0);
+    return { sim, runner };
+  }
+
+  it("reste facultatif et ne réagit pas à une offre déjà affichée", () => {
+    const { sim, runner } = start();
+    sim.harvestMeal = () => basket();
+    runner.advance(20);
+    runner.setStorySpeed(true);
+    runner.advance(40);
+    expect(runner.speed).toBe(10);
+  });
+
+  it("regroupe deux choix et respecte la reprise manuelle jusqu'au retour du panier", () => {
+    const { sim, runner } = start();
+    runner.setStorySpeed(true);
+    sim.harvestMeal = () => basket();
+    sim.traveler = () => new Uint32Array([0, 8, 9, 300]);
+    expect(runner.advance(20).frame?.slowdown).toEqual({
+      reason: "Premier panier · Le foulard rouge", previous: 10, revision: 1,
+    });
+    expect(runner.speed).toBe(1);
+    // Le temps restant du lot de 20 ms est désormais consommé à ×1.
+    expect(runner.advance(40).ticks).toBe(2);
+    runner.setSpeed(5);
+    sim.harvestMeal = () => basket(0, 6000);
+    expect(runner.advance(60).frame?.slowdown).toBeUndefined();
+    expect(runner.speed).toBe(5);
+    sim.harvestMeal = () => basket(1);
+    expect(runner.advance(80).frame?.slowdown?.previous).toBe(5);
+  });
+
+  it("coupe un lot accéléré au tick précis de la nouvelle offre", () => {
+    const { sim, runner } = start();
+    runner.setStorySpeed(true);
+    sim.harvestMeal = () => sim.ticks >= 4 ? basket() : [];
+    const frame = runner.advance(30);
+    expect(frame.ticks).toBe(4);
+    expect(frame.frame?.slowdown?.previous).toBe(10);
+    expect(sim.ticks).toBe(4);
+  });
+
+  it("ignore la sauvegarde et distingue deux numéros consécutifs du carnet", () => {
+    const { runner } = start();
+    runner.setStorySpeed(true);
+    const restored = new FakeSim();
+    restored.harvestMeal = () => basket();
+    restored.story = () => ["7", "Offre", "", "a", "b", "200", ""];
+    runner.setSim(restored);
+    expect(runner.advance(20).frame?.slowdown).toBeUndefined();
+    restored.story = () => ["8", "Offre", "", "a", "b", "200", ""];
+    expect(runner.advance(40).frame?.slowdown?.reason).toBe("Offre");
+  });
+
+  it("ne touche ni à la pause ni à la vitesse choisie en pause", () => {
+    const { runner, sim } = start();
+    runner.setStorySpeed(true);
+    runner.setPaused(true);
+    sim.harvestMeal = () => basket();
+    runner.requestFrame();
+    expect(runner.advance(20).frame?.slowdown).toBeUndefined();
+    expect(runner.paused).toBe(true);
+    runner.setPaused(false);
+    runner.advance(40);
+    expect(runner.speed).toBe(10);
   });
 });

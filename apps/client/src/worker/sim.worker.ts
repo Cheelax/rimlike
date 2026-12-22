@@ -422,6 +422,9 @@ function handle(message: MainToWorker): void {
     case "setPaused":
       runner?.setPaused(message.paused);
       return;
+    case "storySpeed":
+      runner?.setStorySpeed(message.enabled);
+      return;
     case "setSpeed":
       runner?.setSpeed(message.speed);
       return;

@@ -14,6 +14,7 @@
  *   serveur. `advance` ne fait que `pump` avec un budget borné.
  */
 
+import { timedChoices } from "../storySpeed";
 import type { SimLike } from "../net/SimLike";
 import {
   HASH_EVERY_FRAMES,
@@ -213,6 +214,9 @@ export class SimRunner {
   private current: RunnerSim | null = null;
   private pausedFlag = false;
   private speedValue = 1;
+  private speedRevision = 0;
+  private storySpeed = false;
+  private choices = new Map<string, string>();
   /** Millisecondes de jeu en attente d'être converties en ticks. */
   private acc = 0;
   /** Dernier instant vu par `advance`, `null` avant le premier appel. */
@@ -271,6 +275,8 @@ export class SimRunner {
     const previous = this.current;
     if (previous !== null && previous !== next) previous.dispose();
     this.current = next;
+    // Une invitation déjà présente dans la sauvegarde ne vient pas d'arriver.
+    this.choices = next && !this.lockstep ? readChoices(next) : new Map();
     this.knownMapVersion = -1;
     this.knownOverlayVersion = -1;
     this.knownIndoorVersion = -1;
@@ -320,8 +326,13 @@ export class SimRunner {
     this.pausedFlag = paused;
   }
 
+  setStorySpeed(enabled: boolean): void {
+    if (!this.lockstep) this.storySpeed = enabled;
+  }
+
   setSpeed(speed: number): void {
     if (this.lockstep !== null) return;
+    this.speedRevision++;
     this.speedValue = Number.isFinite(speed) && speed > 0 ? speed : 1;
   }
 
@@ -454,6 +465,20 @@ export class SimRunner {
       goodwill: sim.goodwill(),
       lastRaidFaction: sim.lastRaidFaction(),
     };
+    if (!this.lockstep) {
+      const current = timedChoices(frame);
+      const previous = this.choices;
+      this.choices = current;
+      if (this.storySpeed && !this.pausedFlag && this.speedValue > 1) {
+        const added = [...current].filter(([key]) => !previous.has(key));
+        if (added.length) {
+          const reason = added.map(([, title]) => title).join(" · ");
+          const slowdown = { reason, previous: this.speedValue, revision: this.speedRevision };
+          this.speedValue = 1;
+          return { ticks, map, overlays, indoor, fire, frame: { ...frame, slowdown } };
+        }
+      }
+    }
     return { ticks, map, overlays, indoor, fire, frame };
   }
 
@@ -474,11 +499,34 @@ export class SimRunner {
     const budget = Math.ceil(this.maxTicksPerStep * this.speedValue);
     // Une division plutôt qu'une soustraction en boucle : `floor(dt / tickMs)`
     // exactement, sans le grain de sable de soixantièmes accumulés.
-    const ticks = Math.min(Math.floor(this.acc / tickMs), budget);
+    const planned = Math.min(Math.floor(this.acc / tickMs), budget);
+    let ticks = planned;
+    if (this.storySpeed && this.speedValue > 1 && planned > 1) {
+      // À ×10 un lot peut consommer presque toute la marge du panier.
+      // Publier le premier tick du choix et garder le temps restant à ×1.
+      for (let n = 1; n <= planned; n++) {
+        sim.step(1);
+        if (n === planned) break;
+        const current = readChoices(sim);
+        if ([...current.keys()].some(key => !this.choices.has(key))) {
+          ticks = n;
+          break;
+        }
+        this.choices = current;
+      }
+    } else if (planned > 0) {
+      sim.step(planned);
+    }
     this.acc -= ticks * tickMs;
     // Trop de retard : on lâche le temps en trop au lieu de le rattraper sans fin.
     if (this.acc > tickMs * budget) this.acc = 0;
-    if (ticks > 0) sim.step(ticks);
     return ticks;
   }
+}
+
+function readChoices(sim: RunnerSim) {
+  return timedChoices({
+    harvestMeal: sim.harvestMeal(), traveler: sim.traveler(), story: sim.story(),
+    contract: sim.contract(), frost: sim.frost(), beacon: sim.beacon(),
+  });
 }
