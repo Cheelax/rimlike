@@ -8,6 +8,11 @@ demande du poste. Aucun conflit de bois ou de trajet n’explique les
 18 absences. En revanche le **poste** n’est jamais demandé en désert 10
 K30, faute de dépouille dans le témoin.
 
+[Détail des urgences par colon et contrôle sur le moteur de départ](feu-urgences.md).
+Le seul colon 2 du désert 6 explique le surcroît de 190 981 ticks à
+zéro à K30. Sur les deux échelles, quatre colons perdent leur première
+prise et deux autres en gagnent une.
+
 ## Pourquoi 51 premières prises de viande crue ?
 
 Sur 72 colons, 7 ne mangent pas, 14 prennent d’abord un plat et 51 de
