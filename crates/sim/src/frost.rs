@@ -1,10 +1,14 @@
 //! Une soirée, du premier crépuscule à risque à l'aube. Aucune météo tirée ici.
+use crate::livestock::{LIVESTOCK_FEED, LIVESTOCK_FEED_AT, is_fodder};
+use crate::map::Zone;
 use crate::{
     EventKind, Job, Sim, climate, farm,
     items::ItemKind,
     map::{Feature, chebyshev},
     path,
 };
+mod fodder;
+use fodder::Feed;
 use serde::{Deserialize, Serialize};
 type Point = (u32, u32);
 struct Plan {
@@ -32,12 +36,28 @@ pub(super) struct Night {
     called: Vec<u32>,
     inside: u32,
     done: bool,
+    #[serde(skip)]
+    pub(super) feed: Feed,
 }
 
 impl Sim {
     fn frost_note(&mut self, text: String) {
         self.tail.history.note(self.next_event_seq, text);
         self.push_event(EventKind::Frost, 0);
+    }
+
+    // Dernière occasion de manger avant le bilan. Seule la faim est projetée,
+    // sans présumer du dégel, des réserves ou de la survie de l’animal.
+    fn hungry_by_dawn(&self, hunger: u32, dawn: u64) -> bool {
+        use crate::livestock::{FEED_INTERVAL, LIVESTOCK_HUNGER_DECAY};
+        let last = (dawn - 1) / FEED_INTERVAL * FEED_INTERVAL;
+        if last < self.tick {
+            return false;
+        }
+        let scale = u64::from(self.day_scale());
+        let steps = (last + 1).div_ceil(scale) - self.tick.div_ceil(scale);
+        hunger.saturating_sub((steps as u32).saturating_mul(LIVESTOCK_HUNGER_DECAY))
+            < LIVESTOCK_FEED_AT
     }
 
     fn cold_night(&self, outdoor: i32) -> Option<Night> {
@@ -59,6 +79,7 @@ impl Sim {
             })
             .map(|c| (c.x, c.y))
             .collect::<Vec<_>>();
+        let dawn = self.tick + u64::from(12 * hour);
         let animals = self
             .pawns
             .iter()
@@ -66,7 +87,8 @@ impl Sim {
                 p.is_livestock()
                     && p.is_alive()
                     && !p.is_downed()
-                    && self.map.room(p.tile().0, p.tile().1) == 0
+                    && (self.map.room(p.tile().0, p.tile().1) == 0
+                        || self.hungry_by_dawn(p.hunger, dawn))
             })
             .map(|p| p.id)
             .collect::<Vec<_>>();
@@ -75,10 +97,9 @@ impl Sim {
         }
         let n = Night {
             until: self.tick + u64::from(6 * hour),
-            dawn: self.tick + u64::from(12 * hour),
+            dawn,
             low,
             plants,
-            animals,
             choice: 0,
             pawn: u32::MAX,
             name: String::new(),
@@ -89,8 +110,14 @@ impl Sim {
             vegetables: 0,
             lost: 0,
             called: vec![],
-            inside: 0,
+            inside: self
+                .pawns
+                .iter()
+                .filter(|p| animals.contains(&p.id) && self.map.room(p.tile().0, p.tile().1) != 0)
+                .count() as u32,
+            animals,
             done: false,
+            feed: Feed::new(),
         };
         self.pawns
             .iter()
@@ -181,6 +208,23 @@ impl Sim {
                 }
             }
         }
+        // Ne pas laisser 24 cases murées masquer la première porte accessible.
+        if sites.len() > 24 {
+            let fresh;
+            let map = if self.map.regions_dirty() {
+                fresh = {
+                    let mut m = self.map.clone();
+                    m.refresh_regions();
+                    m
+                };
+                &fresh
+            } else {
+                &self.map
+            };
+            sites.retain(|&(_, x, y)| {
+                map.same_region_for(from, (x, y), path::Walker::COLONIST) != Some(false)
+            });
+        }
         sites.sort_unstable();
         for (_, x, y) in sites.into_iter().take(24) {
             let at = (x, y);
@@ -204,7 +248,7 @@ impl Sim {
                     n.animals.contains(&q.id)
                         && q.is_alive()
                         && !q.is_downed()
-                        && self.map.room(q.tile().0, q.tile().1) == 0
+                        && [0, self.map.room(x, y)].contains(&self.map.room(q.tile().0, q.tile().1))
                         && self
                             .colonist_path(q.tile(), at)
                             .and_then(|path| self.walk_ticks(&mut q.clone(), &path))
@@ -260,6 +304,9 @@ impl Sim {
                     }
                 }
             }
+        }
+        if !plans || n.choice != 0 {
+            self.fodder_row(n, plans, &mut row);
         }
         row
     }
@@ -417,6 +464,7 @@ impl Sim {
                 n.working = false
             }
         }
+        self.tick_feed(&mut n);
         n.inside = self
             .pawns
             .iter()
@@ -441,8 +489,8 @@ impl Sim {
                 _ => "Personne n’a pris la garde.".into(),
             };
             self.frost_note(format!(
-                "La première gelée • {memory} {} plants gelés.",
-                n.lost
+                "La première gelée • {memory} {} plants gelés. Troupeau à 6 h : {} pertes, {} affamées. {} unités mangées dont {} apportées.",
+                n.lost,n.feed.losses,n.feed.hungry,n.feed.stores+n.feed.eaten,n.feed.eaten
             ));
         }
         self.tail.frost = Some(n)
@@ -508,6 +556,162 @@ mod tests {
             }
         })
     }
+    fn supply(k: u32) -> Sim {
+        let mut s = scene(1, k, Biome::TemperateForest);
+        s.spawn_pawn(28, 30, Faction::Colony);
+        s.items.clear();
+        s.map.set_zone(24, 30, Zone::Stockpile);
+        s.spawn_item(ItemKind::Berries, 5, 24, 30);
+        for p in &mut s.pawns {
+            if p.is_livestock() {
+                p.hunger = 550_000
+            }
+        }
+        s.step(&[]);
+        s.step(&[orders(&s)[1].clone()]);
+        s
+    }
+    fn delivery(s: &Sim) -> Command {
+        let r = s.frost(true);
+        assert!(r.len() > 27, "{r:?}");
+        Command::BringFodder {
+            pawn: r[27],
+            job: r[28] as u8,
+            item: r[29],
+            count: r[30],
+        }
+    }
+
+    #[test]
+    fn read_night_v28() {
+        let mut s = Sim::restore(include_bytes!("../tests/fixtures/frost-v28.bin")).unwrap();
+        assert_eq!(
+            s.snapshot(),
+            include_bytes!("../tests/fixtures/frost-v28.bin").as_slice()
+        );
+        assert_eq!(s.frost(false)[8], 1);
+        s.step(&[]);
+        assert_eq!(
+            s.snapshot(),
+            Sim::restore(&s.snapshot()).unwrap().snapshot()
+        );
+    }
+    #[test]
+    fn feed_once_and_restore() {
+        let mut s = supply(1);
+        if let Ok(path) = std::env::var("FEED_FIXTURE") {
+            std::fs::write(path, s.snapshot()).unwrap();
+        }
+        let cmd = delivery(&s);
+        let mut single = s.clone();
+        single.step(std::slice::from_ref(&cmd));
+        s.step(&[cmd.clone(), cmd]);
+        assert_eq!(single.snapshot(), s.snapshot());
+        for _ in 0..500 {
+            if s.frost(false)[24] == 2 {
+                break;
+            }
+            s.step(&[])
+        }
+        assert_eq!(s.frost(false)[24], 2);
+        let mut b = Sim::restore(&s.snapshot()).unwrap();
+        for _ in 0..7200 {
+            s.step(&[]);
+            b.step(&[])
+        }
+        assert_eq!(s.snapshot(), b.snapshot());
+        let r = s.frost(false);
+        assert_eq!((r[18], r[19], r[24]), (0, 5, 4), "{r:?}");
+        let frozen = r[16..25].to_vec();
+        for _ in 0..600 {
+            s.step(&[])
+        }
+        assert_eq!(s.frost(false)[16..25], frozen);
+    }
+
+    #[test]
+    fn loose_partial_ration_changes_hunger_without_stock() {
+        let mut s = supply(1);
+        s.map.set_zone(24, 30, Zone::None);
+        s.items[0].count = 3;
+        let mut control = s.clone();
+        let cmd = delivery(&s);
+        s.step(&[cmd]);
+        control.step(&[]);
+        for _ in 0..7200 {
+            s.step(&[]);
+            control.step(&[])
+        }
+        let r = s.frost(false);
+        assert_eq!((r[18], r[19]), (0, 3));
+        assert_eq!(control.frost(false)[16], r[16] + 1);
+    }
+    #[test]
+    fn interruption_and_reservations() {
+        let mut s = supply(1);
+        let cmd = delivery(&s);
+        let mut blocked = s.clone();
+        blocked.items[0].reserved_by = Some(999);
+        blocked.step(std::slice::from_ref(&cmd));
+        assert_eq!(blocked.frost(true).len(), 27);
+        for p in &mut blocked.pawns {
+            if p.is_livestock() {
+                p.hunger = 1
+            }
+        }
+        for _ in 0..300 {
+            blocked.step(&[])
+        }
+        assert_eq!(blocked.items[0].count, 5);
+        let mut sealed = s.clone();
+        for (x, y) in [(23, 30), (25, 30), (24, 29), (24, 31)] {
+            sealed.map.set_feature(x, y, Feature::WallWood)
+        }
+        assert_eq!(sealed.frost(true).len(), 27);
+        s.step(&[cmd]);
+        for phase in [1, 2, 3] {
+            for _ in 0..500 {
+                if s.frost(false)[24] == phase {
+                    break;
+                }
+                s.step(&[])
+            }
+            assert_eq!(s.frost(false)[24], phase);
+            let mut a = s.clone();
+            a.map.set_fire(23, 23, 2);
+            a.step(&[]);
+            assert_eq!(
+                a.items
+                    .iter()
+                    .filter(|s| s.kind == ItemKind::Berries)
+                    .map(|s| s.count)
+                    .sum::<u32>(),
+                5
+            );
+            assert!(!a.pawns.iter().any(|p| matches!(p.job, Job::Fodder { .. })));
+        }
+    }
+
+    #[test]
+    fn twenty_four_sealed_tiles_do_not_hide_a_door() {
+        let mut s = scene(1, 1, Biome::TemperateForest);
+        for x in 26..=33 {
+            for y in 25..=30 {
+                if x == 26 || x == 33 || y == 25 || y == 30 {
+                    s.map.set_feature(x, y, Feature::WallWood)
+                }
+            }
+        }
+        let i = s.pawns.iter().position(|p| p.is_colonist()).unwrap();
+        s.pawns[i].x = crate::fixed::from_int(29);
+        s.pawns[i].y = crate::fixed::from_int(31);
+        s.map.refresh_indoor();
+        let n = s.cold_night(-35).unwrap();
+        let plan = s.frost_plan(&n, i, 2).unwrap();
+        assert_eq!(s.map.room(plan.at.0, plan.at.1), s.map.room(37, 30));
+        assert!(chebyshev((29, 31), plan.at) > 6);
+    }
+
     #[test]
     fn first_order_and_resume() {
         let mut s = scene(1, 1, Biome::TemperateForest);

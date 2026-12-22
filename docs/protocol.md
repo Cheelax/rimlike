@@ -2838,3 +2838,34 @@ coupés, plants gelés, bêtes à couvert, ticks consacrés, en mission,
 bilan disponible, nombre de bêtes appelées. frost(true) ajoute pour chaque
 possibilité action, colon, job, ticks jusqu’à la première coupe ou à la
 prise de garde, x et y. Le moteur revalide ces possibilités à réception.
+
+### Protocole 29 — Fourrage sous abri
+
+Commande 38 BringFodder (colon u32, activité attendue u8, pile u32, quantité
+u32 de 1 à 5). Job 41 ajouté après Bring. La première commande valide
+pendant la garde réserve exactement la part annoncée. Le moteur recalcule les
+deux marches et le coût avant acceptation. Une interruption après ramassage
+repose la pile avec sa fraîcheur sur la case du porteur. À la livraison le
+gardien la réserve dans sa pièce. Le repas ordinaire de la première bête
+concernée dans la pièce peut la prendre après le test de pâturage et avant
+le stock automatique. Le reliquat éventuel de la pile d’origine reste libre.
+La fin 0x5256 remplace la nuit par le couple nuit et suivi alimentaire.
+Le lecteur accepte les checkpoints 8 à 28 et préserve 0x5255 tant que le
+suivi est vide, notamment au contrôle du hash après restauration.
+
+La trame frost(false) garde les seize entiers initiaux. La cohorte inclut
+désormais les bêtes déjà sous toit qui devraient chercher à manger avant
+l’aube. Suivent, à partir de 16, les bêtes sous le seuil de repas (MAX pour
+un ancien bilan sans suivi), pertes, unités prises automatiquement, unités
+mangées du dépôt, repas au pâturage, travail du porteur en ticks, id du
+porteur, quantité engagée, phase, stock libre et fourrage libre hors stock.
+En position 27 vient le nombre de bêtes susceptibles de chercher un repas
+d’ici à 6 h. Les phases 0 à 7 signifient libre, collecte, transport, dépôt,
+consommation, interruption, dépôt disparu et libération sans consommation.
+
+frost(true) conserve le format v28 tant que le choix est ouvert. Une fois
+le choix fait, les 27 premières valeurs sont celles de la trame. À partir de
+27 chaque offre donne colon, activité, pile, quantité, genre, x, y, durée en
+ticks, indicateur de prélèvement en stock, nombre de points puis les couples
+x,y du trajet, départ compris. Les piles complètes passent avant les
+partielles, puis distance, x, y et id. Une offre par personne.

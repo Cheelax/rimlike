@@ -944,6 +944,14 @@ impl WasmSim {
     pub fn frost(&self, plans: bool) -> Vec<u32> {
         self.inner.frost(plans)
     }
+    pub fn encode_bring_fodder(pawn: u32, job: u8, item: u32, count: u32) -> Vec<u8> {
+        encode(&sim::Command::BringFodder {
+            pawn,
+            job,
+            item,
+            count,
+        })
+    }
     pub fn encode_frost(action: u8, pawn: u32, job: u8) -> Vec<u8> {
         encode(&sim::Command::Frost { action, pawn, job })
     }

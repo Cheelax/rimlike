@@ -13,6 +13,23 @@ pub(super) struct Order {
 }
 
 impl Sim {
+    pub(crate) fn reserve_part(&mut self, k: usize, n: u32, pawn: u32) -> usize {
+        let k = if n < self.items[k].count {
+            let mut part = self.items[k].clone();
+            self.items[k].count -= n;
+            part.count = n;
+            part.id = self.next_id;
+            self.next_id += 1;
+            self.items.push(part);
+            self.items.len() - 1
+        } else {
+            k
+        };
+
+        self.items[k].reserved_by = Some(pawn);
+        k
+    }
+
     fn active_portion(&self) -> Option<&Order> {
         self.tail.portion.as_ref().filter(|o| o.ended.is_none())
     }
@@ -224,19 +241,8 @@ impl Sim {
         };
         self.abandon_job(i);
         let k = self.items.iter().position(|s| s.id == item).unwrap();
-        let k = if n < self.items[k].count {
-            let mut part = self.items[k].clone();
-            self.items[k].count -= n;
-            part.count = n;
-            part.id = self.next_id;
-            self.next_id += 1;
-            self.items.push(part);
-            self.items.len() - 1
-        } else {
-            k
-        };
+        let k = self.reserve_part(k, n, pawn);
         let item = self.items[k].id;
-        self.items[k].reserved_by = Some(pawn);
         self.pawns[i].set_path(path);
         self.pawns[i].job = Job::Eat { item };
         self.tail.portion = Some(Order {

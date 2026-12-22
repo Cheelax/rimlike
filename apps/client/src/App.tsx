@@ -1,6 +1,6 @@
 import { FrostPage } from "./FrostPage";
 import { BeaconPage } from "./BeaconPage";
-import { encodeFrost, encodeBeacon } from "./sim/commands";
+import { encodeBringFodder, encodeFrost, encodeBeacon } from "./sim/commands";
 import { MealRoutes } from "./MealRoutes";
 import { CommandDock } from "./ui/CommandDock";
 import { Icon } from "./ui/Icon";
@@ -3554,6 +3554,7 @@ export function App() {
             (nightOpen ? <FrostPage data={stats.frost} names={stats.names}
               read={async () => await bridgeRef.current?.rpc("frost", true) as number[]}
               focus={(x, y) => rendererRef.current?.frameOn(x + .5, y + .5, 1.6)}
+              supply={(id, job, item, count) => bridgeRef.current?.issue(encodeBringFodder(id, job, item, count))}
               order={(action, id, job) => bridgeRef.current?.issue(encodeFrost(action, id, job))}
               close={() => hideNight(nightKey)} /> :
               !stats.frost[14] && <aside className="first-steps beacon-page frost-return"><button onClick={() => hideNight("")}>La première gelée</button></aside>)}

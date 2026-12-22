@@ -256,6 +256,36 @@ describe("le vrai processus natif produit le même état que le WASM", () => {
     }
   });
 
+  it("livre une seule ration et relit le transport dans les deux sens", async () => {
+    const bytes = readFileSync(new URL("../../../crates/sim/tests/fixtures/feed-v29.bin", import.meta.url));
+    const sim = wasm.WasmSim.restore(bytes);
+    const map = "fourrage";
+    try {
+      await native.restore(map, bytes);
+      const r = sim.frost(true);
+      const cmd = wasm.WasmSim.encode_bring_fodder(r[27], r[28], r[29], r[30]);
+      for (const ticks of [1, 100, 300, 1500, 1800, 1800, 1800]) {
+        const orders = ticks === 1 ? [cmd, cmd] : [];
+        for (const bytes of orders) sim.apply_encoded(bytes);
+        await native.step(map, sim.tick(), Array.from({ length: ticks }, (_, j) => j ? [] : orders));
+        sim.step(ticks);
+        const snapshot = (await native.snapshot(map)).data;
+        expect(Buffer.from(snapshot).equals(sim.snapshot())).toBe(true);
+        if (ticks === 100) {
+          const restored = wasm.WasmSim.restore(snapshot);
+          try { expect(restored.hash()).toBe(sim.hash()); } finally { restored.free(); }
+          await native.remove(map);
+          await native.restore(map, sim.snapshot());
+        }
+      }
+      expect(sim.frost(false)[14]).toBe(1);
+      expect(Array.from(sim.frost(false).slice(18, 20))).toEqual([0, 5]);
+    } finally {
+      sim.free();
+      await native.remove(map);
+    }
+  });
+
   it.each([1, 2])("gelée depuis la sauvegarde v27, choix %i", async action => {
     const bytes = readFileSync(new URL("../../../crates/sim/tests/fixtures/frost-v27.bin", import.meta.url));
     const sim = wasm.WasmSim.restore(bytes);

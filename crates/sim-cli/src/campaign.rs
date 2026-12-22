@@ -3894,3 +3894,121 @@ mod tests {
         }
     }
 }
+
+#[test]
+#[ignore = "suivi continu des soirs de gel"]
+fn frost_campaign() {
+    use sim::livestock::{LIVESTOCK_FEED_AT, is_fodder};
+    for k in [1, 30] {
+        for seed in 1..=2 {
+            for (biome, base, amp) in [
+                (Biome::Tundra, -50, 180),
+                (Biome::TemperateForest, 120, 150),
+                (Biome::Desert, 280, 80),
+            ] {
+                let mut s =
+                    Sim::new_scaled_with_climate(seed, 48, 48, biome, Climate::new(base, amp), k);
+                let enclosure = starting_center(&s).and_then(|at| choose_enclosure(&s, at));
+                let mut opened = false;
+                for t in 0..12 * u64::from(s.ticks_per_day()) {
+                    let mut orders = vec![];
+                    if t == 0 {
+                        orders.extend([
+                            Command::SetDifficulty {
+                                level: Difficulty::Peaceful,
+                            },
+                            Command::SetCalendar { day_of_year: 34 },
+                        ]);
+                    }
+                    if t % PLAN_INTERVAL == 0 {
+                        orders.extend(plan(&s, enclosure));
+                    }
+                    let evening = s.time_of_day() == 18 * (s.ticks_per_day() / 24);
+                    s.step(&orders);
+                    if evening {
+                        let herd = s
+                            .pawns()
+                            .iter()
+                            .filter(|p| p.is_livestock() && p.is_alive())
+                            .collect::<Vec<_>>();
+                        let hungry = herd.iter().filter(|p| p.hunger < LIVESTOCK_FEED_AT).count();
+                        let stock = s
+                            .items()
+                            .iter()
+                            .filter(|p| {
+                                is_fodder(p.kind)
+                                    && p.reserved_by.is_none()
+                                    && s.map().zone(p.x, p.y) == Zone::Stockpile
+                            })
+                            .map(|p| p.count)
+                            .sum::<u32>();
+                        let r = s.frost(true);
+                        let new = !opened && !r.is_empty();
+                        opened |= new;
+                        let guard = new && r[16..].chunks_exact(6).any(|p| p[0] == 2);
+                        println!(
+                            "evening {k} {seed} {biome:?} {} {} {} {} {stock} {new} {guard}",
+                            s.day_of_year(),
+                            s.map().indoor_count(),
+                            herd.len(),
+                            hungry
+                        );
+                        if new {
+                            for branch in 0..=2 {
+                                let mut a = s.clone();
+                                if branch != 0 {
+                                    let Some(g) = r[16..].chunks_exact(6).find(|p| p[0] == 2)
+                                    else {
+                                        continue;
+                                    };
+                                    a.step(&[Command::Frost {
+                                        action: 2,
+                                        pawn: g[1],
+                                        job: g[2] as u8,
+                                    }]);
+                                }
+                                let mut sent = false;
+                                let mut need = 0;
+                                while a.frost(false)[14] == 0 {
+                                    let mut cmd = vec![];
+                                    if a.tick() % 300 == 0 {
+                                        need += u32::from(a.frost(false)[16] > 0);
+                                    }
+                                    if branch == 2
+                                        && !sent
+                                        && (a.tick() == s.tick() + 1 || a.tick() % 300 == 0)
+                                    {
+                                        let row = a.frost(true);
+                                        if row.len() > 27 {
+                                            cmd.push(Command::BringFodder {
+                                                pawn: row[27],
+                                                job: row[28] as u8,
+                                                item: row[29],
+                                                count: row[30],
+                                            });
+                                            sent = true;
+                                        }
+                                    }
+                                    a.step(&cmd);
+                                    if branch == 2 && !sent && a.frost(false)[13] == 0 {
+                                        break;
+                                    }
+                                }
+                                if branch != 2 || sent {
+                                    println!(
+                                        "branch {k} {seed} {biome:?} {branch} {need} {:?}",
+                                        a.frost(false)
+                                    );
+                                }
+                            }
+                        }
+                        if new && let Ok(dir) = std::env::var("NIGHT_DIR") {
+                            std::fs::write(format!("{dir}/{k}-{seed}-{biome:?}.bin"), s.snapshot())
+                                .unwrap();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

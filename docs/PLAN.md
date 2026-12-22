@@ -670,6 +670,15 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-22 — **Fourrage sous abri.** Sur douze colonies suivies depuis
+  leur fondation, une seule fiche en v28. Des bêtes se mettent à couvert
+  seules puis ont faim. On les inclut si leur besoin doit passer sous le
+  seuil avant le dernier repas possible de la nuit. La garde peut recevoir
+  une ration portée par un autre colon, sans pause. On conserve le pâturage
+  puis le stock automatique à distance, en protégeant les réservations.
+  Le bilan distingue dépôt, consommation, faim, pertes et présence sous toit.
+  [Mesures et limites](benchmarks/recits/fourrage.md).
+
 - 2026-12-22 — **La première gelée.** Une seule occasion à 18 h si la courbe
   diurne à météo constante menace des cultures déjà comestibles ou le
   pâturage de bêtes exposées et qu’un trajet est possible. Coupe précoce

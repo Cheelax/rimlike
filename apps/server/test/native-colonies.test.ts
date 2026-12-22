@@ -257,7 +257,7 @@ describe("checkpoints natifs", () => {
       await writeFile(file, JSON.stringify({ ...original, ...patch }));
       await expect(disk.read("a")).rejects.toThrow();
     }
-    for (const protocolVersion of [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27]) {
+    for (const protocolVersion of [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28]) {
       await writeFile(file, JSON.stringify({ ...original, protocolVersion }));
       expect((await disk.read("a"))?.tick).toBe(0);
     }
