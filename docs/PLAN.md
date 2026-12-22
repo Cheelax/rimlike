@@ -670,6 +670,12 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-22 — **Délai de Basile.** Le bouton Contrats distingue le trajet
+  du temps pour répondre. Le HUD convertit les ticks restants à la vitesse
+  choisie, y compris en pause. Seuls les changements de contrat ou de phase
+  et les restaurations du contrat devancent sa cadence habituelle. Le titre
+  seul est annoncé. Voir les [essais](benchmarks/recits/marchand.md#délai-de-basile).
+
 - 2026-12-22 — **Contrats du carnet.** Le blocage par Basile durait quatre heures
   à K30. À l’accord, libérer la page après le repos habituel de 3 600 ticks
   et réserver le numéro du retour. Les décisions restent indépendantes même
