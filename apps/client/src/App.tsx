@@ -3234,10 +3234,12 @@ export function App() {
   const [, , , helper, previousJob, approach, butcher, opinion] = offer;
   const [phase, , , cook, sx, sy, task, outward, back, cx, cy, corpse] = cut;
   const plan = stats.spotPlan;
+  const [advice, setAdvice] = useState<number[]>([]);
   const [rations, setRations] = useState<number[]>([]);
   const [kitchen, setKitchen] = useState<number[]>([]);
   useEffect(() => {
     if (activePanel !== "stock" || !session) {
+      setAdvice([]);
       setRations([]);
       setKitchen([]);
       return;
@@ -3247,7 +3249,9 @@ export function App() {
     const inspect = async () => {
       const result = await bridgeRef.current?.rpc("kitchen").catch(() => undefined) as Uint32Array | undefined;
       const policy = await bridgeRef.current?.rpc("rations").catch(() => undefined) as Uint32Array | undefined;
+      const hint = await bridgeRef.current?.rpc("rationAdvice").catch(() => undefined) as Uint32Array | undefined;
       if (disposed) return;
+      setAdvice(Array.from(hint ?? []));
       setRations(Array.from(policy ?? []));
       setKitchen(Array.from(result ?? []));
       timer = window.setTimeout(inspect, 400);
@@ -3704,7 +3708,7 @@ export function App() {
             </section>
           )}
           {activePanel === "stock" && <StockPanel stored={stats.stored} freshness={stats.foodFreshness} onClose={closePanel}>
-            {rations.length > 0 && <Rations data={rations} names={stats.names} day={stats.ticksPerDay}
+            {rations.length > 0 && <Rations advice={advice} data={rations} names={stats.names} day={stats.ticksPerDay}
               change={enabled => bridgeRef.current?.issue(encodeRation(enabled))} />}
             {kitchen.length > 0 && <Kitchen data={kitchen} names={stats.names}
               focus={(x, y) => actionsRef.current?.focusTile(x, y)}

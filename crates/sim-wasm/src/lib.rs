@@ -944,6 +944,9 @@ impl WasmSim {
     pub fn stars(&self) -> Vec<u32> {
         self.inner.stars()
     }
+    pub fn ration_advice(&self) -> Vec<u32> {
+        self.inner.ration_advice().to_vec()
+    }
     pub fn rations(&self) -> Vec<u32> {
         self.inner.rations()
     }

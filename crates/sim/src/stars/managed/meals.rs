@@ -472,11 +472,11 @@ fn raw_meat_is_not_held_for_the_fire() {
 }
 
 #[test]
-#[ignore = "Trois jours, deux régimes à ordres identiques"]
+#[ignore = "Trois jours, trois régimes à ordres identiques"]
 fn ration_pairs() {
     SUPPLY.set(true);
     println!(
-        "pair,k,biome,seed,on,tick,alive,ground,stock,energy,wood,eating,cooking,work,first1,first2,first3,zero1,zero2,zero3,urgent,urgent_meals,raw,plates,hunger,limited,left,gain"
+        "pair,k,biome,seed,policy,tick,alive,ground,stock,energy,wood,eating,cooking,work,first1,first2,first3,zero1,zero2,zero3,urgent,urgent_meals,raw,plates,hunger,limited,left,gain,net1,net2,net3,orders,active_ticks"
     );
     for line in include_str!("../../../../../docs/benchmarks/recits/feu-repas.csv")
         .lines()
@@ -500,15 +500,14 @@ fn ration_pairs() {
             panic!()
         };
         (*x0, *y0, *x1, *y1) = (col(6) as i32, col(7) as i32, col(6) as i32, col(7) as i32);
-        for on in [false, true] {
+        if k == 1 && seed == 2 && b == Biome::TemperateForest {
+            forest_trace(&initial, &fixed);
+        }
+        for policy in ["normal", "early", "shortage"] {
             let mut s = initial.clone();
-            if on {
-                fixed
-                    .tape
-                    .get_mut(&0)
-                    .unwrap()
-                    .push(Command::Ration { enabled: true });
-            }
+            let mut changes = Vec::new();
+            let mut active_ticks = 0;
+            let mut net = [0u64; 3];
             let mut zero = [0u64; 3];
             let mut first = [0u64; 3];
             let (mut urgent, mut emergency, mut raw, mut plates, mut eat, mut cook, mut work) =
@@ -529,7 +528,39 @@ fn ration_pairs() {
                             _ => work += 1,
                         }
                     }
-                    s.step(fixed.tape.get(&s.tick()).map_or(&[], Vec::as_slice));
+
+                    let t = s.tick();
+                    let orders = fixed.tape.get(&t).map_or(&[][..], Vec::as_slice);
+                    let active = s.ration_active();
+                    let change = if policy == "early" && t == 0 {
+                        Some(true)
+                    } else if policy == "shortage"
+                        && t % 60 == 0
+                        && (active || before.iter().any(Option::is_some))
+                    {
+                        match (active, s.ration_advice()[0]) {
+                            (false, 1) => Some(true),
+                            (true, 2) => Some(false),
+                            _ => None,
+                        }
+                    } else {
+                        None
+                    };
+                    active_ticks += u32::from(change.unwrap_or(active));
+                    if let Some(enabled) = change {
+                        changes.push(format!("{}{t}", if enabled { "+" } else { "-" }));
+                        if let Ok(dir) = std::env::var("RATIONS_DIR") {
+                            let name = format!("{b:?}-{seed}-{k}-{t}.bin");
+                            std::fs::write(std::path::Path::new(&dir).join(name), s.snapshot())
+                                .unwrap();
+                        }
+                        let mut batch = orders.to_vec();
+                        batch.push(Command::Ration { enabled });
+                        s.step(&batch);
+                    } else {
+                        s.step(orders);
+                    }
+
                     for p in s.pawns().iter().filter(|p| p.is_colonist() && p.is_alive()) {
                         let j = p.id as usize - 1;
                         zero[j] += u64::from(p.hunger == 0);
@@ -537,6 +568,7 @@ fn ration_pairs() {
                         if let Some((h, kind)) = before[j]
                             && p.hunger > h
                         {
+                            net[j] += u64::from(p.hunger - h);
                             if first[j] == 0 {
                                 first[j] = s.tick();
                             }
@@ -551,7 +583,7 @@ fn ration_pairs() {
                         }
                     }
                 }
-                if !on && stop == end {
+                if policy == "normal" && stop == end {
                     for j in 0..3 {
                         assert_eq!((first[j], zero[j]), (col(31 + j * 4), col(33 + j * 4)));
                     }
@@ -576,12 +608,109 @@ fn ration_pairs() {
                 let [a, b1, c] = first;
                 let [x, y, z] = zero;
                 println!(
-                    "pair,{k},{b:?},{seed},{on},{stop},{alive},{ground},{stock},{energy},{},{eat},{cook},{work},{a},{b1},{c},{x},{y},{z},{urgent},{emergency},{raw},{plates},{hunger},{},{},{}",
+                    "pair,{k},{b:?},{seed},{policy},{stop},{alive},{ground},{stock},{energy},{},{eat},{cook},{work},{a},{b1},{c},{x},{y},{z},{urgent},{emergency},{raw},{plates},{hunger},{},{},{},{},{},{},{},{active_ticks}",
                     totals[0],
                     sum(1),
                     sum(4),
-                    sum(3)
+                    sum(3),
+                    net[0],
+                    net[1],
+                    net[2],
+                    changes.join("|")
                 );
+            }
+        }
+    }
+}
+
+fn forest_trace(initial: &Sim, fixed: &Trace) {
+    let mut normal = initial.clone();
+    let mut early = initial.clone();
+    let mut seen = [false; 4];
+    for t in 0..30201 {
+        let orders = fixed.tape.get(&t).map_or(&[][..], Vec::as_slice);
+        let mut extra = orders.to_vec();
+        if t == 0 {
+            extra.push(Command::Ration { enabled: true });
+        }
+        let before = early.clone();
+        if t == 5956 {
+            println!(
+                "trace pile {:?}",
+                before.items().iter().find(|q| q.id == 17)
+            );
+        }
+        normal.step(orders);
+        early.step(&extra);
+        for (j, diff) in [
+            normal.items() != early.items(),
+            normal.pawns() != early.pawns(),
+            normal.rng != early.rng,
+            normal
+                .pawns()
+                .iter()
+                .zip(early.pawns())
+                .any(|(a, b)| a.job != b.job),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            if diff && !seen[j] {
+                seen[j] = true;
+                println!("trace {} divergence {j}", early.tick());
+                if j == 2 {
+                    for s in [&normal, &early] {
+                        let mut rng = before.rng.clone();
+                        let count = (0..100).find(|_| {
+                            if rng == s.rng {
+                                true
+                            } else {
+                                rng.next_u32();
+                                false
+                            }
+                        });
+                        println!("trace tirages {count:?}");
+                    }
+                }
+                for s in [&before, &normal, &early] {
+                    for p in s.pawns().iter().filter(|p| p.is_colonist()) {
+                        println!("trace {} {} {} {:?}", s.tick(), p.id, p.hunger, p.job);
+                    }
+                }
+            }
+        }
+        if [28911, 30201].contains(&early.tick()) {
+            for s in [&normal, &before] {
+                for p in s.pawns().iter().filter(|p| p.id == 3 || p.id == 55) {
+                    println!(
+                        "trace {} {} {:?} {:?} {:?} {:?} {}",
+                        s.tick(),
+                        p.id,
+                        p.faction,
+                        p.species,
+                        p.tile(),
+                        p.job,
+                        p.blood
+                    );
+                }
+            }
+        }
+        for p in before.pawns().iter().filter(|p| p.is_colonist()) {
+            let q = early.pawns().iter().find(|q| q.id == p.id);
+            if q.is_none_or(|q| q.hp < p.hp || q.blood < p.blood) {
+                println!(
+                    "trace {} id {} hp {} sang {} satiété {} {:?} -> {:?}",
+                    early.tick(),
+                    p.id,
+                    p.hp,
+                    p.blood,
+                    p.hunger,
+                    p.job,
+                    q.map(|a| (a.hp, a.blood))
+                );
+                if q.is_none() {
+                    println!("trace {:?}", p.injuries);
+                }
             }
         }
     }

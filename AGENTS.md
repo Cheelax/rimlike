@@ -539,3 +539,5 @@ Contrats ajoutés le 2026-12-22 (feu du premier repas) :
 Contrats ajoutés le 2026-12-23 (rations) :
 - Protocole 40, commande 44 Ration (bool), fin facultative 0x525c.
   Lecture rations dans le Worker, voir docs/protocol.md.
+- Lecture locale rationAdvice à la demande dans les réserves, cinq u32
+  décrits dans docs/protocol.md. Aucun changement de protocole ou de snapshot.

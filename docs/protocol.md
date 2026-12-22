@@ -3137,3 +3137,10 @@ laissées et stock final ne sont pas interchangeables. Les repas
 individuels incluent les apports et les urgences. Le panier partagé
 à deux reste hors de ce relevé. Les prises déjà faites par les colons
 sortis restent au bilan.
+
+Lecture locale rationAdvice() dans les réserves, sans commande ni
+état supplémentaire. Cinq u32 donnent le conseil (0 indéterminé,
+1 partage possible, 2 réserves suffisantes), le nombre de colons
+mobiles affamés sans prise ni trajet de repas, le plus grand reste
+possible sur une prise ordinaire, le nombre de colons mobiles et
+celui des urgences mobiles. Voir [le banc](benchmarks/recits/rations-choix.md).

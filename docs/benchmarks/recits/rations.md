@@ -36,7 +36,9 @@ arrêtent le comptage individuel.
 cargo test --locked -p sim --release --lib ration_pairs -- --ignored --nocapture
 ```
 
-Conserver les lignes commençant par `pair,` sans ce préfixe. Windows
+Pour reproduire ce CSV, utiliser la révision 3e248f09 et conserver les
+lignes commençant par `pair,` sans ce préfixe. La [suite du banc](rations-choix.md)
+ajoute la pénurie ciblée et retrace le décès de forêt 2. Windows
 GNU Rust 1.88, un job. Pour chaque graine 1 à 12 sur 48 × 48, le banc
 enregistre les ordres du placement fixe, reprend les coordonnées du
 [feu déplacé](feu-repas.csv), puis rejoue deux fois la même liste,

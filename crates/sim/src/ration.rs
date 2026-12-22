@@ -66,6 +66,86 @@ impl Sim {
         n
     }
 
+    /// Lecture ponctuelle du panneau. Un reste éventuel n'est jamais compté
+    /// parmi les portions libres. Aucun itinéraire n'est réservé ici.
+    pub fn ration_advice(&self) -> [u32; 5] {
+        let mobile: Vec<_> = self
+            .pawns
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| p.is_colonist() && p.is_alive() && !p.is_downed())
+            .collect();
+        let people = mobile.len() as u32;
+        let mut full = 0u32;
+        let mut waiting = Vec::new();
+        let mut urgent = 0;
+        for &(i, p) in &mobile {
+            if p.is_starving() {
+                urgent += 1;
+            }
+            if p.is_hungry()
+                && !matches!(p.job, crate::Job::Eat { .. })
+                && self.meal_route(i).is_none()
+            {
+                waiting.push(p.tile());
+            }
+        }
+        let mut spare = 0;
+        for q in &self.items {
+            if !q.kind.is_food() {
+                continue;
+            }
+            let target = (q.x, q.y);
+            if let Some(id) = q.reserved_by {
+                if waiting.is_empty()
+                    || !q.kind.is_raw_food()
+                    || q.count <= 2
+                    || self.assigned_food(id, q.id)
+                {
+                    continue;
+                }
+                let Some((_, p)) = mobile.iter().find(|(_, p)| {
+                    p.id == id && matches!(p.job,crate::Job::Eat{item} if item==q.id)
+                }) else {
+                    continue;
+                };
+                let wanted = (NEED_MAX - p.hunger)
+                    .div_ceil(q.kind.nutrition().unwrap())
+                    .min(q.kind.max_per_meal());
+                // Il ne resterait rien au régime normal. Les urgences restent exemptes.
+                if !p.is_starving()
+                    && wanted >= q.count
+                    && self.colonist_path(p.tile(), target).is_some()
+                    && waiting
+                        .iter()
+                        .any(|&from| self.colonist_path(from, target).is_some())
+                {
+                    spare = spare.max(q.count - 2);
+                }
+            } else {
+                let portions = q.count / q.kind.max_per_meal();
+                if portions > 0
+                    && mobile
+                        .iter()
+                        .all(|(_, p)| self.colonist_path(p.tile(), target).is_some())
+                {
+                    full = full.saturating_add(portions);
+                    if full >= people {
+                        break;
+                    }
+                }
+            }
+        }
+        let advice = if people > 0 && full >= people {
+            2
+        } else if spare > 0 {
+            1
+        } else {
+            0
+        };
+        [advice, waiting.len() as u32, spare, people, urgent]
+    }
+
     pub fn rations(&self) -> Vec<u32> {
         let Some(r) = &self.tail.ration else {
             return vec![0, 0];
@@ -107,6 +187,42 @@ mod tests {
 
     const ON: Command = Command::Ration { enabled: true };
     const OFF: Command = Command::Ration { enabled: false };
+
+    #[test]
+    fn advice_requires_a_real_surplus_and_a_route() {
+        let mut s = Sim::from_map(5, map_from(&["......W......"; 7]));
+        s.pawns.clear();
+        s.items.clear();
+        let id = s.spawn_pawn(1, 1, Faction::Colony);
+        s.spawn_pawn(2, 1, Faction::Colony);
+        s.spawn_item(ItemKind::Meat, 3, 1, 1);
+        for p in &mut s.pawns {
+            p.hunger = 200_000;
+        }
+        s.items[0].reserved_by = Some(id);
+        assert_eq!(s.ration_advice()[0], 0);
+        s.pawns[0].job = Job::Eat {
+            item: s.items[0].id,
+        };
+        let before = s.snapshot();
+        assert_eq!(s.ration_advice(), [1, 1, 1, 2, 0]);
+        assert_eq!(before, s.snapshot());
+        s.pawns[0].hunger = 99_999;
+        assert_eq!(s.ration_advice()[0], 0);
+        s.pawns[0].hunger = 200_000;
+        for n in [2, 6] {
+            s.items[0].count = n;
+            assert_eq!(s.ration_advice()[0], 0);
+        }
+        s.items[0].count = 3;
+        s.items[0].x = 10;
+        assert_eq!(s.ration_advice()[0], 0);
+        s.items[0].x = 1;
+        s.spawn_item(ItemKind::Meal, 2, 10, 1);
+        assert_eq!(s.ration_advice()[0], 1);
+        s.spawn_item(ItemKind::Meal, 2, 3, 1);
+        assert_eq!(s.ration_advice()[0], 2);
+    }
 
     #[test]
     fn actual_bites_conserve_food_and_release_the_stack() {
