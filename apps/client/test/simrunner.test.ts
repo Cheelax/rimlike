@@ -242,6 +242,7 @@ class FakeSim implements RunnerSim {
   story() { return []; }
   aidStatus() { return []; }
   contract() { return []; }
+  harvestMeal() { return []; }
   missedMeal() { return []; }
   frost() { return []; }
   beacon() { return []; }

@@ -16,6 +16,28 @@ beforeAll(async () => {
 afterAll(async () => { await native?.close(); });
 
 describe("le vrai processus natif produit le même état que le WASM", () => {
+  it("reprend le premier panier sans doubler le repas", async () => {
+    const browser = wasm.WasmSim.restore(readFileSync(new URL("../../../crates/sim/tests/fixtures/basket-v31.bin", import.meta.url)));
+    const map = "panier";
+    const share = wasm.WasmSim.encode_harvest_meal(true);
+    try {
+      await native.restore(map, browser.snapshot());
+      for (const n of [1, 200, 200]) {
+        browser.apply_encoded(share);
+        await native.step(map, browser.tick(), Array.from({length: n}, (_, i) => i ? [] : [share]));
+        browser.step(n);
+        const snapshot = (await native.snapshot(map)).data;
+        expect(Buffer.from(snapshot).equals(browser.snapshot())).toBe(true);
+        await native.remove(map);
+        await native.restore(map, snapshot);
+      }
+      expect(browser.harvest_meal()[0]).toBe(3);
+    } finally {
+      browser.free();
+      await native.remove(map);
+    }
+  });
+
   it("transfère une seule fois le foyer et restaure les deux marches", async () => {
     const browser = wasm.WasmSim.new_scaled(6n,64,64,5,30);
     const map = "releve";

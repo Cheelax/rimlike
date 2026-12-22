@@ -358,3 +358,9 @@ FEED_INTERVAL strictement avant 6 h. La marche utilise la vitesse réelle
 du colon. Ramassage et dépôt sont des transitions d’un tick physique.
 Le bilan additionne les ticks réellement occupés, sans multiplier la marche
 par l’échelle du jour.
+
+## Premier panier
+
+La fenêtre de choix et de réalisation dure une demi-journée de jeu
+(`ticks_per_day() / 2`). La présence commune de 180 ticks est une
+animation de proximité, trois secondes à ×1 quelle que soit l’échelle.

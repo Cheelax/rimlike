@@ -25,6 +25,7 @@ pub mod craft;
 pub mod factions;
 pub mod farm;
 pub mod fastforward;
+mod feast;
 pub mod fire;
 pub mod fixed;
 mod frost;
@@ -641,6 +642,9 @@ pub enum Command {
         item: u32,
         count: u32,
     },
+    HarvestMeal {
+        share: bool,
+    },
 }
 
 #[derive(Debug)]
@@ -1029,6 +1033,7 @@ impl Sim {
                 portion: None,
                 aid: Default::default(),
                 relief: None,
+                feast: None,
                 missed: None,
                 frost: None,
                 crossing: None,
@@ -1129,6 +1134,7 @@ impl Sim {
                     c,
                     Command::Nop
                         | Command::SetGathering(_)
+                        | Command::HarvestMeal { .. }
                         | Command::Frost { .. }
                         | Command::BringFodder { .. }
                         | Command::Relieve { .. }
@@ -1144,6 +1150,7 @@ impl Sim {
         };
         self.update(check);
         self.refresh_gathering();
+        self.tick_feast();
         self.check_relief();
         self.check_butchery();
         self.check_beacon();
@@ -1155,6 +1162,7 @@ impl Sim {
     fn apply(&mut self, command: &Command) {
         match *command {
             Command::Nop => {}
+            Command::HarvestMeal { share } => self.answer_feast(share),
             Command::BringFodder {
                 pawn,
                 job,

@@ -43,7 +43,7 @@
 // Version 28 : première gelée, coupe et garde du troupeau.
 // Version 29 : apport de fourrage sous abri.
 // Version 30 : première tentative de repas manquée sous abri.
-export const PROTOCOL_VERSION = 30;
+export const PROTOCOL_VERSION = 31;
 
 /** Ticks de simulation par seconde. Contrat partagé par tous les clients. */
 export const TICK_RATE = 60;

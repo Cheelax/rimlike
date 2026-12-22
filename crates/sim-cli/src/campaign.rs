@@ -4103,3 +4103,94 @@ fn missed_campaign() {
         }
     }
 }
+
+#[test]
+#[ignore = "premier panier depuis la fondation"]
+fn basket_campaign() {
+    for k in [1, 30] {
+        for seed in 1..=4 {
+            for biome in [Biome::TemperateForest, Biome::Desert] {
+                let mut s = Sim::new_scaled(seed, 48, 48, biome, k);
+                let enclosure = starting_center(&s).and_then(|at| choose_enclosure(&s, at));
+                let day = u64::from(s.ticks_per_day());
+                let mut first = 0;
+                for t in 0..6 * day {
+                    let mut orders = vec![];
+                    if t == 0 {
+                        orders.push(Command::SetDifficulty {
+                            level: Difficulty::Peaceful,
+                        });
+                    }
+                    if t % PLAN_INTERVAL == 0 {
+                        orders.extend(plan(&s, enclosure));
+                    }
+                    s.step(&orders);
+                    let m = s.harvest_meal();
+                    if m.is_empty() {
+                        continue;
+                    }
+                    if first == 0 {
+                        first = t + 1;
+                        if biome == Biome::Desert && k == 1 {
+                            println!(
+                                "désert {seed} {:?}",
+                                s.pawns()
+                                    .iter()
+                                    .filter(|p| m[1..3].contains(&p.id))
+                                    .map(|p| (p.id, p.job.code(), p.hunger, p.rest))
+                                    .collect::<Vec<_>>()
+                            )
+                        }
+                    }
+                    if m[0] != 0 {
+                        break;
+                    }
+                    if m[8] == 0 || t % 60 != 0 {
+                        continue;
+                    }
+                    let snap = s.snapshot();
+                    let mut yes = Sim::restore(&snap).unwrap();
+                    let mut no = Sim::restore(&snap).unwrap();
+                    let total = |sim: &Sim| {
+                        sim.items()
+                            .iter()
+                            .filter(|v| v.kind == ItemKind::Vegetables)
+                            .map(|v| v.count)
+                            .sum::<u32>()
+                    };
+                    let initial = total(&s);
+                    yes.step(&[Command::HarvestMeal { share: true }]);
+                    no.step(&[Command::HarvestMeal { share: false }]);
+                    if yes.harvest_meal()[0] == 0 {
+                        continue;
+                    }
+                    s.step(&[]);
+                    let mut delay = 1;
+                    while matches!(yes.harvest_meal()[0], 1 | 2) {
+                        yes.step(&[]);
+                        no.step(&[]);
+                        s.step(&[]);
+                        delay += 1;
+                    }
+                    let result = yes.harvest_meal()[0];
+                    println!(
+                        "K{k} {seed} {biome:?} première={first} choix={} libres={} sol={initial} durée={delay} phase={result} après={}/{}/{}",
+                        t + 1,
+                        m[5],
+                        total(&yes),
+                        total(&no),
+                        total(&s)
+                    );
+                    if let Ok(dir) = std::env::var("BASKET_DIR") {
+                        std::fs::write(format!("{dir}/{k}-{seed}-{biome:?}.bin"), snap).unwrap();
+                    }
+                    first = u64::MAX;
+                    break;
+                }
+                if first != u64::MAX {
+                    println!("K{k} {seed} {biome:?} première={first} sans choix");
+                }
+            }
+        }
+    }
+}

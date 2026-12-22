@@ -670,6 +670,12 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-22 — **Premier panier.** La première récolte terminée ouvre
+  une seule invitation. Deux légumes libres réservés après accord suivent
+  le récoltant au rassemblement facultatif ou près du champ. Seule la
+  consommation commune nourrit, rapproche et laisse deux souvenirs.
+  [Campagnes, captures et limites](benchmarks/recits/premier-panier.md).
+
 - 2026-12-22 — **Repas manqué sous le toit.** Première tentative réelle
   sans pâturage, ration utilisable ni prélèvement possible, à toute heure
   et indépendamment de la garde. Une fiche par colonie suit cette bête
