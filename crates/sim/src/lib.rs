@@ -44,6 +44,7 @@ mod rescue;
 pub mod research;
 pub mod rng;
 pub mod scenario;
+mod scout;
 pub mod social;
 mod stories;
 pub mod storyteller;

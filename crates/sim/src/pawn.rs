@@ -291,6 +291,12 @@ pub enum Job {
         item: u32,
     },
     AidTraveler,
+    Scout {
+        remaining: u32,
+        home: crate::path::Tile,
+        via: crate::path::Tile,
+        nonce: [u8; 8],
+    },
 }
 
 impl Job {
@@ -319,6 +325,7 @@ impl Job {
             Job::Attack { .. } | Job::Defend { .. } => 12,
             Job::Pillage { .. } => 31,
             Job::AidTraveler => 32,
+            Job::Scout { .. } => 34,
             Job::Flee => 13,
             Job::Break { .. } => 14,
             Job::Downed => 15,

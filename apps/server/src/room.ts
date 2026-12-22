@@ -662,10 +662,10 @@ export class Room {
 
   get readyForAid() { return this.isRunning() && this.host !== null && !this.thawing; }
 
-  submitAid(payload: Uint8Array): number {
+  submitAid(payload: Uint8Array, duration = 1): number {
     const tick = this.scheduler.submit(0xffffffff, payload, this.now());
-    this.receiptTick = tick;
-    return tick;
+    this.receiptTick = tick + duration - 1;
+    return this.receiptTick;
   }
 
   receivedAid(): void { this.receiptTick = Infinity; }

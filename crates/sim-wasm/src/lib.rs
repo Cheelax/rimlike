@@ -663,7 +663,13 @@ impl WasmSim {
         self.inner.story_notes()
     }
     pub fn aid_status(&self) -> Vec<u32> {
-        self.inner.aid_status().to_vec()
+        let mut status = self.inner.aid_status().to_vec();
+        if status[1] > 0 {
+            for (id, _, job, ready) in self.inner.scouts() {
+                status.extend([id, job as u32, u32::from(ready)]);
+            }
+        }
+        status
     }
 
     pub fn contract(&self) -> Vec<String> {

@@ -2555,3 +2555,36 @@ caisse arrivée attend le prochain déchargement. Les avis sont transitoires.
 La persistance du monde et un disque fonctionnel sont nécessaires pour la
 reprise. L'écriture par renommage reste asynchrone, une confirmation en
 mémoire ne garantit pas que le renommage a déjà eu lieu.
+
+## Le passage de Basile
+
+La version 20 ajoute trois actions à `aid_order`. Le donateur choisit
+`send` (détour) ou `propose` (même débit, même départ, passage proposé).
+Le seul propriétaire destinataire peut refuser par `safe` ou choisir par
+`scout` un `pawn` de sa case avec le code `job` qu’il accepte d’interrompre.
+Le champ count reste obligatoire et ne modifie plus le lot après envoi.
+Une seule décision entre en validation pour un couple camp et contrat.
+Le premier refus ou départ de reconnaissance ferme le choix.
+
+À la demande, le rejeu natif fournit aux deux camps au plus douze tuples
+(id, prénom, activité, disponible). Le receveur relit l’activité et la
+disponibilité dans le WASM. Le serveur compare le choix au rejeu avant
+l’ordre, le moteur vérifie encore le travail et le trajet à son application.
+La commande interne 34 réutilise pour l’action 3 l’octet de quantité pour
+l’activité attendue et les quatre octets de série pour l’id du colon.
+Son reçu vaut zéro jusqu’au retour du même colon avec le même nonce.
+Le job Scout suit un aller-retour de deux cases sur le terrain local.
+Une urgence, un chemin barré ou un autre ordre peuvent le faire échouer.
+Le premier checkpoint de confirmation est demandé après 300 ticks.
+En cas de perte de la salle avant confirmation, la sauvegarde revient
+au dernier checkpoint avant cette sortie. Une ligne scouting relue sur
+disque passe à interrupted. Les ordres locaux de cet intervalle peuvent
+donc être perdus. Les règles de suspension sur divergence restent celles
+du contrôle natif des dons.
+
+Le registre conserve l’arrivée initiale safeArrival et la limite decideBy.
+Après un retour confirmé à temps, le temps restant est divisé par deux.
+acceleratedAt garde le point de changement de vitesse sur la même suite de
+cases terrestres. Le globe reçoit remainingHours pour ce trajet. Les anciennes
+lignes sans path continuent sur la route ordinaire. Le manifeste ne change
+jamais, et la réception et le paiement restent deux opérations distinctes.

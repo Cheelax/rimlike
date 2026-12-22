@@ -670,6 +670,13 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-22 — **Le passage de Basile.** La caisse part dès le don. Le
+  destinataire choisit seul son éclaireur si le donateur propose le passage.
+  Seul le retour prouvé par le rejeu natif accélère le trajet restant. Le
+  globe conserve ses cases et ses coûts de base. Le détour reste la route
+  ordinaire. Voir [le protocole](protocol.md#le-passage-de-basile) et
+  [les deux parties](benchmarks/recits/passage.md).
+
 - 2026-12-22 — **Contrôle natif des dons.** Le relais rejoue les commandes
   ordonnées depuis la graine ou le dernier état de référence. Avant et après
   chaque opération de Basile, il compare les octets complets au moteur natif.

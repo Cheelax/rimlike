@@ -82,6 +82,7 @@ export interface CaravanJson {
   readonly toTile: number;
   readonly route: readonly number[];
   readonly departedAt: number;
+  readonly acceleratedAt?: number;
   readonly arrivesAt: number;
   readonly status: CaravanStatus;
   /** Heure de jeu de la livraison, `null` tant qu'elle n'a pas eu lieu. */
@@ -119,6 +120,7 @@ interface StoredCaravan {
   toTile: number;
   route: number[];
   departedAt: number;
+  acceleratedAt?: number;
   arrivesAt: number;
   status: CaravanStatus;
   deliveredAt: number | null;
@@ -160,6 +162,18 @@ export class CaravanRegistry {
   list(): Caravan[] {
     const now = this.hours();
     return [...this.caravans.values()].map((stored) => this.view(stored, now));
+  }
+
+  /** Le dernier passage double la vitesse sur le trajet terrestre restant. */
+  scoutPassage(id: string): number {
+    const trip = this.caravans.get(id);
+    const now = this.hours();
+    if (!trip || trip.status !== "travelling" || trip.acceleratedAt !== undefined || now >= trip.arrivesAt) return 0;
+    const gain = (trip.arrivesAt - now) / 2;
+    trip.arrivesAt -= gain;
+    // Conserver la progression au changement d’allure.
+    trip.acceleratedAt = now;
+    return gain;
   }
 
   get(id: string): Caravan | undefined {
@@ -314,6 +328,7 @@ export class CaravanRegistry {
         toTile: stored.toTile,
         route: [...stored.route],
         departedAt: stored.departedAt,
+        ...(stored.acceleratedAt !== undefined ? { acceleratedAt: stored.acceleratedAt } : {}),
         arrivesAt: stored.arrivesAt,
         status: stored.status,
         deliveredAt: stored.deliveredAt,
@@ -346,6 +361,7 @@ export class CaravanRegistry {
         toTile: entry.toTile,
         route: [...entry.route],
         departedAt: entry.departedAt,
+        acceleratedAt: entry.acceleratedAt,
         arrivesAt: entry.arrivesAt,
         status: entry.status,
         deliveredAt: entry.deliveredAt,
@@ -364,14 +380,14 @@ export class CaravanRegistry {
 
   /**
    * Vue diffusable : `progress` et `currentTile` sont dérivés du temps, jamais
-   * stockés. L'interpolation est linéaire sur la durée totale du trajet — la
-   * caravane ne s'arrête pas case par case, elle avance à vitesse constante sur
-   * un itinéraire dont le coût, lui, tient compte des biomes traversés.
+   * stockés. L’interpolation est linéaire par tronçon de vitesse constante.
+   * Après reconnaissance, chaque heure couvre deux heures du trajet initial.
    */
   private view(stored: StoredCaravan, now: number): Caravan {
-    const total = stored.arrivesAt - stored.departedAt;
+    const pivot = stored.acceleratedAt ?? stored.arrivesAt;
+    const total = stored.arrivesAt - stored.departedAt + (stored.arrivesAt - pivot);
     const done = stored.status === "arrived" || stored.status === "delivered";
-    const raw = done || total <= 0 ? 1 : (now - stored.departedAt) / total;
+    const raw = done || total <= 0 ? 1 : (now - stored.departedAt + Math.max(0, now - pivot)) / total;
     const progress = Math.min(1, Math.max(0, raw));
     const steps = stored.route.length - 1;
     const index = Math.min(steps, Math.max(0, Math.floor(progress * steps)));
@@ -385,6 +401,7 @@ export class CaravanRegistry {
       departedAt: stored.departedAt,
       arrivesAt: stored.arrivesAt,
       progress,
+      ...(stored.acceleratedAt !== undefined ? { remainingHours: Math.max(0, stored.arrivesAt - now) } : {}),
       currentTile: stored.route[index]!,
       summary: stored.summary,
       status: stored.status,

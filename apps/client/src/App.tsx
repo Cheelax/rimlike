@@ -937,7 +937,8 @@ export function App() {
   const book = worldNet?.aid;
   const ownCamp = roomTile !== null && book && worldNet.settlements.some(
     s => s.tile === roomTile && s.owner === worldNet.playerKey);
-  const requests = book?.entries.filter(e => e.donor === roomTile && e.state === "open" &&
+  const requests = book?.entries.filter(e => (e.camp === roomTile && e.path === "offered") ||
+    e.donor === roomTile && e.state === "open" &&
     e.deadline > book.hours + (performance.now() - book.received) / book.hourMs).length;
   const requested = book?.entries.some(e => e.camp === roomTile && e.serial === Number(stats.contract[0]));
   roomTileRef.current = roomTile;

@@ -78,7 +78,7 @@ export function caravanStatusLabel(caravan: Caravan): string {
  * besoin de savoir quelle heure il est dans le monde (`docs/protocol.md` §12.4).
  */
 export function remainingHours(caravan: Caravan): number {
-  return Math.max(0, (1 - caravan.progress) * (caravan.arrivesAt - caravan.departedAt));
+  return caravan.remainingHours ?? Math.max(0, (1 - caravan.progress) * (caravan.arrivesAt - caravan.departedAt));
 }
 
 /**

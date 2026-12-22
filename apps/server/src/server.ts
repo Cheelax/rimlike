@@ -1115,6 +1115,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
    */
   const worldTick = (): void => {
     pruneRooms();
+    aid.expireOffers();
     const { arrived, changed } = worldState.caravans.advance();
     for (const caravan of arrived) {
       if (aid.byCaravan(caravan.id)) aid.deliver(caravan.id);

@@ -287,6 +287,12 @@ impl Sim {
         self.break_if_desperate(i);
         match self.pawns[i].job.clone() {
             Job::Idle => self.find_job(i, salvo, check),
+            Job::Scout {
+                remaining,
+                home,
+                via,
+                nonce,
+            } => self.tick_scout(i, remaining, home, via, nonce),
             Job::AidTraveler => {
                 if self.pawns[i].path.last().is_some_and(|&(x, y)| {
                     !self.map.passable_for(x.into(), y.into(), Walker::COLONIST)
