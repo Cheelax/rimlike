@@ -1,5 +1,5 @@
 import type { Bundle } from "@rimlike/protocol";
-import { NativeSimProcess, type NativeCreate } from "./native-sim.js";
+import { NativeSimProcess, type NativeState, type NativeCreate } from "./native-sim.js";
 import type { RoomSnapshot } from "./world.js";
 
 // Les ticks réseau ne sautent pas pendant FastForward, ceux du sim oui.
@@ -60,7 +60,7 @@ export class AidEngine {
   private sequence = 0;
 
   async reproduce(replay: Replay, end: number, create: NativeCreate,
-    roster?: (s: import("@rimlike/protocol").Scout[]) => void) {
+    observe?: (s: NativeState) => void) {
     const process = this.process ??= NativeSimProcess.start();
     const map = "aid-" + ++this.sequence;
     try {
@@ -80,7 +80,7 @@ export class AidEngine {
           }
           tick = await native.step(map, tick, frames);
         }
-        if (roster) roster((await native.inspect(map)).scouts ?? []);
+        if (observe) observe(await native.inspect(map));
         return (await native.snapshot(map)).data;
       } finally {
         await native.remove(map);

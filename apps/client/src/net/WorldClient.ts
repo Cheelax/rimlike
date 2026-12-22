@@ -274,6 +274,8 @@ export class WorldClient {
     if (this.playerName === "") return;
     this.phase = "connecting";
     this.reconnectingFlag = true;
+    // Le welcome peut précéder le carnet pendant une écriture.
+    if (this.aid) this.aid = { ...this.aid, entries: [], persistence: "uncertain" };
     this.attemptsValue += 1;
     this.send({
       type: "world_join",

@@ -556,6 +556,10 @@ function asRoomState(value: unknown): RoomState | null {
   return value === "lobby" || value === "running" || value === "desynced" ? value : null;
 }
 
+function isReceipt(v: unknown): v is string {
+  return typeof v === "string" && /^[0-9a-f]{32}$/.test(v);
+}
+
 function asBundle(value: Record<string, unknown>): Bundle | null {
   if (!isTick(value.from) || !isTick(value.to) || value.to < value.from) {
     return null;
@@ -580,7 +584,9 @@ function asBundle(value: Record<string, unknown>): Bundle | null {
       if (payload === null) {
         return null;
       }
-      commands.push({ player: rawCommand.player, payload });
+      const receipt = rawCommand.receipt;
+      if (receipt !== undefined && !isReceipt(receipt)) return null;
+      commands.push({ player: rawCommand.player, payload, ...(receipt && { receipt }) });
     }
     ticks.push({ tick: raw.tick, commands });
   }
@@ -617,7 +623,9 @@ export function validateClientMessage(value: unknown): ClientMessage | null {
       if (payload === null || payload.length === 0) {
         return null;
       }
-      return { type: "command", payload };
+      const receipt = value.receipt;
+      if (receipt !== undefined && !isReceipt(receipt)) return null;
+      return { type: "command", payload, ...(receipt && { receipt }) };
     }
     case "hash": {
       if (!isTick(value.tick) || !isHash(value.hash)) {
@@ -953,11 +961,16 @@ export function validateServerMessage(value: unknown): ServerMessage | null {
       return { type: "world_error", code: value.code, message: value.message };
     }
     case "aid_book": {
-      const { entries, hours, hourMs, tickMs } = value;
+      const { entries, hours, hourMs, tickMs, persistence } = value;
+      if (persistence !== undefined && persistence !== "disk" && persistence !== "memory" && persistence !== "uncertain") return null;
+      const orders = (v: unknown) => v === undefined || (Array.isArray(v) && v.length <= 64 && v.every(isReceipt));
+      const stock = (v: unknown) => v === undefined || v === "debit" || v === "credit";
       const scout = (s: unknown) => Array.isArray(s) && s.length === 4 && isInRange(s[0], 0, 0xffffffff)
         && typeof s[1] === "string" && isInRange(s[2], 0, 34) && typeof s[3] === "boolean";
       if (!Array.isArray(entries) || !isGameHours(hours) || !isGameHours(hourMs) || !isGameHours(tickMs) ||
         !entries.every(e => isRecord(e) && isTileId(e.camp) && isTileId(e.donor) &&
+          orders(e.campOrders) && orders(e.donorOrders) && stock(e.pendingStock) && stock(e.interruptedStock) &&
+          (e.payment === undefined || e.payment === "paid" || e.payment === "due" || e.payment === "closed") &&
           (e.savedTick === undefined || isGameHours(e.savedTick)) &&
           (e.recovery === undefined || typeof e.recovery === "boolean") &&
           (e.passage === undefined || (isRecord(e.passage) && asRoute(e.passage.safe) &&
@@ -971,7 +984,7 @@ export function validateServerMessage(value: unknown): ServerMessage | null {
           isInRange(e.serial, 0, 0xffffffff) && isInRange(e.wanted, 1, 6) &&
           isInRange(e.sent, 0, e.wanted) && isGameHours(e.deadline) && typeof e.caravan === "string" &&
           typeof e.state === "string" && ["open","declined","travelling","arrived","delivered","late"].includes(e.state))) return null;
-      return { type: "aid_book", entries, hours, hourMs, tickMs,
+      return { type: "aid_book", ...(persistence && { persistence }), entries, hours, hourMs, tickMs,
         ...(typeof value.notice === "string" ? { notice: value.notice } : {}) };
     }
     case "world_caravans": {

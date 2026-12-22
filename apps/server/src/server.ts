@@ -896,7 +896,13 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       merchants: worldState.merchants.list(),
     });
 
+  // Le carnet et le globe lisent le même état mutable. Une autre connexion,
+  // une notification ou le tick du monde ne doivent pas devancer le renommage.
+  let revision = 0;
+  let writingAid = false;
+  let uncertain = false;
   const broadcastCaravans = (): void => {
+    if (writingAid || uncertain) return;
     caravansDirty = false;
     lastCaravanBroadcast = Date.now();
     broadcastWorld(worldCaravansMessage());
@@ -904,17 +910,27 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
 
   const sendBook = (member: Connection) => {
     const key = member.worldPlayerKey;
-    if (!key) return;
-    const entries = worldState.aid.filter(e => worldState.settlementAt(e.camp)?.owner === key ||
+    if (!key || writingAid) return;
+    const entries = uncertain ? [] : worldState.aid.filter(e => worldState.settlementAt(e.camp)?.owner === key ||
       worldState.settlementAt(e.donor)?.owner === key);
-    send(member.socket, encodeMessage({ type: "aid_book", entries, notice: aid.notice(key), hours: worldState.hours,
+    send(member.socket, encodeMessage({ type: "aid_book", entries, notice: uncertain ? undefined : aid.notice(key),
+      persistence: !store ? "memory" : uncertain ? "uncertain" : "disk", hours: worldState.hours,
       hourMs: worldState.clock.hourMs, tickMs: caravanTickMs }));
   };
-  const aid = new AidLedger(worldState, globe, rooms, () => {
-    void store?.save(worldState);
+  const publishAid = async (): Promise<boolean> => {
+    const current = ++revision;
+    writingAid = !!store;
+    const ok = !store || await store.saveChecked(worldState);
+    // Une révision plus récente a déjà pris la relève.
+    if (current !== revision) return ok;
+    writingAid = false;
+    uncertain = !ok;
     for (const member of worldMembers) sendBook(member);
     broadcastCaravans();
-  }, () => { for (const member of worldMembers) sendBook(member); });
+    return ok;
+  };
+  const aid = new AidLedger(worldState, globe, rooms, publishAid,
+    () => { for (const member of worldMembers) sendBook(member); });
 
   const caravansChanged = (): void => {
     if (Date.now() - lastCaravanBroadcast >= caravanTickMs) {
@@ -1115,6 +1131,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
    */
   const worldTick = (): void => {
     pruneRooms();
+    if (uncertain && !writingAid) void publishAid();
     aid.expireOffers();
     const { arrived, changed } = worldState.caravans.advance();
     for (const caravan of arrived) {
@@ -1231,7 +1248,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       );
       // Les caravanes en vol et les marchands, tout de suite : le globe
       // s'affiche complet sans attendre le prochain tick du monde.
-      send(socket, worldCaravansMessage());
+      if (!writingAid && !uncertain) send(socket, worldCaravansMessage());
       sendBook(connection);
       log(
         `[monde] ${player.name} rejoint le monde (${isNewPlayer ? "nouveau joueur" : "reconnu"}) — ` +
@@ -1539,10 +1556,14 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         }
         return pending;
       },
+      hasReceipt: id => worldState.aid.some(e =>
+        (e.camp === tileId && e.campOrders?.includes(id)) || (e.donor === tileId && e.donorOrders?.includes(id))),
       onBundle: bundle => {
         reference.record(bundle);
-        if (store && bundle.ticks.length) {
-          return aid.protectOrders(name, bundle.to + 1, reference, biome, () => store.saveChecked(worldState));
+        if (bundle.ticks.length) {
+          return aid.protectOrders(name, bundle.to + 1, reference, biome,
+            bundle.ticks.flatMap(t => t.commands.flatMap(c => c.receipt ? [c.receipt] : [])),
+            () => store?.saveChecked(worldState) ?? Promise.resolve(true));
         }
       },
       onSnapshot: async (report) => {

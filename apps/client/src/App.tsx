@@ -1671,7 +1671,7 @@ export function App() {
           // à l'échelle du jour de la salle (`start.dayScale`, §3.2). Diviser
           // par la constante d'échelle 1 annoncerait trente fois trop de jours.
           const days = Math.floor(state.frozenTicks / (TICKS_PER_DAY * state.dayScale));
-          pushToast(`Colonie rouverte : ${days} jour${days > 1 ? "s" : ""} ont passé`);
+          pushToast(days < 1 ? "Colonie rouverte" : days === 1 ? "Colonie rouverte · un jour a passé" : `Colonie rouverte · ${days} jours ont passé`);
         }
         // On n'est plus déviant : la réparation (manuelle ou automatique) a
         // abouti, il n'y a plus rien « en cours » à afficher.
@@ -3518,9 +3518,9 @@ export function App() {
           )}
 
           {ownCamp && bookOpen && globe && worldNet && roomTile !== null &&
-            <AidPanel compare={compare} key={roomTile} tile={roomTile} net={worldNet} globe={globe} contract={stats.contract}
+            <AidPanel session={net} compare={compare} key={"aid-" + roomTile} tile={roomTile} net={worldNet} globe={globe} contract={stats.contract}
               status={stats.aidStatus} send={o => worldRef.current?.orderAid(o)} close={() => openBook(false)} />}
-          {page.length > 0 && pageVisible &&
+          {page.length > 0 && pageVisible && !(ownCamp && bookOpen) &&
             <StoryPage key={page[0]} data={page}
             requested={requested}
             aid={ownCamp ? () => openBook(true) : undefined}

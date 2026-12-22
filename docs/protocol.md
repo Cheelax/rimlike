@@ -2583,28 +2583,42 @@ deux propriétaires et le tick sauvegardé quand il est connu.
 
 ### Ordres et persistance pendant le transport
 
-En mode persistant, les cartes déjà vérifiées qui participent au transport
-conservent leurs bundles non vides avant diffusion, de la sortie au
-déchargement et chez le destinataire livré jusqu’à l’échéance estimée.
-Le serveur rejoue les commandes sur le moteur natif, écrit le fichier
-monde et attend le renommage avant diffusion. Seule la salle concernée
-attend. Pas d’écriture supplémentaire pour les bundles vides. En cas
-d’échec la salle s’arrête et les ordres ne sont pas confirmés. Un débit
-ou crédit provisoire garde son protocole de double comparaison. Son
-bundle ne transporte aucun ordre joueur. Les ordres intercalés attendent
-le reçu de stock dans le planificateur et sont oubliés si leur auteur part.
+Le carnet `aid_book` indique `persistence` aux deux propriétaires.
+En mode `disk`, le registre, les snapshots et le trajet sont écrits ensemble.
+Le serveur attend le renommage avant de publier le résultat, y compris
+pour un nouveau joueur et les diffusions du globe. Si une révision arrive
+pendant l’écriture, sa propre sauvegarde doit se terminer avant publication.
+Une erreur d’écriture donne `uncertain` sans résultat ni bouton de décision.
+Le relais réessaie au tick du monde. En mode `memory`, seuls les résultats
+de la session sont connus. Un ancien serveur sans ce champ ne certifie rien.
+Le renommage protège contre l’arrêt du processus, sans garantie contre
+une panne physique du disque.
 
-Un ordre reçu dans son bundle est confirmé pour cette période. Son effet
-peut être nul si la simulation l’a refusé. Un ordre sans retour de bundle
-peut avoir été écrit juste avant la coupure ou ne jamais avoir quitté la
-file. La reconnexion distingue les envois non confirmés des commandes
-saisies hors connexion. Aucun rejeu automatique. Un nouveau navigateur
-ne connaît pas ces compteurs. Sans persistance, hors de cette période
-ou pour les ticks sans commande, la cadence normale des checkpoints
-reste en vigueur. Le renommage ne garantit pas la résistance à une
-panne physique du disque. Le résultat de la route et les reçus de stock
-gardent leur sauvegarde asynchrone commune avec le registre. Une panne
-avant renommage peut donc conserver la caisse sur le détour.
+La commande de stock circule seule pour permettre la comparaison avec le
+moteur natif. Elle reste provisoire jusqu’au reçu du carnet. Avant le
+reçu, la sauvegarde contient le stock antérieur et peut contenir
+`pendingStock`. À la reprise, un débit interrompu laisse la demande ouverte,
+un crédit interrompu laisse la caisse à décharger. Le reçu accepté remplace
+simultanément le snapshot et cette intention. La livraison reste distincte
+du paiement. L’inspection native signale la série de la dette active et la
+dernière décision exécutée pendant le rejeu, même en cas de choix concurrents
+ou de réputation plafonnée. Le registre conserve `payment` (due, paid, closed).
+Une ancienne livraison sans preuve garde un paiement inconnu.
+
+Pendant le transfert et jusqu’à la clôture du contrat côté bénéficiaire,
+les cartes vérifiées rejouent les lots non vides avant diffusion. En mode
+persistant ces lots attendent aussi le renommage. Les ordres ordinaires
+restent en file pendant un reçu de stock. Le client de case joint à chaque
+commande un identifiant aléatoire de 16 octets en hexadécimal. Ce reçu
+facultatif suit le lot sans entrer dans le sim. Le carnet garde au plus
+64 identifiants par côté et par entrée (campOrders, donorOrders), sans
+les commandes. La salle filtre les doublons récents (256) et ceux encore
+dans le carnet. Un reçu signifie que le lot a été traité, même si le sim
+a refusé l’action. En reprise automatique, le client compare les envois
+sans réponse à ces identifiants. Une absence reste incertaine. Aucun rejeu
+automatique, y compris hors fenêtre. Un nouvel onglet ne connaît pas les
+envois du précédent. Ces ajouts facultatifs ne changent ni les octets du sim
+ni la lecture des anciennes sauvegardes.
 
 ### Le col
 

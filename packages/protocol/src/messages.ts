@@ -507,6 +507,7 @@ export interface Merchant {
 
 /** Une commande de joueur planifiée sur un tick, en octets opaques. */
 export interface TickCommand {
+  readonly receipt?: string;
   readonly player: PlayerId;
   /** Encodage `Command` du sim (postcard). Base64 sur le fil. */
   readonly payload: Uint8Array;
@@ -550,6 +551,7 @@ export interface ClientStartMessage {
 
 /** Une commande du joueur. Le serveur ne la décode jamais. */
 export interface CommandMessage {
+  readonly receipt?: string;
   readonly type: "command";
   readonly payload: Uint8Array;
 }
@@ -717,6 +719,11 @@ export interface AidOrder {
 export type Scout = [id: number, name: string, job: number, ready: boolean];
 
 export interface AidEntry {
+  campOrders?: string[];
+  donorOrders?: string[];
+  payment?: "due" | "paid" | "closed";
+  pendingStock?: "debit" | "credit";
+  interruptedStock?: "debit" | "credit";
   scouts?: Scout[];
   passage?: { safe: number[]; guided: number[]; fork: number; pass: number;
     forkHours: number; safeHours: number; guidedHours: number };
@@ -739,6 +746,7 @@ export interface AidEntry {
 
 export interface AidBook {
   type: "aid_book";
+  persistence?: "disk" | "memory" | "uncertain";
   entries: AidEntry[];
   notice?: string;
   hours: number;

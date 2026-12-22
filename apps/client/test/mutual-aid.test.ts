@@ -1,9 +1,10 @@
 import { writeFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, it } from "vitest";
-import { PROTOCOL_VERSION, decodeServerMessage, encodeMessage, isWellFormedCommand, type AidOrder } from "@rimlike/protocol";
+import { expect, it, vi } from "vitest";
+import { PROTOCOL_VERSION, decodeServerMessage, encodeMessage, isWellFormedCommand, type AidEntry, type AidBook, type AidOrder } from "@rimlike/protocol";
 import { AidEngine, AidReference } from "../../server/src/aid-reference.js";
+import { WorldStore } from "../../server/src/persistence.js";
 import { startServer } from "../../server/src/server.js";
 import { LockstepClient } from "../src/net/LockstepClient";
 import { WsTransport } from "../src/net/WsTransport";
@@ -81,11 +82,45 @@ it.each(["normal", "coupure", "avant", "débit", "réception", "indisponible", "
     client.join("tile-" + tile, "visiteur");
     return transport;
   };
+  const books = new Map<string, AidBook>();
+  const file = join(dir, "world.json");
+  const stages = (e?: AidEntry) => e?.payment === "paid" ? "payé"
+    : e?.pendingStock ?? (e?.path === "fast" && e.state === "travelling" ? "col" : e?.path === "scouting" ? "sortie" : e?.state);
+  const images = new Map<string, Buffer>();
+  const confirmed = new Map<string, Set<string>>();
+  const premature: string[] = [];
+  const released = new Set<string>();
+  const original = WorldStore.prototype.saveChecked;
+  const spy = scenario === "passage" ? vi.spyOn(WorldStore.prototype, "saveChecked")
+    .mockImplementation(async function (this: WorldStore, state) {
+      const stage = stages(state.aid[0]);
+      const ok = await original.call(this, state);
+      if (ok && stage && !images.has(stage)) {
+        const image = readFileSync(file);
+        if (stages(JSON.parse(image.toString()).state.aid?.[0]) === stage) {
+          images.set(stage, image);
+          // Fichier renommé, notification encore retenue. Laisser passer un tick du globe.
+          await new Promise(resolve => setTimeout(resolve, 45));
+          if (!released.has(stage) && Array.from(books.values()).some(b => stages(b.entries[0]) === stage)) premature.push(stage);
+        }
+      }
+      if (ok && stage) released.add(stage);
+      return ok;
+    }) : undefined;
   const connect = (name: string, token: string) => {
     const socket = new WsTransport(server.url);
     socket.onMessage(raw => {
       const m = decodeServerMessage(raw);
-      if (m?.type === "aid_book" && m.notice) notices.set(name, m.notice);
+      if (m?.type === "aid_book") {
+        books.set(name, m);
+        if (m.notice) notices.set(name, m.notice);
+        const stage = stages(m.entries[0]);
+        if (stage) {
+          const owners = confirmed.get(stage) ?? new Set<string>();
+          owners.add(name);
+          confirmed.set(stage, owners);
+        }
+      }
       if (m?.type === "world_error") errors.push(m.code);
     });
     socket.send(encodeMessage({ type: "world_join", name, token, protocol: PROTOCOL_VERSION }));
@@ -107,6 +142,7 @@ it.each(["normal", "coupure", "avant", "débit", "réception", "indisponible", "
       writeFileSync(join(dir, "world.json"), crashImage);
       crashImage = undefined;
     }
+    books.clear();
     clients.length = 0;
     server = await start();
   };
@@ -198,6 +234,7 @@ it.each(["normal", "coupure", "avant", "débit", "réception", "indisponible", "
     expect(stock(5)).toBe(14 - amount);
     expect(server.world.caravans.count).toBe(1);
     await persisted("travelling", 5, 14 - amount);
+    if (scenario === "passage") await until(() => confirmed.get("travelling")?.size === 2);
     const entry = server.world.aid[0]!;
     if (propose) {
       expect(entry.path).toBe("offered");
@@ -237,6 +274,7 @@ it.each(["normal", "coupure", "avant", "débit", "réception", "indisponible", "
           expect(sims.some(s => s.aid_status().includes(34))).toBe(false);
         } else if (scenario === "passage") {
           await until(() => entry.path === "fast");
+          await until(() => confirmed.get("col")?.size === 2);
           expect(entry.gain).toBe(6);
           expect(server.world.caravans.get(entry.caravan)).toMatchObject({
             arrivesAt: 38, route: [5, 50, 84, 25, 88, 4],
@@ -263,6 +301,7 @@ it.each(["normal", "coupure", "avant", "débit", "réception", "indisponible", "
     expect(server.world.caravans.get(entry.caravan)?.arrivesAt).toBe(entry.safeArrival! - (entry.gain ?? 0));
     now += 500_000;
     await until(() => server.world.caravans.pendingArrivals(4).length === 1);
+    if (scenario === "passage") connect(a.name, a.token);
     const again = connect(b.name, b.token);
     again.send(send);
     again.send(encodeMessage({ type: "caravan_delivered", id: server.world.aid[0]!.caravan }));
@@ -281,19 +320,24 @@ it.each(["normal", "coupure", "avant", "débit", "réception", "indisponible", "
     await until(() => server.world.aid[0]?.state === arrival);
     expect(stock(4)).toBe(amount);
     await persisted(arrival, 4, amount);
+    if (scenario === "passage") await until(() => confirmed.get("delivered")?.size === 2);
     await restart();
     room(4);
     await until(() => clients[0]!.sim !== null);
     expect(server.world.caravans.pendingArrivals(4)).toEqual([]);
     expect([stock(4), stock(5)]).toEqual([amount, 14 - amount]);
     if (scenario === "passage") {
+      connect(a.name, a.token);
+      connect(b.name, b.token);
       const paid = sims.at(-1)!;
       expect(paid.contract()[3]).toContain("Honorer");
       const reputation = paid.goodwill()[2];
       const pay = WasmSim.encode_choose_story(ask.serial, 0);
       clients[0]!.issue(pay);
       clients[0]!.issue(pay);
-      await until(() => paid.contract().length === 0);
+      await until(() => paid.contract().length === 0 && confirmed.get("payé")?.size === 2);
+      expect(premature).toEqual([]);
+      spy?.mockRestore();
       crashImage = readFileSync(join(dir, "world.json"));
       await restart();
       const after = WasmSim.restore(server.world.snapshotFor("tile-4")!.data);
@@ -302,10 +346,93 @@ it.each(["normal", "coupure", "avant", "débit", "réception", "indisponible", "
       expect(after.goodwill()[2]).toBe(reputation + 5);
       expect(after.contract()).toEqual([]);
       expect(stock(5)).toBe(8);
+      expect(server.world.aid[0]?.payment).toBe("paid");
+
+      // Redémarrer depuis chaque image, sans la sauvegarde de fermeture.
+      for (const [phase, debit, credit] of [
+        ["debit", 14, 0], ["travelling", 8, 0], ["sortie", 8, 0], ["col", 8, 0],
+        ["arrived", 8, 0], ["credit", 8, 0], ["delivered", 8, 6], ["payé", 8, 0],
+      ] as const) {
+        expect(images.has(phase), phase).toBe(true);
+        crashImage = images.get(phase);
+        now = ["arrived", "credit", "delivered", "payé"].includes(phase) ? 500_000 : 0;
+        await restart();
+        connect(a.name, a.token);
+        connect(b.name, b.token);
+        await until(() => books.size === 2);
+        const e = server.world.aid[0]!;
+        for (const book of books.values()) {
+          expect(book.persistence).toBe("disk");
+          expect(book.entries[0]).toEqual(e);
+        }
+        expect([stock(5), stock(4)]).toEqual([debit, credit]);
+        expect(e.payment).toBe(phase === "payé" ? "paid" : "due");
+        if (phase === "debit" || phase === "credit") expect(e.interruptedStock).toBe(phase);
+        if (phase === "sortie") expect(e.path).toBe("interrupted");
+        if (phase === "col") expect(e.gain).toBe(6);
+        if (phase === "credit") {
+          room(4);
+          await until(() => e.state === "delivered");
+          expect(stock(4)).toBe(6);
+          expect(server.world.caravans.pendingArrivals(4)).toEqual([]);
+        }
+        if (phase === "payé") {
+          // Dégel et les deux choix concurrents.
+          expect(e.campOrders).toHaveLength(3);
+          const channel = room(4);
+          await until(() => !!clients[0]?.sim);
+          // Même identifiant, effet différent facilement observable si le doublon passe.
+          channel.send(encodeMessage({ type: "command", payload: WasmSim.encode_set_craft_target(6, 9),
+            receipt: e.campOrders!.at(-1) }));
+          clients[0]!.issue(WasmSim.encode_set_craft_target(7, 4));
+          await until(() => sims.at(-1)!.craft_targets()[7] === 4);
+          expect(sims.at(-1)!.craft_targets()[6]).not.toBe(9);
+        }
+      }
     }
   } finally {
+    spy?.mockRestore();
     await server.close();
     for (const s of sims) s.free();
     rmSync(dir, { recursive: true, force: true });
   }
 }, 25000);
+
+it.each(["mémoire", "échec"])("ne confirme pas la sauvegarde en mode %s", async mode => {
+  const dir = mkdtempSync(join(tmpdir(), "rimlike-aid-"));
+  const file = join(dir, "world.json");
+  const server = await startServer({ port: 0, log: () => {}, worldSubdivisions: 2,
+    worldStateFile: mode === "mémoire" ? "" : file, merchantCount: 0, caravanTickMs: 100 });
+  const spy = mode === "échec" ? vi.spyOn(WorldStore.prototype, "saveChecked").mockResolvedValue(false) : undefined;
+  try {
+    const a = server.world.createPlayer("Aube");
+    const b = server.world.createPlayer("Orme");
+    server.world.settle(4, a.key);
+    server.world.settle(5, b.key);
+    server.world.aid.push({ camp: 4, donor: 5, serial: 1, wanted: 6, sent: 0, deadline: 100, caravan: "", state: "open" });
+    const ws = new WsTransport(server.url);
+    const books: AidBook[] = [];
+    ws.onMessage(raw => {
+      const m = decodeServerMessage(raw);
+      if (m?.type === "aid_book") books.push(m);
+    });
+    ws.send(encodeMessage({ type: "world_join", name: b.name, token: b.token, protocol: PROTOCOL_VERSION }));
+    ws.send(encodeMessage({ type: "aid_order", action: "decline", serial: 1, count: 6, camp: 4, donor: 5 }));
+    await vi.waitFor(() => expect(books.length).toBeGreaterThan(1));
+    if (mode === "mémoire") {
+      expect(books.at(-1)?.persistence).toBe("memory");
+      expect(books.at(-1)?.entries[0]?.state).toBe("declined");
+      expect(existsSync(file)).toBe(false);
+    } else {
+      expect(books.at(-1)).toMatchObject({ persistence: "uncertain", entries: [] });
+      spy!.mockRestore();
+      await vi.waitFor(() => expect(books.at(-1)?.entries[0]?.state).toBe("declined"));
+      expect(books.at(-1)?.persistence).toBe("disk");
+      expect(JSON.parse(readFileSync(file, "utf8")).state.aid[0].state).toBe("declined");
+    }
+  } finally {
+    spy?.mockRestore();
+    await server.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

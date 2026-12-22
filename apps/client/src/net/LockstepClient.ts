@@ -221,6 +221,7 @@ export interface LockstepState {
   readonly lastReconnectLostCommands: number;
   /** Envoyées avant la coupure mais sans retour dans un bundle. */
   readonly lastReconnectUnconfirmed?: number;
+  readonly missingReceipts?: readonly string[];
 }
 
 export interface LockstepOptions {
@@ -339,6 +340,8 @@ export class LockstepClient {
   /** Voir `LockstepState.lastReconnectLostCommands`. */
   private lastReconnectLostCommandsValue = 0;
   private unconfirmed = 0;
+  private outstanding = new Set<string>();
+  private missingReceipts: string[] = [];
   private lastReconnectUnconfirmed = 0;
 
   constructor(options: LockstepOptions) {
@@ -448,7 +451,15 @@ export class LockstepClient {
       return;
     }
     this.unconfirmed++;
-    this.send({ type: "command", payload: bytes });
+    if (!this.roomName.startsWith("tile-")) {
+      this.send({ type: "command", payload: bytes });
+      return;
+    }
+    const receipt = Array.from(crypto.getRandomValues(new Uint8Array(16)),
+      byte => byte.toString(16).padStart(2, "0")).join("");
+    this.outstanding.add(receipt);
+    if (this.outstanding.size > 64) this.outstanding.delete(this.outstanding.values().next().value!);
+    this.send({ type: "command", payload: bytes, receipt });
   }
 
   /**
@@ -662,6 +673,8 @@ export class LockstepClient {
           this.reconnectCount += 1;
           this.lastReconnectAtValue = this.reconnectCount;
           this.lastReconnectUnconfirmed = this.unconfirmed;
+          this.missingReceipts = [...this.outstanding];
+          this.outstanding.clear();
           this.unconfirmed = 0;
           this.lastReconnectLostCommandsValue = this.lostCommandsValue;
           this.lostCommandsValue = 0;
@@ -835,7 +848,10 @@ export class LockstepClient {
     for (const row of bundle.ticks) {
       if (row.tick <= this.lastReceivedTick) continue;
       for (const command of row.commands) {
-        if (command.player === this.playerId && this.unconfirmed > 0) this.unconfirmed--;
+        if (command.player === this.playerId && this.unconfirmed > 0) {
+          if (command.receipt) this.outstanding.delete(command.receipt);
+          this.unconfirmed--;
+        }
       }
     }
     this.queue.push(bundle);
@@ -943,6 +959,7 @@ export class LockstepClient {
       lastReconnectAt: this.lastReconnectAtValue,
       lastReconnectLostCommands: this.lastReconnectLostCommandsValue,
       lastReconnectUnconfirmed: this.lastReconnectUnconfirmed,
+      missingReceipts: this.missingReceipts,
     });
   }
 }

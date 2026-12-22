@@ -108,6 +108,9 @@ describe("le vrai processus natif produit le même état que le WASM", () => {
         for (const order of orders) browser.apply_encoded(order);
         browser.step(1);
         await native.step(map, tick, [orders]);
+        if (label === "Honorer") {
+          expect((await native.inspect(map)).settlement).toEqual([Number(page[0]), true]);
+        }
         const resumed = wasm.WasmSim.restore((await native.snapshot(map)).data);
         expect(resumed.hash()).toBe(browser.hash());
         expect(resumed.story()).toEqual(browser.story());

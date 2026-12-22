@@ -172,6 +172,7 @@ export interface RoomOptions {
   /** Rouvre depuis un snapshot ; exige `tile` ou `restore.seed`. */
   readonly restore?: RoomRestore;
   /** Journal d’entraide, dans l’ordre exact diffusé aux clients. */
+  readonly hasReceipt?: (id: string) => boolean;
   readonly onBundle?: (bundle: Bundle) => void | Promise<boolean>;
   /** Appelé quand l'hôte remonte un snapshot de conservation. */
   readonly onSnapshot?: (snapshot: RoomSnapshotReport) => void;
@@ -220,6 +221,8 @@ export class Room {
   private readonly tile: TileRoom | null;
   /** Échelle du jour de la salle (voir `RoomOptions.dayScale`). */
   private readonly dayScaleValue: number;
+  private readonly recentOrders = new Set<string>();
+  private readonly hasReceipt: RoomOptions["hasReceipt"];
   private readonly onBundle: RoomOptions["onBundle"];
   private readonly onSnapshot: ((snapshot: RoomSnapshotReport) => void) | null;
   private readonly onHostReady: ((hostId: PlayerId) => void) | null;
@@ -283,6 +286,7 @@ export class Room {
     if (!isDayScale(this.dayScaleValue)) {
       throw new RangeError(`dayScale doit être un entier dans [${DAY_SCALE_MIN}, ${DAY_SCALE_MAX}]`);
     }
+    this.hasReceipt = options.hasReceipt;
     this.onBundle = options.onBundle;
     this.onSnapshot = options.onSnapshot ?? null;
     this.onHostReady = options.onHostReady ?? null;
@@ -522,7 +526,13 @@ export class Room {
           this.fail(player, "bad_command", "commande illisible, non relayée");
           return;
         }
-        this.scheduler.submit(player.id, message.payload, this.now());
+        if (message.receipt) {
+          const id = message.receipt;
+          if (this.recentOrders.has(id) || this.hasReceipt?.(id)) return;
+          this.recentOrders.add(id);
+          if (this.recentOrders.size > 256) this.recentOrders.delete(this.recentOrders.values().next().value!);
+        }
+        this.scheduler.submit(player.id, message.payload, this.now(), message.receipt);
         return;
       case "hash":
         if (!this.isRunning()) {

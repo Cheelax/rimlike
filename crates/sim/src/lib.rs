@@ -741,6 +741,9 @@ pub struct Sim {
     /// ni hash, ni égalité. C'est une mesure, pas une donnée de jeu.
     #[serde(skip)]
     haul_scans: WorkCounter,
+    /// Observation du dernier règlement depuis la restauration, pour le relais.
+    #[serde(skip)]
+    settlement: SettlementObservation,
     /// Tombes examinées par la recherche d'inhumation depuis le début de la
     /// partie. Même facture que `haul_scans` : **hors état**, ni snapshot, ni
     /// hash, ni égalité.
@@ -798,6 +801,15 @@ pub struct Sim {
 /// un temps — le temps, en intégration continue, ne veut rien dire.
 #[derive(Clone, Copy, Debug, Default, Eq)]
 pub struct WorkCounter(u64);
+
+#[derive(Clone, Copy, Debug, Default, Eq)]
+struct SettlementObservation(Option<(u32, bool)>);
+
+impl PartialEq for SettlementObservation {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
 
 impl WorkCounter {
     pub fn get(self) -> u64 {
@@ -967,6 +979,7 @@ impl Sim {
             last_raid_faction: u8::MAX,
             raid_unresolved: false,
             haul_scans: WorkCounter::default(),
+            settlement: SettlementObservation::default(),
             bury_scans: WorkCounter::default(),
             firefight_paths: WorkCounter::default(),
             job_paths: WorkCounter::default(),
