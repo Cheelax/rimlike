@@ -25,6 +25,7 @@ it("accepte chaque variante WASM et refuse toute troncature ou suffixe", () => {
     W.encode_gift(2, 18, 100), W.encode_set_goodwill(-100, 0, 100), W.encode_aid_traveler(2, 300), W.encode_host_traveler(300, 10, 11), W.encode_choose_story(300, 1), W.encode_gathering(true, 12, 13), W.encode_relieve(1, 2, 300, 24, true),
     W.encode_assign_butcher(0, 380, 2, 37, 23, 24, false),
     W.encode_portion(300, 2, 380, 6, true),
+    W.encode_first_aid(1, 200, 1, 2, 12, false),
   ];
   expect(isWellFormedCommand(W.encode_host_traveler(1, 64, 0), 64, 64)).toBe(false);
   expect(isWellFormedCommand(W.encode_gathering(false, 0, 0))).toBe(true);

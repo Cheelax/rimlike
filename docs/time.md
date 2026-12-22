@@ -299,3 +299,7 @@ Après ces 90 ticks, les métiers ordinaires et le choix social sont réessayés
 À satiété nulle, la recherche de vivres pendant le sommeil suit la même cadence sans échelle que le secours nocturne (30 ticks).
 
 Le retrait d’une portion suit le trajet physique du repas. Une fois sur la case, la remise et la consommation occupent chacune un pas de simulation sans échelle. La péremption continue selon la température.
+
+Le secours sur ordre suit les durées de Tend. La fenêtre de validité de
+l'offre est de 120 ticks physiques, soit deux secondes à ×1, indépendamment
+de K. La marche rejoue Pawn::advance sur une copie à santé constante.

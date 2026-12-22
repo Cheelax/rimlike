@@ -838,7 +838,7 @@ export class Renderer {
   }
 
   /** Pointillés au-dessus des décors. Le dernier disque marque le lieu des soins. */
-  setAidRoute(points: Uint32Array, split: number): void {
+  setAidRoute(points: Uint32Array, split: number, compact = false): void {
     const n = points.length / 2;
     if (this.aidRoute && this.aidRoute.instanceMatrix.count < n) {
       this.scene.remove(this.aidRoute);
@@ -861,7 +861,7 @@ export class Renderer {
     if (!mesh) return;
     mesh.count = n;
     for (let i = 0; i < n; i++) {
-      const size = i === n - 1 ? 2.8 : i === 0 ? 1.7 : i < split ? 1.3 : 0.85;
+      const size = compact ? 0.8 : i === n - 1 ? 2.8 : i === 0 ? 1.7 : i < split ? 1.3 : 0.85;
       mesh.setMatrixAt(i, new THREE.Matrix4().makeScale(size, 1, size)
         .setPosition(points[i * 2] + 0.5, 0.16, points[i * 2 + 1] + 0.5));
       mesh.setColorAt(i, new THREE.Color(i < split ? 0x80efff : 0xffc04b));

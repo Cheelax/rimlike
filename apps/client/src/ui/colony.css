@@ -296,3 +296,6 @@ body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-hei
 .portion-event { border-top: 1px solid var(--ui-line); margin-top: 5px; padding-top: 4px; }
 .panel .portion .portion-go { background: #743719; color: #fff5dc; font-weight: 700; }
 .panel .portion button:hover { background: #e6cc92; color: #24291e; }
+.first-aid .aid-buttons { display: flex; gap: 6px; }
+.panel .first-aid button { padding: 6px 3px; cursor: pointer; border-radius: 5px; }
+.first-aid .aid-warning { color: var(--ui-accent); font-weight: bold; }

@@ -12,6 +12,12 @@ initSync({ module: readFileSync(new URL("../src/wasm/sim_bg.wasm", import.meta.u
 
 const prairie = readFileSync(new URL("../../../crates/sim/tests/fixtures/butcher-2.bin", import.meta.url));
 
+const raid = WasmSim.new_in_biome(30n, 64, 64, 6);
+raid.trigger_raid();
+raid.step(900);
+const wounded = Buffer.from(raid.snapshot());
+raid.free();
+
 const hungry = WasmSim.restore(scene);
 hungry.hunt(90, true);
 hungry.step(36196 - 31200);
@@ -19,6 +25,7 @@ const portion = Buffer.from(hungry.snapshot());
 hungry.free();
 
 it.each([
+  ["secours", wounded, 900],
   ["portion", portion, 36196],
   ["relève", scene, 31200],
   ["dépeçage", prairie, 102000],
@@ -68,7 +75,15 @@ it.each([
     a.startGame(25, 64, 64);
     await until(() => !!a.sim && !!b.sim);
     expect(Buffer.from(sims[0].snapshot()).equals(initial)).toBe(true);
-    if (mission === "portion") {
+    if (mission === "secours") {
+      const offer = sims[0].first_aid(1);
+      const k = 13 + 2 * offer[12];
+      a.issue(WasmSim.encode_first_aid(0, 900, 1, offer[4], offer[5], false));
+      b.issue(WasmSim.encode_first_aid(0, 900, 1, offer[k], offer[k + 1], false));
+      await until(() => a.tick >= 15 && b.tick >= 15);
+      expect(sims[0].first_aid(1)[2]).toBe(2);
+      expect(sims[0].story_notes().filter(t => t.includes("ordre reçu"))).toHaveLength(1);
+    } else if (mission === "portion") {
       const [, serial, pawn, item, job] = sims[0].portion_offer(1);
       const cmd = WasmSim.encode_portion(serial, pawn, item, job, false);
       a.issue(cmd);
@@ -94,6 +109,10 @@ it.each([
     await until(() => sims.length > 2 && b.state.phase === "running" && a.tick === b.tick && b.tick >= 45);
     expect(b.state.lastReconnectAt).not.toBeNull();
     expect(b.sim!.hash()).toBe(a.sim!.hash());
+    if (mission === "secours") {
+      expect(sims.at(-1)!.first_aid(1)[2]).toBe(2);
+      expect(sims.at(-1)!.story_notes().filter(t => t.includes("ordre reçu"))).toHaveLength(1);
+    }
     if (mission === "portion") {
       expect(sims.at(-1)!.portion_offer(1)[0]).toBe(2);
       await until(() => a.tick === b.tick && b.tick >= 390);

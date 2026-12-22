@@ -122,6 +122,7 @@ import {
   encodeRelieve,
   encodeAssignButcher,
   encodePortion,
+  encodeFirstAid,
   storyLabel,
   encodeGift,
   encodeHunt,
@@ -1421,7 +1422,7 @@ export function App() {
         const kind = events[o + 2];
         audio.current?.event(kind);
         const arg = events[o + 3];
-        let text = kind >= 51 && kind <= 56 ? [kind === 56 ? "Repas" : kind === 55 ? "Dépeçage" : kind === 54 ? "Relève" : storyLabel(kind, arg), ...(notes["e" + seq] ?? [])].join(" · ") : eventLabel(kind, arg, names, goodwill, previousNames);
+        let text = kind >= 51 && kind <= 57 ? [kind === 57 ? "Secours" : kind === 56 ? "Repas" : kind === 55 ? "Dépeçage" : kind === 54 ? "Relève" : storyLabel(kind, arg), ...(notes["e" + seq] ?? [])].join(" · ") : eventLabel(kind, arg, names, goodwill, previousNames);
         // L'annonce de raid (21) ne porte que la manière d'aborder la colonie
         // (`arg`) : la tribu qui la mène est un champ à part du `frame`
         // (`lastRaidFaction`), posé par le sim au même tick que l'événement —
@@ -2983,6 +2984,43 @@ export function App() {
 
   const sel = stats.selected;
   const diner = sel && !sel.hostile ? sel.id : undefined;
+  const [aid, setAid] = useState<Uint32Array>(new Uint32Array());
+  const [preview, setPreview] = useState<number>();
+  const patient = activePanel === null && stats.selection.length === 1 && sel && !sel.hostile && !sel.animal && !sel.trader && !sel.livestock ? sel.id : undefined;
+  useEffect(() => {
+    setAid(new Uint32Array());
+    setPreview(undefined);
+    if (patient === undefined || !session) return;
+    let disposed = false;
+    let timer: number;
+    const inspect = async () => {
+      const row = await bridgeRef.current?.rpc("firstAid", patient).catch(() => undefined) as Uint32Array | undefined;
+      if (disposed) return;
+      setAid(row ?? new Uint32Array());
+      timer = window.setTimeout(inspect, 250);
+    };
+    void inspect();
+    return () => { disposed = true; window.clearTimeout(timer); };
+  }, [patient, session]);
+  const [aidSerial, seen, aidState, bleed] = aid;
+  const helpers = useMemo(() => {
+    const rows = [];
+    for (let i = 4; i < aid.length;) {
+      const [id, job, melee, hands, danger, walk, first, finish, count] = aid.subarray(i, i + 9);
+      const points = aid.slice(i + 9, i + 9 + count * 2);
+      rows.push({ id, job, melee, hands, danger, walk, first, finish, points });
+      i += 9 + count * 2;
+    }
+    return rows;
+  }, [aid]);
+  const route = helpers.find(h => h.id === preview) ?? helpers[0];
+  useEffect(() => {
+    const renderer = rendererRef.current;
+    if (!renderer || !route) return;
+    renderer.setAidRoute(route.points, route.points.length / 2, true);
+    return () => renderer.setAidRoute(new Uint32Array(), 0);
+  }, [route]);
+  const aidLog = eventLogRef.current.filter(e => e.kind === 57 && e.arg === patient).slice(-3);
   const [portion, setPortion] = useState<number[]>([]);
   useEffect(() => {
     setPortion([]);
@@ -3566,6 +3604,28 @@ export function App() {
                 {sel.job}{sel.carrying ? ` · porte ${sel.carrying}` : ""}
                 {idle && <span style={{ textTransform: "none" }}> · {idle.label}</span>}
               </div>
+              {patient !== undefined && (!!aidState || aidLog.length > 0) && (
+                <section className="portion first-aid" aria-label="Secours">
+                  <strong>{["Secours", "Secours · triage automatique", "Secours sur ordre", "Soin automatique", "Transport en cours"][aidState ?? 0]}</strong>
+                  {aidState === 1 && <div>Sans ordre, le triage continue. Sur ordre, le secouriste cesse de se défendre.{!helpers.length && " Personne de disponible avec un trajet praticable."}</div>}
+                  {helpers.length > 0 && <div>Estimations en ticks · 60 par seconde à ×1. {bleed !== 0xffffffff && "Sang épuisé dans ≈ " + bleed + "."}</div>}
+                  {helpers.map(h => (
+                    <div className="portion-event" key={h.id}>
+                      <b>{stats.names[h.id]}</b> · {aidState === 1 && h.job !== 0 ? "interrompt son activité" : "activité"} · {JOB_LABELS[h.job]}
+                      <div>Mêlée {h.melee} · manipulation {h.hands} %</div>
+                      <div className={h.danger ? "aid-warning" : ""}>{h.points.length / 2 - 1} cases · {h.danger} {h.danger > 1 ? "ennemis" : "ennemi"} à portée du trajet</div>
+                      <div>Marche {h.walk} · {bleed !== 0xffffffff && <b className={h.first >= bleed ? "aid-warning" : ""}>compression {h.first} · </b>}fin {h.finish}</div>
+                      <div className="aid-buttons">
+                        <button onClick={() => { setPreview(h.id); rendererRef.current?.frameAidRoute(h.points); }}>{route === h ? "Cadrer le trajet" : "Voir le trajet"}</button>
+                        {aidState !== 3 && <button className="portion-go" onClick={() => bridgeRef.current?.issue(encodeFirstAid(aidSerial, seen, patient, h.id, h.job, aidState === 2))}>
+                          {aidState === 2 ? "Annuler l’ordre" : "Envoyer " + stats.names[h.id]}
+                        </button>}
+                      </div>
+                    </div>
+                  ))}
+                  {aidLog.map(e => <div className="portion-event" key={e.seq}>{e.tick} · {e.text.replace(/^Secours · /, "")}</div>)}
+                </section>
+              )}
               {stats.storyNotes["p" + sel.id] && <details className="story-memories" open>
                 <summary>Souvenirs · {sel.name}</summary>
                 <ul className="panel-relations">

@@ -38,6 +38,7 @@ pub(super) struct Encounter {
 /// Le même décodage sert à postcard, au processus natif et au WASM.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Tail {
+    pub aid: crate::rescue::Orders,
     pub portion: Option<crate::portion::Order>,
     pub butchery: Option<crate::butchery::Order>,
     pub relief: Option<crate::relief::Relief>,
@@ -48,6 +49,7 @@ pub(super) struct Tail {
     pub bond: Option<crate::stories::Bond>,
     pub history: crate::stories::History,
 }
+const AID_MARKER: u32 = 0x524e;
 const PORTION_MARKER: u32 = 0x524d;
 const BUTCHERY_MARKER: u32 = 0x524c;
 const RELIEF_MARKER: u32 = 0x524b;
@@ -58,6 +60,24 @@ const STORY_MARKER: u32 = 0x5247;
 const MARKER: u32 = 0x5246;
 impl Serialize for Tail {
     fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        if self.aid.serial != 0 {
+            return (
+                AID_MARKER,
+                (
+                    self.scale.get(),
+                    &self.encounter,
+                    &self.stories,
+                    &self.history,
+                    &self.bond,
+                    &self.gathering,
+                    &self.relief,
+                    &self.butchery,
+                    &self.portion,
+                    &self.aid,
+                ),
+            )
+                .serialize(s);
+        }
         if let Some(order) = &self.portion {
             return (
                 PORTION_MARKER,
@@ -163,11 +183,21 @@ impl<'de> Deserialize<'de> for Tail {
                     || tag == RELIEF_MARKER
                     || tag == BUTCHERY_MARKER
                     || tag == PORTION_MARKER
+                    || tag == AID_MARKER
                 {
+                    let mut aid = Default::default();
                     let mut portion = None;
                     let mut butchery = None;
                     let (k, encounter, stories, history, bond, gathering, relief) =
-                        if tag == PORTION_MARKER {
+                        if tag == AID_MARKER {
+                            let (k, e, s, h, b, g, r, cut, food, orders) = seq
+                                .next_element()?
+                                .ok_or_else(|| serde::de::Error::custom("secours absent"))?;
+                            butchery = cut;
+                            portion = food;
+                            aid = orders;
+                            (k, e, s, h, b, g, r)
+                        } else if tag == PORTION_MARKER {
                             let (k, e, s, h, b, g, r, cut, order) = seq
                                 .next_element()?
                                 .ok_or_else(|| serde::de::Error::custom("portion absente"))?;
@@ -212,6 +242,7 @@ impl<'de> Deserialize<'de> for Tail {
                         gathering,
                         butchery,
                         portion,
+                        aid,
                         relief,
                     });
                 }
@@ -231,6 +262,7 @@ impl<'de> Deserialize<'de> for Tail {
                     return Ok(Tail {
                         butchery: None,
                         portion: None,
+                        aid: Default::default(),
                         relief: None,
                         gathering: None,
                         scale: DayScale::new(k),
@@ -255,6 +287,7 @@ impl<'de> Deserialize<'de> for Tail {
                     return Ok(Tail {
                         butchery: None,
                         portion: None,
+                        aid: Default::default(),
                         relief: None,
                         gathering: None,
                         scale: DayScale::new(k),
@@ -274,6 +307,7 @@ impl<'de> Deserialize<'de> for Tail {
                     return Ok(Tail {
                         butchery: None,
                         portion: None,
+                        aid: Default::default(),
                         relief: None,
                         gathering: None,
                         scale: DayScale::new(k),
@@ -287,6 +321,7 @@ impl<'de> Deserialize<'de> for Tail {
                     return Ok(Tail {
                         butchery: None,
                         portion: None,
+                        aid: Default::default(),
                         relief: None,
                         gathering: None,
                         scale: DayScale::new(tag),
@@ -302,6 +337,7 @@ impl<'de> Deserialize<'de> for Tail {
                 Ok(Tail {
                     butchery: None,
                     portion: None,
+                    aid: Default::default(),
                     relief: None,
                     gathering: None,
                     scale: DayScale::new(k),
@@ -406,7 +442,7 @@ impl Sim {
         })
     }
 
-    fn aid_path(&self, from: Point, to: Point) -> Option<Vec<path::Tile>> {
+    pub(super) fn aid_path(&self, from: Point, to: Point) -> Option<Vec<path::Tile>> {
         let route = path::find_path_for(&self.map, from, to, path::Walker::COLONIST)?;
         if self.map.fire_count() > 0
             && (self.map.fire_at(to.0, to.1) != 0
@@ -445,7 +481,7 @@ impl Sim {
     }
 
     // Rejouer uniquement le mouvement sur une copie, à santé constante.
-    fn walk_ticks(&self, p: &mut Pawn, route: &[path::Tile]) -> Option<u32> {
+    pub(super) fn walk_ticks(&self, p: &mut Pawn, route: &[path::Tile]) -> Option<u32> {
         p.set_path(route.to_vec());
         let mut ticks = 0;
         while p.is_moving() {

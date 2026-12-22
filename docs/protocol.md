@@ -2424,3 +2424,23 @@ repas autonome la quantité est un plafond. Autres réponses courtes,
 0 colon absent, 5 pile perdue, 6 rassasié, 7 autre retrait suivi de son
 bénéficiaire, 8 indisponible, 9 sans nourriture, 10 tout réservé,
 11 aucune pile accessible parmi les huit essayées.
+
+### Version 15 — secours en combat
+
+Commande 33 FirstAid, dans l'ordre postcard série, tick observé (32 bits
+bas), blessé, secouriste (quatre u32), activité u8, annulation bool.
+La série commune augmente à chaque affectation acceptée. Une offre vieille
+de plus de 120 ticks, une activité modifiée, une cible prise ou un chemin
+devenu impossible ne lancent rien. Seul le binôme actif peut être annulé.
+Le job Tend est l'unique réservation. La fin 0x524e conserve le préfixe de
+0x524d jusqu'au dépeçage inclus, la portion optionnelle, puis série et liste
+des missions (patient, secouriste, tick initial et libellé). Sans ordre
+accepté, le snapshot conserve son ancienne forme.
+
+firstAid(id) renvoie un tableau vide sans besoin, sinon série, tick, état
+(1 disponible, 2 sur ordre, 3 automatique, 4 brancard), délai avant perte
+totale du sang (MAX si aucun saignement), puis zéro ou plusieurs lignes.
+Chaque ligne contient id, activité, mêlée, manipulation en %, nombre
+d'ennemis à portée géométrique, marche, premier soin, fin, nombre de points
+puis couples x,y depuis la case actuelle. Les durées restantes sont en
+ticks. Événement 57, argument patient et texte figé dans story_notes.

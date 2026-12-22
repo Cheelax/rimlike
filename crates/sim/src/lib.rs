@@ -40,6 +40,7 @@ pub mod pawn;
 mod portion;
 pub mod regions;
 mod relief;
+mod rescue;
 pub mod research;
 pub mod rng;
 pub mod scenario;
@@ -316,6 +317,7 @@ pub enum EventKind {
     Relief = 54,
     Butchery = 55,
     Portion = 56,
+    FirstAid = 57,
 }
 
 /// `arg` dépend du genre : nombre de pillards pour un raid, id du pawn sinon.
@@ -589,6 +591,14 @@ pub enum Command {
         serial: u32,
         pawn: u32,
         item: u32,
+        job: u8,
+        cancel: bool,
+    },
+    FirstAid {
+        serial: u32,
+        seen: u32,
+        patient: u32,
+        helper: u32,
         job: u8,
         cancel: bool,
     },
@@ -959,6 +969,7 @@ impl Sim {
             tail: traveler::Tail {
                 butchery: None,
                 portion: None,
+                aid: Default::default(),
                 relief: None,
                 gathering: None,
                 scale: day_scale,
@@ -1056,6 +1067,7 @@ impl Sim {
                     Command::Nop
                         | Command::SetGathering(_)
                         | Command::Relieve { .. }
+                        | Command::FirstAid { .. }
                         | Command::Portion { .. }
                         | Command::AssignButcher { .. }
                 )
@@ -1069,12 +1081,14 @@ impl Sim {
         self.check_relief();
         self.check_butchery();
         self.check_portion();
+        self.check_aid();
         self.tick += 1;
     }
 
     fn apply(&mut self, command: &Command) {
         match *command {
             Command::Nop => {}
+            Command::FirstAid { .. } => self.order_aid(command),
             Command::Portion {
                 serial,
                 pawn,

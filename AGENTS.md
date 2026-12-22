@@ -407,3 +407,7 @@ Contrats ajoutés le 2026-12-22 (portion prioritaire) :
 - Protocole 14, commande 32 Portion, événement 56 (id du bénéficiaire),
   lecture portionOffer(id) à la demande. Le travail de repas garde le code 6.
   Fin facultative 0x524d. Voir docs/protocol.md.
+
+Contrats ajoutés le 2026-12-22 (secours en combat) :
+- Protocole 15, commande 33 FirstAid, lecture firstAid(id), activité 17.
+  Événement 57 avec texte figé dans story_notes, fin facultative 0x524e.
