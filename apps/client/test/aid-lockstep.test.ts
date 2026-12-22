@@ -21,11 +21,12 @@ function wrap(sim: WasmSim, offset: number, places: number[]) {
   };
 }
 
-it.each([0, 28_920, 57_721, 19_801, 13_201, 47_204, 100_800, 24_401])("retrouve le même choix et le même hash après coupure au tick %i", async (offset) => {
+it.each([0, 28_920, 57_721, 19_801, 13_201, 47_204, 100_800, 24_401, 7_600])("retrouve le même choix et le même hash après coupure au tick %i", async (offset) => {
   initSync({ module: readFileSync(new URL("../src/wasm/sim_bg.wasm", import.meta.url)) });
   const returned = offset === 57_721;
   const merchant = offset === 28_920 || returned;
-  const beacon = offset === 24_401;
+  const rain = offset === 7_600;
+  const beacon = rain || offset === 24_401;
   const quick = offset === 100_800;
   const server = await startServer({ port: 0, worldDayScale: merchant || quick || beacon || offset === 13_201 ? 1 : 30, log: () => {}, roomOptions: { tickRate: 1200, bundleTicks: 18 } });
   const clients: LockstepClient[] = [];
@@ -87,12 +88,14 @@ it.each([0, 28_920, 57_721, 19_801, 13_201, 47_204, 100_800, 24_401])("retrouve 
     const b = join("bob");
     await until(() => a.client.state.players.length === 2);
     if (merchant) a.client.startGame(2, 32, 32);
+    else if (rain) a.client.startGame(4, 128, 128);
     else a.client.startGame(beacon ? 38 : quick ? 1 : offset === 47_204 ? 7 : offset === 13_201 ? 5 : 42, 64, 64);
     await until(() => clients.every((c) => c.tick >= 3 && c.sim !== null));
     if (beacon) {
       const row = a.sim().beacon(true);
       expect(row[0]).toBe(0);
-      a.client.issue(WasmSim.encode_beacon(0, row[9], row[10], false));
+      expect(a.sim().weather()).toBe(rain ? 1 : 2);
+      a.client.issue(WasmSim.encode_beacon(0, row[12], row[13], false));
       b.client.issue(WasmSim.encode_beacon(0, row[6], row[7], false));
       await until(() => a.sim().beacon(false)[0] === 1 && a.client.tick === b.client.tick);
       const winner = a.sim().beacon(false)[4];

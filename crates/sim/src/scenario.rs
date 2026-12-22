@@ -71,7 +71,9 @@ pub const DEMO_TICKS: u64 = 10_000;
 /// qui change le sim.
 /// 2026-12-21 : le journal et le souvenir de Milo persistent après son départ.
 /// 2026-12-21 : les récits conservent leurs échéances, le journal et cinq pages.
-pub const TUNDRA_IDLE_HASH: u64 = 0x6dfe_34ef_7700_5a55;
+/// Le 2026-12-22, la pluie au tick 31 194 ouvre la balise. L’offre et
+/// son expiration au tick 40 628 restent dans le carnet, sans tirage ajouté.
+pub const TUNDRA_IDLE_HASH: u64 = 0xf4d7_b07f_5c14_ffcd;
 /// Graine de la partie décrite par `TUNDRA_IDLE_HASH`.
 pub const TUNDRA_IDLE_SEED: u64 = 5;
 /// Côté de la carte carrée de `TUNDRA_IDLE_HASH`.

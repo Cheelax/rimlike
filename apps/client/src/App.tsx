@@ -3541,7 +3541,7 @@ export function App() {
             <AidPanel session={net} compare={compare} key={"aid-" + roomTile} tile={roomTile} net={worldNet} globe={globe} contract={stats.contract}
               status={stats.aidStatus} send={o => worldRef.current?.orderAid(o)} close={() => openBook(false)} />}
           {stats.beacon.length > 0 && (!beaconClosed || stats.beacon[0] < 4) && activePanel === null && !stats.inspect && !bookOpen &&
-            <BeaconPage data={stats.beacon} names={stats.names} close={() => closeBeacon(true)}
+            <BeaconPage data={stats.beacon} weather={stats.weather} names={stats.names} close={() => closeBeacon(true)}
               route={async id => await bridgeRef.current?.rpc("beaconRoute", id) as Uint32Array}
               draw={points => rendererRef.current?.setBeaconRoute(points)}
               read={async () => await bridgeRef.current?.rpc("beacon", true) as number[]}

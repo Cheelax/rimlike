@@ -452,6 +452,19 @@ impl Sim {
         }
     }
 
+    pub(super) fn hunger_loss(p: &crate::Pawn, sleeping: bool) -> u32 {
+        let decay = if sleeping {
+            HUNGER_DECAY / 2
+        } else {
+            HUNGER_DECAY
+        };
+        if p.has_trait(Trait::Gourmand) {
+            decay * traits::GOURMAND_HUNGER_PERCENT / 100
+        } else {
+            decay
+        }
+    }
+
     fn decay_needs(&mut self, i: usize) {
         // Un pas de besoin tous les K ticks, du montant de l'échelle 1 : voir
         // `Sim::needs_step`. À K = 1, c'est tous les ticks, comme avant.
@@ -461,20 +474,8 @@ impl Sim {
         let p = &self.pawns[i];
         let sleeping = matches!(p.job, Job::Sleep { .. }) && !p.is_moving();
         let in_bed = matches!(p.job, Job::Sleep { in_bed: true });
-        // Un gourmand a plus d'appétit : sa faim décline plus vite, éveillé
-        // comme endormi.
-        let gourmand = p.has_trait(Trait::Gourmand);
+        let hunger_decay = Self::hunger_loss(p, sleeping);
         let p = &mut self.pawns[i];
-        let hunger_decay = if sleeping {
-            HUNGER_DECAY / 2
-        } else {
-            HUNGER_DECAY
-        };
-        let hunger_decay = if gourmand {
-            hunger_decay * traits::GOURMAND_HUNGER_PERCENT / 100
-        } else {
-            hunger_decay
-        };
         p.hunger = p.hunger.saturating_sub(hunger_decay);
         if sleeping {
             let recovery = if in_bed {

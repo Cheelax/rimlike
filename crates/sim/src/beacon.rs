@@ -1,4 +1,4 @@
-//! La lanterne du col. Une seule occasion au premier front orageux près des rochers.
+//! La lanterne du col. Une seule occasion au premier front pluvieux ou orageux près des rochers.
 use crate::{EventKind, Job, Sim, map::Feature, weather::Weather};
 use serde::{Deserialize, Serialize};
 
@@ -13,8 +13,19 @@ pub(super) struct Beacon {
 
 impl Sim {
     pub(super) fn offer_beacon(&mut self, duration: u32) {
-        if self.tail.beacon.is_some()
-            || self.tick < u64::from(self.ticks_per_day() / 4)
+        let rain = self.weather == Weather::Rain;
+        let window = if rain { duration } else { duration / 2 };
+        if let Some(b) = self.tail.beacon.as_mut() {
+            // Seule la pluie se termine exactement au prochain tirage.
+            if b.until == self.tick && b.phase < 4 && !rain {
+                b.until = self.tick + u64::from(window);
+                self.signal(
+                    "Le tonnerre arrive. Le passage reste ouvert jusqu’au gros de l’orage.".into(),
+                );
+            }
+            return;
+        }
+        if self.tick < u64::from(self.ticks_per_day() / 4)
             || self
                 .pawns
                 .iter()
@@ -66,13 +77,18 @@ impl Sim {
             }
             self.tail.beacon = Some(Beacon {
                 at: (x, y),
-                until: self.tick + u64::from(duration / 2),
+                until: self.tick + u64::from(window),
                 phase: 0,
                 first: u32::MAX,
                 second: u32::MAX,
             });
+            let sky = if rain {
+                "La pluie fouette la pierre. L’orage est possible, sans certitude."
+            } else {
+                "Le tonnerre gronde."
+            };
             self.signal(format!(
-                "Le volet de la vieille balise bat dans le vent ({x}, {y})."
+                "{sky} Le volet de la vieille balise bat dans le vent ({x}, {y})."
             ));
             return;
         }
@@ -121,6 +137,24 @@ impl Sim {
         points
     }
 
+    // Projection à conditions constantes. Aucune avance du RNG ni de la carte.
+    fn beacon_risks(&self, p: &crate::Pawn, ticks: u32) -> u32 {
+        let mut future = p.clone();
+        let k = u64::from(self.day_scale());
+        let steps = ((self.tick + u64::from(ticks)).div_ceil(k) - self.tick.div_ceil(k)) as u32;
+        future.hunger = future
+            .hunger
+            .saturating_sub(steps.saturating_mul(Self::hunger_loss(p, false)));
+        future.rest = future
+            .rest
+            .saturating_sub(steps.saturating_mul(crate::pawn::REST_DECAY));
+        u32::from(future.is_starving())
+            | (u32::from(
+                future.mood() < crate::pawn::MOOD_BREAK || p.mood() < crate::pawn::MOOD_BREAK,
+            ) << 1)
+            | (u32::from(future.is_tired()) << 2)
+    }
+
     pub fn beacon(&self, routes: bool) -> Vec<u32> {
         let Some(b) = self.tail.beacon else {
             return vec![];
@@ -136,11 +170,32 @@ impl Sim {
         if routes && matches!(b.phase, 0 | 2) {
             for (i, p) in self.pawns.iter().enumerate() {
                 if self.keeper(i, b) {
-                    let ticks = self
-                        .colonist_path(p.tile(), b.at)
+                    let path = self.colonist_path(p.tile(), b.at);
+                    let fire = path.as_ref().is_some_and(|path| {
+                        path.iter()
+                            .any(|&(x, y)| self.map.fire_at(x.into(), y.into()) != 0)
+                    });
+                    let ticks = path
                         .and_then(|path| self.walk_ticks(&mut p.clone(), &path))
                         .unwrap_or(u32::MAX);
-                    row.extend([p.id, p.job.code() as u32, ticks]);
+                    let left = row[3];
+                    let risks = self.beacon_risks(p, ticks.min(left)) | (u32::from(fire) << 3);
+                    let waiting = if b.phase == 0 {
+                        self.beacon_risks(p, left) & !risks
+                    } else {
+                        self.pawns
+                            .iter()
+                            .find(|q| q.id == b.first)
+                            .map_or(0, |q| self.beacon_risks(q, ticks.min(left)))
+                    };
+                    row.extend([
+                        p.id,
+                        p.job.code() as u32,
+                        ticks,
+                        p.hunger / 10_000,
+                        risks,
+                        waiting,
+                    ]);
                 }
             }
         }
@@ -207,7 +262,7 @@ impl Sim {
             self.signal(
                 match phase {
                     5 => "La montée s’arrête. La lampe reste froide.",
-                    6 => "Le vent a fermé le passage avant l’allumage.",
+                    6 => "La fenêtre de veille est passée. La lampe reste froide.",
                     _ => "On laisse la lanterne au vent.",
                 }
                 .into(),
@@ -219,7 +274,7 @@ impl Sim {
         if b.phase >= 4 {
             return;
         }
-        if self.tick >= b.until || self.weather != Weather::Storm {
+        if self.tick >= b.until || !matches!(self.weather, Weather::Rain | Weather::Storm) {
             self.end_beacon(6);
             return;
         }
@@ -257,7 +312,12 @@ impl Sim {
             if !self.pawns[j].is_moving() {
                 self.pawns[i].remember(b.second, 8, self.tick);
                 self.pawns[j].remember(b.first, 8, self.tick);
-                self.signal(format!("{} a tenu le volet. {} a rallumé la balise. Depuis le camp, on voit le col. (+8 d’avis mutuel)",self.pawns[i].name,self.pawns[j].name));
+                let when = if self.weather == Weather::Rain {
+                    "sous la pluie, sans tonnerre"
+                } else {
+                    "pendant l’orage"
+                };
+                self.signal(format!("{} a tenu le volet. {} a rallumé la balise {when}. Depuis le camp, on voit le col. (+8 d’avis mutuel)",self.pawns[i].name,self.pawns[j].name));
                 self.end_beacon(4);
             }
         }
@@ -278,7 +338,7 @@ mod tests {
         s.tick = 15001;
         s.force_weather(Weather::Storm, 20000);
         s.offer_beacon(4800);
-        assert_eq!(s.beacon(true).len(), 12);
+        assert_eq!(s.beacon(true).len(), 18);
         s
     }
     fn order(s: &Sim, i: usize, stop: bool) -> Command {
@@ -344,6 +404,76 @@ mod tests {
             assert_eq!(s.pawns[0].opinion_of(s.pawns[1].id), 0);
         }
     }
+    #[test]
+    fn rain_does_not_consume_randomness_or_guarantee_thunder() {
+        let mut s = Sim::new(4, 128, 128);
+        for _ in 0..7600 {
+            s.step(&[]);
+            assert_ne!(s.weather(), Weather::Storm);
+        }
+        let row = s.beacon(true);
+        assert_eq!(&row[..4], &[0, 57, 72, 3654]);
+        assert_eq!(&row[12..18], &[2, 0, 398, 27, 0, 1]);
+        let mut without = Sim::restore(&s.snapshot()).unwrap();
+        without.tail.beacon = None;
+        for _ in 7600..11255 {
+            s.step(&[]);
+            without.step(&[]);
+            assert_eq!(s.rng, without.rng);
+            assert_eq!(s.weather(), without.weather());
+            assert_eq!(s.weather_until, without.weather_until);
+            if s.tick() < 11255 {
+                assert_ne!(s.weather(), Weather::Storm)
+            }
+        }
+        assert_eq!(s.weather(), Weather::Clear);
+        assert_eq!(s.beacon(false)[0], 6);
+    }
+
+    #[test]
+    fn both_branches_get_natural_thunder_after_the_relay() {
+        let mut s = Sim::new(753, 128, 128);
+        for _ in 0..9200 {
+            s.step(&[]);
+            assert_ne!(s.weather(), Weather::Storm);
+        }
+        let mut lit = Sim::restore(&s.snapshot()).unwrap();
+        for tick in 9200..16744 {
+            s.step(&[]);
+            match tick {
+                9200 => lit.step(&[order(&lit, 2, false)]),
+                9278 => lit.step(&[order(&lit, 0, false)]),
+                _ => lit.step(&[]),
+            }
+            if tick == 9630 {
+                assert_eq!(lit.beacon(false)[0], 4)
+            }
+            if tick < 16743 {
+                assert_eq!(lit.weather(), Weather::Rain);
+                assert_eq!(s.weather(), Weather::Rain);
+            }
+        }
+        assert_eq!(lit.weather(), Weather::Storm);
+        assert_eq!(s.weather(), Weather::Storm);
+        assert_eq!(s.beacon(false)[0], 0);
+        assert!(s.beacon(false)[3] > 0);
+    }
+
+    #[test]
+    fn risks_use_the_trip_duration_and_the_first_keeper_wait() {
+        let mut s = scene();
+        let hunger = crate::pawn::STARVING + Sim::hunger_loss(&s.pawns[0], false) * 2;
+        s.pawns[0].hunger = hunger;
+        s.pawns[0].rest = 0;
+        assert_eq!(s.beacon_risks(&s.pawns[0], 2) & 1, 0);
+        assert_eq!(s.beacon_risks(&s.pawns[0], 3) & 7, 7);
+        let b = s.tail.beacon.as_mut().unwrap();
+        b.phase = 2;
+        b.first = s.pawns[0].id;
+        assert_eq!(s.beacon(true)[11] & 7, 7);
+        assert_eq!(s.pawns[0].hunger, hunger);
+    }
+
     #[test]
     fn beacon_preserves_world_receipt_at_end_of_snapshot() {
         let mut s = scene();

@@ -256,6 +256,32 @@ describe("le vrai processus natif produit le même état que le WASM", () => {
     }
   });
 
+  it("prépare la lanterne avant le premier orage naturel", async () => {
+    const sim = wasm.WasmSim.new_scaled(4n, 128, 128, 4, 1);
+    const map = "pluie";
+    try {
+      sim.step(7600);
+      expect(sim.weather()).toBe(1);
+      expect(sim.beacon(true).slice(0, 4)).toEqual(Uint32Array.of(0, 57, 72, 3654));
+      await native.restore(map, sim.snapshot());
+      for (const [n, order] of [
+        [398, wasm.WasmSim.encode_beacon(0, 2, 0, false)],
+        [429, wasm.WasmSim.encode_beacon(2, 3, 1, false)],
+        [1000], [1000], [827], [1],
+      ] as const) {
+        if (order) sim.apply_encoded(order);
+        await native.step(map, sim.tick(), Array.from({ length: n }, (_, i) => i || !order ? [] : [order]));
+        sim.step(n);
+        expect((await native.inspect(map)).hash).toBe(sim.hash());
+        expect(sim.weather()).toBe(sim.tick() < 11255 ? 1 : 2);
+        if (sim.tick() >= 8427) expect(sim.beacon(false)[0]).toBe(4);
+      }
+    } finally {
+      sim.free();
+      await native.remove(map);
+    }
+  });
+
   it("retrouve les deux gardiens du col après une reprise pendant la montée", async () => {
     const browser = wasm.WasmSim.new_scaled(38n, 64, 64, 4, 1);
     const map = "balise";
@@ -265,7 +291,7 @@ describe("le vrai processus natif produit le même état que le WASM", () => {
       for (const n of [300, 413, 500, 500]) {
         const row = browser.beacon(true);
         const orders = row[0] === 0
-          ? [wasm.WasmSim.encode_beacon(0, 2, row[10], false), wasm.WasmSim.encode_beacon(0, 1, row[7], false)]
+          ? [wasm.WasmSim.encode_beacon(0, 2, row[13], false), wasm.WasmSim.encode_beacon(0, 1, row[7], false)]
           : row[0] === 2 ? [wasm.WasmSim.encode_beacon(2, 1, row[7], false)] : [];
         for (const order of orders) browser.apply_encoded(order);
         await native.step(map, browser.tick(), Array.from({ length: n }, (_, i) => i ? [] : orders));
