@@ -650,6 +650,15 @@ impl WasmSim {
     pub fn encode_choose_story(serial: u32, choice: u8) -> Vec<u8> {
         encode(&sim::Command::ChooseStory { serial, choice })
     }
+    pub fn gathering(&self) -> Vec<u32> {
+        self.inner.gathering()
+    }
+    pub fn can_gather(&self, x: u32, y: u32) -> bool {
+        self.inner.can_gather(x, y)
+    }
+    pub fn encode_gathering(on: bool, x: u32, y: u32) -> Vec<u8> {
+        encode(&sim::Command::SetGathering(on.then_some((x, y))))
+    }
     pub fn story_notes(&self) -> Vec<String> {
         self.inner.story_notes()
     }

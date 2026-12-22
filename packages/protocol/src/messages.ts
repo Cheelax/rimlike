@@ -27,7 +27,8 @@
 // Version 6 : choix de la case de soins.
 // Version 9 : en v8 les mêmes ordres de réparation ne débitent aucun stock.
 // Version 10 : le temps consacré aux excuses modifie les travaux.
-export const PROTOCOL_VERSION = 10;
+// Version 11 : lieu de rassemblement et trajets facultatifs.
+export const PROTOCOL_VERSION = 11;
 
 /** Ticks de simulation par seconde. Contrat partagé par tous les clients. */
 export const TICK_RATE = 60;

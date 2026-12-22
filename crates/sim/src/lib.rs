@@ -25,6 +25,7 @@ pub mod farm;
 pub mod fastforward;
 pub mod fire;
 pub mod fixed;
+mod gathering;
 pub mod hash;
 pub mod health;
 pub mod items;
@@ -561,6 +562,7 @@ pub enum Command {
         serial: u32,
         choice: u8,
     },
+    SetGathering(Option<(u32, u32)>),
 }
 
 #[derive(Debug)]
@@ -926,6 +928,7 @@ impl Sim {
             job_metrics: Default::default(),
             biome: biome.for_colony(),
             tail: traveler::Tail {
+                gathering: None,
                 scale: day_scale,
                 encounter: None,
                 stories: None,
@@ -1014,13 +1017,15 @@ impl Sim {
             self.apply(command);
         }
         self.tick_traveler();
-        self.update();
+        self.update(!commands.is_empty());
+        self.refresh_gathering();
         self.tick += 1;
     }
 
     fn apply(&mut self, command: &Command) {
         match *command {
             Command::Nop => {}
+            Command::SetGathering(point) => self.set_gathering(point),
             Command::ChooseStory { serial, choice } => self.choose_story(serial, choice),
             Command::AidTraveler { action, pawn } => self.aid_traveler(action, pawn, None),
             Command::HostTraveler { pawn, x, y } => self.aid_traveler(0, pawn, Some((x, y))),
@@ -1226,7 +1231,7 @@ impl Sim {
         }
     }
 
-    fn update(&mut self) {
+    fn update(&mut self, ordered: bool) {
         // La couche « intérieur » d'abord : tout ce qui suit lit des
         // températures. Elle ne coûte que si un mur, une porte ou un feu a
         // bougé depuis le dernier tick.
@@ -1275,7 +1280,7 @@ impl Sim {
             } else {
                 None
             };
-            self.tick_pawn(i, outdoor, corpses, &mut salvo);
+            self.tick_pawn(i, outdoor, corpses, &mut salvo, ordered);
             if let Some(before) = before {
                 self.spring_trap(i, before);
             }

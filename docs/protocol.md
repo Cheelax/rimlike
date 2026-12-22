@@ -2354,3 +2354,12 @@ limite ne produit aucune erreur. Un `error { code: "not_host" }` ou un
 `world_error { code: "not_in_world" }` en réponse signale un bug de câblage
 côté client — un rapport envoyé par un invité, ou depuis la connexion monde —
 et se traite comme tel, pas comme un message à afficher au joueur.
+
+## Lieu de rassemblement (version 11)
+
+La variante 29 contient un octet d’option. Zéro retire le repère.
+Un est suivi de deux u32 postcard, x et y, bornés par les dimensions
+de la salle. Le moteur vérifie le terrain. Le dernier ordre valide du
+lot l’emporte. Une nouvelle fin de snapshot 0x524a regroupe échelle,
+rencontre et récits facultatifs, mémoire, lien optionnel et lieu avec
+ses trajets. Les anciennes fins sont conservées sans lieu.

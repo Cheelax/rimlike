@@ -77,6 +77,7 @@ function frame(): FrameMessage {
     tps: 60,
     difficulty: 2,
     wealth: 1240,
+    gathering: [],
     story: [],
     storyNotes: {},
     traveler: new Uint32Array([1, 2, 3]),

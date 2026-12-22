@@ -240,6 +240,8 @@ export interface FrameMessage {
   readonly raidStatus: Uint32Array;
   /** Série, titre, récit, deux choix, ticks restants, choix retenu, x et y, deux coûts puis deux motifs de blocage (vide si disponible). En 13, libellé de centrage pour une personne. */
   readonly story: string[];
+  /** x, y puis colons présents dans le carré de trois cases de côté. */
+  readonly gathering: number[];
   /** p + id pour la fiche, e + séquence pour la ligne de journal. */
   readonly storyNotes: Record<string, string[]>;
   /** Vide ou [phase, x, y, délai, travail, objectif, renfort, campX, campY, id du soignant (u32::MAX sinon),
