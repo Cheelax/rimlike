@@ -232,6 +232,47 @@ fn hungry_pawn_eats_available_berries() {
 }
 
 #[test]
+fn starvation_beats_sleep_only_with_reachable_food() {
+    for bed in [false, true] {
+        let mut s = clearing();
+        let id = s.pawns()[0].id;
+        if bed {
+            s.map_mut().set_feature(1, 1, Feature::Bed);
+        }
+        let p = s.pawn_mut(id).unwrap();
+        p.hunger = 0;
+        p.rest = 0;
+        let mut ready = s.clone();
+        ready.spawn_item(ItemKind::Meal, 1, 6, 4);
+        ready.step(&[]);
+        assert!(matches!(
+            find_pawn(&ready, id).unwrap().job,
+            Job::Eat { .. }
+        ));
+        s.step(&[]);
+        let sleeping = find_pawn(&s, id).unwrap();
+        assert!(matches!(sleeping.job, Job::Sleep { .. }));
+        assert_eq!(sleeping.is_moving(), bed);
+        s.spawn_item(ItemKind::Meal, 1, 6, 4);
+        assert!(run_until(&mut s, sim::jobs::RETRY_TICKS, |s| matches!(
+            find_pawn(s, id).unwrap().job,
+            Job::Eat { .. }
+        )));
+        assert!(run_until(&mut s, 100, |s| find_pawn(s, id).unwrap().hunger > 0));
+    }
+    let mut s = walled_clearing();
+    let id = s.pawns()[0].id;
+    let p = s.pawn_mut(id).unwrap();
+    p.hunger = 0;
+    p.rest = 0;
+    s.spawn_item(ItemKind::Meal, 1, 1, 1);
+    for _ in 0..60 {
+        s.step(&[]);
+        assert!(matches!(find_pawn(&s, id).unwrap().job, Job::Sleep { .. }));
+    }
+}
+
+#[test]
 fn tired_pawn_sleeps_then_wakes_rested() {
     let mut s = clearing();
     let id = s.pawns()[0].id;

@@ -2,7 +2,7 @@
 //! Toutes les recherches parcourent des `Vec` dans l'ordre des indices et
 //! départagent par distance puis coordonnées : déterministe.
 //!
-//! Ordre de priorité d'un colon libre : dormir > manger > les travaux dans
+//! Priorité hors famine et danger : dormir > manger > les travaux dans
 //! l'ordre réglé par le joueur (`Pawn::priorities`) > flâner.
 
 use core::cmp::Reverse;
@@ -253,6 +253,7 @@ impl Sim {
                     | Job::Attack { .. }
                     | Job::Defend { .. }
             )
+            && !self.returning_to_shelter(i)
             && self.food_available()
         {
             self.abandon_job(i);
@@ -469,6 +470,17 @@ impl Sim {
         !(day_start..day_end).contains(&t)
     }
 
+    // Dehors en alerte, find_job impose le retour avant le repas. Annuler
+    // le trajet à chaque tick pour manger relancerait le même chemin sans
+    // jamais avancer. drop_work_for_raid filtre encore les promenades.
+    fn returning_to_shelter(&self, i: usize) -> bool {
+        let p = &self.pawns[i];
+        p.enemy_present
+            && matches!(p.job, Job::Move { manual: false })
+            && self.map.room(p.tile().0, p.tile().1) == 0
+            && self.raid_stance() != combat::Stance::Free
+    }
+
     fn food_available(&self) -> bool {
         self.items
             .iter()
@@ -529,6 +541,11 @@ impl Sim {
             return;
         }
         if self.pawns[i].is_tired() {
+            // Les dégâts de famine continuent pendant le sommeil. Ne partir
+            // pour le lit que si aucun repas ne peut être réservé.
+            if self.pawns[i].hunger == 0 && self.try_start_eat(i) {
+                return;
+            }
             self.start_sleep(i);
             return;
         }
@@ -1360,7 +1377,7 @@ impl Sim {
     ///
     /// Sans état ajouté, comme partout ici : le tick et l'identité sont déjà
     /// sérialisés, rien de plus au snapshot ni au hash.
-    fn sleep_tend_due(&self, i: usize) -> bool {
+    fn sleep_retry_due(&self, i: usize) -> bool {
         (self.tick + u64::from(self.pawns[i].id)) % RETRY_TICKS == 0
     }
 
@@ -1808,7 +1825,12 @@ impl Sim {
         // blessé hors d'atteinte relançait sinon le triage — parcours des
         // pawns, tri des candidats, recherche de chemin — soixante fois par
         // seconde et pour chaque dormeur, pour la même réponse.
-        if self.sleep_tend_due(i) && self.try_start_tend(i, true) {
+        // Même cadence si des vivres apparaissent pendant la nuit ou le
+        // trajet vers un lit. Un échec conserve le chemin et le sommeil.
+        if self.sleep_retry_due(i)
+            && ((self.pawns[i].hunger == 0 && self.try_start_eat(i))
+                || self.try_start_tend(i, true))
+        {
             return;
         }
         if self.pawns[i].is_moving() {
