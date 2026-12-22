@@ -155,6 +155,7 @@ import { tradeOffers } from "./trade";
 import { TOOLS, type Tool } from "./tools";
 import { SimBridge } from "./worker/SimBridge";
 import { TemperatureNotice } from "./temperature";
+import { loadStorySpeed, saveStorySpeed } from "./storySpeed";
 import type { FrameMessage } from "./worker/protocol";
 
 const CLICK_TOLERANCE_PX = 5;
@@ -566,7 +567,7 @@ const INITIAL: Stats = {
 
 interface Actions {
   togglePause(): void;
-  changeSpeed(value: number): void;
+  changeSpeed(value: number, keepPause?: boolean): void;
   save(): void;
   load(): void;
   triggerRaid(): void;
@@ -820,6 +821,8 @@ export function App() {
       rendererRef.current?.setPropDensity(next.propDensity);
     }
   };
+  const [storySpeed, setStorySpeed] = useState(loadStorySpeed);
+  const [slowdown, setSlowdown] = useState<FrameMessage["slowdown"]>();
   /**
    * Réglages de la pause automatique (menu Options → Pause automatique,
    * §autoPause.ts) : relus au premier rendu, sauvés à chaque changement.
@@ -1250,6 +1253,14 @@ export function App() {
 
     // --- État vu du thread principal. Le sim, lui, vit dans le Worker ---
     let speed = 1;
+    let speedRevision = 0;
+    const selectSpeed = (value: number) => {
+      speed = value;
+      speedRevision++;
+      setSlowdown(undefined);
+      bridge.setSpeed(value);
+      setStats(prev => ({ ...prev, speed, paused }));
+    };
     let paused = false;
     /**
      * Sélection courante, ordonnée (voir `selection.ts`) : `selected` reste le
@@ -1636,9 +1647,14 @@ export function App() {
         lastFrameAt = now;
         curPawns = f.pawns;
         const previous = freshSim ? null : lastFrame;
-        if (contractChanged(lastFrame?.contract ?? INITIAL.contract, f.contract) ||
+        if (f.slowdown && f.slowdown.revision === speedRevision && !isMulti) {
+          speed = 1;
+          setSlowdown(f.slowdown);
+        }
+        if (f.slowdown || lastFrame?.harvestMeal[0] !== f.harvestMeal[0] ||
+            contractChanged(lastFrame?.contract ?? INITIAL.contract, f.contract) ||
             (freshSim && f.contract.length)) {
-          setStats(prev => ({ ...prev, contract: f.contract, story: f.story, paused, speed }));
+          setStats(prev => ({ ...prev, harvestMeal: f.harvestMeal, names: f.names, contract: f.contract, story: f.story, paused, speed }));
         }
         lastFrame = f;
         if (!framedOnColony) {
@@ -1743,6 +1759,7 @@ export function App() {
           flash(`Chargement impossible : ${failure}`);
           return;
         }
+        setSlowdown(undefined);
         currentSeed = loadingSeed;
         showSeed(currentSeed);
         loadingSeed = null;
@@ -1754,6 +1771,7 @@ export function App() {
       },
       onError: showError,
     });
+    setSlowdown(undefined);
     bridgeRef.current = bridge;
     // Journal neuf pour cette session (solo neuf, ou nouvelle salle multi) :
     // pas remis à zéro par un `load` ou une resynchronisation en cours de jeu.
@@ -1766,6 +1784,7 @@ export function App() {
           }
         : { mode: "multi", server: session.server, room: session.room, name: session.name },
     );
+    if (!isMulti) bridge.setStorySpeed(storySpeed);
     // Les `encode*` sont des fonctions du WASM : le thread principal en garde
     // une instance rien que pour encoder. Le sim, lui, n'existe que côté Worker.
     void initSim().catch(showError);
@@ -1870,12 +1889,13 @@ export function App() {
         paused = !paused;
         bridge.setPaused(paused);
       },
-      changeSpeed(value) {
+      changeSpeed(value, keepPause = false) {
         if (isMulti) return;
-        speed = value;
-        paused = false;
-        bridge.setSpeed(speed);
-        bridge.setPaused(false);
+        if (!keepPause) {
+          paused = false;
+          bridge.setPaused(false);
+        }
+        selectSpeed(value);
       },
       save() {
         // `localStorage` n'existe pas dans un Worker : il rend les octets, on écrit.
@@ -2322,8 +2342,7 @@ export function App() {
         case "5": {
           const chosen = SOLO_SPEEDS[Number(k) - 1];
           if (!isMulti && chosen !== undefined) {
-            speed = chosen;
-            bridge.setSpeed(speed);
+            selectSpeed(chosen);
           }
           break;
         }
@@ -2378,8 +2397,7 @@ export function App() {
           return speed;
         },
         set speed(v: number) {
-          speed = v;
-          bridge.setSpeed(v);
+          if (!isMulti) selectSpeed(v);
         },
         get selected() {
           return selected;
@@ -3436,6 +3454,11 @@ export function App() {
             <button className="all-stock" aria-expanded={activePanel === "stock"} onClick={() => setPanel("stock", (v) => !v)}><Icon name="box" size={16} /><span>Toutes les réserves</span></button>
           </div>
           <div className="colony-status">
+            {!multi && slowdown && <button className="contract-clock" aria-live="polite"
+              onClick={() => actionsRef.current?.changeSpeed(slowdown.previous, true)}>
+              <strong>×1 · {slowdown.reason}</strong>
+              <span>Reprendre ×{slowdown.previous}</span>
+            </button>}
             {ownCamp && front && worldNet && roomTile !== null &&
               <Prairie key={roomTile + "-" + front.day} front={front} tile={roomTile} net={worldNet}
                 names={stats.names} herd={stats.livestockCount} fires={stats.fireCount}
@@ -4039,6 +4062,18 @@ export function App() {
               {session?.mode === "solo" && worldSession === null && (
                 <button className="wide" onClick={reviewFirstSteps}>Revoir les premiers pas</button>
               )}
+              {!multi && <>
+                <div className="panel-section">Récits en solo</div>
+                <label className="options-row">
+                  <input type="checkbox" checked={storySpeed} onChange={event => {
+                    const enabled = event.target.checked;
+                    setStorySpeed(enabled);
+                    saveStorySpeed(enabled);
+                    bridgeRef.current?.setStorySpeed(enabled);
+                  }} />
+                  Revenir à ×1 pour les choix à durée limitée
+                </label>
+              </>}
               <div className="panel-section">Pause automatique</div>
               {multi ? (
                 <div className="help">indisponible en multijoueur</div>

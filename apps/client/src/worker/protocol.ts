@@ -57,6 +57,7 @@ export type MainToWorker =
   /** Commande encodée (voir `sim/commands.ts`). Seul chemin des actions du joueur. */
   | { readonly type: "issue"; readonly bytes: Uint8Array }
   | { readonly type: "setPaused"; readonly paused: boolean }
+  | { readonly type: "storySpeed"; readonly enabled: boolean }
   | { readonly type: "setSpeed"; readonly speed: number }
   /**
    * Réservé à l'hôte, en lobby. `difficulty` (`render/terrain.ts::DIFFICULTY`)
@@ -139,6 +140,8 @@ export interface FireMessage {
  * l'adoption d'un sim, pour que l'écran ne reste pas vide en pause.
  */
 export interface FrameMessage {
+  /** Une seule émission par ralentissement. La révision protège les clics en transit. */
+  readonly slowdown?: { previous: number; reason: string; revision: number };
   readonly type: "frame";
   readonly tick: number;
   readonly timeOfDay: number;

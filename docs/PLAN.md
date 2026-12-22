@@ -670,6 +670,13 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-22 — **Ralentir pour un choix.** En solo, une option mémorisée
+  et décochée par défaut ramène à ×1 au premier tick d’une nouvelle décision
+  à délai. Le Worker interrompt le lot accéléré, car sur D4 sa fin peut déjà
+  coûter la marge de réaction. Une seule reprise manuelle pour les choix
+  simultanés. Les pages chargées sont déjà connues. Aucune commande, pause
+  ou modification du temps partagé. [Essais Chromium](benchmarks/recits/rythme.md).
+
 - 2026-12-22 — **Accord au premier panier.** Deux déserts rapides ne
   laissent qu’un tick au joueur. Les deux invitations acceptent un accord
   révocable sans réservation. La faim continue peut reporter une première
