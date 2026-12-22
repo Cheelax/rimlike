@@ -247,12 +247,13 @@ export interface FrameMessage {
   readonly aidStatus: number[];
   /** Dette ou retour, au format de story, avec son propre numéro de décision. */
   readonly contract: string[];
-  /** Balise (six entiers) puis traversée de Lise éventuelle, voir docs/protocol.md. */
+  /** Panier, dont retour, minimum à garder et faim continue aux indices 10 à 12. */
+  readonly harvestMeal: number[];
   /** Bête, espèce, x, y, gel, réservées, hors stock, issue, délai,
    * puis tant que la faim persiste, réservées, hors stock, stock, [x, y, réservataire éventuel]. */
-  readonly harvestMeal: number[];
   readonly missedMeal: number[];
   readonly frost: number[];
+  /** Balise (six entiers) puis traversée de Lise éventuelle, voir docs/protocol.md. */
   readonly beacon: number[];
   /** x, y puis colons présents dans le carré de trois cases de côté. */
   readonly gathering: number[];

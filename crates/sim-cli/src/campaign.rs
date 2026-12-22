@@ -4194,3 +4194,128 @@ fn basket_campaign() {
         }
     }
 }
+
+#[test]
+#[ignore = "huit jours de fondation, observation à chaque tick"]
+fn basket_extended() {
+    for k in [1, 30] {
+        for seed in 1..=4 {
+            for biome in [Biome::TemperateForest, Biome::Desert] {
+                let mut s = Sim::new_scaled(seed, 48, 48, biome, k);
+                let enclosure = starting_center(&s).and_then(|at| choose_enclosure(&s, at));
+                let day = u64::from(s.ticks_per_day());
+                let founders: Vec<_> = s
+                    .pawns()
+                    .iter()
+                    .filter(|p| p.is_colonist())
+                    .map(|p| p.id)
+                    .collect();
+                let (mut first, mut hungry, mut open, mut window) = (0, 0, 0, 0);
+                let mut played = None::<Sim>;
+                let mut reopened = 0;
+                let mut departure = None;
+                let (mut choice, mut free, mut delay, mut pending) = (0, 0, 0, false);
+                for t in 0..8 * day {
+                    let mut orders = vec![];
+                    if t == 0 {
+                        orders.push(Command::SetDifficulty {
+                            level: Difficulty::Peaceful,
+                        });
+                    }
+                    if t % PLAN_INTERVAL == 0 {
+                        orders.extend(plan(&s, enclosure));
+                    }
+                    s.step(&orders);
+                    if let Some(p) = played.as_mut() {
+                        if t == choice {
+                            orders.insert(0, Command::HarvestMeal { share: true });
+                        }
+                        p.step(&orders);
+                        if delay == 0 && departure.is_none() && matches!(p.harvest_meal()[0], 1 | 2)
+                        {
+                            departure = Some((t + 1, p.harvest_meal()[5]));
+                        }
+                        if delay == 0 && !matches!(p.harvest_meal()[0], 1 | 2 | 8) {
+                            delay = t + 1 - choice;
+                        }
+                    }
+                    let m = s.harvest_meal();
+                    if m.is_empty() {
+                        continue;
+                    }
+                    if first == 0 {
+                        first = t + 1;
+                    }
+                    let save = |name: &str| {
+                        if let Ok(dir) = std::env::var("BASKET_DIR") {
+                            std::fs::write(
+                                format!("{dir}/{name}-{k}-{seed}-{biome:?}.bin"),
+                                s.snapshot(),
+                            )
+                            .unwrap();
+                        }
+                    };
+                    if m[0] == 7 && !pending {
+                        pending = true;
+                        save("pending");
+                    }
+                    if m[0] != 0 || m[9] == 0 {
+                        continue;
+                    }
+                    if pending && m[9] == day as u32 / 2 - 1 {
+                        save("return");
+                        println!("retour {} {m:?}", t + 1);
+                    }
+                    if pending {
+                        reopened += m[8];
+                    } else {
+                        window += 1;
+                        hungry += usize::from(
+                            s.pawns()
+                                .iter()
+                                .any(|p| m[1..3].contains(&p.id) && p.is_hungry()),
+                        );
+                        open += m[8];
+                    }
+                    if played.is_none() && (m[8] != 0 || pending) && t % 60 == 0 {
+                        save("choice");
+                        choice = t + 1;
+                        free = m[5];
+                        played = Some(s.clone());
+                    }
+                }
+                let stats = |sim: &Sim| {
+                    let survived = sim
+                        .pawns()
+                        .iter()
+                        .filter(|p| p.is_colonist() && p.is_alive() && founders.contains(&p.id))
+                        .count();
+                    let alive = sim
+                        .pawns()
+                        .iter()
+                        .filter(|p| p.is_colonist() && p.is_alive())
+                        .count();
+                    let stock = |kind| {
+                        sim.items()
+                            .iter()
+                            .filter(|v| v.kind == kind)
+                            .map(|v| v.count)
+                            .sum::<u32>()
+                    };
+                    format!(
+                        "{survived}/{alive}/{}/{}",
+                        stock(ItemKind::Vegetables),
+                        stock(ItemKind::Meal)
+                    )
+                };
+                let p = played.as_ref().unwrap_or(&s);
+                println!(
+                    "K{k} {seed} {biome:?} {first} {hungry}/{window} open={open}+{reopened} pending={pending} {choice} {free} {delay} depart={departure:?} phase={} {} {}",
+                    p.harvest_meal()[0],
+                    stats(&s),
+                    stats(p)
+                );
+            }
+        }
+    }
+}
