@@ -3114,3 +3114,26 @@ centre dans un rayon de six autour de la première pile stockée ou du
 centre, puis de trois colons au plus. Une case libre sans zone, pile,
 chantier, occupant, réservation ni incendie doit avoir une voisine
 accessible à un bâtisseur. L’accès futur aux ingrédients n’est pas garanti.
+
+## Rationnement des réserves · v40
+
+Commande joueur 44 Ration, booléen postcard strict. Seul le premier
+changement de régime du lot s’applique. Les demandes identiques au
+régime en vigueur sont sans effet. Un jour de jeu, arrêt possible dès
+le pas suivant. Retour normal au terme, sans nouvel ordre. Un nouveau
+jour remplace le bilan du précédent.
+
+La fin 0x525c conserve l’échéance absolue, l’annulation et les prises,
+puis piste et nuit facultatives et les couches précédentes. Avant la
+première activation, aucun octet supplémentaire. Les checkpoints natifs
+8 à 39 restent lisibles. Un pair v39 ne peut pas rejoindre une salle v40.
+
+Lecture rations() à la demande dans les réserves. État (0 jamais,
+1 actif, 2 terminé, 3 annulé), ticks restants, puis groupes de cinq
+entiers dès la première activation. Identifiant, unités crues mangées,
+plats mangés, gain de satiété après écrêtage cumulé en millionièmes,
+unités laissées par le plafond par rapport à la prise prévue. Unités
+laissées et stock final ne sont pas interchangeables. Les repas
+individuels incluent les apports et les urgences. Le panier partagé
+à deux reste hors de ce relevé. Les prises déjà faites par les colons
+sortis restent au bilan.

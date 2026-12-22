@@ -332,3 +332,9 @@ body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-hei
 .kitchen-actions { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0; }
 .kitchen-actions button { padding: 5px 8px; border: 1px solid var(--ui-line); border-radius: 5px; background: #ffffff0f; color: inherit; cursor: pointer; }
 .kitchen-actions button:hover { border-color: var(--ui-accent); }
+
+.rations { margin-bottom: 10px; }
+.rations table { width: 100%; font-size: 12px; font-variant-numeric: tabular-nums; text-align: right; }
+.rations th:first-child { text-align: left; }
+.rations td, .rations th { padding: 3px 1px; border-bottom: 1px solid var(--ui-line); }
+.rations button { border-color: var(--ui-accent); }

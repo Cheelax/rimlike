@@ -4,13 +4,13 @@ import { BeaconPage } from "./BeaconPage";
 import { HarvestPage } from "./HarvestPage";
 import { StarPage } from "./StarPage";
 import { StonePage } from "./StonePage";
-import { encodeStars, encodeStone } from "./sim/commands";
+import { encodeStars, encodeStone, encodeRation } from "./sim/commands";
 import { LessonPage } from "./LessonPage";
 import { encodeAssignBuild, encodeTeachBuild, encodeHarvestMeal, encodeBringFodder, encodeFrost, encodeBeacon } from "./sim/commands";
 import { MealRoutes } from "./MealRoutes";
 import { CommandDock } from "./ui/CommandDock";
 import { Icon } from "./ui/Icon";
-import { Kitchen, StockPanel } from "./ui/StockPanel";
+import { Kitchen, StockPanel, Rations } from "./ui/StockPanel";
 import { isTextEntry, nextPanel, type DockAction, type PanelId } from "./ui/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_BIOME, DEFAULT_DAY_SCALE, TICKS_PER_DAY, type SettledMessage } from "@rimlike/protocol";
@@ -3234,9 +3234,11 @@ export function App() {
   const [, , , helper, previousJob, approach, butcher, opinion] = offer;
   const [phase, , , cook, sx, sy, task, outward, back, cx, cy, corpse] = cut;
   const plan = stats.spotPlan;
+  const [rations, setRations] = useState<number[]>([]);
   const [kitchen, setKitchen] = useState<number[]>([]);
   useEffect(() => {
     if (activePanel !== "stock" || !session) {
+      setRations([]);
       setKitchen([]);
       return;
     }
@@ -3244,7 +3246,9 @@ export function App() {
     let timer: number;
     const inspect = async () => {
       const result = await bridgeRef.current?.rpc("kitchen").catch(() => undefined) as Uint32Array | undefined;
+      const policy = await bridgeRef.current?.rpc("rations").catch(() => undefined) as Uint32Array | undefined;
       if (disposed) return;
+      setRations(Array.from(policy ?? []));
       setKitchen(Array.from(result ?? []));
       timer = window.setTimeout(inspect, 400);
     };
@@ -3700,6 +3704,8 @@ export function App() {
             </section>
           )}
           {activePanel === "stock" && <StockPanel stored={stats.stored} freshness={stats.foodFreshness} onClose={closePanel}>
+            {rations.length > 0 && <Rations data={rations} names={stats.names} day={stats.ticksPerDay}
+              change={enabled => bridgeRef.current?.issue(encodeRation(enabled))} />}
             {kitchen.length > 0 && <Kitchen data={kitchen} names={stats.names}
               focus={(x, y) => actionsRef.current?.focusTile(x, y)}
               tool={t => { closePanel(); setTool(t); }}

@@ -30,6 +30,10 @@ impl Sim {
         k
     }
 
+    pub(super) fn assigned_food(&self, id: u32, item: u32) -> bool {
+        self.active_portion()
+            .is_some_and(|o| o.pawn == id && o.item == item)
+    }
     fn active_portion(&self) -> Option<&Order> {
         self.tail.portion.as_ref().filter(|o| o.ended.is_none())
     }
@@ -721,6 +725,33 @@ mod tests {
             activity: 0,
         };
         (s, cmd)
+    }
+
+    #[test]
+    fn raw_delivery_keeps_the_promised_quantity() {
+        let (mut s, cmd) = delivery();
+        s.items[0].kind = ItemKind::Meat;
+        s.items[0].count = 6;
+        s.step(&[Command::Ration { enabled: true }, cmd]);
+        assert!(s.active_portion().is_some());
+        for _ in 0..500 {
+            s.step(&[]);
+            if s.active_portion().is_none() {
+                break;
+            }
+        }
+        let eaten = s.rations()[3];
+        assert!(eaten > 2);
+        assert!(s.rations()[5] > 790_000 && s.rations()[5] <= eaten * 180_000);
+        assert_eq!(
+            s.items
+                .iter()
+                .filter(|q| q.kind == ItemKind::Meat)
+                .map(|q| q.count)
+                .sum::<u32>()
+                + eaten,
+            6
+        );
     }
 
     #[test]

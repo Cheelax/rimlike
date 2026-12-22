@@ -2120,6 +2120,7 @@ impl Sim {
         let hunger = self.pawns[i].hunger;
         let wanted = (NEED_MAX - hunger).div_ceil(per_unit).max(1);
         let n = wanted.min(kind.max_per_meal()).min(self.items[k].count);
+        let n = self.ration_count(i, item, kind, n);
         self.nourish(i, kind, n * per_unit);
         self.finish_portion(i, item, n);
         self.items[k].count -= n;

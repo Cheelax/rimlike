@@ -535,3 +535,7 @@ Contrats ajoutés le 2026-12-22 (feu du premier repas) :
 - Lecture locale kitchen dans le Worker, douze valeurs puis couples
   colon et qualité de la dernière prise. Voir docs/protocol.md.
   Build et CancelBuild existants, protocole 39 et snapshot inchangés.
+
+Contrats ajoutés le 2026-12-23 (rations) :
+- Protocole 40, commande 44 Ration (bool), fin facultative 0x525c.
+  Lecture rations dans le Worker, voir docs/protocol.md.

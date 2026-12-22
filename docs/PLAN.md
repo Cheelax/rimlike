@@ -670,6 +670,13 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-23 — **Rationnement volontaire.** Une prise individuelle ordinaire
+  laisse le surplus au-delà de deux aliments crus pendant un jour si le
+  joueur le demande dans les réserves. Sous 10 %, sur portion confiée ou
+  sur plat, le repas reste entier. Aucun prélèvement anticipé. La troisième
+  personne du désert 6 accède ainsi au repas, mais la faim peut revenir
+  plus tôt et une forêt perd un survivant. [Bilan apparié](benchmarks/recits/rations.md).
+
 - 2026-12-22 — **Le feu du premier repas.** Les ordres sur rocher ou eau
   expliquent 18 feux absents en désert. Depuis Dépouille ou Réserves,
   une lecture du moteur propose une case et suit le feu, la cuisine et

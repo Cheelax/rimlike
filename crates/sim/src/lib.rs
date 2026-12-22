@@ -44,6 +44,7 @@ pub mod path;
 pub mod pawn;
 mod portion;
 mod prairie;
+mod ration;
 pub mod regions;
 mod relief;
 mod rescue;
@@ -662,6 +663,9 @@ pub enum Command {
     SeekStone {
         choice: u8,
     },
+    Ration {
+        enabled: bool,
+    },
 }
 
 #[derive(Debug)]
@@ -1050,6 +1054,7 @@ impl Sim {
                 portion: None,
                 aid: Default::default(),
                 relief: None,
+                ration: None,
                 trail: None,
                 stars: None,
                 lesson: None,
@@ -1145,9 +1150,16 @@ impl Sim {
     pub fn step(&mut self, commands: &[Command]) {
         self.migrate_contract();
         // Un refus concurrent ne peut pas annuler un accord du même tick.
+        let mut ration_changed = false;
         let mut star_answered = false;
         let mut answered = false;
         for command in commands {
+            if let Command::Ration { enabled } = command {
+                if ration_changed || *enabled == self.ration_active() {
+                    continue;
+                }
+                ration_changed = true;
+            }
             if matches!(command, Command::WatchStars { choice: 0..=3 }) {
                 if star_answered {
                     continue;
@@ -1169,6 +1181,7 @@ impl Sim {
                 !matches!(
                     c,
                     Command::Nop
+                        | Command::Ration { .. }
                         | Command::SetGathering(_)
                         | Command::HarvestMeal { .. }
                         | Command::Frost { .. }
@@ -1201,6 +1214,7 @@ impl Sim {
     fn apply(&mut self, command: &Command) {
         match *command {
             Command::Nop => {}
+            Command::Ration { enabled } => self.set_ration(enabled),
             Command::SeekStone { choice } => self.seek_stone(choice),
             Command::WatchStars { choice } => self.watch_stars(choice),
             Command::TeachBuild { teach } => self.answer_lesson(teach),
