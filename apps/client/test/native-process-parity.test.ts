@@ -16,6 +16,32 @@ beforeAll(async () => {
 afterAll(async () => { await native?.close(); });
 
 describe("le vrai processus natif produit le même état que le WASM", () => {
+  it("déplace le lieu au même tick et reprend les trajets", async () => {
+    const map = "lieu";
+    const browser = new wasm.WasmSim(42n, 64, 64);
+    try {
+      await native.restore(map, browser.snapshot());
+      const tiles = Array.from({ length: 64 }, (_, x) => x).filter(x => browser.can_gather(x, 32));
+      const frames: Uint8Array[][] = Array.from({ length: 500 }, () => []);
+      frames[0] = tiles.slice(0, 2).map(x => wasm.WasmSim.encode_gathering(true, x, 32));
+      for (const commands of frames) {
+        for (const bytes of commands) browser.apply_encoded(bytes);
+        browser.step(1);
+      }
+      await native.step(map, 0, frames);
+      expect(browser.gathering()[0]).toBe(tiles[1]);
+      expect((await native.inspect(map)).hash).toBe(browser.hash());
+      await native.remove(map);
+      await native.restore(map, browser.snapshot());
+      browser.step(300);
+      await native.step(map, 500, Array.from({ length: 300 }, () => []));
+      expect((await native.inspect(map)).hash).toBe(browser.hash());
+    } finally {
+      browser.free();
+      await native.remove(map);
+    }
+  });
+
   it("reprend la v8 et débite une seule réparation pour deux ordres concurrents", async () => {
     const map = "bow";
     const bytes = readFileSync(new URL("../../../crates/sim/tests/fixtures/bow-v8.bin", import.meta.url));

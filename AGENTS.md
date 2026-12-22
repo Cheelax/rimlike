@@ -383,3 +383,10 @@ Contrats ajoutés le 2026-12-21 (Les mots de trop) :
 - story()[13] fournit le libellé de centrage sur le colon pour cette page.
   Les deux fiches réutilisent les clés p + id.
 - Code d’activité 33 dans le tampon pawn pendant la rédaction du billet, via Sim::displayed_job.
+
+Contrats ajoutés le 2026-12-22 (lieu de rassemblement) :
+- Protocole 11, commande 29 SetGathering, option d’un couple de u32.
+  Fin 0x524a uniquement si un lieu est désigné, trajets inclus.
+- frame.gathering contient x, y puis les identifiants des colons présents
+  dans le carré 3 × 3, ou rien sans lieu. canGather interroge le moteur.
+  L’inspection ne commande rien tant que le joueur ne clique pas sur le bouton.

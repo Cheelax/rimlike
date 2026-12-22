@@ -106,6 +106,7 @@ export interface RunnerSim extends SimLike {
   wealth(): number;
   /** [posture, hostiles, préavis, force alliée, force ennemie, id]. */
   raidStatus(): Uint32Array;
+  gathering(): number[];
   story(): string[];
   storyNotes(): Record<string, string[]>;
   traveler(): Uint32Array;
@@ -424,6 +425,7 @@ export class SimRunner {
       difficulty: sim.difficulty(),
       wealth: sim.wealth(),
       raidStatus: sim.raidStatus(),
+      gathering: sim.gathering(),
       story: sim.story(),
       storyNotes: sim.storyNotes(),
       traveler,

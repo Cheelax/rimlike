@@ -118,6 +118,7 @@ import {
   encodeAidTraveler,
   encodeHostTraveler,
   encodeChooseStory,
+  encodeGathering,
   storyLabel,
   encodeGift,
   encodeHunt,
@@ -385,6 +386,7 @@ interface Stats {
   selection: number[];
   /** Fiche de l'élément inspecté hors pawn (objet, plante, construction, zone, sol), voir `inspect.ts`. */
   inspect: InspectView | null;
+  meeting: { x: number; y: number; here: boolean; placed: boolean; present: string[] } | null;
   /** Copie du tampon des priorités : `[id, p0..p5]` par colon. */
   priorities: number[];
   /** Nom de chaque pawn vivant, par id (voir `FrameMessage.names`). */
@@ -498,6 +500,7 @@ const INITIAL: Stats = {
   selected: null,
   selection: [],
   inspect: null,
+  meeting: null,
   priorities: [],
   names: {},
   colonistList: [],
@@ -1543,6 +1546,7 @@ export function App() {
         lastFire = m.fire;
       },
       onFrame: (f) => {
+        renderer.setGathering(f.gathering);
         const now = performance.now();
         if (freshSim) {
           renderer.resetMeals();
@@ -2593,6 +2597,7 @@ export function App() {
       // Fiche d'inspection (`inspect.ts`) : relue à la cadence du HUD depuis
       // les couches reçues, plus quelques accesseurs en lecture seule par RPC,
       // affichés à la passe suivante comme ceux du colon sélectionné.
+      let meeting: Stats["meeting"] = null;
       let inspectView: InspectView | null = null;
       const map = lastMapRef.current;
       if (inspected !== null && map) {
@@ -2617,6 +2622,13 @@ export function App() {
           void bridge.rpc("itemFreshness", target.id).then(remember("freshness")).catch(ignore);
           void bridge.rpc("itemReservedBy", target.id).then(remember("reservedBy")).catch(ignore);
         } else if (inspectView !== null && "x" in target) {
+          const { x, y } = target;
+          const here = f.gathering[0] === x && f.gathering[1] === y;
+          if (here || inspectExtras.values.canGather) {
+            meeting = { x, y, here, placed: f.gathering.length > 0,
+              present: f.gathering.slice(2).map(id => f.names[id] || "Colon " + id) };
+          }
+          void bridge.rpc("canGather", x, y).then(remember("canGather")).catch(ignore);
           void bridge.rpc("tileTemperature", target.x, target.y).then(remember("temperature")).catch(ignore);
           if (target.kind === "feature") void bridge.rpc("cropGrowth", target.x, target.y).then(remember("growth")).catch(ignore);
         }
@@ -2679,6 +2691,7 @@ export function App() {
         selected: info,
         selection: selection.slice(),
         inspect: inspectView,
+        meeting,
         priorities: Array.from(f.priorities),
         names: f.names,
         colonistList,
@@ -3273,6 +3286,16 @@ export function App() {
                   <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
                 ))}
               </dl>
+              {stats.meeting && <div className="meeting-note">
+                <strong>Lieu de rassemblement</strong>
+                {stats.meeting.here ?
+                  <p>{stats.meeting.present.length ? "Sur place · " + stats.meeting.present.join(", ") : "Personne sur place"}</p> :
+                  <p>Les colons libres pourront s’y retrouver après le travail.</p>}
+                <button onClick={() => {
+                  const spot = stats.meeting;
+                  if (spot) bridgeRef.current?.issue(encodeGathering(!spot.here, spot.x, spot.y));
+                }}>{stats.meeting.here ? "Retirer le lieu" : stats.meeting.placed ? "Déplacer le lieu ici" : "Se retrouver ici"}</button>
+              </div>}
               <div className="help">cliquer à nouveau sur la case : élément suivant</div>
             </section>
           )}

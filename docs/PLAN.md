@@ -670,6 +670,15 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-22 — **Lieu de rassemblement facultatif.** L’inspection permet
+  de choisir un sol dégagé ou un feu de camp. Après les besoins, les urgences,
+  le billet, les métiers et le bavardage spontané, un colon libre peut
+  rejoindre une case voisine. Le lieu remplace la flânerie aléatoire.
+  Le rayon, le délai de reprise et les règles de réconciliation demeurent.
+  Les trajets sont distincts des chemins de travail et sérialisés seulement
+  avec un lieu. Aucun changement de sauvegarde sans désignation.
+  [Essais appariés et captures](benchmarks/recits/rassemblement.md).
+
 - 2026-12-21 — **Temps libre en prairie.** Dans sept des neuf camps
   silencieux, aucun colon n’atteint le choix social en 120 000 ticks.
   Limiter les nouvelles cueillettes autour du foyer quand trois jours

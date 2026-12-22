@@ -66,6 +66,11 @@
 .panel .panel-title { background: #fbf0d7fc; }
 .panel .bar-track { background: #d9c79f; }
 .inspect-kind { display: block; color: var(--ui-accent); font: 600 10px "Segoe UI", sans-serif; text-transform: uppercase; letter-spacing: .09em; }
+.meeting-note { margin: 10px 0; padding: 6px 10px; border-left: 3px solid #aa742e; background: #ad853514; }
+.meeting-note button { background: #f7e6be; color: #492e16; border: 1px solid #865c32; }
+.meeting-note button:hover, .meeting-note button:focus-visible { background: #69411f; color: #fff3d4; }
+.meeting-note strong { color: var(--ui-accent); font: bold 15px Georgia, serif; }
+.meeting-note p { margin: 5px 0 8px; line-height: 1.35; }
 .inspect-facts { margin: 0; }
 .inspect-facts > div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 4px; border-bottom: 1px dotted #9c8a62; }
 .inspect-facts dt { color: var(--ui-muted); }

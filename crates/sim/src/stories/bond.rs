@@ -520,6 +520,27 @@ mod tests {
     }
 
     #[test]
+    fn gathering_respects_silence_then_allows_peace() {
+        let mut s = start();
+        let at = (0..64)
+            .flat_map(|x| (0..64).map(move |y| (x, y)))
+            .filter(|&(x, y)| s.can_gather(x, y))
+            .min_by_key(|&p| crate::map::chebyshev((32, 32), p))
+            .unwrap();
+        s.step(&[answer(1), Command::SetGathering(Some(at))]);
+        let [a, z] = s.tail.bond.as_ref().unwrap().ids;
+        assert!(s.chat_blocked(a, z));
+        for _ in 0..80000 {
+            s.step(&[]);
+            if matches!(s.tail.bond.as_ref().unwrap().stage, Stage::Reunited) {
+                break;
+            }
+        }
+        assert!(s.gathering().contains(&a) && s.gathering().contains(&z));
+        assert!(s.story_notes().iter().any(|t| t.contains("se reparlent")));
+    }
+
+    #[test]
     fn silence_ends_once_at_a_real_chat() {
         let mut s = start();
         s.step(&[answer(1), answer(0)]);

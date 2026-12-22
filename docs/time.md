@@ -291,3 +291,6 @@ En cas de crise le moteur réévalue la situation tous les 600 ticks, en gardant
 et extrêmes de température. Un saut de temps ne cumule pas de scènes en retard.
 
 Une dispute pendant une autre page attend au plus REST (3 600 ticks réels). La prochaine trouvaille ordinaire peut être décalée de la fenêtre de réponse. Les suites gardent leur priorité.
+
+Le rassemblement relève du déplacement sans échelle. Après 90 ticks libres comme la flânerie, une tentative par colon toutes les 120 unités de simulation, décalée par identifiant.
+Après ces 90 ticks, les métiers ordinaires et le choix social sont réessayés toutes les cinq unités au plus tard, sans échelle, ou dès réception d’un ordre. Les urgences restent examinées à chaque tick.

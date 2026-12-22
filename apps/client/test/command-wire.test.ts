@@ -22,9 +22,11 @@ it("accepte chaque variante WASM et refuse toute troncature ou suffixe", () => {
     W.encode_hunt(12, true), W.encode_set_difficulty(3), W.encode_set_calendar(59),
     W.encode_trade(18, 1, 17, 3), W.encode_trigger_trader_visit(), W.encode_set_research(255),
     W.encode_ignite(1, 2), W.encode_tame(12, false), W.encode_slaughter(13),
-    W.encode_gift(2, 18, 100), W.encode_set_goodwill(-100, 0, 100), W.encode_aid_traveler(2, 300), W.encode_host_traveler(300, 10, 11), W.encode_choose_story(300, 1),
+    W.encode_gift(2, 18, 100), W.encode_set_goodwill(-100, 0, 100), W.encode_aid_traveler(2, 300), W.encode_host_traveler(300, 10, 11), W.encode_choose_story(300, 1), W.encode_gathering(true, 12, 13),
   ];
   expect(isWellFormedCommand(W.encode_host_traveler(1, 64, 0), 64, 64)).toBe(false);
+  expect(isWellFormedCommand(W.encode_gathering(false, 0, 0))).toBe(true);
+  expect(isWellFormedCommand(W.encode_gathering(true, 64, 0), 64, 64)).toBe(false);
   expect(commands).toHaveLength(COMMAND_VARIANT_COUNT);
   commands.forEach((bytes, index) => {
     expect(bytes[0]).toBe(index);

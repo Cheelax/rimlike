@@ -65,6 +65,7 @@ export interface InspectExtras {
   readonly growth?: number;
   /** Température de la case, en dixièmes de degré. */
   readonly temperature?: number;
+  readonly canGather?: number;
 }
 
 /** Ce que le panneau affiche : un titre, une ligne d'accroche, des faits « libellé : valeur ». */

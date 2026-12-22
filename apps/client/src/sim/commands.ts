@@ -262,3 +262,7 @@ export function encodeGift(faction: number, kind: number, count: number): Uint8A
 export function encodeSetGoodwill(a: number, b: number, c: number): Uint8Array {
   return WasmSim.encode_set_goodwill(a, b, c);
 }
+
+export function encodeGathering(on: boolean, x: number, y: number): Uint8Array {
+  return WasmSim.encode_gathering(on, x, y);
+}

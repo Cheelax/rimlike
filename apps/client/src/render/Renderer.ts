@@ -238,6 +238,10 @@ export class Renderer {
   private readonly viewCornerHit = new THREE.Vector3();
   private readonly hover: THREE.Mesh;
   /** Case inspectée hors pawn (`inspect.ts`), teintée comme une note au crayon rouge. */
+  private readonly gatheringMark = new THREE.Mesh(
+    new THREE.RingGeometry(1.13, 1.24, 40).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0xffdc83, transparent: true, opacity: 0.88, depthWrite: false }),
+  );
   private readonly inspectMark: THREE.Mesh;
   /**
    * Sélection courante (ids), réutilisé (jamais réalloué) par `setSelection` :
@@ -410,6 +414,8 @@ export class Renderer {
       flat(),
       new THREE.MeshBasicMaterial({ color: 0x893b1c, transparent: true, opacity: 0.35, depthWrite: false }),
     );
+    this.gatheringMark.visible = false;
+    this.scene.add(this.gatheringMark);
     this.inspectMark.visible = false;
     this.scene.add(this.hover, this.dragRect, this.placementGrid, this.inspectMark);
 
@@ -1625,6 +1631,11 @@ export class Renderer {
   setInspected(tile: TilePos | null): void {
     this.inspectMark.visible = tile !== null;
     if (tile) this.inspectMark.position.set(tile.x + 0.5, 0.023, tile.y + 0.5);
+  }
+
+  setGathering(point: readonly number[]): void {
+    this.gatheringMark.visible = point.length >= 2;
+    if (point.length) this.gatheringMark.position.set(point[0] + 0.5, 0.04, point[1] + 0.5);
   }
 
   private updatePlacementGrid(rect?: TileRect): void {

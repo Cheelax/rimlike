@@ -496,9 +496,102 @@ fn prairie_chat_survives_reload() {
     );
 }
 
+#[cfg(not(feature = "job-metrics"))]
+fn gathering_trial() {
+    println!(
+        "biome,seed,foyer,lieu,pose,vivants,vivres10,premier,dialogues,travail,us1,us2,us3,hash"
+    );
+    for biome in [Biome::Grassland, Biome::TemperateForest, Biome::Desert] {
+        for seed in 1..=12 {
+            for strategy in [Strategy::Campaign, Strategy::Hearth] {
+                for enabled in [false, true] {
+                    let fresh = || Sim::new_in_biome(seed, 64, 64, biome);
+                    let mut s = fresh();
+                    let enclosure = starting_center(&s).and_then(|at| choose_enclosure(&s, at));
+                    let mut tape = Vec::new();
+                    let mut m = Meetings {
+                        jobs: vec![0; 33],
+                        ..Default::default()
+                    };
+                    let mut first = 0;
+                    let mut placed = 0;
+                    for _ in 0..LIMIT / PLAN_INTERVAL {
+                        let mut batch = orders(&s, strategy, enclosure);
+                        if enabled && placed == 0 && s.map().campfire_count() > 0 {
+                            let n = s
+                                .map()
+                                .features()
+                                .iter()
+                                .position(|&f| f == Feature::Campfire as u8)
+                                .unwrap() as u32;
+                            batch.push(Command::SetGathering(Some((n % 64, n / 64))));
+                            placed = s.tick();
+                        } else if enabled && placed == 0 && s.tick() == 6000 {
+                            // Sans feu au premier bilan, choisir le sol libre le plus central.
+                            let (_, x, y) = (0..64)
+                                .flat_map(|x| (0..64).map(move |y| (x, y)))
+                                .filter(|&(x, y)| s.can_gather(x, y))
+                                .map(|p| (chebyshev(p, (32, 32)), p.0, p.1))
+                                .min()
+                                .unwrap();
+                            batch.push(Command::SetGathering(Some((x, y))));
+                            placed = s.tick();
+                        }
+                        for dt in 0..PLAN_INTERVAL {
+                            s.step(if dt == 0 { &batch } else { &[] });
+                            m.observe(&s, true);
+                            if first == 0 && m.completed > 0 {
+                                first = s.tick();
+                            }
+                        }
+                        tape.push(batch);
+                    }
+                    let mut times = [0; 3];
+                    for time in &mut times {
+                        let mut replay = fresh();
+                        let start = Instant::now();
+                        for batch in &tape {
+                            replay.step(batch);
+                            for _ in 1..PLAN_INTERVAL {
+                                replay.step(&[]);
+                            }
+                        }
+                        *time = start.elapsed().as_micros();
+                        assert_eq!(s.snapshot(), replay.snapshot());
+                    }
+                    let live = colonist_ids(&s).len() as u32;
+                    let food = food_days_tenths(&s.stored_totals(), live);
+                    let work: u64 = m
+                        .jobs
+                        .iter()
+                        .enumerate()
+                        .filter(|(i, _)| matches!(i, 2..=5 | 8..=11 | 16..=18 | 20 | 21 | 23 | 24 | 26..=30))
+                        .map(|(_, n)| n)
+                        .sum();
+                    println!(
+                        "{},{seed},{},{enabled},{placed},{live},{food},{first},{},{work},{},{},{},{:016x}",
+                        biome as u8,
+                        strategy == Strategy::Hearth,
+                        m.completed,
+                        times[0],
+                        times[1],
+                        times[2],
+                        s.state_hash()
+                    );
+                }
+            }
+        }
+    }
+}
+
 pub fn run(args: &[String]) -> u8 {
     let strategy = match args {
         [] => Strategy::Campaign,
+        #[cfg(not(feature = "job-metrics"))]
+        [arg] if arg == "--lieu" => {
+            gathering_trial();
+            return 0;
+        }
         #[cfg(feature = "job-metrics")]
         [arg] if arg == "--bilan" => {
             audit();
@@ -538,7 +631,7 @@ pub fn run(args: &[String]) -> u8 {
         }
         _ => {
             eprintln!(
-                "disputes [--foyer | --pause | --souple | --bilan | --perf | --exemple FICHIER | --garde FICHIER]"
+                "disputes [--foyer | --pause | --souple | --bilan | --perf | --lieu | --exemple FICHIER | --garde FICHIER]"
             );
             return 2;
         }

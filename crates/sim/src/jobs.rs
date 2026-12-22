@@ -171,6 +171,7 @@ impl Sim {
         outdoor: i32,
         corpses: u32,
         salvo: &mut crate::fire::Salvo,
+        ordered: bool,
     ) {
         if !self.pawns[i].is_alive() {
             return;
@@ -258,7 +259,7 @@ impl Sim {
         self.drop_work_for_raid(i);
         self.break_if_desperate(i);
         match self.pawns[i].job.clone() {
-            Job::Idle => self.find_job(i, salvo),
+            Job::Idle => self.find_job(i, salvo, ordered),
             Job::AidTraveler => {
                 if self.pawns[i].path.last().is_some_and(|&(x, y)| {
                     !self.map.passable_for(x.into(), y.into(), Walker::COLONIST)
@@ -500,7 +501,7 @@ impl Sim {
     // Recherche de travail
     // ------------------------------------------------------------------
 
-    fn find_job(&mut self, i: usize, salvo: &mut crate::fire::Salvo) {
+    fn find_job(&mut self, i: usize, salvo: &mut crate::fire::Salvo, ordered: bool) {
         let at = self.pawns[i].tile();
         if self.map.room(at.0, at.1) == 0 && self.take_post(i) {
             return;
@@ -554,6 +555,17 @@ impl Sim {
         if self.write_apology(i) {
             return;
         }
+        // Après une longue attente, éviter de trier les mêmes piles à vide.
+        // Cinq divise RETRY_TICKS : les métiers déjà cadencés gardent leur tour.
+        // Aucun nouveau dialogue avant d’avoir revérifié les métiers.
+        if self.tail.gathering.is_some()
+            && !ordered
+            && self.pawns[i].idle_ticks >= 90
+            && (self.tick + u64::from(self.pawns[i].id)) % 5 != 0
+        {
+            self.join_gathering(i);
+            return;
+        }
         #[cfg(feature = "job-metrics")]
         let before = {
             self.job_metrics[0].add(1);
@@ -579,7 +591,9 @@ impl Sim {
         if self.try_start_chat(i) {
             return;
         }
-        self.idle_wander(i);
+        if !self.join_gathering(i) {
+            self.idle_wander(i);
+        }
     }
 
     /// Recherches, dont vides, chemins budgétés et cases de stock à vide.
