@@ -364,3 +364,11 @@ par l’échelle du jour.
 La fenêtre de choix et de réalisation dure une demi-journée de jeu
 (`ticks_per_day() / 2`). La présence commune de 180 ticks est une
 animation de proximité, trois secondes à ×1 quelle que soit l’échelle.
+
+### Premier chantier à deux
+
+L’occasion s’ouvre avant deux jours simulés. Son terme dépend du travail
+restant et de la disponibilité du duo. La marche garde la cadence des
+déplacements. Les 180 × K ticks de démonstration comptent comme du temps
+de travail, sans production ni expérience. La pratique conserve le seuil
+de construction mis à l’échelle et le gain ordinaire d’une XP par geste.

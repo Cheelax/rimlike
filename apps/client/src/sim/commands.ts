@@ -279,6 +279,7 @@ export function encodeAssignButcher(offer: number[], cancel: boolean): Uint8Arra
 export function encodeFirstAid(serial: number, seen: number, patient: number, helper: number, job: number, cancel: boolean): Uint8Array {
   return WasmSim.encode_first_aid(serial, seen, patient, helper, job, cancel);
 }
+export function encodeTeachBuild(teach: boolean) { return WasmSim.encode_teach_build(teach); }
 export function encodeHarvestMeal(share: boolean) { return WasmSim.encode_harvest_meal(share); }
 
 export function encodeBringFodder(id: number, job: number, item: number, count: number) {

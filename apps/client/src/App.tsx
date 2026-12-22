@@ -2,7 +2,8 @@ import { MissedMeal } from "./MissedMeal";
 import { FrostPage } from "./FrostPage";
 import { BeaconPage } from "./BeaconPage";
 import { HarvestPage } from "./HarvestPage";
-import { encodeHarvestMeal, encodeBringFodder, encodeFrost, encodeBeacon } from "./sim/commands";
+import { LessonPage } from "./LessonPage";
+import { encodeTeachBuild, encodeHarvestMeal, encodeBringFodder, encodeFrost, encodeBeacon } from "./sim/commands";
 import { MealRoutes } from "./MealRoutes";
 import { CommandDock } from "./ui/CommandDock";
 import { Icon } from "./ui/Icon";
@@ -441,6 +442,7 @@ interface Stats {
   aidStatus: number[];
   contract: string[];
   storyNotes: Record<string, string[]>;
+  lesson: number[];
   harvestMeal: number[];
   missedMeal: number[];
   frost: number[];
@@ -541,6 +543,7 @@ const INITIAL: Stats = {
   aidStatus: [],
   contract: [],
   storyNotes: {},
+  lesson: [],
   harvestMeal: [],
   missedMeal: [],
   frost: [],
@@ -964,7 +967,11 @@ export function App() {
   const passage = stats.beacon[6];
   const showBeacon = passage ? passage < 6 || !crossingClosed : stats.beacon[0] < 4 || !beaconClosed;
   const [bookOpen, openBook] = useState(false);
-  const showBasket = basket.length > 0 && foldedBasket !== basketKey
+  const lesson = stats.lesson;
+  const [foldedLesson, foldLesson] = useState(-1);
+  useEffect(() => { if (!lesson.length) foldLesson(-1); }, [lesson.length]);
+  const showLesson = lesson.length > 0 && foldedLesson !== lesson[0] && pageVisible && !bookOpen;
+  const showBasket = !showLesson && basket.length > 0 && foldedBasket !== basketKey
     && pageVisible && !bookOpen && !mealOpen && (!nightOpen || !!stats.frost[14]);
   const multi = session?.mode === "multi";
   /** Case du globe jouée en ce moment, `null` en solo ou en salle nommée. */
@@ -1623,6 +1630,7 @@ export function App() {
       onFrame: (f) => {
         renderer.setGathering(f.gathering.length || ![1, 2].includes(f.harvestMeal[0])
           ? f.gathering : f.harvestMeal.slice(3, 5));
+        renderer.setLesson(f.lesson);
         renderer.setBeacon(f.beacon);
         const now = performance.now();
         if (freshSim) {
@@ -1651,10 +1659,13 @@ export function App() {
           speed = 1;
           setSlowdown(f.slowdown);
         }
-        if (f.slowdown || lastFrame?.harvestMeal[0] !== f.harvestMeal[0] ||
+        if (f.slowdown || lastFrame?.lesson[0] !== f.lesson[0] || lastFrame?.harvestMeal[0] !== f.harvestMeal[0] ||
             contractChanged(lastFrame?.contract ?? INITIAL.contract, f.contract) ||
             (freshSim && f.contract.length)) {
-          setStats(prev => ({ ...prev, harvestMeal: f.harvestMeal, names: f.names, contract: f.contract, story: f.story, paused, speed }));
+          setStats(prev => ({
+            ...prev, lesson: f.lesson, workSkills: f.skills, storyNotes: f.storyNotes,
+            harvestMeal: f.harvestMeal, names: f.names, contract: f.contract, story: f.story, paused, speed,
+          }));
         }
         lastFrame = f;
         if (!framedOnColony) {
@@ -2800,6 +2811,7 @@ export function App() {
         aidStatus: f.aidStatus,
         contract: f.contract,
         storyNotes: f.storyNotes,
+        lesson: f.lesson,
         harvestMeal: f.harvestMeal,
         missedMeal: f.missedMeal,
         frost: f.frost,
@@ -3468,8 +3480,12 @@ export function App() {
                 draw={points => rendererRef.current?.setAidRoute(points,points.length/2,true)}
                 send={o => worldRef.current?.orderAid(o)} focus={(x,y) => actionsRef.current?.focusTile(x,y)}
                 follow={id => actionsRef.current?.focusPawn(id)} />}
+            {lesson.length > 0 && !showLesson && lesson[0] <= 4 &&
+              <button onClick={() => { foldLesson(-1); closePanel(); actionsRef.current?.clearSelection(); openBook(false); }}>
+                {lesson[0] === 4 ? "Carnet · Premier chantier" : "Premier chantier à deux"}
+              </button>}
             {basket.length > 0 && !showBasket && (basket[0] <= 3 || [7, 8].includes(basket[0])) &&
-              <button onClick={() => { foldMeal(meal[7]); hideNight(nightKey); foldBasket(-1); closePanel(); actionsRef.current?.clearSelection(); openBook(false); }}>
+              <button onClick={() => { foldMeal(meal[7]); hideNight(nightKey); foldLesson(lesson[0]); foldBasket(-1); closePanel(); actionsRef.current?.clearSelection(); openBook(false); }}>
                 {basket[0] === 7 ? "Panier reporté" : basket[10] ? "Retour du panier" : basket[0] === 3 ? "Carnet · Premier panier" : "Premier panier"}
               </button>}
             {ownCamp && <button aria-expanded={bookOpen} onClick={() => openBook(!bookOpen)}>
@@ -3595,18 +3611,23 @@ export function App() {
           {ownCamp && bookOpen && globe && worldNet && roomTile !== null &&
             <AidPanel session={net} compare={compare} key={"aid-" + roomTile} tile={roomTile} net={worldNet} globe={globe} contract={stats.contract}
               status={stats.aidStatus} send={o => worldRef.current?.orderAid(o)} close={() => openBook(false)} />}
+          {showLesson && <LessonPage levels={levels} data={lesson} names={stats.names} memory={stats.storyNotes.lesson?.[0]}
+            focus={() => rendererRef.current?.frameOn(lesson[3] + .5, lesson[4] + .5, 1.6)}
+            select={id => { actionsRef.current?.selectPawn(id); actionsRef.current?.focusPawn(id); }}
+            answer={teach => bridgeRef.current?.issue(encodeTeachBuild(teach))}
+            fold={() => foldLesson(lesson[0])} />}
           {showBasket &&
             <HarvestPage data={basket} speed={stats.speed} names={stats.names} memory={stats.storyNotes.basket?.[0]}
               focus={(x,y) => rendererRef.current?.frameOn(x + .5, y + .5, 1.6)}
               answer={share => bridgeRef.current?.issue(encodeHarvestMeal(share))}
               fold={() => foldBasket(basketKey)} />}
-          {!showBasket && meal.length > 0 && activePanel === null && !stats.inspect && !bookOpen &&
+          {!showLesson && !showBasket && meal.length > 0 && activePanel === null && !stats.inspect && !bookOpen &&
             (mealOpen ? <MissedMeal data={meal} close={() => foldMeal(meal[7])}
               focus={(x,y) => rendererRef.current?.frameOn(x + .5, y + .5, 1.6)}
               tool={name => { foldMeal(0); setTool(name); }}
               store={(x,y) => bridgeRef.current?.issue(encodeSetZone(ZONE.Stockpile,x,y,x,y))} /> :
               !meal[7] && <button className="meal-return" onClick={() => foldMeal(-1)}>Repas manqué</button>)}
-          {!showBasket && !mealOpen && stats.frost.length > 0 && activePanel === null && !stats.inspect && !bookOpen &&
+          {!showLesson && !showBasket && !mealOpen && stats.frost.length > 0 && activePanel === null && !stats.inspect && !bookOpen &&
             (nightOpen ? <FrostPage data={stats.frost} names={stats.names}
               read={async () => await bridgeRef.current?.rpc("frost", true) as number[]}
               focus={(x, y) => rendererRef.current?.frameOn(x + .5, y + .5, 1.6)}
@@ -3614,7 +3635,7 @@ export function App() {
               order={(action, id, job) => bridgeRef.current?.issue(encodeFrost(action, id, job))}
               close={() => hideNight(nightKey)} /> :
               !stats.frost[14] && <aside className="first-steps beacon-page frost-return"><button onClick={() => hideNight("")}>La première gelée</button></aside>)}
-          {!showBasket && !mealOpen && !nightOpen && stats.beacon.length > 0 && showBeacon && activePanel === null && !stats.inspect && !bookOpen &&
+          {!showLesson && !showBasket && !mealOpen && !nightOpen && stats.beacon.length > 0 && showBeacon && activePanel === null && !stats.inspect && !bookOpen &&
             <BeaconPage key={passage ? "lise" : "balise"} data={stats.beacon} weather={stats.weather} names={stats.names}
               overview={() => rendererRef.current?.frameBeaconRoute()}
               close={() => passage ? closeCrossing(true) : closeBeacon(true)}

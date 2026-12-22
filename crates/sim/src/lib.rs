@@ -34,6 +34,7 @@ pub mod hash;
 pub mod health;
 pub mod items;
 pub mod jobs;
+mod lesson;
 pub mod livestock;
 pub mod map;
 pub mod names;
@@ -645,6 +646,9 @@ pub enum Command {
     HarvestMeal {
         share: bool,
     },
+    TeachBuild {
+        teach: bool,
+    },
 }
 
 #[derive(Debug)]
@@ -1033,6 +1037,7 @@ impl Sim {
                 portion: None,
                 aid: Default::default(),
                 relief: None,
+                lesson: None,
                 feast: None,
                 missed: None,
                 frost: None,
@@ -1135,6 +1140,7 @@ impl Sim {
             }
             self.apply(command);
         }
+        self.check_lesson();
         self.tick_traveler();
         let check = if self.tail.gathering.is_some()
             && commands.iter().any(|c| {
@@ -1158,6 +1164,7 @@ impl Sim {
         };
         self.update(check);
         self.refresh_gathering();
+        self.check_lesson();
         self.tick_feast();
         self.check_relief();
         self.check_butchery();
@@ -1170,6 +1177,7 @@ impl Sim {
     fn apply(&mut self, command: &Command) {
         match *command {
             Command::Nop => {}
+            Command::TeachBuild { teach } => self.answer_lesson(teach),
             Command::HarvestMeal { share } => self.answer_feast(share),
             Command::BringFodder {
                 pawn,

@@ -2955,3 +2955,29 @@ La trame ajoute en indice 13 le premier motif applicable, ou zéro.
 retour, 9 réserve insuffisante, 10 piles trop petites, 11 trajet introuvable
 parmi les candidats testés. Les indices 3 et 4 suivent le lieu courant
 pendant l’attente. Le délai (9) couvre aussi le trajet et le repas.
+
+### Premier chantier à deux (v34)
+
+La commande postcard 40 TeachBuild contient un booléen (1 transmettre,
+0 poursuivre sans leçon). Une seule offre par colonie, donc aucun numéro
+de renouvellement. Le premier choix reçu pendant la phase 0 ferme le
+choix, y compris face à des réponses opposées dans le même bundle.
+Le serveur valide l’octet. Le sim vérifie les deux colons, la disponibilité
+et l’accès avant de libérer l’activité de l’apprenti. Le refus et le silence
+ne réservent rien de plus. Le métier 43 Apprentice est ajouté en fin d’enum.
+
+La lecture lesson donne un tableau vide ou quinze u32. Dans l’ordre :
+phase, id du guide, id de l’apprenti, x, y, BuildKind, niveaux de
+construction à l’offre (guide puis apprenti), activité de l’apprenti
+(actualisée jusqu’au départ), démonstration effectuée et prévue en ticks,
+XP réellement acquise pendant la pratique, travail effectué et requis en
+centièmes de tick (zéro si le plan a disparu), id du plan. Phases 0 offre,
+1 marche, 2 démonstration, 3 pratique, 4 terminé, 5 refus, 6 occasion
+passée, 7 interruption. En solo le réglage de ralentissement réagit à
+l’entrée en phase 0. Le multijoueur conserve la cadence commune.
+
+La fin 0x5259 enregistre la leçon, les options panier et repas manqué,
+puis le même bloc commun que 0x5258. Sans proposition, l’écriture des
+versions précédentes est conservée. Le carnet (clé lesson) et les deux
+fiches (clés p + id) dérivent du même état terminé, avec les noms figés
+et la position d’origine, même si le bâtiment disparaît ensuite.

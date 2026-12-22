@@ -321,6 +321,7 @@ pub enum Job {
         load: Option<crate::ItemStack>,
     },
     Feast,
+    Apprentice,
 }
 
 impl Job {
@@ -358,6 +359,7 @@ impl Job {
             Job::Frost => 40,
             Job::Fodder { .. } => 41,
             Job::Feast => 42,
+            Job::Apprentice => 43,
             Job::Flee => 13,
             Job::Break { .. } => 14,
             Job::Downed => 15,

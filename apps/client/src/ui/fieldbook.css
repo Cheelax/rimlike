@@ -190,3 +190,7 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
 .basket-page > button { display: block; width: 100%; margin-top: 6px; }
 .basket-page button.beacon-go { background: #415426; }
 .basket-page button:disabled { opacity: .58; }
+
+.lesson-page progress { width: 100%; accent-color: #415426; }
+.lesson-pair { display: flex; gap: 5px; margin-top: 8px; }
+.lesson-pair button { flex: 1; }

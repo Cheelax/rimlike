@@ -306,7 +306,12 @@ impl Sim {
                 via,
                 nonce,
             } => self.tick_scout(i, remaining, home, via, nonce),
-            Job::Feast | Job::Fodder { .. } | Job::Frost | Job::Beacon | Job::AidTraveler => {
+            Job::Apprentice
+            | Job::Feast
+            | Job::Fodder { .. }
+            | Job::Frost
+            | Job::Beacon
+            | Job::AidTraveler => {
                 if self.pawns[i].path.last().is_some_and(|&(x, y)| {
                     !self.map.passable_for(x.into(), y.into(), Walker::COLONIST)
                         || self.map.fire_at(x.into(), y.into()) != 0
@@ -1182,6 +1187,7 @@ impl Sim {
                 let blueprint = self.blueprints[k].id;
                 self.pawns[i].set_path(p);
                 self.pawns[i].job = Job::Build { blueprint };
+                self.offer_lesson(i, k);
                 return true;
             }
         }
@@ -2210,12 +2216,16 @@ impl Sim {
         }
         let material = self.blueprints[k].material;
         let masonry = self.research.is_done(Tech::Masonry);
-        self.blueprints[k].progress += self.pawns[i].work_step(WorkType::Build);
-        self.gain_xp(i, WorkType::Build);
+        let Some(worker) = self.lesson_worker(i, blueprint) else {
+            return;
+        };
+        self.blueprints[k].progress += self.pawns[worker].work_step(WorkType::Build);
+        self.gain_xp(worker, WorkType::Build);
         if self.blueprints[k].progress < self.scaled(kind.work_ticks_with(material, masonry)) * 100
         {
             return;
         }
+        self.finish_lesson(blueprint);
         self.complete_blueprint(k);
         self.pawns[i].job = Job::Idle;
     }
