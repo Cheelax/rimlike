@@ -17,7 +17,7 @@ import {
   worldHourMsFor,
   type CaravanSummary,
 } from "@rimlike/protocol";
-import { findRoute, movementCost } from "@rimlike/world";
+import { findRoute, movementCost, mountainPass, travelSchedule } from "@rimlike/world";
 
 import { CaravanRegistry } from "../src/caravans.js";
 import { DEFAULT_WORLD_SEED, WorldClock, sharedWorld } from "../src/world.js";
@@ -67,20 +67,41 @@ function depart(caravans: CaravanRegistry, toTile: number, owner = "alice"): str
 
 it("conserve le départ, la progression et le manifeste au changement d’allure puis à la reprise", () => {
   const { caravans, set } = registry();
-  const id = depart(caravans, farTile.id);
+  const result = caravans.depart({ owner: "alice", timed: true, fromTile: 5, toTile: 4, manifest, summary });
+  if (!result.ok) throw Error("départ refusé");
+  const id = result.caravan.id;
   const ordinary = depart(caravans, farTile.id);
   const h = farTile.route.hours;
-  set(h / 4);
+  set(23);
   const before = caravans.get(id)!;
-  expect(caravans.scoutPassage(id)).toBe(3 * h / 8);
+  expect(before.currentTile).toBe(84);
+  expect(caravans.scoutPassage(id)).toBe(6);
   expect(caravans.scoutPassage(id)).toBe(0);
   caravans.restore(caravans.toJSON());
-  expect(caravans.get(id)).toMatchObject({ departedAt: 0, progress: before.progress,
-    currentTile: before.currentTile, remainingHours: 3 * h / 8 });
-  set(5 * h / 8);
+  expect(caravans.get(id)).toMatchObject({ departedAt: 0, currentTile: before.currentTile, remainingHours: 15 });
+  expect(caravans.get(ordinary)?.arrivesAt).toBe(h);
+  for (const [at, tile] of [[24, 25], [29, 25], [30, 88], [37, 88]]) {
+    set(at);
+    expect(caravans.get(id)?.currentTile).toBe(tile);
+  }
+  set(38);
   caravans.advance();
   expect(caravans.arrivalOf(id)?.manifest).toEqual(manifest);
-  expect(caravans.get(ordinary)).toMatchObject({ status: "travelling", arrivesAt: h });
+});
+
+it("ferme le col en hiver, après la bifurcation ou sans gain réel", () => {
+  const safe = findRoute(globe, 5, 4)!;
+  const pass = mountainPass(globe, safe, 0)!;
+  expect(pass.guided).not.toEqual(pass.safe);
+  expect(travelSchedule(globe, pass.guided, pass.pass)).toEqual([0,8,16,24,30,38]);
+  expect(mountainPass(globe, safe, 45 * 24)).toBeNull();
+  expect(mountainPass(globe, findRoute(globe, 5, 50)!, 0)).toBeNull();
+  const { caravans, set } = registry();
+  const result = caravans.depart({ owner: "alice", timed: true, fromTile: 5, toTile: 4, manifest, summary });
+  if (!result.ok) throw Error("départ refusé");
+  set(pass.forkHours);
+  expect(caravans.scoutPassage(result.caravan.id)).toBe(0);
+  expect(caravans.get(result.caravan.id)?.route).toEqual(safe.tiles);
 });
 
 describe("globe de test", () => {

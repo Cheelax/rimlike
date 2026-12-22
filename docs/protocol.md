@@ -2575,16 +2575,53 @@ l’activité attendue et les quatre octets de série pour l’id du colon.
 Son reçu vaut zéro jusqu’au retour du même colon avec le même nonce.
 Le job Scout suit un aller-retour de deux cases sur le terrain local.
 Une urgence, un chemin barré ou un autre ordre peuvent le faire échouer.
-Le premier checkpoint de confirmation est demandé après 300 ticks.
-En cas de perte de la salle avant confirmation, la sauvegarde revient
-au dernier checkpoint avant cette sortie. Une ligne scouting relue sur
-disque passe à interrupted. Les ordres locaux de cet intervalle peuvent
-donc être perdus. Les règles de suspension sur divergence restent celles
-du contrôle natif des dons.
+Le reçu final est demandé après 300 ticks. Une ligne scouting relue sur
+disque passe à interrupted. La sauvegarde peut contenir le colon déjà
+en marche. Il termine son job ou le dégel le libère, sans second départ
+ni gain pour un retour non confirmé. Le carnet affiche la reprise aux
+deux propriétaires et le tick sauvegardé quand il est connu.
 
-Le registre conserve l’arrivée initiale safeArrival et la limite decideBy.
-Après un retour confirmé à temps, le temps restant est divisé par deux.
-acceleratedAt garde le point de changement de vitesse sur la même suite de
-cases terrestres. Le globe reçoit remainingHours pour ce trajet. Les anciennes
-lignes sans path continuent sur la route ordinaire. Le manifeste ne change
-jamais, et la réception et le paiement restent deux opérations distinctes.
+### Ordres et persistance pendant le transport
+
+En mode persistant, les cartes déjà vérifiées qui participent au transport
+conservent leurs bundles non vides avant diffusion, de la sortie au
+déchargement et chez le destinataire livré jusqu’à l’échéance estimée.
+Le serveur rejoue les commandes sur le moteur natif, écrit le fichier
+monde et attend le renommage avant diffusion. Seule la salle concernée
+attend. Pas d’écriture supplémentaire pour les bundles vides. En cas
+d’échec la salle s’arrête et les ordres ne sont pas confirmés. Un débit
+ou crédit provisoire garde son protocole de double comparaison. Son
+bundle ne transporte aucun ordre joueur. Les ordres intercalés attendent
+le reçu de stock dans le planificateur et sont oubliés si leur auteur part.
+
+Un ordre reçu dans son bundle est confirmé pour cette période. Son effet
+peut être nul si la simulation l’a refusé. Un ordre sans retour de bundle
+peut avoir été écrit juste avant la coupure ou ne jamais avoir quitté la
+file. La reconnexion distingue les envois non confirmés des commandes
+saisies hors connexion. Aucun rejeu automatique. Un nouveau navigateur
+ne connaît pas ces compteurs. Sans persistance, hors de cette période
+ou pour les ticks sans commande, la cadence normale des checkpoints
+reste en vigueur. Le renommage ne garantit pas la résistance à une
+panne physique du disque. Le résultat de la route et les reçus de stock
+gardent leur sauvegarde asynchrone commune avec le registre. Une panne
+avant renommage peut donc conserver la caisse sur le détour.
+
+### Le col
+
+La route sûre reste celle de findRoute. Après au moins une étape commune,
+le moteur du monde recherche une case de montagne hors du trajet voisine
+de deux cases de ce trajet. Il garde le plus grand gain strictement positif
+dans l’ordre déterministe des voisins. Une traversée guidée coûte six
+heures de jeu et doit être achevée avant les quinze jours d’hiver.
+Les autres entrées coûtent le prix du biome. Aucun col sans gain, enneigé
+ou inaccessible ne peut être proposé. Le choix du col est recalculé au
+départ puis contrôlé au retour de l’éclaireur. La réponse doit laisser
+cinq secondes avant la bifurcation ou l’échéance du contrat. Un reçu
+arrivé après la bifurcation ne déplace jamais la caravane.
+
+Chaque don récent conserve schedule, les heures cumulées d’entrée par
+case. currentTile suit ce tableau et remainingHours donne le délai réel.
+Le tronc commun garde ses heures d’entrée. Le globe compare le détour
+ambre au col turquoise. Les anciennes sauvegardes sans schedule gardent
+l’interpolation antérieure, y compris acceleratedAt si présent.
+Le manifeste reste inchangé. La réception et le paiement sont distincts.

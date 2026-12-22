@@ -277,3 +277,53 @@ export function findRoute(world: World, fromId: number, toId: number): Route | n
 
   return null;
 }
+
+/** Détour ordinaire et col praticable sous la conduite d’un éclaireur.
+ * Les deux chemins partent ensemble. La bifurcation n’est jamais le départ. */
+export interface Passage {
+  safe: number[];
+  guided: number[];
+  fork: number;
+  pass: number;
+  forkHours: number;
+  safeHours: number;
+  guidedHours: number;
+}
+
+const PASS_HOURS = 6;
+
+/** Heure relative d’arrivée sur chaque case, y compris le départ. */
+export function travelSchedule(world: World, route: readonly number[], pass?: number): number[] {
+  const hours = [0];
+  for (let i = 1; i < route.length; i++) {
+    const id = route[i];
+    const cost = id === pass ? PASS_HOURS : movementCost(world.tiles[id].biome);
+    if (cost === null) throw new RangeError("itinéraire maritime");
+    hours.push(hours[i - 1] + cost);
+  }
+  return hours;
+}
+
+export function mountainPass(world: World, route: Route, departure: number): Passage | null {
+  const safe = route.tiles;
+  const times = travelSchedule(world, safe);
+  const position = new Map(safe.map((id, i) => [id, i]));
+  let best: Passage | null = null;
+  for (let i = 1; i + 2 < safe.length; i++) {
+    // L’hiver ferme le col, y compris si la neige arrive en pleine traversée.
+    const season = (departure + times[i]) % (60 * 24);
+    if (season + PASS_HOURS > 45 * 24) continue;
+    for (const pass of world.tiles[safe[i]].neighbors) {
+      if (position.has(pass) || world.tiles[pass].biome !== Biome.Mountain) continue;
+      for (const exit of world.tiles[pass].neighbors) {
+        const j = position.get(exit);
+        if (j === undefined || j < i + 2) continue;
+        const guidedHours = route.hours - (times[j - 1] - times[i]) + PASS_HOURS;
+        if (guidedHours >= (best?.guidedHours ?? route.hours)) continue;
+        best = { safe, guided: [...safe.slice(0, i + 1), pass, ...safe.slice(j)],
+          fork: safe[i], pass, forkHours: times[i], safeHours: route.hours, guidedHours };
+      }
+    }
+  }
+  return best;
+}

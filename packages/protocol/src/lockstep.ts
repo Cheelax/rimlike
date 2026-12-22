@@ -76,15 +76,18 @@ export class Scheduler {
    * Ferme le bundle courant et avance l'horloge logique. À appeler à chaque
    * battement de l'horloge de la salle, même quand il n'y a rien à envoyer.
    */
-  emitBundle(): Bundle {
+  emitBundle(onlyPlayer?: PlayerId): Bundle {
     const from = this.nextFrom;
     const to = from + this.bundleTicks - 1;
     const ticks: TickCommands[] = [];
-    if (this.pending.length > 0) {
-      const ordered = [...this.pending].sort(compareArrival);
+    // Une opération de stock peut être annulée avant son reçu. Garder les
+    // ordres ordinaires en file, sans les confirmer avec ce débit provisoire.
+    const ready = onlyPlayer === undefined ? this.pending : this.pending.filter(c => c.player === onlyPlayer);
+    if (ready.length > 0) {
+      const ordered = [...ready].sort(compareArrival);
       const commands: TickCommand[] = ordered.map((c) => ({ player: c.player, payload: c.payload }));
       ticks.push({ tick: from, commands });
-      this.pending = [];
+      this.pending = onlyPlayer === undefined ? [] : this.pending.filter(c => c.player !== onlyPlayer);
     }
     this.nextFrom = to + 1;
     return { from, to, ticks };

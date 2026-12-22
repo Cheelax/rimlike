@@ -930,6 +930,7 @@ export function App() {
   const roomTileRef = useRef<number | null>(null);
   const isHostRef = useRef(false);
 
+  const [comparison, compare] = useState<import("@rimlike/world").Passage | null>(null);
   const [bookOpen, openBook] = useState(false);
   const multi = session?.mode === "multi";
   /** Case du globe jouée en ce moment, `null` en solo ou en salle nommée. */
@@ -950,7 +951,7 @@ export function App() {
    * arbitre, ici et dans la prop `visible` passée à `WorldScreen`.
    */
   const globeVisible =
-    worldSession !== null && globe !== null && (session === null || caravanPicking);
+    worldSession !== null && globe !== null && (session === null || caravanPicking || comparison !== null);
   const sceneVisible = session !== null && !globeVisible;
 
   /** Une notification de monde, hors de la plage des `seq` du sim. */
@@ -1685,11 +1686,11 @@ export function App() {
         if (state.lastReconnectAt !== null && state.lastReconnectAt !== lastReconnectNotified) {
           lastReconnectNotified = state.lastReconnectAt;
           const lost = state.lastReconnectLostCommands;
-          pushToast(
-            lost > 0
-              ? `Connexion perdue : ${lost} commande${lost > 1 ? "s" : ""} non envoyée${lost > 1 ? "s" : ""}`
-              : "Connexion rétablie",
-          );
+          const pending = state.lastReconnectUnconfirmed ?? 0;
+          pushToast(["Connexion rétablie",
+            lost && `${lost} ordre${lost > 1 ? "s non envoyés" : " non envoyé"}`,
+            pending && `${pending} ordre${pending > 1 ? "s" : ""} sans confirmation, vérifiez vos consignes`,
+          ].filter(Boolean).join(" · "));
         }
       },
       onSaved: (bytes) => {
@@ -2946,6 +2947,10 @@ export function App() {
       if (isTextEntry(e.target)) return;
       if (e.metaKey || e.ctrlKey) return;
       const k = e.key.toUpperCase();
+      if (comparison) {
+        if (k === "ESCAPE") compare(null);
+        return;
+      }
       if (k === "ESCAPE" && caravanPicking) {
         setCaravanPicking(false);
         return;
@@ -2957,13 +2962,14 @@ export function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [caravanPicking, roomTile]);
+  }, [caravanPicking, roomTile, comparison]);
 
   /** Quitter la salle referme le panneau : il parle d'une colonie précise. */
   useEffect(() => {
     if (roomTile === null) {
       setCaravanOpen(false);
       setCaravanPicking(false);
+      compare(null);
       setCaravanTo(null);
     }
   }, [roomTile]);
@@ -3293,6 +3299,8 @@ export function App() {
             setCaravanOpen(true);
           }}
           onCancelPick={() => setCaravanPicking(false)}
+          comparison={comparison}
+          closeComparison={() => compare(null)}
           routePreview={caravanRoute?.tiles ?? null}
           onCancelCaravan={(id) => worldRef.current?.cancelCaravan(id)}
           onSendCaravan={sendCaravanOrder}
@@ -3361,7 +3369,7 @@ export function App() {
 
       {/* Pendant le choix de la case d'arrivée, le globe reprend tout l'écran :
           le HUD de colonie et sa barre d'outils passeraient par-dessus. */}
-      {running && !caravanPicking && (
+      {running && !caravanPicking && !comparison && (
         <>
           <div className="field-frame" aria-hidden="true">
             <svg ref={compassRef} className="field-compass" viewBox="0 0 100 100">
@@ -3510,7 +3518,7 @@ export function App() {
           )}
 
           {ownCamp && bookOpen && globe && worldNet && roomTile !== null &&
-            <AidPanel key={roomTile} tile={roomTile} net={worldNet} globe={globe} contract={stats.contract}
+            <AidPanel compare={compare} key={roomTile} tile={roomTile} net={worldNet} globe={globe} contract={stats.contract}
               status={stats.aidStatus} send={o => worldRef.current?.orderAid(o)} close={() => openBook(false)} />}
           {page.length > 0 && pageVisible &&
             <StoryPage key={page[0]} data={page}

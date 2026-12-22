@@ -465,7 +465,7 @@ export interface Caravan {
   readonly arrivesAt: number;
   /** Avancement dans `[0, 1]`, linéaire sur la durée du trajet. */
   readonly progress: number;
-  /** Case courante, `route[floor(progress × (route.length − 1))]`. */
+  /** Case courante, selon les coûts de terrain pour un don, sinon par interpolation. */
   readonly currentTile: number;
   readonly summary: CaravanSummary;
   readonly status: CaravanStatus;
@@ -718,6 +718,10 @@ export type Scout = [id: number, name: string, job: number, ready: boolean];
 
 export interface AidEntry {
   scouts?: Scout[];
+  passage?: { safe: number[]; guided: number[]; fork: number; pass: number;
+    forkHours: number; safeHours: number; guidedHours: number };
+  savedTick?: number;
+  recovery?: boolean;
   scout?: Scout;
   path?: "safe" | "offered" | "refused" | "expired" | "scouting" | "interrupted" | "fast";
   safeArrival?: number;

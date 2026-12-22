@@ -129,6 +129,8 @@ export interface WorldScreenProps {
   readonly onPickTile?: (tile: number) => void;
   readonly onCancelPick?: () => void;
   /** Itinéraire déjà choisi, tracé sur le globe hors mode sélection. */
+  readonly comparison?: import("@rimlike/world").Passage | null;
+  readonly closeComparison?: () => void;
   readonly routePreview?: readonly number[] | null;
   /** Rappelle une de nos caravanes (bouton « Annuler » du panneau). */
   readonly onCancelCaravan?: (id: string) => void;
@@ -173,6 +175,8 @@ export function WorldScreen({
   pickingFrom = null,
   onPickTile,
   onCancelPick,
+  comparison = null,
+  closeComparison,
   routePreview = null,
   onCancelCaravan,
   onSendCaravan,
@@ -364,6 +368,10 @@ export function WorldScreen({
     rendererRef.current?.setRoutePreview(preview ?? null);
   }, [pickingFrom, hoveredRoute, routePreview]);
 
+  useEffect(() => {
+    rendererRef.current?.showPassage(comparison);
+  }, [comparison]);
+
   // --- Crochet de dev : window.__rimlike.world ---
   useEffect(() => {
     if (!import.meta.env.DEV) return;
@@ -528,6 +536,12 @@ export function WorldScreen({
     <>
       <div ref={hostRef} className="globe" style={{ display: visible ? "block" : "none" }} />
 
+      {visible && comparison && <div className="pick-banner" style={{ color: "white", width: "min(400px, 85vw)" }}>
+        <b>Basile · bifurcation nº {comparison.fork}</b>
+        <div style={{ color: "#ffc455" }}>Détour sûr · {formatHours(comparison.safeHours)} · {comparison.safe.join(" → ")}</div>
+        <div style={{ color: "#51f2fc" }}>Col nº {comparison.pass} · {formatHours(comparison.guidedHours)} · {comparison.guided.join(" → ")}</div>
+        <button onClick={closeComparison}>Revenir au carnet</button>
+      </div>}
       {visible && picking && (
         <div className="pick-banner">
           Choisissez la case d'arrivée · <b>Échap</b> pour annuler
@@ -577,7 +591,7 @@ export function WorldScreen({
         </div>
       )}
 
-      {visible && !picking && (
+      {visible && !picking && !comparison && (
         <>
           <div className="hud">
             <div>

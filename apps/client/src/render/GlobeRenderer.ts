@@ -121,6 +121,7 @@ export class GlobeRenderer {
   private readonly merchantGeometry = new THREE.BoxGeometry(MERCHANT_SIZE * 1.6, MERCHANT_SIZE, MERCHANT_SIZE);
   private readonly merchantMaterial = new THREE.MeshBasicMaterial({ color: MERCHANT_COLOR });
   /** Itinéraires des caravanes, toutes en une seule polyligne segmentée. */
+  private readonly passageRoot = new THREE.Group();
   private readonly routeLines: THREE.LineSegments;
   /** Itinéraire en préparation, plus haut et plus vif que les autres. */
   private readonly previewLine: THREE.LineSegments;
@@ -213,7 +214,7 @@ export class GlobeRenderer {
     // joueur est en train de décider.
     this.routeLines = routeMesh(0.5, true);
     this.previewLine = routeMesh(0.95, false, 0x4ad9ff);
-    this.scene.add(this.caravanRoot, this.merchantRoot, this.routeLines, this.previewLine);
+    this.scene.add(this.passageRoot, this.caravanRoot, this.merchantRoot, this.routeLines, this.previewLine);
 
     this.scene.add(starfield());
 
@@ -337,6 +338,7 @@ export class GlobeRenderer {
       this.caravanRoot.add(marker);
     }
     applySegments(this.routeLines, segments, colors);
+    if (this.passageRoot.children.length) this.routeLines.visible = false;
   }
 
   /**
@@ -438,6 +440,43 @@ export class GlobeRenderer {
       }
     }
     return bestId;
+  }
+
+  /** Deux tracés épais posés sur le relief. Le blanc indique le tronc commun. */
+  showPassage(choice: import("@rimlike/world").Passage | null): void {
+    disposeTree(this.passageRoot);
+    this.passageRoot.clear();
+    this.routeLines.visible = !choice;
+    this.previewLine.visible = !choice;
+    if (!choice) return;
+    const point = (id: number) => new THREE.Vector3(...this.world.tiles[id].center);
+    const branch = choice.safe.indexOf(choice.fork);
+    const draw = (ids: number[], color: number) => {
+      const material = new THREE.MeshBasicMaterial({ color });
+      for (let i = 0; i < ids.length; i++) {
+        const a = point(ids[i]);
+        const dot = new THREE.Mesh(new THREE.SphereGeometry(0.012, 12, 8), material);
+        dot.position.copy(a).multiplyScalar(1.034);
+        this.passageRoot.add(dot);
+        if (!i) continue;
+        const b = point(ids[i - 1]);
+        const curve = new THREE.CatmullRomCurve3(Array.from({ length: 9 }, (_, k) =>
+          b.clone().lerp(a, k / 8).normalize().multiplyScalar(1.034)));
+        const line = new THREE.TubeGeometry(curve, 12, 0.006, 6, false);
+        this.passageRoot.add(new THREE.Mesh(line, material));
+      }
+    };
+    const exit = choice.safe.indexOf(choice.guided[branch + 2]);
+    draw(choice.safe.slice(0, branch + 1), 0xffffff);
+    draw(choice.safe.slice(exit), 0xffffff);
+    draw(choice.safe.slice(branch, exit + 1), 0xffab16);
+    draw(choice.guided.slice(branch, branch + 3), 0x00efff);
+    const center = choice.safe.reduce((v, id) => v.add(point(id)), new THREE.Vector3()).normalize();
+    if (center.lengthSq() > 0) {
+      this.camera.position.copy(center).multiplyScalar(START_DISTANCE);
+      this.camera.lookAt(0, 0, 0);
+      this.controls.update();
+    }
   }
 
   /** Amène la case au centre de l'écran, en gardant la distance courante. */

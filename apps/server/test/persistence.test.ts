@@ -90,6 +90,17 @@ describe("WorldState : aller-retour JSON", () => {
 });
 
 describe("WorldStore : écriture et lecture", () => {
+  it("ne confirme pas une écriture impossible et accepte la suivante", async () => {
+    const file = join(dir, "blocage", "monde.json");
+    await writeFile(join(dir, "blocage"), "fichier");
+    const store = new WorldStore({ file, worldSeed: DEFAULT_WORLD_SEED, subdivisions: SUBDIVISIONS, log: () => {} });
+    const state = new WorldState({ world: globe });
+    expect(await store.saveChecked(state)).toBe(false);
+    expect(store.lastSavedAt).toBeNull();
+    await rm(join(dir, "blocage"));
+    expect(await store.saveChecked(state)).toBe(true);
+    expect((await store.load(globe)).kind).toBe("loaded");
+  });
   it("écrit un JSON valide et atomique (pas de .tmp résiduel), et le relit", async () => {
     const file = join(dir, "world-state.json");
     const store = new WorldStore({ file, worldSeed: DEFAULT_WORLD_SEED, subdivisions: SUBDIVISIONS, log: () => {} });

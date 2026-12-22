@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { writeFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -38,7 +38,7 @@ it("rejoue depuis la graine malgré un snapshot intermédiaire falsifié et une 
   }
 });
 
-it.each(["normal", "coupure", "avant", "débit", "réception", "indisponible", "passage", "refus", "silence", "sortie"])(
+it.each(["normal", "coupure", "avant", "débit", "réception", "indisponible", "passage", "refus", "silence", "sortie", "indisponibilité"])(
   "vérifie le don malgré concurrence, coupure et redémarrages · %s", async scenario => {
   initSync({ module: readFileSync(new URL("../src/wasm/sim_bg.wasm", import.meta.url)) });
   const dir = mkdtempSync(join(tmpdir(), "rimlike-aid-"));
@@ -99,8 +99,14 @@ it.each(["normal", "coupure", "avant", "débit", "réception", "indisponible", "
     }
     throw Error("Délai dépassé " + errors.join(", "));
   };
+  let crashImage: Buffer | undefined;
   const restart = async () => {
     await server.close();
+    if (crashImage) {
+      // Ne pas profiter de la sauvegarde de fermeture ni de la déconnexion.
+      writeFileSync(join(dir, "world.json"), crashImage);
+      crashImage = undefined;
+    }
     clients.length = 0;
     server = await start();
   };
@@ -148,7 +154,7 @@ it.each(["normal", "coupure", "avant", "débit", "réception", "indisponible", "
     const second = room(5);
     await until(() => clients.every(c => c.sim !== null));
     const ask: AidOrder = { type: "aid_order", action: "ask", serial: Number(debt.contract()[0]), camp: 4, donor: 5, count: 6 };
-    const propose = ["passage", "refus", "silence", "sortie"].includes(scenario);
+    const propose = ["passage", "refus", "silence", "sortie", "indisponibilité"].includes(scenario);
     const amount = scenario === "passage" ? 6 : 3;
     const send = encodeMessage({ ...ask, action: propose ? "propose" : "send", count: amount });
     expect(isWellFormedCommand(Uint8Array.of(34, 1, 2, 3, 4, 5, 6, 7, 8, 2, 3, 0, 0, 0, 0))).toBe(false);
@@ -196,7 +202,7 @@ it.each(["normal", "coupure", "avant", "débit", "réception", "indisponible", "
     if (propose) {
       expect(entry.path).toBe("offered");
       const [pawn,,job] = entry.scouts!.find(s => s[3])!;
-      const scout = encodeMessage({ ...ask, action: "scout", pawn, job });
+      const scout = encodeMessage({ ...ask, action: "scout", pawn, job: scenario === "indisponibilité" ? 33 : job });
       const safe = encodeMessage({ ...ask, action: "safe" });
       bob.send(scout);
       await until(() => errors.length === 5);
@@ -209,12 +215,32 @@ it.each(["normal", "coupure", "avant", "débit", "réception", "indisponible", "
         alice.send(scenario === "refus" ? scout : safe);
         if (scenario === "sortie") {
           await until(() => sims.some(s => s.aid_status().includes(34)));
+          const host = clients[0]!;
+          for (const target of [5, 7]) {
+            host.issue(WasmSim.encode_set_craft_target(6, target));
+            await until(() => sims.some(s => s.craft_targets()[6] === target));
+          }
+          crashImage = readFileSync(join(dir, "world.json"));
+          // Ordre local encore sans bundle lors de la coupure.
+          host.issue(WasmSim.encode_set_craft_target(6, 9));
           first.simulateDrop();
           await until(() => entry.path === "interrupted");
+          const disk = JSON.parse(crashImage.toString("utf8")).state;
+          expect(disk.aid[0].path).toBe("scouting");
+          const saved = disk.snapshots.find((s: { room: string }) => s.room === "tile-4");
+          const restored = WasmSim.restore(Buffer.from(saved.data, "base64"));
+          sims.push(restored);
+          expect(restored.craft_targets()[6]).toBe(7);
+        } else if (scenario === "indisponibilité") {
+          await until(() => entry.path === "interrupted");
+          expect(entry.scout?.[2]).not.toBe(33);
+          expect(sims.some(s => s.aid_status().includes(34))).toBe(false);
         } else if (scenario === "passage") {
           await until(() => entry.path === "fast");
-          expect(entry.gain).toBeGreaterThan(0);
-          expect(server.world.caravans.get(entry.caravan)?.arrivesAt).toBe(entry.safeArrival! / 2);
+          expect(entry.gain).toBe(6);
+          expect(server.world.caravans.get(entry.caravan)).toMatchObject({
+            arrivesAt: 38, route: [5, 50, 84, 25, 88, 4],
+          });
         } else await until(() => entry.path === "refused");
       }
       await until(() => errors.length === 6);
@@ -223,6 +249,17 @@ it.each(["normal", "coupure", "avant", "débit", "réception", "indisponible", "
     }
     await restart();
     expect(server.world.aid[0]?.path).toBe(entry.path);
+    if (scenario === "sortie") {
+      const resumed = WasmSim.restore(server.world.snapshotFor("tile-4")!.data);
+      sims.push(resumed);
+      expect(resumed.craft_targets()[6]).toBe(7);
+      expect(resumed.aid_status().includes(34)).toBe(true);
+      resumed.step(300);
+      expect(resumed.aid_status().includes(34)).toBe(false);
+      expect(resumed.snapshot().at(-5)).toBe(1);
+      expect(resumed.aid_status()).toHaveLength(2 + 3 * 3);
+      expect(server.world.aid[0]?.recovery).toBe(true);
+    }
     expect(server.world.caravans.get(entry.caravan)?.arrivesAt).toBe(entry.safeArrival! - (entry.gain ?? 0));
     now += 500_000;
     await until(() => server.world.caravans.pendingArrivals(4).length === 1);
@@ -250,17 +287,21 @@ it.each(["normal", "coupure", "avant", "débit", "réception", "indisponible", "
     expect(server.world.caravans.pendingArrivals(4)).toEqual([]);
     expect([stock(4), stock(5)]).toEqual([amount, 14 - amount]);
     if (scenario === "passage") {
-      const paid = WasmSim.restore(server.world.snapshotFor("tile-4")!.data);
-      sims.push(paid);
+      const paid = sims.at(-1)!;
       expect(paid.contract()[3]).toContain("Honorer");
       const reputation = paid.goodwill()[2];
       const pay = WasmSim.encode_choose_story(ask.serial, 0);
-      paid.apply_encoded(pay);
-      paid.apply_encoded(pay);
-      paid.step(1);
-      expect(paid.aid_status()[0]).toBe(0);
-      expect(paid.goodwill()[2]).toBe(reputation + 5);
-      expect(paid.contract()).toEqual([]);
+      clients[0]!.issue(pay);
+      clients[0]!.issue(pay);
+      await until(() => paid.contract().length === 0);
+      crashImage = readFileSync(join(dir, "world.json"));
+      await restart();
+      const after = WasmSim.restore(server.world.snapshotFor("tile-4")!.data);
+      sims.push(after);
+      expect(after.aid_status()[0]).toBe(0);
+      expect(after.goodwill()[2]).toBe(reputation + 5);
+      expect(after.contract()).toEqual([]);
+      expect(stock(5)).toBe(8);
     }
   } finally {
     await server.close();

@@ -32,12 +32,13 @@ import {
   type CaravanStatus,
   type CaravanSummary,
 } from "@rimlike/protocol";
-import { findRoute, type World } from "@rimlike/world";
+import { findRoute, mountainPass, travelSchedule, type World } from "@rimlike/world";
 
 /** Ce qu'il faut pour expédier une caravane. */
 export interface CaravanDepartRequest {
   /** Clé du joueur expéditeur (`WorldPlayer.key`), pas un nom. */
   readonly owner: string;
+  readonly timed?: boolean;
   readonly fromTile: number;
   readonly toTile: number;
   readonly manifest: Uint8Array;
@@ -83,6 +84,7 @@ export interface CaravanJson {
   readonly route: readonly number[];
   readonly departedAt: number;
   readonly acceleratedAt?: number;
+  readonly schedule?: number[];
   readonly arrivesAt: number;
   readonly status: CaravanStatus;
   /** Heure de jeu de la livraison, `null` tant qu'elle n'a pas eu lieu. */
@@ -121,6 +123,7 @@ interface StoredCaravan {
   route: number[];
   departedAt: number;
   acceleratedAt?: number;
+  schedule?: number[];
   arrivesAt: number;
   status: CaravanStatus;
   deliveredAt: number | null;
@@ -164,16 +167,19 @@ export class CaravanRegistry {
     return [...this.caravans.values()].map((stored) => this.view(stored, now));
   }
 
-  /** Le dernier passage double la vitesse sur le trajet terrestre restant. */
+  /** Recalcul côté monde. Aucune case déjà parcourue ne change. */
   scoutPassage(id: string): number {
     const trip = this.caravans.get(id);
     const now = this.hours();
-    if (!trip || trip.status !== "travelling" || trip.acceleratedAt !== undefined || now >= trip.arrivesAt) return 0;
-    const gain = (trip.arrivesAt - now) / 2;
-    trip.arrivesAt -= gain;
-    // Conserver la progression au changement d’allure.
-    trip.acceleratedAt = now;
-    return gain;
+    if (!trip?.schedule || trip.status !== "travelling") return 0;
+    const route = findRoute(this.world, trip.fromTile, trip.toTile);
+    if (!route || route.tiles.join() !== trip.route.join()) return 0;
+    const choice = mountainPass(this.world, route, trip.departedAt);
+    if (!choice || now >= trip.departedAt + choice.forkHours) return 0;
+    trip.route = choice.guided;
+    trip.schedule = travelSchedule(this.world, trip.route, choice.pass);
+    trip.arrivesAt = trip.departedAt + choice.guidedHours;
+    return choice.safeHours - choice.guidedHours;
   }
 
   get(id: string): Caravan | undefined {
@@ -205,6 +211,7 @@ export class CaravanRegistry {
       fromTile,
       toTile,
       route: route.tiles,
+      ...(request.timed ? { schedule: travelSchedule(this.world, route.tiles) } : {}),
       departedAt: now,
       arrivesAt: now + route.hours,
       status: "travelling",
@@ -251,6 +258,7 @@ export class CaravanRegistry {
     stored.toTile = stored.fromTile;
     stored.fromTile = view.currentTile;
     stored.route = back.tiles;
+    stored.schedule = undefined;
     stored.departedAt = now;
     stored.arrivesAt = now + back.hours;
     stored.status = "returning";
@@ -328,6 +336,7 @@ export class CaravanRegistry {
         toTile: stored.toTile,
         route: [...stored.route],
         departedAt: stored.departedAt,
+        ...(stored.schedule ? { schedule: [...stored.schedule] } : {}),
         ...(stored.acceleratedAt !== undefined ? { acceleratedAt: stored.acceleratedAt } : {}),
         arrivesAt: stored.arrivesAt,
         status: stored.status,
@@ -361,6 +370,7 @@ export class CaravanRegistry {
         toTile: entry.toTile,
         route: [...entry.route],
         departedAt: entry.departedAt,
+        schedule: entry.schedule?.slice(),
         acceleratedAt: entry.acceleratedAt,
         arrivesAt: entry.arrivesAt,
         status: entry.status,
@@ -380,8 +390,8 @@ export class CaravanRegistry {
 
   /**
    * Vue diffusable : `progress` et `currentTile` sont dérivés du temps, jamais
-   * stockés. L’interpolation est linéaire par tronçon de vitesse constante.
-   * Après reconnaissance, chaque heure couvre deux heures du trajet initial.
+   * stockés. Les dons suivent les heures d’entrée par biome. Le pivot
+   * acceleratedAt ne sert qu’à relire les premières sauvegardes v20.
    */
   private view(stored: StoredCaravan, now: number): Caravan {
     const pivot = stored.acceleratedAt ?? stored.arrivesAt;
@@ -390,7 +400,11 @@ export class CaravanRegistry {
     const raw = done || total <= 0 ? 1 : (now - stored.departedAt + Math.max(0, now - pivot)) / total;
     const progress = Math.min(1, Math.max(0, raw));
     const steps = stored.route.length - 1;
-    const index = Math.min(steps, Math.max(0, Math.floor(progress * steps)));
+    let index = Math.min(steps, Math.max(0, Math.floor(progress * steps)));
+    if (stored.schedule) {
+      index = 0;
+      while (index < steps && now >= stored.departedAt + stored.schedule[index + 1]) index++;
+    }
     return {
       id: stored.id,
       owner: stored.owner,
@@ -401,7 +415,7 @@ export class CaravanRegistry {
       departedAt: stored.departedAt,
       arrivesAt: stored.arrivesAt,
       progress,
-      ...(stored.acceleratedAt !== undefined ? { remainingHours: Math.max(0, stored.arrivesAt - now) } : {}),
+      ...(stored.schedule || stored.acceleratedAt !== undefined ? { remainingHours: Math.max(0, stored.arrivesAt - now) } : {}),
       currentTile: stored.route[index]!,
       summary: stored.summary,
       status: stored.status,

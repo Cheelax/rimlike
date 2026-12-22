@@ -16,6 +16,16 @@ function flatten(bundle: Bundle): Array<[number, number]> {
 }
 
 describe("Scheduler", () => {
+  it("isole un reçu sans confirmer les ordres en attente ni rejouer ceux du joueur parti", () => {
+    const scheduler = new Scheduler();
+    scheduler.submit(1, bytes(1), 0);
+    scheduler.submit(2, bytes(2), 1);
+    scheduler.submit(0xffffffff, bytes(34), 2);
+    expect(flatten(scheduler.emitBundle(0xffffffff))).toEqual([[0xffffffff,34]]);
+    expect(flatten(scheduler.emitBundle(0xffffffff))).toEqual([]);
+    scheduler.dropPlayer(2);
+    expect(flatten(scheduler.emitBundle())).toEqual([[1,1]]);
+  });
   it("émet des bundles contigus de BUNDLE_TICKS ticks", () => {
     const scheduler = new Scheduler();
     expect(scheduler.nextBundleFrom).toBe(0);

@@ -1,7 +1,7 @@
 import { JOB_LABELS } from "./render/terrain";
 import { useMemo, useState } from "react";
 import { TICK_RATE, type AidOrder } from "@rimlike/protocol";
-import { findRoute, type World } from "@rimlike/world";
+import { findRoute, mountainPass, type Passage, type World } from "@rimlike/world";
 import type { WorldClientState } from "./net/WorldClient";
 
 function duration(ms: number) {
@@ -9,7 +9,8 @@ function duration(ms: number) {
   return [s >= 3600 && Math.floor(s / 3600) + " h", s >= 60 && Math.floor(s / 60) % 60 + " min", s % 60 + " s"].filter(Boolean).join(" ");
 }
 
-export function AidPanel({ tile, net, globe, contract, status, send, close }: {
+export function AidPanel({ tile, net, globe, contract, status, send, close, compare }: {
+  compare: (pass: Passage) => void;
   tile: number; net: WorldClientState; globe: World; contract: string[];
   status: number[]; send: (o: AidOrder) => void; close: () => void;
 }) {
@@ -30,9 +31,10 @@ export function AidPanel({ tile, net, globe, contract, status, send, close }: {
     return <p>Trajet {duration(ms)} + jusqu’à {duration(book.tickMs)} d’attente au relais.
       <br />Échéance dans {duration(left)} · <b>{ms > left ? "Trop tard" : ms + book.tickMs >= left ? "Délai serré" : "À temps si le camp reste ouvert"}</b></p>;
   }
-  function routes(hours: number, left: number) {
+  function routes(hours: number, left: number, pass?: Passage | null) {
     const safe = Math.max(0, hours * book.hourMs);
-    const fast = Math.min(safe, (safe + 5000) / 2);
+    if (pass && Math.min(left, pass.forkHours * book.hourMs) <= 5000) pass = null;
+    const fast = pass && safe - (pass.safeHours - pass.guidedHours) * book.hourMs;
     function row(title: string, ms: number) {
       return <div><span>{title}</span><b>{duration(ms)}</b>
         <span>{ms >= left ? "Trop tard" : ms + book.tickMs >= left ? "Serré" : "À temps"}</span></div>;
@@ -40,7 +42,10 @@ export function AidPanel({ tile, net, globe, contract, status, send, close }: {
     return <div className="aid-routes">
       <strong>Basile · échéance dans {duration(left)}</strong>
       {row("Détour sûr", safe)}
-      {row("Passage guidé", fast)}
+      {pass && fast != null ? <>
+        {row("Col nº " + pass.pass, fast)}
+        <button onClick={() => compare(pass)}>Comparer sur le globe</button>
+      </> : <small>Aucun col plus rapide accessible à temps.</small>}
       <small>Relais +{duration(book.tickMs)} max · hors validation et fermeture du camp.</small>
     </div>;
   }
@@ -55,7 +60,7 @@ export function AidPanel({ tile, net, globe, contract, status, send, close }: {
           <select aria-label="Colonie partenaire" value={donor} onChange={e => select(Number(e.target.value))}>
             {others.map(s => <option key={s.tile} value={s.tile}>{name(s.tile)}</option>)}
           </select>
-          {route ? routes(route.hours, ticks * 1000 / TICK_RATE) : <p>Aucune route terrestre.</p>}
+          {route ? routes(route.hours, ticks * 1000 / TICK_RATE, mountainPass(globe, route, now)) : <p>Aucune route terrestre.</p>}
           <button disabled={!route || !ticks} onClick={() => send({ type: "aid_order", action: "ask", camp: tile,
             donor, serial: Number(contract[0]), count: missing })}>Demander {missing} légumes</button>
         </>)}
@@ -70,7 +75,9 @@ export function AidPanel({ tile, net, globe, contract, status, send, close }: {
         ...(pawn === undefined ? {} : { pawn, job }),
         camp: e.camp, donor: e.donor, serial: e.serial, count: n || 1 });
       const trip = net.caravans.find(c => c.id === e.caravan);
-      const choosing = e.path === "offered" && now < (e.decideBy ?? 0);
+      const pass = e.route ? mountainPass(globe, e.route, now) : e.passage;
+      const option = pass && (!e.route || Math.min(left, pass.forkHours * book.hourMs) > 5000) ? pass : null;
+      const choosing = !!option && e.path === "offered" && now < (e.decideBy ?? 0);
       const roster = e.scouts?.map(([id, label, job, ready]) => {
         if (!giving) {
           ready = false;
@@ -89,22 +96,27 @@ export function AidPanel({ tile, net, globe, contract, status, send, close }: {
         <strong>{giving ? "Pour " + name(e.camp) : "Demande à " + name(e.donor)}</strong>
         <p>Basile · {e.wanted} demandés{e.sent > 0 && " · " + e.sent + " offerts par " + name(e.donor)}</p>
         {(choosing || (e.state === "open" && left > 0 && e.route)) && <>
-          {routes(choosing ? e.safeArrival! - now : e.route!.hours, left)}
-          <p>Case {e.camp} · un éclaireur suspend son travail pendant 5 s. À son retour, le temps de trajet restant est divisé par deux.</p>
-          {giving && <small>Activités relevées lors de la demande. Seul le destinataire choisit son éclaireur.</small>}
+          {routes(choosing ? e.safeArrival! - now : e.route!.hours, left, option)}
+          {option && <>
+          <p>Case {e.camp} · l’éclaireur quitte son travail 5 s. Son retour doit être confirmé avant la bifurcation nº {option.fork}.</p>
+          {giving && <small>Activité et disponibilité à la demande. Le destinataire vérifie et choisit sur place.</small>}
           {roster?.length ? roster : <p>Aucun éclaireur connu.</p>}
+          </>}
         </>}
         {choosing && <>
           <p>Passage proposé · réponse sous {duration((e.decideBy! - now) * book.hourMs)}. Sans accord, le convoi garde le détour.</p>
           {!giving && <button onClick={() => order("safe")}>Refuser le passage</button>}
         </>}
+        {e.recovery && <p role="status">Reprise après coupure{e.savedTick !== undefined && " · sauvegarde au tick " + e.savedTick}.
+          Les ordres sans confirmation peuvent manquer. Vérifiez vos consignes. Le passage reste fermé.</p>}
         {e.path && !choosing && <p><strong>{({
           safe: "Détour sûr · aucun colon mobilisé", refused: "Passage refusé · détour sûr",
           offered: "Sans réponse · détour sûr", expired: "Délai dépassé · détour sûr",
           scouting: "Reconnaissance en cours", interrupted: "Sortie interrompue ou impossible · détour sûr",
           fast: "Passage guidé · retour confirmé",
         })[e.path]}</strong>
-          {e.scout && <><br />{e.scout[1]} nº {e.scout[0]} · activité au départ · {JOB_LABELS[e.scout[2]]}</>}
+          {e.scout && <><br />{e.scout[1]} nº {e.scout[0]} · activité au choix · {JOB_LABELS[e.scout[2]]}</>}
+          {e.passage && <><br /><button onClick={() => compare(e.passage!)}>Revoir les tracés</button></>}
           {!!e.gain && <><br />Temps gagné · {duration(e.gain * book.hourMs)}</>}
         </p>}
         {e.state === "open" && (left <= 0 ? <p>Demande expirée</p> : <>
@@ -114,7 +126,7 @@ export function AidPanel({ tile, net, globe, contract, status, send, close }: {
               {Array.from({ length: max }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
             </select>
             <button disabled={!n} onClick={() => order("send")}>Envoyer {n} · détour sûr</button>{" "}
-            <button disabled={!n || !roster?.length} onClick={() => order("propose")}>Envoyer {n} et proposer le passage</button>{" "}
+            {option && <button disabled={!n || !roster?.length} onClick={() => order("propose")}>Envoyer {n} et proposer le passage</button>}{" "}
             <button onClick={() => order("decline")}>Refuser</button>
           </> : <p>En attente de réponse</p>}
         </>)}

@@ -672,9 +672,10 @@ est un joueur de plus, présent partout.
 
 - 2026-12-22 — **Le passage de Basile.** La caisse part dès le don. Le
   destinataire choisit seul son éclaireur si le donateur propose le passage.
-  Seul le retour prouvé par le rejeu natif accélère le trajet restant. Le
-  globe conserve ses cases et ses coûts de base. Le détour reste la route
-  ordinaire. Voir [le protocole](protocol.md#le-passage-de-basile) et
+  Seul le retour prouvé par le rejeu natif avant la bifurcation ouvre un
+  col saisonnier plus court. Les deux itinéraires partagent leur première
+  étape. En mode persistant, les ordres ordinaires pendant le trajet sont
+  enregistrés avant leur diffusion. Le détour reste la route ordinaire. Voir [le protocole](protocol.md#le-passage-de-basile) et
   [les deux parties](benchmarks/recits/passage.md).
 
 - 2026-12-22 — **Contrôle natif des dons.** Le relais rejoue les commandes
