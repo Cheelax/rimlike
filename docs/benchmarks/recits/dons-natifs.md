@@ -39,6 +39,9 @@ soutenue ni de grand monde.
   à zéro. Le paiement du contrat reste manuel.
 - Avec dépôt, le test WebSocket contrôle 11 et 3 après deux redémarrages,
   la concurrence, la déconnexion et le refus d'une confirmation ordinaire.
+  Il lit le fichier monde avant la sauvegarde de fermeture pour contrôler
+  le stock et le registre ensemble. Une coupure juste après application
+  locale du débit et avant reçu permet de renvoyer le don une seule fois.
   Un snapshot modifié hors reçu au débit laisse 14 et zéro caravane.
   À la réception, il laisse zéro au dépôt et une seule caisse en attente.
   La reprise valide chaque opération une fois. Un journal absent explicitement
