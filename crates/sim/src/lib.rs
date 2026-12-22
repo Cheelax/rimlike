@@ -1268,6 +1268,7 @@ impl Sim {
                     self.walker(i)
                 };
                 if let Some(path) = path::find_path_for(&self.map, from, (x, y), walker) {
+                    self.cancel_waiting_trail(pawn);
                     self.abandon_job(i);
                     self.pawns[i].set_path(path);
                     self.pawns[i].job = Job::Move { manual: true };

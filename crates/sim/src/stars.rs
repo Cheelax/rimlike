@@ -2,6 +2,9 @@
 use crate::{EventKind, Feature, Job, Pawn, Sim, Weather, map::chebyshev, path::Tile};
 use serde::{Deserialize, Serialize};
 
+#[cfg(test)]
+mod managed;
+
 type Point = (u32, u32);
 const PERIOD: u32 = 90;
 const COST: u32 = 12_000;
@@ -79,13 +82,14 @@ fn free(p: &Pawn) -> bool {
 }
 impl Sim {
     fn safe_watch(&self, p: &Pawn) -> bool {
+        self.fit_observer(p) && p.hunger >= 110_000 && p.rest >= 300_000
+    }
+    fn fit_observer(&self, p: &Pawn) -> bool {
         p.is_colonist()
             && p.is_alive()
             && !p.is_downed()
             && !p.sick
             && !p.is_bleeding()
-            && p.hunger >= 110_000
-            && p.rest >= 300_000
             && self.displayed_job(p) != 33
     }
     fn emergency(&self) -> bool {
@@ -390,6 +394,12 @@ enum Leg {
     Silent,
     Interrupted,
     Blocked,
+    Waiting,
+    Hungry,
+    Sleeping,
+    Busy,
+    Cancelled,
+    Danger,
 }
 
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
@@ -410,13 +420,21 @@ pub(super) struct Trail {
 
 impl Trail {
     fn active(&self) -> bool {
-        matches!(self.leg, Leg::Offer | Leg::Out | Leg::Search | Leg::Back)
+        matches!(
+            self.leg,
+            Leg::Offer | Leg::Waiting | Leg::Out | Leg::Search | Leg::Back
+        )
     }
     fn result(&self) -> String {
         let action = match self.leg {
             Leg::Found => "a rapporté un fragment de minerai.",
             Leg::Empty => "a fouillé la terre sans rien rapporter.",
             Leg::Declined => "a préféré garder ses forces.",
+            Leg::Hungry => "a perdu la piste faute d’avoir assez mangé.",
+            Leg::Sleeping => "dormait encore quand la piste a disparu.",
+            Leg::Busy => "était encore occupé à la fin du délai.",
+            Leg::Cancelled => "a renoncé avant de partir.",
+            Leg::Danger => "a renoncé par sécurité.",
             Leg::Silent => "a laissé la piste se perdre.",
             Leg::Blocked => "a perdu la piste devant un obstacle.",
             Leg::Interrupted => "a interrompu la sortie sans rien rapporter.",
@@ -434,6 +452,21 @@ impl Sim {
             && p.rest >= 440_000
     }
 
+    // Le délai de réponse reste fixe. La récupération suit les besoins du monde.
+    fn trail_window(&self) -> u64 {
+        self.scaled64(1800).max(3600)
+    }
+    fn trail_wait(p: &Pawn) -> u32 {
+        if p.hunger < 240_000 {
+            2
+        } else if matches!(p.job, Job::Sleep { .. }) {
+            1
+        } else if !free(p) {
+            3
+        } else {
+            0
+        }
+    }
     fn clear_stone_site(&self, (x, y): Point) -> bool {
         self.can_gather(x, y)
             && self.map.feature(x, y) == Feature::None
@@ -466,14 +499,31 @@ impl Sim {
         if self.emergency() {
             return None;
         }
-        let i = n.ids.iter().find_map(|id| {
-            self.pawns
-                .iter()
-                .position(|p| p.id == *id && self.trail_ready(p))
-        })?;
+        let i = n
+            .ids
+            .iter()
+            .find_map(|id| {
+                self.pawns
+                    .iter()
+                    .position(|p| p.id == *id && self.trail_ready(p))
+            })
+            .or_else(|| {
+                n.ids.iter().find_map(|id| {
+                    self.pawns.iter().position(|p| {
+                        p.id == *id
+                            && self.fit_observer(p)
+                            && p.rest >= 440_000
+                            && p.hunger < 240_000
+                            && (free(p) || matches!(p.job, Job::Sleep { .. } | Job::Eat { .. }))
+                    })
+                })
+            })?;
         let p = &self.pawns[i];
         // Un seul tirage d'occasion et une issue figée avant toute décision.
-        if !self.rng.chance(2, 3) {
+        let roll = self.rng.chance(2, 3);
+        #[cfg(test)]
+        managed::ROLL.set(Some(roll));
+        if !roll {
             return None;
         }
         let mut t = Trail {
@@ -527,6 +577,18 @@ impl Sim {
         self.tail.history.note(self.next_event_seq, t.result());
         self.push_event(EventKind::StoneTrail, leg as u32);
     }
+    pub(super) fn cancel_waiting_trail(&mut self, pawn: u32) {
+        if self
+            .tail
+            .trail
+            .as_ref()
+            .is_some_and(|t| t.id == pawn && matches!(t.leg, Leg::Offer | Leg::Waiting))
+        {
+            let mut t = self.tail.trail.take().unwrap();
+            self.finish_trail(&mut t, Leg::Cancelled);
+            self.tail.trail = Some(t);
+        }
+    }
     pub(super) fn seek_stone(&mut self, choice: u8) {
         let Some(mut t) = self.tail.trail.take() else {
             return;
@@ -534,29 +596,71 @@ impl Sim {
         if t.leg == Leg::Offer && choice == 0 {
             self.finish_trail(&mut t, Leg::Declined)
         } else if t.leg == Leg::Offer && choice == 1 {
-            if let Some(i) = self
-                .pawns
-                .iter()
-                .position(|p| p.id == t.id && self.trail_ready(p) && !self.emergency())
-            {
-                if let Some(route) = self.plan_trail(&mut t, &self.pawns[i]) {
-                    self.abandon_job(i);
-                    self.pawns[i].job = Job::SeekStone;
-                    self.pawns[i].set_path(route);
-                    t.leg = Leg::Out;
-                    t.started = self.tick;
-                } else {
-                    self.finish_trail(&mut t, Leg::Blocked)
-                }
+            if self.tick >= t.until {
+                self.finish_trail(&mut t, Leg::Silent)
             } else {
-                self.finish_trail(&mut t, Leg::Interrupted)
+                t.leg = Leg::Waiting;
+                t.started = self.tick;
+                t.until = t
+                    .until
+                    .saturating_sub(1800)
+                    .saturating_add(self.trail_window());
+                if let Err(leg) = self.try_depart(&mut t) {
+                    self.finish_trail(&mut t, leg)
+                }
             }
+        } else if choice == 2 && t.leg == Leg::Waiting && self.tick > t.started {
+            self.finish_trail(&mut t, Leg::Cancelled)
         } else if choice == 2 && t.active() && t.leg != Leg::Offer && self.tick > t.started {
             self.finish_trail(&mut t, Leg::Interrupted)
         }
         self.tail.trail = Some(t)
     }
+    fn try_depart(&mut self, t: &mut Trail) -> Result<(), Leg> {
+        let i = self
+            .pawns
+            .iter()
+            .position(|p| p.id == t.id)
+            .ok_or(Leg::Danger)?;
+        let p = &self.pawns[i];
+        if self.emergency() || !self.fit_observer(p) || p.rest < 440_000 {
+            return Err(Leg::Danger);
+        }
+        if matches!(p.job, Job::Move { manual: true }) {
+            return Err(Leg::Cancelled);
+        }
+        if !self.clear_stone_site(t.target) {
+            return Err(Leg::Blocked);
+        }
+        let reason = Self::trail_wait(p);
+        if self.tick >= t.until {
+            return Err(if t.leg == Leg::Offer {
+                Leg::Silent
+            } else {
+                match reason {
+                    1 => Leg::Sleeping,
+                    2 => Leg::Hungry,
+                    _ => Leg::Busy,
+                }
+            });
+        }
+        // Seule la consommation ordinaire peut remonter la satiété du témoin.
+        if t.leg == Leg::Waiting && reason == 0 {
+            let route = self.plan_trail(t, p).ok_or(Leg::Blocked)?;
+            self.abandon_job(i);
+            self.pawns[i].job = Job::SeekStone;
+            self.pawns[i].set_path(route);
+            t.leg = Leg::Out;
+            t.started = self.tick;
+        } else if self.tick % 30 == 0 {
+            self.plan_trail(t, p).ok_or(Leg::Blocked)?;
+        }
+        Ok(())
+    }
     fn advance_trail(&mut self, t: &mut Trail) -> Result<(), Leg> {
+        if matches!(t.leg, Leg::Offer | Leg::Waiting) {
+            return self.try_depart(t);
+        }
         let i = self
             .pawns
             .iter()
@@ -565,18 +669,6 @@ impl Sim {
         let p = &self.pawns[i];
         if self.emergency() {
             return Err(Leg::Interrupted);
-        }
-        if t.leg == Leg::Offer {
-            if self.tick >= t.until {
-                return Err(Leg::Silent);
-            }
-            if !self.trail_ready(p) {
-                return Err(Leg::Interrupted);
-            }
-            if self.tick % 30 == 0 {
-                self.plan_trail(t, p).ok_or(Leg::Blocked)?;
-            }
-            return Ok(());
         }
         if p.job != Job::SeekStone || !self.safe_watch(p) || self.tick - t.started > 2400 {
             return Err(Leg::Interrupted);
@@ -653,9 +745,17 @@ impl Sim {
                 p.rest,
                 steps * Self::hunger_loss(p, false),
                 steps * crate::pawn::REST_DECAY + EFFORT * (t.duration / 60),
-                u32::from(matches!(p.job, Job::Sleep { .. })),
+                Self::trail_wait(p),
                 if t.duration == 240 { 75 } else { 25 },
             ]);
+            out.push(if t.leg == Leg::Offer {
+                (t.until
+                    .saturating_sub(1800)
+                    .saturating_add(self.trail_window()))
+                .saturating_sub(self.tick) as u32
+            } else {
+                0
+            });
             for &(x, y) in &t.route {
                 out.extend([u32::from(x), u32::from(y)])
             }

@@ -125,7 +125,7 @@ it.each([16_081, 8_281, 500, 22_166, 100_603, 655_561, 6_483, 6_482, 6_480, 0, 2
       expect(a.sim().stars()[18]).toBe(0);
       a.client.issue(WasmSim.encode_seek_stone(1));
       b.client.issue(WasmSim.encode_seek_stone(1));
-      await until(() => a.sim().stars()[18] === 1);
+      await until(() => a.sim().stars()[18] === 10);
       b.drop();
       await until(() => b.restored() > 0 && b.client.state.phase === "running" &&
         a.client.tick === b.client.tick && a.sim().stars()[18] === 4);

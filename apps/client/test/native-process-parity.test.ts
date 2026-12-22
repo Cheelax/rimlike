@@ -23,11 +23,12 @@ describe("le vrai processus natif produit le même état que le WASM", () => {
     try {
       expect(bytes.equals(browser.snapshot())).toBe(true);
       await native.restore(map, bytes);
-      for (const n of [1, 50, 180, 130, 300]) {
+      for (const n of [1, 50, 180, 130, 300, 500, 500, 500]) {
         const commands = browser.tick() === 16081 ? [1, 0, 2].map(c => wasm.WasmSim.encode_seek_stone(c)) : [];
         for (const command of commands) browser.apply_encoded(command);
         await native.step(map, browser.tick(), Array.from({ length: n }, (_, i) => i ? [] : commands));
         browser.step(n);
+        if (commands.length) expect(browser.stars()[18]).toBe(10);
         const snapshot = (await native.snapshot(map)).data;
         expect(Buffer.from(snapshot).equals(browser.snapshot())).toBe(true);
         await native.remove(map);

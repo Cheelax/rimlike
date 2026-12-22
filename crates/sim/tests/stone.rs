@@ -53,7 +53,9 @@ fn foundations() {
                         let start = a.tick();
                         a.step(&[YES]);
                         control.step(&[]);
-                        while a.stars()[18] < 4 && a.tick() - start < 2500 {
+                        while matches!(a.stars()[18], 0..=3 | 10)
+                            && a.tick() - start < 6000 * u64::from(k)
+                        {
                             a.step(&[]);
                             control.step(&[])
                         }
@@ -102,11 +104,18 @@ fn round_trip() {
     let v = s.stars();
     let before = ore(&s);
     s.step(&[YES, NO, STOP]);
+    assert_eq!(s.stars()[18], 10);
+    let mut resumed = Sim::restore(&s.snapshot()).unwrap();
+    while s.stars()[18] == 10 && s.tick() < 20000 {
+        s.step(&[]);
+        resumed.step(&[]);
+    }
+    assert_eq!(s.snapshot(), resumed.snapshot());
     assert_eq!(s.stars()[18], 1);
     for phase in 1..=3 {
         assert_eq!(s.stars()[18], phase);
         let mut copy = Sim::restore(&s.snapshot()).unwrap();
-        while s.stars()[18] == phase && s.tick() < 19000 {
+        while s.stars()[18] == phase && s.tick() < 22000 {
             assert_eq!(ore(&s), before);
             s.step(&[]);
             copy.step(&[]);
@@ -145,6 +154,10 @@ fn interruption() {
         let v = s.stars();
         let before = ore(&s);
         s.step(&[YES]);
+        while s.stars()[18] == 10 && s.tick() < 20000 {
+            s.step(&[])
+        }
+        assert_eq!(s.stars()[18], 1);
         match cause {
             0 => s
                 .map_mut()
@@ -160,7 +173,7 @@ fn interruption() {
                 s.step(&[Command::Ignite { x: 1, y: 1 }])
             }
             _ => {
-                while s.stars()[18] < 3 && s.tick() < 19000 {
+                while s.stars()[18] < 3 && s.tick() < 22000 {
                     s.step(&[])
                 }
                 assert_eq!(s.stars()[29], 1);

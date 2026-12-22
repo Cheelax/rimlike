@@ -381,3 +381,9 @@ ordinaire, besoins au rythme K, effort supplémentaire par passage observé.
 ### La pierre du matin
 
 À 10 h le lendemain uniquement. Décision de 1 800 ticks et fouille de 240 ou 420 ticks hors échelle comme la veille. Besoins ordinaires à K et effort fixe par geste de 60 ticks.
+
+L’accord conserve la piste jusqu’à max(3 600, 1 800 × K) ticks **depuis
+l’offre**, réponse comprise. Le plancher laisse une minute à ×1 sur
+carte rapide. La partie proportionnelle couvre trois heures de besoins
+à K30, soit quinze minutes à ×1. Départ strictement avant l’échéance,
+puis limite de sortie indépendante de 2 400 ticks.

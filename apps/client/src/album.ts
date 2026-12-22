@@ -80,10 +80,12 @@ export function restoreFact(facts: number[]): Keepsake {
     return { facts, key: "stars", title: "La nuit des étoiles filantes", art: 16,
       body: `${first} et ${second} ont compté ${c} étoiles filantes ${d ? "à l’horizon" : "près du camp"}.` };
   }
-  if (kind === 4 && facts.length === 4 && first && b >= 4 && b <= 9 && c <= 1) {
+  if (kind === 4 && facts.length === 4 && first && b >= 4 && b !== 10 && b <= 15 && c <= 1) {
     const ending = ["a rapporté un fragment de minerai.", "a fouillé la terre sans rien rapporter.",
       "a préféré garder ses forces.", "a laissé la piste se perdre.",
-      "a interrompu la sortie sans rien rapporter.", "a perdu la piste devant un obstacle."];
+      "a interrompu la sortie sans rien rapporter.", "a perdu la piste devant un obstacle.", "",
+      "a perdu la piste faute d’avoir assez mangé.", "dormait encore quand la piste a disparu.",
+      "était encore occupé à la fin du délai.", "a renoncé avant de partir.", "a renoncé par sécurité."];
     return { facts, key: "stone", title: "La pierre du matin", art: b === 4 ? 17 : 18,
       body: (c ? "Après la veille à l’horizon, " : "Après la veille près du camp, ") + first + " " + ending[b - 4] };
   }
@@ -105,7 +107,7 @@ export function keepsakes({ stars, lesson, basket, notes, entries, ticksPerDay, 
   const result: Keepsake[] = [];
   if (stars?.[0] === 3) {
     const seeker = person(notes.seeker?.[0]);
-    if (seeker && stars[18] >= 4 && stars[18] <= 9)
+    if (seeker && stars[18] >= 4 && stars[18] !== 10 && stars[18] <= 15)
       result.push(restoreFact([4, seeker, stars[18], stars[4]]));
     const pair = notes.stars?.[0]?.match(/^(\w+) et (\w+)$/);
     if (pair && names.has(pair[1]) && names.has(pair[2])) {
