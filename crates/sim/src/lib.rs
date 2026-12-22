@@ -16,6 +16,7 @@
 pub mod animals;
 pub mod biome;
 pub mod build;
+mod butchery;
 pub mod caravan;
 pub mod climate;
 pub mod combat;
@@ -312,6 +313,7 @@ pub enum EventKind {
     StoryChosen = 52,
     StorySettled = 53,
     Relief = 54,
+    Butchery = 55,
 }
 
 /// `arg` dépend du genre : nombre de pillards pour un raid, id du pawn sinon.
@@ -571,6 +573,15 @@ pub enum Command {
         animal: u32,
         job: u8,
         accept: bool,
+    },
+    AssignButcher {
+        serial: u32,
+        item: u32,
+        pawn: u32,
+        x: u32,
+        y: u32,
+        job: u8,
+        cancel: bool,
     },
 }
 
@@ -937,6 +948,7 @@ impl Sim {
             job_metrics: Default::default(),
             biome: biome.for_colony(),
             tail: traveler::Tail {
+                butchery: None,
                 relief: None,
                 gathering: None,
                 scale: day_scale,
@@ -1031,7 +1043,10 @@ impl Sim {
             && commands.iter().any(|c| {
                 !matches!(
                     c,
-                    Command::Nop | Command::SetGathering(_) | Command::Relieve { .. }
+                    Command::Nop
+                        | Command::SetGathering(_)
+                        | Command::Relieve { .. }
+                        | Command::AssignButcher { .. }
                 )
             }) {
             jobs::JobCheck::Orders
@@ -1041,12 +1056,14 @@ impl Sim {
         self.update(check);
         self.refresh_gathering();
         self.check_relief();
+        self.check_butchery();
         self.tick += 1;
     }
 
     fn apply(&mut self, command: &Command) {
         match *command {
             Command::Nop => {}
+            Command::AssignButcher { .. } => self.assign_butcher(command),
             Command::Relieve {
                 pawn,
                 helper,

@@ -397,3 +397,8 @@ Contrats ajoutés le 2026-12-22 (relève à la chasse) :
 - frame.foodShortage conserve les trois premières valeurs (MAX × 3 si fatigue seule).
   Les trois suivantes, facultatives, indiquent colon, gibier, transfert pour fatigue.
   reliefOffer interroge le moteur à la demande. Voir docs/protocol.md.
+
+Contrats ajoutés le 2026-12-22 (dépeçage confié) :
+- Protocole 13, commande 31 AssignButcher, fin facultative 0x524c,
+  événement 55 et texte dans story_notes. Le travail conserve le code 21.
+- frame.hasCarcass et lecture butcherOffer à la demande. Voir docs/protocol.md.

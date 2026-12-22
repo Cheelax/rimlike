@@ -120,6 +120,7 @@ import {
   encodeChooseStory,
   encodeGathering,
   encodeRelieve,
+  encodeAssignButcher,
   storyLabel,
   encodeGift,
   encodeHunt,
@@ -429,6 +430,7 @@ interface Stats {
   traveler: Uint32Array;
   witnesses: string[];
   raidStatus: number[];
+  hasCarcass: boolean;
   foodShortage: number[];
   /** Id du marchand présent (`frame.traderPresent`), −1 s'il n'y en a pas. */
   traderPresent: number;
@@ -522,6 +524,7 @@ const INITIAL: Stats = {
   traveler: new Uint32Array(),
   witnesses: [],
   raidStatus: [0, 0, 0, 0, 0, 0xffffffff],
+  hasCarcass: false,
   foodShortage: [],
   traderPresent: -1,
   traderLeavesIn: 0,
@@ -556,6 +559,7 @@ interface Actions {
   inspectCrops(): void;
   /** Centre la caméra sur un colon, sans changer le zoom (`ColonistBar`, double clic). */
   focusPawn(id: number): void;
+  focusTile(x: number, y: number): void;
   /**
    * Cible d'un événement du sim (`eventFocus.ts`), recalculée sur l'état
    * courant à chaque appel : jamais mémorisée, pour qu'un pawn mort depuis
@@ -699,6 +703,8 @@ export function App() {
   const [stats, setStats] = useState<Stats>(INITIAL);
   const pickCamp = useRef<((tile: { x: number; y: number } | null) => void) | null>(null);
   const [travelerVisit, openTraveler] = useState(0);
+  const [butcherOpen, setButcherOpen] = useState(false);
+  const [cut, setCut] = useState<number[]>([]);
   const [reliefOpen, setReliefOpen] = useState(false);
   const [offer, setOffer] = useState<number[]>([]);
   // Un seul panneau ouvert ; la référence garde les raccourcis à jour dans la boucle de jeu.
@@ -1414,7 +1420,7 @@ export function App() {
         const kind = events[o + 2];
         audio.current?.event(kind);
         const arg = events[o + 3];
-        let text = kind >= 51 && kind <= 54 ? [kind === 54 ? "Relève" : storyLabel(kind, arg), ...(notes["e" + seq] ?? [])].join(" · ") : eventLabel(kind, arg, names, goodwill, previousNames);
+        let text = kind >= 51 && kind <= 55 ? [kind === 55 ? "Dépeçage" : kind === 54 ? "Relève" : storyLabel(kind, arg), ...(notes["e" + seq] ?? [])].join(" · ") : eventLabel(kind, arg, names, goodwill, previousNames);
         // L'annonce de raid (21) ne porte que la manière d'aborder la colonie
         // (`arg`) : la tribu qui la mène est un champ à part du `frame`
         // (`lastRaidFaction`), posé par le sim au même tick que l'événement —
@@ -1870,6 +1876,7 @@ export function App() {
         renderer.setInspected({ x, y });
         renderer.focusOn(x + 0.5, y + 0.5);
       },
+      focusTile(x, y) { renderer.focusOn(x + 0.5, y + 0.5); },
       focusPawn(id) {
         // Position courante du colon dans le dernier tampon reçu ; silencieux
         // s'il a disparu entre-temps (mort, parti en caravane).
@@ -2717,6 +2724,7 @@ export function App() {
         witnesses: f.witnesses,
         raidStatus: Array.from(f.raidStatus),
         foodShortage: Array.from(f.foodShortage),
+        hasCarcass: f.hasCarcass,
         traderPresent: f.traderPresent,
         traderLeavesIn: f.traderLeavesIn,
         traderOffers: Array.from(f.traderOffers),
@@ -2988,6 +2996,31 @@ export function App() {
   const raid = raidNotice(stats.raidStatus, stats.ticksPerDay);
   const [hungryId, reserved, gameId, helped, prey, tired] = stats.foodShortage;
   const [, , , helper, previousJob, approach, butcher, opinion] = offer;
+  const [phase, , , cook, sx, sy, task, outward, back, cx, cy, corpse] = cut;
+  const lastCut = butcherOpen ? eventLogRef.current.slice().reverse().find(e => e.kind === 55) : undefined;
+  useEffect(() => {
+    if (!butcherOpen || !session || activePanel !== null || reliefOpen) {
+      setButcherOpen(false);
+      setCut([]);
+      return;
+    }
+    let disposed = false;
+    let timer: number;
+    const inspect = async () => {
+      const result = await bridgeRef.current?.rpc("butcherOffer").catch(() => undefined) as Uint32Array | undefined;
+      if (disposed) return;
+      setCut(Array.from(result ?? []));
+      timer = window.setTimeout(inspect, 400);
+    };
+    void inspect();
+    const escape = (e: KeyboardEvent) => { if (e.key === "Escape") setButcherOpen(false); };
+    window.addEventListener("keydown", escape);
+    return () => {
+      disposed = true;
+      window.clearTimeout(timer);
+      window.removeEventListener("keydown", escape);
+    };
+  }, [butcherOpen, session, activePanel, reliefOpen]);
   const canRelieve = butcher !== undefined && butcher !== 0xffffffff;
   useEffect(() => {
     if (!reliefOpen || helped === undefined || activePanel !== null || !session) {
@@ -3280,6 +3313,12 @@ export function App() {
               <strong>{raid.posture}</strong><span>{raid.label}</span>
             </button>}
             {stats.fireCount > 0 && <span className="danger">Incendie · {stats.fireCount} cases</span>}
+            {stats.hasCarcass && <button className="raid-status relief-alert" aria-expanded={butcherOpen} onClick={() => {
+              closePanel();
+              actionsRef.current?.clearSelection();
+              setReliefOpen(false);
+              setButcherOpen(v => !v);
+            }}><strong>Dépouille</strong><span>Suivre le dépeçage →</span></button>}
             {helped !== undefined && <button className="raid-status relief-alert" aria-expanded={reliefOpen} onClick={() => {
               closePanel();
               actionsRef.current?.clearSelection();
@@ -3302,6 +3341,41 @@ export function App() {
             {stats.traderPresent >= 0 && <button onClick={() => setShowTrade(true)}>Marchand · {formatTraderLeaves(stats.traderLeavesIn, stats.ticksPerDay)}</button>}
             {currentTechInfo && <button onClick={() => setShowResearch(true)}>{TECHS[currentTechInfo.tech]?.name} · {researchPercent(currentTechInfo.progress, currentTechInfo.cost)} %</button>}
           </div>
+          {butcherOpen && <section className="relief-panel" aria-label="Dépeçage">
+            <button className="relief-close" aria-label="Fermer le dépeçage" onClick={() => setButcherOpen(false)}>×</button>
+            <small>CHASSE · RETOUR AU CAMP</small>
+            <h3>{phase === 1 ? ITEM_NAMES[corpse].replace("dépouilles", "Dépouille") : phase === 2 || phase === 3 ? stats.names[cook] + (phase === 2 ? " · mission confiée" : " · cuisine automatique") : phase ? "Dépeçage bloqué" : "Aucune dépouille à confier"}</h3>
+            {phase === 1 && <>
+              <p><b>{stats.names[cook]}</b> {task === 0 ? "est disponible." : "devra interrompre son travail (" + JOB_LABELS[task] + ")."}</p>
+              <p><b>{outward} pas</b> jusqu’à la dépouille ({cx}, {cy}), puis <b>{back} pas</b> jusqu’au poste libre ({sx}, {sy}).</p>
+              <p>Le poste sera réservé au départ. La viande devra encore être consommée ou cuisinée.</p>
+              <div>
+                <button className="relief-confirm" onClick={() => { bridgeRef.current?.issue(encodeAssignButcher(cut, false)); actionsRef.current?.focusPawn(cook); }}>Confier à {stats.names[cook]}</button>
+                <button onClick={() => actionsRef.current?.focusTile(cx, cy)}>Voir la prise</button>
+              </div>
+            </>}
+            {(phase === 2 || phase === 3) && <>
+              <p>{["Vers la dépouille", "Transport au poste", "Dépeçage au poste"][outward]} · {back} pas restants</p>
+              <p>Poste réservé ({sx}, {sy}). {phase === 2 && "Annuler libère la mission. La cuisine automatique peut reprendre."}</p>
+              <div>
+                <button onClick={() => actionsRef.current?.focusPawn(cook)}>Suivre {stats.names[cook]}</button>
+                {phase === 2 && <button onClick={() => bridgeRef.current?.issue(encodeAssignButcher(cut, true))}>Annuler la mission</button>}
+              </div>
+            </>}
+            {phase >= 1 && phase <= 3 && <div><button onClick={() => actionsRef.current?.focusTile(sx, sy)}>Voir le poste</button></div>}
+            {phase >= 4 && <p>{({
+              4: "Dépouille réservée par " + stats.names[cook],
+              5: "Raid, incendie ou blessé à secourir. La mission doit attendre.",
+              6: "Construisez un poste de fabrication.",
+              7: "Tous les postes de fabrication sont occupés.",
+              8: "Aucun trajet trouvé de la dépouille aux postes examinés.",
+              9: "Activez la cuisine dans les priorités d’un colon.",
+              10: "Les cuisiniers sont occupés. Aucun travail ne peut être interrompu.",
+              11: "Les cuisiniers disponibles doivent manger, dormir ou se rétablir.",
+              12: "Aucun cuisinier examiné ne peut atteindre cette dépouille.",
+            } as Record<number, string>)[phase]}</p>}
+            {lastCut && <p role="status"><b>Journal · {lastCut.tick}</b><br />{lastCut.text}</p>}
+          </section>}
           {reliefOpen && offer[0] === helped && offer[1] === prey && offer.length > 0 && (
             <section className="relief-panel" aria-label="Relève à la chasse">
               <button className="relief-close" aria-label="Fermer la relève" onClick={() => setReliefOpen(false)}>×</button>

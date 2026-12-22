@@ -244,6 +244,7 @@ class FakeSim implements RunnerSim {
   storyNotes() { return {}; }
   traveler() { return new Uint32Array(); }
   travelerName() { return ""; }
+  hasCarcass(): boolean { return false; }
   foodShortage(): Uint32Array {
     return new Uint32Array();
   }

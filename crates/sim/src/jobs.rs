@@ -517,7 +517,7 @@ impl Sim {
         Some((hungry.id, reserved, game))
     }
 
-    fn food_available(&self) -> bool {
+    pub(super) fn food_available(&self) -> bool {
         self.items
             .iter()
             .any(|s| s.kind.is_food() && s.reserved_by.is_none())
@@ -525,6 +525,7 @@ impl Sim {
 
     /// Libère réservations et objets portés, remet le colon à l'arrêt.
     pub(crate) fn abandon_job(&mut self, i: usize) {
+        self.interrupt_butchery(i);
         let id = self.pawns[i].id;
         self.reservations.retain(|r| r.pawn != id);
         for s in &mut self.items {
@@ -1075,7 +1076,7 @@ impl Sim {
         true
     }
 
-    fn meal_route(&self, i: usize) -> Option<(usize, Vec<path::Tile>)> {
+    pub(super) fn meal_route(&self, i: usize) -> Option<(usize, Vec<path::Tile>)> {
         let from = self.pawns[i].tile();
         let walker = self.work_walker(from);
         let mut candidates: Vec<(u32, u32, u32, u32, usize)> = self
@@ -3118,6 +3119,14 @@ impl Sim {
     /// chemin n'y menait, la reposait — et recommençait au tick suivant, huit
     /// A\* ratés à chaque fois.
     fn try_start_butcher(&mut self, i: usize) -> bool {
+        if self
+            .tail
+            .butchery
+            .as_ref()
+            .is_some_and(|o| o.ended == Some(self.tick))
+        {
+            return false;
+        }
         if self.map.crafting_spot_count() == 0
             || !self
                 .items
@@ -3194,7 +3203,8 @@ impl Sim {
     }
 
     fn do_butcher(&mut self, i: usize, spot: (u32, u32), item: u32, picked: bool, progress: u32) {
-        if self.map.feature(spot.0, spot.1) != Feature::CraftingSpot {
+        if self.map.feature(spot.0, spot.1) != Feature::CraftingSpot || self.butcher_unsafe(i, spot)
+        {
             self.abandon_job(i);
             return;
         }
@@ -3208,7 +3218,10 @@ impl Sim {
                 self.abandon_job(i);
                 return;
             };
-            if (self.items[j].x, self.items[j].y) != here || !self.items[j].kind.is_animal_corpse()
+            if (self.items[j].x, self.items[j].y) != here
+                || self.items[j].count == 0
+                || self.items[j].reserved_by != Some(self.pawns[i].id)
+                || !self.items[j].kind.is_animal_corpse()
             {
                 self.abandon_job(i);
                 return;
@@ -3263,6 +3276,7 @@ impl Sim {
         if let Some(species) = Species::from_corpse(kind) {
             self.spawn_item(ItemKind::Meat, species.meat(), here.0, here.1);
             self.spawn_item(ItemKind::Leather, species.leather(), here.0, here.1);
+            self.finish_butchery(i, species);
         }
         let id = self.pawns[i].id;
         self.reservations.retain(|r| r.pawn != id);

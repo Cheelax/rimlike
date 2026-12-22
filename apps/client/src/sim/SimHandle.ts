@@ -202,6 +202,9 @@ export class SimHandle implements SimLike {
     return this.inner.traveler_name(slot);
   }
 
+  hasCarcass(): boolean { return this.inner.has_carcass(); }
+  butcherOffer(): Uint32Array { return this.inner.butcher_offer(); }
+
   reliefOffer(): Uint32Array {
     return this.inner.relief_offer();
   }

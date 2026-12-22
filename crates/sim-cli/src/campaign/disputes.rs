@@ -554,10 +554,16 @@ fn place(s: &Sim, enabled: bool, placed: &mut u64, batch: &mut Vec<Command>) {
 }
 
 #[cfg(not(feature = "job-metrics"))]
-fn gathering_trial(relief: bool) {
+fn gathering_trial(relief: bool, butcher: bool) {
     println!(
         "biome,seed,foyer,lieu,pose,vivants,vivres10,premier,dialogues,travail,us1,us2,us3,hash{}",
-        if relief { ",releves" } else { "" }
+        if butcher {
+            ",releves,missions"
+        } else if relief {
+            ",releves"
+        } else {
+            ""
+        }
     );
     for biome in [Biome::Grassland, Biome::TemperateForest, Biome::Desert] {
         for seed in 1..=12 {
@@ -574,11 +580,38 @@ fn gathering_trial(relief: bool) {
                     let mut first = 0;
                     let mut placed = 0;
                     let mut accepted = 0;
+                    let mut missions = 0;
                     for _ in 0..LIMIT / PLAN_INTERVAL {
                         let mut batch = orders(&s, strategy, enclosure);
                         place(&s, enabled, &mut placed, &mut batch);
                         // Décision avant les autres ordres du lot, sur l'état affiché.
-                        if relief {
+                        if butcher {
+                            if let [1, serial, item, pawn, x, y, job, ..] = s.butcher_offer()[..] {
+                                if let Some(dir) = std::env::var_os("RIMLIKE_EXPORT") {
+                                    let path = std::path::PathBuf::from(dir).join(format!(
+                                        "{}-{seed}-{}-{enabled}-{}-{job}.bin",
+                                        biome as u8,
+                                        strategy == Strategy::Hearth,
+                                        s.tick()
+                                    ));
+                                    std::fs::write(path, s.snapshot()).unwrap();
+                                }
+                                missions += 1;
+                                batch.insert(
+                                    0,
+                                    Command::AssignButcher {
+                                        serial,
+                                        item,
+                                        pawn,
+                                        x,
+                                        y,
+                                        job: job as u8,
+                                        cancel: false,
+                                    },
+                                );
+                            }
+                        }
+                        if relief && !matches!(batch.first(), Some(Command::AssignButcher { .. })) {
                             if let [pawn, animal, _, helper, job, _, distance, _] =
                                 s.relief_offer()[..]
                             {
@@ -631,7 +664,9 @@ fn gathering_trial(relief: bool) {
                         times[1],
                         times[2],
                         s.state_hash(),
-                        if relief {
+                        if butcher {
+                            format!(",{accepted},{missions}")
+                        } else if relief {
                             format!(",{accepted}")
                         } else {
                             String::new()
@@ -658,8 +693,8 @@ pub fn run(args: &[String]) -> u8 {
         }
 
         #[cfg(not(feature = "job-metrics"))]
-        [arg] if arg == "--lieu" || arg == "--releve" => {
-            gathering_trial(arg == "--releve");
+        [arg] if arg == "--lieu" || arg == "--releve" || arg == "--depecage" => {
+            gathering_trial(arg != "--lieu", arg == "--depecage");
             return 0;
         }
         #[cfg(feature = "job-metrics")]
@@ -701,7 +736,7 @@ pub fn run(args: &[String]) -> u8 {
         }
         _ => {
             eprintln!(
-                "disputes [--foyer | --pause | --souple | --bilan | --perf | --lieu | --releve | --extension | --prairies | --exemple FICHIER | --garde FICHIER]"
+                "disputes [--foyer | --pause | --souple | --bilan | --perf | --lieu | --releve | --depecage | --extension | --prairies | --exemple FICHIER | --garde FICHIER]"
             );
             return 2;
         }
