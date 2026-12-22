@@ -883,11 +883,31 @@ impl WasmSim {
     }
 
     pub fn food_shortage(&self) -> Vec<u32> {
-        self.inner
+        let mut out = self
+            .inner
             .food_shortage()
             .map_or_else(Vec::new, |(id, reserved, game)| {
                 vec![id, u32::from(reserved), game.unwrap_or(u32::MAX)]
-            })
+            });
+        if let Some((id, target, tired)) = self.inner.relief_target() {
+            out.resize(3, u32::MAX);
+            out.extend([id, target, u32::from(tired)]);
+        }
+        out
+    }
+
+    pub fn relief_offer(&self) -> Vec<u32> {
+        self.inner.relief_offer()
+    }
+
+    pub fn encode_relieve(pawn: u32, helper: u32, animal: u32, job: u8, accept: bool) -> Vec<u8> {
+        encode(&sim::Command::Relieve {
+            pawn,
+            helper,
+            animal,
+            job,
+            accept,
+        })
     }
 
     /// Posture, hostiles, préavis, forces alliées/ennemies, id à observer.

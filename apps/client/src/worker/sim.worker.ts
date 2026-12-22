@@ -113,6 +113,7 @@ const SIM_API: ReadonlySet<string> = new Set([
   "cropGrowth",
   "canGather",
   "aidRoutes",
+  "reliefOffer",
   "tileTemperature",
   "blueprints",
   "events",

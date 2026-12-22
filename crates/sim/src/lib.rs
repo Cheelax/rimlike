@@ -37,6 +37,7 @@ pub mod noise;
 pub mod path;
 pub mod pawn;
 pub mod regions;
+mod relief;
 pub mod research;
 pub mod rng;
 pub mod scenario;
@@ -310,6 +311,7 @@ pub enum EventKind {
     StoryOpened = 51,
     StoryChosen = 52,
     StorySettled = 53,
+    Relief = 54,
 }
 
 /// `arg` dépend du genre : nombre de pillards pour un raid, id du pawn sinon.
@@ -563,6 +565,13 @@ pub enum Command {
         choice: u8,
     },
     SetGathering(Option<(u32, u32)>),
+    Relieve {
+        pawn: u32,
+        helper: u32,
+        animal: u32,
+        job: u8,
+        accept: bool,
+    },
 }
 
 #[derive(Debug)]
@@ -928,6 +937,7 @@ impl Sim {
             job_metrics: Default::default(),
             biome: biome.for_colony(),
             tail: traveler::Tail {
+                relief: None,
                 gathering: None,
                 scale: day_scale,
                 encounter: None,
@@ -1018,22 +1028,32 @@ impl Sim {
         }
         self.tick_traveler();
         let check = if self.tail.gathering.is_some()
-            && commands
-                .iter()
-                .any(|c| !matches!(c, Command::Nop | Command::SetGathering(_)))
-        {
+            && commands.iter().any(|c| {
+                !matches!(
+                    c,
+                    Command::Nop | Command::SetGathering(_) | Command::Relieve { .. }
+                )
+            }) {
             jobs::JobCheck::Orders
         } else {
             jobs::JobCheck::Timed
         };
         self.update(check);
         self.refresh_gathering();
+        self.check_relief();
         self.tick += 1;
     }
 
     fn apply(&mut self, command: &Command) {
         match *command {
             Command::Nop => {}
+            Command::Relieve {
+                pawn,
+                helper,
+                animal,
+                job,
+                accept,
+            } => self.relieve(pawn, helper, animal, job, accept),
             Command::SetGathering(point) => self.set_gathering(point),
             Command::ChooseStory { serial, choice } => self.choose_story(serial, choice),
             Command::AidTraveler { action, pawn } => self.aid_traveler(action, pawn, None),

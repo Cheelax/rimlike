@@ -202,6 +202,10 @@ export class SimHandle implements SimLike {
     return this.inner.traveler_name(slot);
   }
 
+  reliefOffer(): Uint32Array {
+    return this.inner.relief_offer();
+  }
+
   foodShortage(): Uint32Array {
     return this.inner.food_shortage();
   }

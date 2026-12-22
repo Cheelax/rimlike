@@ -28,7 +28,7 @@
 // Version 9 : en v8 les mêmes ordres de réparation ne débitent aucun stock.
 // Version 10 : le temps consacré aux excuses modifie les travaux.
 // Version 11 : lieu de rassemblement et trajets facultatifs.
-export const PROTOCOL_VERSION = 11;
+export const PROTOCOL_VERSION = 12;
 
 /** Ticks de simulation par seconde. Contrat partagé par tous les clients. */
 export const TICK_RATE = 60;

@@ -16,6 +16,29 @@ beforeAll(async () => {
 afterAll(async () => { await native?.close(); });
 
 describe("le vrai processus natif produit le même état que le WASM", () => {
+  it.each([false, true])("arbitre deux ordres de relève sur une sauvegarde v11 (acceptation en premier %s)", async accept => {
+    const bytes = readFileSync(new URL("../../../crates/sim/tests/fixtures/relief-25.bin", import.meta.url));
+    const browser = wasm.WasmSim.restore(bytes);
+    const map = "relief";
+    try {
+      await native.restore(map, bytes);
+      const [pawn, animal, , helper, job] = browser.relief_offer();
+      const orders = [accept, !accept].map(choice => wasm.WasmSim.encode_relieve(pawn, helper, animal, job, choice));
+      for (const order of orders) browser.apply_encoded(order);
+      for (let i = 0; i < 68; i++) {
+        const frames: Uint8Array[][] = Array.from({ length: 600 }, () => []);
+        if (i === 0) frames[0] = orders;
+        await native.step(map, browser.tick(), frames);
+        browser.step(frames.length);
+        if (i === 0) expect(browser.story_notes().includes("Lucas part chasser pour Gabriel.")).toBe(accept);
+        if (i === 0 || i === 19 || i === 67) expect((await native.inspect(map)).hash).toBe(browser.hash());
+      }
+    } finally {
+      browser.free();
+      await native.remove(map);
+    }
+  });
+
   it("déplace le lieu au même tick et reprend les trajets", async () => {
     const map = "lieu";
     const browser = new wasm.WasmSim(42n, 64, 64);

@@ -670,6 +670,13 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-22 — **Relève à la chasse.** Un camarade disponible peut reprendre
+  la chasse d’un colon fatigué ou chercher du gibier pendant une pénurie.
+  La simulation revérifie le duo, le travail interrompu et les trajets
+  au moment de la décision. Une dépouille après participation effective
+  permet la gratitude. Ni le repas ni la survie ne sont acquis.
+  Ignorer l’alerte laisse le sim intact. [Mesures et captures](benchmarks/recits/releve.md).
+
 - 2026-12-22 — **Pénurie de vivres.** Le sim vérifie le trajet avant de
   lâcher une tâche pour manger. Une pile murée pouvait empêcher la cueillette.
   Le HUD nomme un seul colon et distingue les piles réservées de l’absence
