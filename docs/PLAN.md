@@ -670,6 +670,14 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-22 — **Repas manqué sous le toit.** Première tentative réelle
+  sans pâturage, ration utilisable ni prélèvement possible, à toute heure
+  et indépendamment de la garde. Une fiche par colonie suit cette bête
+  jusqu’au repas ou à la disparition. Le rangement sur place réutilise
+  une zone de stockage d’une case, avec le coût durable de cette zone
+  et le partage avec les autres consommateurs. Aucune priorité nouvelle.
+  [Deux hivers et essais contrôlés](benchmarks/recits/repas-manque.md).
+
 - 2026-12-22 — **Fourrage sous abri.** Sur douze colonies suivies depuis
   leur fondation, une seule fiche en v28. Des bêtes se mettent à couvert
   seules puis ont faim. On les inclut si leur besoin doit passer sous le

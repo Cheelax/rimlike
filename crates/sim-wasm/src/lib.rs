@@ -941,6 +941,9 @@ impl WasmSim {
             cancel,
         })
     }
+    pub fn missed_meal(&self) -> Vec<u32> {
+        self.inner.missed_meal()
+    }
     pub fn frost(&self, plans: bool) -> Vec<u32> {
         self.inner.frost(plans)
     }

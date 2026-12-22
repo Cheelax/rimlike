@@ -1029,6 +1029,7 @@ impl Sim {
                 portion: None,
                 aid: Default::default(),
                 relief: None,
+                missed: None,
                 frost: None,
                 crossing: None,
                 beacon: None,

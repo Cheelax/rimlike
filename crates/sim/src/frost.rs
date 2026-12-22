@@ -630,6 +630,114 @@ mod tests {
     }
 
     #[test]
+    fn missed_only_at_a_failed_indoor_attempt() {
+        for (k, biome) in [
+            (1, Biome::Tundra),
+            (30, Biome::Tundra),
+            (1, Biome::TemperateForest),
+            (30, Biome::TemperateForest),
+        ] {
+            let mut s = scene(1, k, biome);
+            s.items.clear();
+            s.pawns.retain(|p| !p.is_livestock());
+            s.spawn_animal(37, 30, Species::Deer);
+            let p = s.pawns.last_mut().unwrap();
+            p.faction = Faction::Colony;
+            p.hunger = 200_000;
+            s.tick = u64::from(6600 * k) - 1;
+            s.step(&[]);
+            assert!(s.missed_meal().is_empty());
+            let mut outside = s.clone();
+            outside.map.set_feature(36, 30, Feature::None);
+            outside.step(&[]);
+            assert!(outside.missed_meal().is_empty());
+            let mut empty = s.clone();
+            empty.step(&[]);
+            assert_eq!(&empty.missed_meal()[4..], &[1, 0, 0, 0, 0, 0, 0, 0]);
+            assert_eq!(
+                Sim::restore(&empty.snapshot()).unwrap().snapshot(),
+                empty.snapshot()
+            );
+            let mut loose = s.clone();
+            loose.spawn_item(ItemKind::Berries, 3, 24, 30);
+            loose.step(&[]);
+            assert_eq!(&loose.missed_meal()[9..], &[0, 3, 0, 24, 30]);
+            let mut control = loose.clone();
+            loose.step(&[Command::SetZone {
+                zone: Zone::Stockpile,
+                x0: 24,
+                x1: 24,
+                y0: 30,
+                y1: 30,
+            }]);
+            control.step(&[]);
+            for _ in 1..300 {
+                loose.step(&[]);
+                control.step(&[]);
+            }
+            assert_eq!(control.missed_meal()[7], 0);
+            assert_eq!(&loose.missed_meal()[7..], &[3, 300]);
+            assert_eq!(control.items[0].count, 3);
+            assert!(loose.items.is_empty());
+            s.map.set_zone(24, 30, Zone::Stockpile);
+            s.spawn_item(ItemKind::Berries, 1, 24, 30);
+            let mut available = s.clone();
+            available.step(&[]);
+            assert!(available.missed_meal().is_empty());
+            s.items[0].reserved_by = Some(999);
+            s.step(&[]);
+            assert_eq!(
+                &s.missed_meal()[4..],
+                &[1, 1, 0, 0, 0, 1, 0, 0, 24, 30, 999]
+            );
+            s.items[0].reserved_by = None;
+            for _ in 0..300 {
+                s.step(&[]);
+            }
+            assert_eq!(&s.missed_meal()[7..], &[3, 300]);
+        }
+    }
+
+    #[test]
+    fn first_missed_meal() {
+        let bytes = include_bytes!("../tests/fixtures/feed-v29.bin");
+        let mut s = Sim::restore(bytes).unwrap();
+        assert_eq!(s.snapshot(), bytes);
+        let zone = |zone| Command::SetZone {
+            zone,
+            x0: 24,
+            y0: 30,
+            x1: 24,
+            y1: 30,
+        };
+        s.step(&[zone(Zone::None)]);
+        for _ in 0..7200 {
+            if !s.missed_meal().is_empty() {
+                break;
+            }
+            s.step(&[]);
+        }
+        let m = s.missed_meal();
+        println!("miss {} {m:?}", s.tick());
+        assert_eq!(&m[4..], &[1, 0, 5, 0, 0, 0, 5, 0, 24, 30]);
+        let mut control = s.clone();
+        let mut b = Sim::restore(&s.snapshot()).unwrap();
+        s.step(&[zone(Zone::Stockpile), zone(Zone::Stockpile)]);
+        b.step(&[zone(Zone::Stockpile)]);
+        assert_eq!(s.missed_meal()[7], 0);
+        for _ in 1..=600 {
+            s.step(&[]);
+            b.step(&[]);
+            control.step(&[]);
+        }
+        assert_eq!(s.snapshot(), b.snapshot());
+        assert_eq!(&s.missed_meal()[7..], &[3, 300]);
+        assert_eq!(control.missed_meal()[7], 0);
+        assert_eq!(control.missed_meal()[0], m[0]);
+        assert_eq!(s.frost(false)[18], 5);
+    }
+
+    #[test]
     fn loose_partial_ration_changes_hunger_without_stock() {
         let mut s = supply(1);
         s.map.set_zone(24, 30, Zone::None);

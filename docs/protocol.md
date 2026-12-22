@@ -2869,3 +2869,29 @@ le choix fait, les 27 premières valeurs sont celles de la trame. À partir de
 ticks, indicateur de prélèvement en stock, nombre de points puis les couples
 x,y du trajet, départ compris. Les piles complètes passent avant les
 partielles, puis distance, x, y et id. Une offre par personne.
+
+### Protocole 30 — Repas manqué sous le toit
+
+Aucune commande supplémentaire. Dès le premier échec sous toit, la fin
+0x5257 contient les données de la 0x5256 avec un couple nuit et suivi
+facultatif, puis le repas manqué. Tant que la fiche est absente, l’écriture
+ancienne est conservée. Le serveur accepte les checkpoints v8 à v29.
+Le protocole réseau change car l’état et le hash peuvent diverger après
+cette tentative.
+
+`missed_meal()` donne `frame.missedMeal`, vide avant l’échec. Ensuite
+les indices 0 à 8 donnent l’id de la bête, l’espèce, x et y courants
+(à défaut ceux de l’échec), le gel, les unités réservées et libres hors
+stock à l’échec, l’issue et le délai en ticks avant consommation.
+Les issues 0 à 4 signifient attente, pâturage, ration apportée, stock et
+disparition sans repas. En attente suivent les quantités actuelles
+réservées, libres hors stock et libres en stock. Une paire x, y facultative
+indique la pile libre sur une case franchissable sans zone. En son absence
+une pile réservée est signalée par x, y et l’id du réservataire. L’ordre
+de préférence dans chaque groupe est distance de Chebyshev, x, y puis id.
+
+Le joueur peut tracer une case de stockage par SetZone. Deux ordres
+identiques ont le même effet qu’un seul. Cet ordre concerne le terrain,
+sans réservation de la pile. Si la situation change en transit, les
+mêmes règles que pour un tracé manuel s’appliquent, y compris si un
+autre joueur a changé la zone ou si la pile a disparu.

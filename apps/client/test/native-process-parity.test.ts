@@ -256,6 +256,33 @@ describe("le vrai processus natif produit le même état que le WASM", () => {
     }
   });
 
+  it("suit le premier repas manqué depuis la v29 dans les deux sens", async () => {
+    const bytes = readFileSync(new URL("../../../crates/sim/tests/fixtures/feed-v29.bin", import.meta.url));
+    const sim = wasm.WasmSim.restore(bytes);
+    const map = "repas";
+    try {
+      await native.restore(map, bytes);
+      for (const ticks of [1619, 300]) {
+        const cmd = wasm.WasmSim.encode_set_zone(ticks === 300 ? 1 : 0, 24, 30, 24, 30);
+        sim.apply_encoded(cmd);
+        await native.step(map, sim.tick(), Array.from({ length: ticks }, (_, j) => j ? [] : [cmd]));
+        sim.step(ticks);
+        const snapshot = (await native.snapshot(map)).data;
+        expect(Buffer.from(snapshot).equals(sim.snapshot())).toBe(true);
+        const restored = wasm.WasmSim.restore(snapshot);
+        try {
+          expect(restored.hash()).toBe(sim.hash());
+          expect(restored.missed_meal()[7]).toBe(ticks === 300 ? 3 : 0);
+        } finally { restored.free(); }
+        await native.remove(map);
+        await native.restore(map, sim.snapshot());
+      }
+    } finally {
+      sim.free();
+      await native.remove(map);
+    }
+  });
+
   it("livre une seule ration et relit le transport dans les deux sens", async () => {
     const bytes = readFileSync(new URL("../../../crates/sim/tests/fixtures/feed-v29.bin", import.meta.url));
     const sim = wasm.WasmSim.restore(bytes);
