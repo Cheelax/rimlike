@@ -670,6 +670,13 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-22 — **La première gelée.** Une seule occasion à 18 h si la courbe
+  diurne à météo constante menace des cultures déjà comestibles ou le
+  pâturage de bêtes exposées et qu’un trajet est possible. Coupe précoce
+  au prorata de la pousse ou appel du troupeau depuis une pièce jusqu’à
+  l’aube. Aucune pénalité propre au récit. Le toit ne crée ni herbe ni
+  fourrage. [Essais et limites](benchmarks/recits/gelee.md).
+
 - 2026-12-22 — **Le relais au volet.** Sur 48 camps par échelle, six
   visites à K30 sans incident, seize à K1 dont une crise du guide. On
   conserve météo, besoins et priorités. Le deuxième gardien peut quitter

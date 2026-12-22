@@ -306,7 +306,7 @@ impl Sim {
                 via,
                 nonce,
             } => self.tick_scout(i, remaining, home, via, nonce),
-            Job::Beacon | Job::AidTraveler => {
+            Job::Frost | Job::Beacon | Job::AidTraveler => {
                 if self.pawns[i].path.last().is_some_and(|&(x, y)| {
                     !self.map.passable_for(x.into(), y.into(), Walker::COLONIST)
                         || self.map.fire_at(x.into(), y.into()) != 0
@@ -3552,6 +3552,7 @@ impl Sim {
             if temperature < climate::CROP_KILL_TEMP
                 && self.rng.chance(1, climate::CROP_KILL_CHANCE)
             {
+                self.frozen_plant(x, y);
                 self.kill_crop(x, y);
                 self.crops.remove(k);
                 continue;

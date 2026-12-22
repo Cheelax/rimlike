@@ -342,3 +342,11 @@ Un départ avec guide conserve la date limite de réponse. Elle ne limite
 pas la marche du guide. En cas d’interruption, seul le temps restant
 permet au second gardien d’atteindre le volet et de signaler. La marche
 de Lise après le signal peut continuer après l’échéance.
+
+### La première gelée
+
+À 18 h, la prévision applique la différence entre les heures 18 et 3
+de DAY_CURVE sans tirer la météo suivante. Décision avant minuit, bilan
+à 6 h. Ces trois heures dépendent de ticks_per_day. Une coupe prend
+HARVEST_TICKS × K, les pas du colon et des bêtes restent physiques.
+Le risque de mort des plants par tick sous −5 °C reste inchangé.

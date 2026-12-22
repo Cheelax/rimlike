@@ -256,6 +256,35 @@ describe("le vrai processus natif produit le même état que le WASM", () => {
     }
   });
 
+  it.each([1, 2])("gelée depuis la sauvegarde v27, choix %i", async action => {
+    const bytes = readFileSync(new URL("../../../crates/sim/tests/fixtures/frost-v27.bin", import.meta.url));
+    const sim = wasm.WasmSim.restore(bytes);
+    const map = "gelee" + action;
+    try {
+      await native.restore(map, bytes);
+      for (let i = 0; i <= 8; i++) {
+        const row = sim.frost(true);
+        const command = i === 1 ? wasm.WasmSim.encode_frost(action, row[17], row[18]) : undefined;
+        if (command) sim.apply_encoded(command);
+        const ticks = i ? 900 : 1;
+        await native.step(map, sim.tick(), Array.from({ length: ticks }, (_, j) => command && !j ? [command] : []));
+        sim.step(ticks);
+        expect((await native.inspect(map)).hash).toBe(sim.hash());
+        if (i === 1) {
+          const restored = wasm.WasmSim.restore((await native.snapshot(map)).data);
+          try { expect(restored.hash()).toBe(sim.hash()); } finally { restored.free(); }
+          await native.remove(map);
+          await native.restore(map, sim.snapshot());
+        }
+      }
+      expect(sim.frost(false)[14]).toBe(1);
+      expect(sim.frost(false)[action === 1 ? 9 : 11]).toBeGreaterThan(0);
+    } finally {
+      sim.free();
+      await native.remove(map);
+    }
+  });
+
   it("retrouve le relais après la crise du guide sur une partie v26", async () => {
     const sim = wasm.WasmSim.restore(readFileSync(new URL("../../../crates/sim/tests/fixtures/lise-v26.bin", import.meta.url)));
     const map = "relais";

@@ -36,6 +36,8 @@ it("accepte chaque variante WASM et refuse toute troncature ou suffixe", () => {
   for (const phase of [8, 9, 10]) expect(isWellFormedCommand(W.encode_beacon(phase, 1, 0, false))).toBe(true);
   for (const phase of [4, 7, 11]) expect(isWellFormedCommand(W.encode_beacon(phase, 1, 0, false))).toBe(false);
   commands.push(W.encode_beacon(2, 300, 24, false));
+  commands.push(W.encode_frost(2, 300, 24));
+  expect(isWellFormedCommand(W.encode_frost(4, 1, 0))).toBe(false);
   expect(commands.length + 1).toBe(COMMAND_VARIANT_COUNT);
   expect(isWellFormedCommand(Uint8Array.of(MUTUAL_AID_COMMAND))).toBe(false);
   commands.forEach((bytes, index) => {

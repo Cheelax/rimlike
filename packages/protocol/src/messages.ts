@@ -40,7 +40,8 @@
 // Version 23 : relève des pompiers.
 // Version 24 : apport de repas.
 // Version 27 : relais au volet après interruption du guide.
-export const PROTOCOL_VERSION = 27;
+// Version 28 : première gelée, coupe et garde du troupeau.
+export const PROTOCOL_VERSION = 28;
 
 /** Ticks de simulation par seconde. Contrat partagé par tous les clients. */
 export const TICK_RATE = 60;

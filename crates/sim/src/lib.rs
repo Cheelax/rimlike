@@ -27,6 +27,7 @@ pub mod farm;
 pub mod fastforward;
 pub mod fire;
 pub mod fixed;
+mod frost;
 mod gathering;
 pub mod hash;
 pub mod health;
@@ -323,6 +324,7 @@ pub enum EventKind {
     Portion = 56,
     FirstAid = 57,
     Beacon = 58,
+    Frost = 59,
 }
 
 /// `arg` dépend du genre : nombre de pillards pour un raid, id du pawn sinon.
@@ -627,6 +629,11 @@ pub enum Command {
         pawn: u32,
         job: u8,
         stop: bool,
+    },
+    Frost {
+        action: u8,
+        pawn: u32,
+        job: u8,
     },
 }
 
@@ -1016,6 +1023,7 @@ impl Sim {
                 portion: None,
                 aid: Default::default(),
                 relief: None,
+                frost: None,
                 crossing: None,
                 beacon: None,
                 gathering: None,
@@ -1138,6 +1146,7 @@ impl Sim {
     fn apply(&mut self, command: &Command) {
         match *command {
             Command::Nop => {}
+            Command::Frost { action, pawn, job } => self.order_frost(action, pawn, job),
             Command::Beacon {
                 phase,
                 pawn,
@@ -1396,6 +1405,7 @@ impl Sim {
         // buissons et les pawns.
         let outdoor = self.outdoor_temperature();
         self.tick_climate(outdoor);
+        self.tick_frost(outdoor);
         self.tick_regrowth(outdoor);
         self.tick_crops(outdoor);
         self.tick_spoilage();

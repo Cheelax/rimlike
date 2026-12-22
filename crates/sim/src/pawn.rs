@@ -313,6 +313,7 @@ pub enum Job {
         at: (u32, u32),
     },
     Beacon,
+    Frost,
     Bring {
         load: Option<crate::ItemStack>,
     },
@@ -350,6 +351,7 @@ impl Job {
             Job::AwaitMeal { .. } => 37,
             Job::Bring { .. } => 38,
             Job::Beacon => 39,
+            Job::Frost => 40,
             Job::Flee => 13,
             Job::Break { .. } => 14,
             Job::Downed => 15,

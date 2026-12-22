@@ -58,7 +58,7 @@ const YEAR_CURVE: [i16; YEAR_DAYS as usize] = [
 
 /// Écart à la moyenne du jour, heure par heure (dixièmes) : le plus froid vers
 /// 3 h, le plus chaud vers 15 h.
-const DAY_CURVE: [i16; 24] = [
+pub(crate) const DAY_CURVE: [i16; 24] = [
     -28, -35, -39, -40, -39, -35, -28, -20, -10, 0, 10, 20, 28, 35, 39, 40, 39, 35, 28, 20, 10, 0,
     -10, -20,
 ];

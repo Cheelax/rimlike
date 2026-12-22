@@ -941,6 +941,12 @@ impl WasmSim {
             cancel,
         })
     }
+    pub fn frost(&self, plans: bool) -> Vec<u32> {
+        self.inner.frost(plans)
+    }
+    pub fn encode_frost(action: u8, pawn: u32, job: u8) -> Vec<u8> {
+        encode(&sim::Command::Frost { action, pawn, job })
+    }
     pub fn beacon_route(&self, pawn: u32) -> Vec<u32> {
         self.inner.beacon_route(pawn)
     }
