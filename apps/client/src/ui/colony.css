@@ -287,11 +287,12 @@ body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-hei
 .portion {
   margin: 9px 0;
   padding: 8px 10px;
-  background: #19261ed9;
+  background: #a5895220;
   border-left: 3px solid var(--ui-accent);
   line-height: 1.45;
 }
 .portion strong { color: var(--ui-accent); }
 .portion button { margin-top: 6px; width: 100%; }
-.portion-event { border-top: 1px solid #ffffff25; margin-top: 5px; padding-top: 4px; }
-.portion .portion-go { background: var(--ui-accent); color: #24291e; font-weight: 700; }
+.portion-event { border-top: 1px solid var(--ui-line); margin-top: 5px; padding-top: 4px; }
+.panel .portion .portion-go { background: #743719; color: #fff5dc; font-weight: 700; }
+.panel .portion button:hover { background: #e6cc92; color: #24291e; }

@@ -3598,6 +3598,10 @@ export function App() {
                   <Bar label="Faim" value={sel.hunger} />
                   <Bar label="Repos" value={sel.rest} />
                   <Bar label="Humeur" value={sel.mood} />
+                  <div className="panel-mood">
+                    {sel.moodLabel}
+                    {sel.breaking ? <b> · craque !</b> : ""}
+                  </div>
                   {!!mealState && (mealState !== 6 || mealLog.length > 0) && (
                     <section className="portion" aria-label="Suivi du repas">
                       <strong>{sel.name} · {mealStatus}</strong>
@@ -3612,10 +3616,6 @@ export function App() {
                       {mealLog.map(e => <div className="portion-event" key={e.seq}>{e.tick} · {e.text.replace(/^Repas · /, "")}</div>)}
                     </section>
                   )}
-                  <div className="panel-mood">
-                    {sel.moodLabel}
-                    {sel.breaking ? <b> · craque !</b> : ""}
-                  </div>
                 </>
               )}
 
