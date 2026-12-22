@@ -670,6 +670,11 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-22 — **Premier ouvrage autonome.** Après la leçon, un ordre
+  ponctuel peut réserver la construction d’un plan réel sans modifier
+  les priorités. Le premier ouvrage entièrement réalisé par le novice
+  est mémorisé même en travail ordinaire. Le transport des matériaux
+  peut être collectif. [Mesures et limites](benchmarks/recits/autonomie.md).
 - 2026-12-22 — **Premier chantier à deux.** Une seule occasion sur un
   chantier approvisionné des deux premiers jours. La réservation reste
   au bâtisseur, qui poursuit sans réponse. Après accord, le trajet et la

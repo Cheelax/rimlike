@@ -250,7 +250,8 @@ export interface FrameMessage {
   readonly aidStatus: number[];
   /** Dette ou retour, au format de story, avec son propre numéro de décision. */
   readonly contract: string[];
-  /** Premier chantier à deux. Phase, duo, case, type, niveaux, activité, démonstration, XP, travail et plan. */
+  /** Premier chantier à deux. Phase, duo, case, type, niveaux, activité, démonstration, XP, travail et plan.
+   * En phase 4, suivi autonome puis plan éventuel et XP (docs/protocol.md, v35). */
   readonly lesson: number[];
   /** Panier, dont retour, minimum à garder et faim continue aux indices 10 à 12, motif d’attente en 13. */
   readonly harvestMeal: number[];

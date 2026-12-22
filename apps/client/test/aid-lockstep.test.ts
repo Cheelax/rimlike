@@ -125,6 +125,15 @@ it.each([500, 22_166, 100_603, 655_561, 6_483, 6_482, 6_480, 0, 28_920, 57_721, 
       await until(() => b.restored() > 0 && b.client.state.phase === "running" &&
         a.client.tick === b.client.tick && a.sim().lesson()[0] === 4);
       expect(b.sim().lesson()[11]).toBeGreaterThan(0);
+      const assign = WasmSim.encode_assign_build(a.sim().lesson()[16]);
+      a.client.issue(assign);
+      b.client.issue(assign);
+      await until(() => a.sim().lesson()[15] === 3);
+      const previous = b.restored();
+      b.drop();
+      await until(() => b.restored() > previous && b.client.state.phase === "running" &&
+        a.client.tick === b.client.tick && a.sim().lesson()[15] === 8);
+      expect(b.sim().story_notes().filter(s => s === "soloBuild")).toHaveLength(1);
       expect(b.sim().hash()).toBe(a.sim().hash());
       expect(b.sim().story_notes()).toEqual(a.sim().story_notes());
       expect(errors).toEqual([]);

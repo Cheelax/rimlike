@@ -944,6 +944,9 @@ impl WasmSim {
     pub fn lesson(&self) -> Vec<u32> {
         self.inner.lesson()
     }
+    pub fn encode_assign_build(site: Option<u32>) -> Vec<u8> {
+        encode(&sim::Command::AssignBuild { site })
+    }
     pub fn encode_teach_build(teach: bool) -> Vec<u8> {
         encode(&sim::Command::TeachBuild { teach })
     }

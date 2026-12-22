@@ -506,3 +506,8 @@ Contrats ajoutés le 2026-12-22 (premier chantier à deux) :
 - Protocole 34, commande 40 TeachBuild, job 43 Apprentice, fin 0x5259.
 - frame.lesson transporte la proposition et la progression. Les clés lesson
   et p + id portent les souvenirs. Détails dans docs/protocol.md.
+
+Contrats ajoutés le 2026-12-22 (premier ouvrage autonome) :
+- Protocole 35, commande 41 AssignBuild, variante Follow sous 0x5259.
+- frame.lesson ajoute le suivi en phase 4, clé soloBuild et fiche du novice.
+  Voir docs/protocol.md.

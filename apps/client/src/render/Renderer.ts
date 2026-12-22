@@ -260,6 +260,10 @@ export class Renderer {
     new THREE.RingGeometry(1.13, 1.24, 40).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ color: 0xffdc83, transparent: true, opacity: 0.88, depthWrite: false }),
   );
+  private readonly buildMark = new THREE.Mesh(
+    new THREE.RingGeometry(.62, .72, 32).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0xffd25c, depthTest: false, transparent: true, depthWrite: false }),
+  );
   private readonly inspectMark: THREE.Mesh;
   /**
    * Sélection courante (ids), réutilisé (jamais réalloué) par `setSelection` :
@@ -435,6 +439,8 @@ export class Renderer {
     );
     this.gatheringMark.visible = false;
     this.scene.add(this.gatheringMark);
+    this.buildMark.visible = false;
+    this.scene.add(this.buildMark);
     const brass = new THREE.MeshStandardMaterial({ color: 0x86552b });
     const post = new THREE.Mesh(new THREE.CylinderGeometry(.19,.42,1.7,8), brass);
     post.position.y = .85;
@@ -962,6 +968,8 @@ export class Renderer {
 
   setLesson(data: readonly number[]): void {
     this.lesson = data;
+    this.buildMark.visible = data[15] === 8;
+    if (this.buildMark.visible) this.buildMark.position.set(data[17] + .5, .08, data[18] + .5);
   }
 
   /** Nom de chaque pawn vivant, par id. Recopié tel quel : `syncPawns` s'en sert au prochain rendu. */

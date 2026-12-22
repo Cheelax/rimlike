@@ -2,8 +2,66 @@
 //! cargo run --release -p sim --example lesson
 use sim::{Biome, BuildKind, Command, Designation, Material, Sim, WorkType};
 
+fn compare(mut s: Sim, k: u32, seed: u64, biome: Biome) {
+    print!("{biome:?},{k},{seed},");
+    if s.lesson().is_empty() {
+        println!(",,,,,,,,,,,,");
+        return;
+    }
+    let start = s.tick();
+    s.step(&[Command::TeachBuild { teach: true }]);
+    while s.lesson()[0] < 4 && s.tick() - start < 3000 * u64::from(k) {
+        s.step(&[])
+    }
+    let l = s.lesson();
+    print!("{start},{},", s.tick());
+    let Some(&site) = l.get(16) else {
+        println!(",,,,,,,,,,");
+        return;
+    };
+    let mut ordinary = Sim::restore(&s.snapshot()).unwrap();
+    let mut delays = [0; 2];
+    let mut gestures = [0; 2];
+    for t in 1..=1000 * k {
+        for (i, sim) in [&mut s, &mut ordinary].into_iter().enumerate() {
+            if t == 1 {
+                sim.step(&[Command::AssignBuild {
+                    site: (i == 0).then_some(site),
+                }])
+            } else {
+                sim.step(&[])
+            }
+            let data = sim.lesson();
+            if delays[i] == 0 && data[15] == 8 {
+                delays[i] = t;
+                gestures[i] = data[25];
+            }
+        }
+    }
+    println!(
+        "{site},{},{},{},{},{},{},{},{},{},{}",
+        l[20],
+        l[21],
+        s.lesson()[15],
+        ordinary.lesson()[15],
+        delays[0],
+        gestures[0],
+        delays[1],
+        gestures[1],
+        s.blueprints().len(),
+        ordinary.blueprints().len()
+    );
+}
 fn main() {
-    println!("biome,k,seed,offer,phase,window,solo,pair,xp,job,plans_solo,plans_pair");
+    let follow = std::env::var_os("BUILD_FOLLOW").is_some();
+    let free = std::env::var_os("BUILD_FREE").is_some();
+    if follow {
+        println!(
+            "biome,k,seed,offer,end,site,delivered,cost,assigned,ordinary,delay,gestures,ordinary_delay,ordinary_gestures,plans_assigned,plans_ordinary"
+        )
+    } else {
+        println!("biome,k,seed,offer,phase,window,solo,pair,xp,job,plans_solo,plans_pair");
+    }
     for biome in [Biome::TemperateForest, Biome::Desert] {
         for k in [1, 30] {
             for seed in 1..=8 {
@@ -48,10 +106,26 @@ fn main() {
                         priority: u8::from(p.id == best),
                     });
                 }
+                if free {
+                    orders.truncate(2)
+                }
                 s.step(&orders);
                 let bound = 3000 * u64::from(k);
                 while s.lesson().is_empty() && s.tick() < bound {
+                    if follow
+                        && s.tick() == 450
+                        && k == 1
+                        && seed == 1
+                        && biome == Biome::TemperateForest
+                    {
+                        std::fs::write(std::env::temp_dir().join("build450.bin"), s.snapshot())
+                            .unwrap();
+                    }
                     s.step(&[])
+                }
+                if follow {
+                    compare(s, k, seed, biome);
+                    continue;
                 }
                 print!("{biome:?},{k},{seed},");
                 let l = s.lesson();

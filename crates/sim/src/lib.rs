@@ -649,6 +649,9 @@ pub enum Command {
     TeachBuild {
         teach: bool,
     },
+    AssignBuild {
+        site: Option<u32>,
+    },
 }
 
 #[derive(Debug)]
@@ -1178,6 +1181,7 @@ impl Sim {
         match *command {
             Command::Nop => {}
             Command::TeachBuild { teach } => self.answer_lesson(teach),
+            Command::AssignBuild { site } => self.assign_build(site),
             Command::HarvestMeal { share } => self.answer_feast(share),
             Command::BringFodder {
                 pawn,

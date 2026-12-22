@@ -2981,3 +2981,26 @@ puis le même bloc commun que 0x5258. Sans proposition, l’écriture des
 versions précédentes est conservée. Le carnet (clé lesson) et les deux
 fiches (clés p + id) dérivent du même état terminé, avec les noms figés
 et la position d’origine, même si le bâtiment disparaît ensuite.
+
+### Premier ouvrage autonome (v35)
+
+AssignBuild (41) encode Option<u32> (0 pour les priorités habituelles,
+1 puis id pour le plan proposé). Seul le premier choix valide s’applique.
+Le moteur propose un plan sans travail effectué, prêt et libre en priorité,
+puis par distance de Chebyshev au novice, x, y et id. Il vérifie encore
+l’id à réception. Un plan en livraison garde son livreur. La construction
+automatique l’ignore jusqu’à l’arrivée des matériaux ou la fin de l’ordre.
+La commande n’écrit aucune priorité et ne confère aucune XP.
+
+En phase publique 4, lesson ajoute en indice 15 un état (0 choix libre,
+1 priorités, 2 livraison, 3 construction, 4 annulé, 5 urgence, 6 ordre
+interrompu, 7 travail partagé, 8 ouvrage terminé, 9 disparu). Si un plan
+est proposé, confié ou achevé, suivent id, x, y, BuildKind, livré, coût,
+travail effectué et requis en centièmes, Material et XP à l’achèvement.
+La clé soloBuild et la fiche du novice portent le résultat.
+
+Sous 0x5259, la variante interne Follow est ajoutée après Interrupted.
+Les anciennes variantes restent lisibles. Le suivi conserve la contribution
+par id de plan tant qu’il existe. La somme des gestes doit couvrir tout
+le travail au moment de la finition, quelle que soit la provenance de
+l’ordre. La disparition du bâtiment est définitive pour ce souvenir.
