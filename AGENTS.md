@@ -450,5 +450,5 @@ Contrats ajoutés le 2026-12-22 (rappel face au feu) :
   en fin d’enum. Pas de nouvelle fin de snapshot.
 - fire_watch() à la demande donne par colon id, activité, PV, distance
   de Chebyshev au feu (MAX sans feu), phase (mission, retour, arrivé,
-  bloqué), danger sur le chemin, nombre de points, puis couples x,y
+  bloqué, rappel impossible pendant la garde), danger sur le chemin, nombre de points, puis couples x,y
   depuis la case actuelle. Voir docs/protocol.md.
