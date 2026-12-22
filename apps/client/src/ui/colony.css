@@ -325,3 +325,10 @@ body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-hei
 .fire-routes button[aria-pressed=true] { border-color: #e6a658; color: #ffda99; }
 .prairie-orders { display: flex; flex-wrap: wrap; gap: 6px; }
 .colony-status .prairie h2, .colony-status .prairie p { margin: 4px 0 8px; }
+
+.kitchen { padding: 12px; background: #0002; border-radius: 8px; line-height: 1.55; }
+.kitchen strong { color: var(--ui-accent); font: bold 16px Georgia, serif; }
+.kitchen small { display: block; margin-top: 5px; color: var(--ui-muted); }
+.kitchen-actions { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0; }
+.kitchen-actions button { padding: 5px 8px; border: 1px solid var(--ui-line); border-radius: 5px; background: #ffffff0f; color: inherit; cursor: pointer; }
+.kitchen-actions button:hover { border-color: var(--ui-accent); }

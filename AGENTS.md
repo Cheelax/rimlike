@@ -530,3 +530,8 @@ Contrats ajoutés le 2026-12-22 (relais de la piste) :
 - Protocole 39, commande 43/3 en phase 10. En attente uniquement,
   stars[37..] décrit la disponibilité et le trajet du second observateur,
   note stoneOther. Voir docs/protocol.md. Snapshot inchangé.
+
+Contrats ajoutés le 2026-12-22 (feu du premier repas) :
+- Lecture locale kitchen dans le Worker, douze valeurs puis couples
+  colon et qualité de la dernière prise. Voir docs/protocol.md.
+  Build et CancelBuild existants, protocole 39 et snapshot inchangés.

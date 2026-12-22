@@ -34,6 +34,7 @@ pub mod hash;
 pub mod health;
 pub mod items;
 pub mod jobs;
+mod kitchen;
 mod lesson;
 pub mod livestock;
 pub mod map;

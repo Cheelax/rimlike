@@ -1,68 +1,71 @@
 use crate::{Biome, Command, Designation, ItemKind, Sim, Zone};
 fn manage(s: &mut Sim, end: u64, k: u32) {
     while s.tick() < end {
-        let mut orders = vec![];
-        if s.tick() % (1800 * u64::from(k)) == 0 && SUPPLY.get() {
-            if s.tick() == 0 {
-                orders.push(Command::Designate {
-                    kind: Designation::Chop,
-                    x0: 17,
-                    y0: 17,
-                    x1: 30,
-                    y1: 30,
-                });
-                orders.push(Command::Build {
-                    kind: crate::BuildKind::Campfire,
-                    material: crate::Material::Wood,
-                    x0: 21,
-                    y0: 24,
-                    x1: 21,
-                    y1: 24,
-                });
-            }
-            for p in s
-                .pawns()
-                .iter()
-                .filter(|p| p.faction == crate::Faction::Animal && p.is_alive())
-            {
-                orders.push(Command::Hunt {
-                    animal: p.id,
-                    on: true,
-                });
-            }
-        }
+        s.step(&orders_for(s, k));
+    }
+}
+fn orders_for(s: &Sim, k: u32) -> Vec<Command> {
+    let mut orders = vec![];
+    if s.tick() % (1800 * u64::from(k)) == 0 && SUPPLY.get() {
         if s.tick() == 0 {
-            orders.push(Command::SetZone {
-                zone: Zone::Stockpile,
-                x0: 22,
-                y0: 22,
-                x1: 26,
-                y1: 26,
+            orders.push(Command::Designate {
+                kind: Designation::Chop,
+                x0: 17,
+                y0: 17,
+                x1: 30,
+                y1: 30,
             });
-            orders.push(Command::SetZone {
-                zone: Zone::Growing,
-                x0: 27,
-                y0: 22,
-                x1: 29,
+            orders.push(Command::Build {
+                kind: crate::BuildKind::Campfire,
+                material: crate::Material::Wood,
+                x0: 21,
+                y0: 24,
+                x1: 21,
                 y1: 24,
             });
         }
-        if s.tick() % (1800 * u64::from(k)) == 0 {
-            let r = if s.tick() >= 14400 * u64::from(k) {
-                0
-            } else {
-                14
-            };
-            orders.push(Command::Designate {
-                kind: Designation::Harvest,
-                x0: r,
-                y0: r,
-                x1: 47 - r,
-                y1: 47 - r,
+        for p in s
+            .pawns()
+            .iter()
+            .filter(|p| p.faction == crate::Faction::Animal && p.is_alive())
+        {
+            orders.push(Command::Hunt {
+                animal: p.id,
+                on: true,
             });
         }
-        s.step(&orders)
     }
+    if s.tick() == 0 {
+        orders.push(Command::SetZone {
+            zone: Zone::Stockpile,
+            x0: 22,
+            y0: 22,
+            x1: 26,
+            y1: 26,
+        });
+        orders.push(Command::SetZone {
+            zone: Zone::Growing,
+            x0: 27,
+            y0: 22,
+            x1: 29,
+            y1: 24,
+        });
+    }
+    if s.tick() % (1800 * u64::from(k)) == 0 {
+        let r = if s.tick() >= 14400 * u64::from(k) {
+            0
+        } else {
+            14
+        };
+        orders.push(Command::Designate {
+            kind: Designation::Harvest,
+            x0: r,
+            y0: r,
+            x1: 47 - r,
+            y1: 47 - r,
+        });
+    }
+    orders
 }
 
 thread_local! {static SUPPLY:std::cell::Cell<bool>=const {std::cell::Cell::new(false)};pub(super) static ROLL: std::cell::Cell<Option<bool>>=const {std::cell::Cell::new(None)};}

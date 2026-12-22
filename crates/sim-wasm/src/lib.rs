@@ -1028,6 +1028,9 @@ impl WasmSim {
             cancel,
         })
     }
+    pub fn kitchen(&self) -> Vec<u32> {
+        self.inner.kitchen()
+    }
     pub fn butcher_offer(&self) -> Vec<u32> {
         self.inner.butcher_offer()
     }
