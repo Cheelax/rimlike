@@ -266,3 +266,20 @@ body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-hei
 @media (max-height: 580px) and (min-width: 561px) {
   .first-steps { top: 170px; max-height: calc(100dvh - 290px); }
 }
+
+.colony-status .relief-alert strong { color: #382715; }
+.colony-status .relief-alert:hover { background: #ebcf99; border-color: #926436; }
+.relief-panel {
+  position: fixed; z-index: 8; bottom: 155px; left: 20px; box-sizing: border-box;
+  width: min(390px, calc(100vw - 40px)); max-height: calc(100vh - 185px); overflow: auto;
+  background: linear-gradient(110deg, #fff5dc, #f3e5c4); border: 1px solid #625636; border-left: 4px solid #893b1c; border-radius: 2px;
+  padding: 18px; color: #29261c; box-shadow: 0 8px 32px #0006; font-size: 13px; line-height: 1.45;
+}
+.relief-panel h3 { margin: 6px 0; font: bold 19px Georgia, serif; }
+.relief-panel small { color: #893b1c; letter-spacing: 1px; }
+.relief-panel p { margin: 7px 0; }
+.relief-panel div { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.relief-panel button { padding: 7px 9px; color: #392816; background: #f5e9c8; border: 1px solid #95815c; border-radius: 5px; cursor: pointer; }
+.relief-panel button:hover { filter: brightness(1.2); }
+.relief-panel .relief-confirm { background: #7a381d; color: #fff5dc; font-weight: bold; }
+.relief-panel .relief-close { float: right; padding: 0 6px; font-size: 18px; }

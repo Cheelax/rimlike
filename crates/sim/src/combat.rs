@@ -1553,6 +1553,7 @@ impl Sim {
                     // celle-là se transporte et se dépèce.
                     (Some(species), _) => {
                         self.spawn_item(species.corpse_kind(), 1, x, y);
+                        self.relief_carcass(p.id);
                         // Abattue par un éleveur, elle n'a pas été chassée :
                         // le marquage tranche. Une bête de l'abattoir tuée
                         // entre-temps par un pillard sera donc annoncée comme

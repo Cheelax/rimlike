@@ -238,7 +238,7 @@ export interface FrameMessage {
   readonly wealth: number;
   /** [posture (0 libre, 1 tenir, 2 veille), hostiles, préavis, forces, id]. */
   readonly raidStatus: Uint32Array;
-  /** Vide ou [colon, aliments au sol tous réservés, gibier ou u32::MAX]. */
+  /** Pénurie [colon, piles réservées, gibier] ou MAX × 3, puis éventuellement [colon, cible, fatigue]. Vide sans alerte. */
   readonly foodShortage: Uint32Array;
   /** Série, titre, récit, deux choix, ticks restants, choix retenu, x et y, deux coûts puis deux motifs de blocage (vide si disponible). En 13, libellé de centrage pour une personne. */
   readonly story: string[];

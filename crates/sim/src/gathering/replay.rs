@@ -291,6 +291,50 @@ fn desert_intervention() {
     let (id, _, Some(animal)) = s.food_shortage().unwrap() else {
         panic!("gibier attendu")
     };
+    // Sauvegarde v11 créée sur 54b2fba avant la relève.
+    assert_eq!(
+        bytes.as_slice(),
+        include_bytes!("../../tests/fixtures/relief-25.bin")
+    );
+    let offer = s.relief_offer();
+    eprintln!("offre {offer:?}");
+    assert_eq!(offer.len(), 8);
+    assert_ne!(offer[6], u32::MAX);
+    for accept in [false, true] {
+        let mut game = Sim::restore(&bytes).unwrap();
+        let decision = |accept| Command::Relieve {
+            pawn: id,
+            helper: offer[3],
+            animal,
+            job: offer[4] as u8,
+            accept,
+        };
+        game.step(&[decision(accept), decision(!accept)]);
+        assert_eq!(
+            game.events()
+                .iter()
+                .any(|e| e.kind == crate::EventKind::Relief),
+            accept
+        );
+        let mut restored = Sim::restore(&game.snapshot()).unwrap();
+        for tick in 31202..=72000 {
+            game.step(&[]);
+            restored.step(&[]);
+            if [43200, 57600, 72000].contains(&tick) {
+                assert_eq!(game.state_hash(), restored.state_hash());
+                eprintln!(
+                    "relève {accept} {tick} {:016x} {:?} {:?}",
+                    game.state_hash(),
+                    game.pawns()
+                        .iter()
+                        .filter(|p| p.is_colonist())
+                        .map(|p| (p.id, p.hp, p.hunger, p.opinion_of(offer[3])))
+                        .collect::<Vec<_>>(),
+                    game.story_notes()
+                );
+            }
+        }
+    }
     for hunt in [false, true] {
         let mut game = Sim::restore(&bytes).unwrap();
         let cmd = [Command::Hunt { animal, on: true }];

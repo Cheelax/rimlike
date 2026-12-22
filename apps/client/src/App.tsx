@@ -119,6 +119,7 @@ import {
   encodeHostTraveler,
   encodeChooseStory,
   encodeGathering,
+  encodeRelieve,
   storyLabel,
   encodeGift,
   encodeHunt,
@@ -698,6 +699,8 @@ export function App() {
   const [stats, setStats] = useState<Stats>(INITIAL);
   const pickCamp = useRef<((tile: { x: number; y: number } | null) => void) | null>(null);
   const [travelerVisit, openTraveler] = useState(0);
+  const [reliefOpen, setReliefOpen] = useState(false);
+  const [offer, setOffer] = useState<number[]>([]);
   // Un seul panneau ouvert ; la référence garde les raccourcis à jour dans la boucle de jeu.
   const [activePanel, setActivePanel] = useState<PanelId | null>(null);
   const panelRef = useRef<PanelId | null>(null);
@@ -1411,7 +1414,7 @@ export function App() {
         const kind = events[o + 2];
         audio.current?.event(kind);
         const arg = events[o + 3];
-        let text = kind >= 51 && kind <= 53 ? [storyLabel(kind, arg), ...(notes["e" + seq] ?? [])].join(" · ") : eventLabel(kind, arg, names, goodwill, previousNames);
+        let text = kind >= 51 && kind <= 54 ? [kind === 54 ? "Relève" : storyLabel(kind, arg), ...(notes["e" + seq] ?? [])].join(" · ") : eventLabel(kind, arg, names, goodwill, previousNames);
         // L'annonce de raid (21) ne porte que la manière d'aborder la colonie
         // (`arg`) : la tribu qui la mène est un champ à part du `frame`
         // (`lastRaidFaction`), posé par le sim au même tick que l'événement —
@@ -2969,8 +2972,6 @@ export function App() {
     }
   }, [stats.traderPresent, showTrade]);
 
-  if (error) return <div className="error">{error}</div>;
-
   const sel = stats.selected;
   const idle = sel && sel.job === JOB_LABELS[0]
     ? idleContext(sel.id, stats.colonistBadges, stats.raidStatus[0])
@@ -2985,7 +2986,42 @@ export function App() {
   const seasonDays = Math.max(1, Math.floor(stats.yearDays / 4));
   const dayInSeason = (stats.dayOfYear % seasonDays) + 1;
   const raid = raidNotice(stats.raidStatus, stats.ticksPerDay);
-  const [hungryId, reserved, gameId] = stats.foodShortage;
+  const [hungryId, reserved, gameId, helped, prey, tired] = stats.foodShortage;
+  const [, , , helper, previousJob, approach, butcher, opinion] = offer;
+  const canRelieve = butcher !== undefined && butcher !== 0xffffffff;
+  useEffect(() => {
+    if (!reliefOpen || helped === undefined || activePanel !== null || !session) {
+      setReliefOpen(false);
+      setOffer([]);
+      return;
+    }
+    let disposed = false;
+    const inspect = async () => {
+      const result = await bridgeRef.current?.rpc("reliefOffer").catch(() => undefined) as Uint32Array | undefined;
+      if (disposed) return;
+      if (!result || result[0] !== helped || result[1] !== prey) setReliefOpen(false);
+      else setOffer(Array.from(result));
+    };
+    void inspect();
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setReliefOpen(false);
+    };
+    window.addEventListener("keydown", escape);
+    const timer = window.setInterval(inspect, 1000);
+    return () => {
+      disposed = true;
+      window.clearInterval(timer);
+      window.removeEventListener("keydown", escape);
+    };
+  }, [reliefOpen, helped, prey, activePanel, session]);
+  const decideRelief = (accept: boolean) => {
+    bridgeRef.current?.issue(encodeRelieve(helped, helper, prey, previousJob, accept));
+    setReliefOpen(false);
+    if (accept) {
+      actionsRef.current?.selectPawn(helper);
+      actionsRef.current?.focusPawn(helper);
+    }
+  };
   const hungry = stats.colonistBadges.find((c) => c.id === hungryId);
   const hasGame = gameId !== undefined && gameId !== 0xffffffff;
   const levels = new Map<number, number[]>();
@@ -3099,6 +3135,7 @@ export function App() {
       { id: "ignite", group: "game" as const, label: "Mettre le feu", hint: "Développement : choisir une case", active: igniteArmed, run: () => setIgniteArmed(!igniteArmed) },
     ] : []),
   ];
+  if (error) return <div className="error">{error}</div>;
   return (
     <div onKeyDown={(event) => {
       // Les champs et le défilement au clavier ne doivent pas déplacer la caméra.
@@ -3243,7 +3280,17 @@ export function App() {
               <strong>{raid.posture}</strong><span>{raid.label}</span>
             </button>}
             {stats.fireCount > 0 && <span className="danger">Incendie · {stats.fireCount} cases</span>}
+            {helped !== undefined && <button className="raid-status relief-alert" aria-expanded={reliefOpen} onClick={() => {
+              closePanel();
+              actionsRef.current?.clearSelection();
+              actionsRef.current?.focusPawn(prey);
+              setReliefOpen(v => !v);
+            }}>
+              <strong>{tired ? stats.names[helped] + " s’épuise à la chasse" : "Chasse solidaire"}</strong>
+              <span>Examiner la relève →</span>
+            </button>}
             {hungry && <button className="raid-status danger food-shortage" onClick={() => {
+              setReliefOpen(false);
               const target = hasGame ? gameId : hungry.id;
               closePanel();
               actionsRef.current?.selectPawn(target);
@@ -3255,6 +3302,24 @@ export function App() {
             {stats.traderPresent >= 0 && <button onClick={() => setShowTrade(true)}>Marchand · {formatTraderLeaves(stats.traderLeavesIn, stats.ticksPerDay)}</button>}
             {currentTechInfo && <button onClick={() => setShowResearch(true)}>{TECHS[currentTechInfo.tech]?.name} · {researchPercent(currentTechInfo.progress, currentTechInfo.cost)} %</button>}
           </div>
+          {reliefOpen && offer[0] === helped && offer[1] === prey && offer.length > 0 && (
+            <section className="relief-panel" aria-label="Relève à la chasse">
+              <button className="relief-close" aria-label="Fermer la relève" onClick={() => setReliefOpen(false)}>×</button>
+              <small>{tired ? "FATIGUE · CHASSE EN COURS" : reserved ? "FAIM · VIVRES RÉSERVÉS" : "FAIM · AUCUN ALIMENT AU SOL"}</small>
+              <h3>{helper === undefined ? "Personne de disponible" : stats.names[helper] + (canRelieve ? " propose d’aider " : " ne peut pas aider ") + stats.names[helped]}</h3>
+              {helper !== undefined && <>
+                <p>{opinion ? "Affinité +" + opinion : "Camarade du camp"} · {previousJob === 0 ? "Libre pour l’instant. Les prochaines tâches attendront son retour." : "Interrompt son travail (" + JOB_LABELS[previousJob] + ")."}</p>
+                <p><b>{stats.names[prey] ?? "Gibier"}</b> · {approach === 0xffffffff ? "Aucun trajet trouvé" : approach + " pas pour approcher"}</p>
+                <p><b>Dépeçage</b> · {canRelieve ? "Poste libre à " + butcher + " pas de la proie" : "Bloqué ou accès non confirmé"}</p>
+                <p>La proie peut fuir. Le poste n’est pas réservé. Aucun repas garanti.</p>
+              </>}
+              <div>
+                {canRelieve && <button className="relief-confirm" onClick={() => decideRelief(true)}>Confier à {stats.names[helper]}</button>}
+                <button onClick={() => canRelieve ? decideRelief(false) : setReliefOpen(false)}>{canRelieve ? "Garder les tâches" : "Fermer"}</button>
+                <button onClick={() => { setReliefOpen(false); actionsRef.current?.selectPawn(prey); actionsRef.current?.focusPawn(prey); }}>Voir la proie</button>
+              </div>
+            </section>
+          )}
           {activePanel === "stock" && <StockPanel stored={stats.stored} freshness={stats.foodFreshness} onClose={closePanel} />}
 
           {session?.mode === "solo" && worldSession === null && firstStepsVisible && (

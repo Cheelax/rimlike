@@ -115,7 +115,7 @@ impl History {
             .as_ref()
             .map_or_else(String::new, |w| w.recall(next))
     }
-    pub(super) fn note(&mut self, seq: u32, text: String) {
+    pub(crate) fn note(&mut self, seq: u32, text: String) {
         if text.is_empty() {
             return;
         }

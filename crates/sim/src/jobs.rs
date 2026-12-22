@@ -65,7 +65,7 @@ pub const HAND_HUNT_RANGE: u32 = 12;
 /// 30 colonies sur 40 sur la glace pour les deux, et les huit autres biomes
 /// dans le bruit l'un de l'autre — donc **la plus libre est gardée** : ce que
 /// le joueur marque, le colon va le chercher.
-fn may_hunt(weapon: Option<ItemKind>, distance: u32) -> bool {
+pub(crate) fn may_hunt(weapon: Option<ItemKind>, distance: u32) -> bool {
     weapon.is_some() || distance <= HAND_HUNT_RANGE
 }
 
@@ -3093,8 +3093,12 @@ impl Sim {
             self.abandon_job(i);
             return;
         }
+        let before = self.relief_health(i, target);
         if self.engage(i, target) != crate::combat::EngageOutcome::Engaged {
             self.abandon_job(i);
+        }
+        if before.is_some() && self.relief_health(i, target) < before {
+            self.tail.relief.as_mut().unwrap().hit = true;
         }
     }
 

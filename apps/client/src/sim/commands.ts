@@ -266,3 +266,7 @@ export function encodeSetGoodwill(a: number, b: number, c: number): Uint8Array {
 export function encodeGathering(on: boolean, x: number, y: number): Uint8Array {
   return WasmSim.encode_gathering(on, x, y);
 }
+
+export function encodeRelieve(pawn: number, helper: number, animal: number, job: number, accept: boolean): Uint8Array {
+  return WasmSim.encode_relieve(pawn, helper, animal, job, accept);
+}

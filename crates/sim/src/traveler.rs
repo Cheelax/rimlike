@@ -38,6 +38,7 @@ pub(super) struct Encounter {
 /// Le même décodage sert à postcard, au processus natif et au WASM.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Tail {
+    pub relief: Option<crate::relief::Relief>,
     pub gathering: Option<crate::gathering::Gathering>,
     pub scale: DayScale,
     pub encounter: Option<Encounter>,
@@ -45,6 +46,7 @@ pub(super) struct Tail {
     pub bond: Option<crate::stories::Bond>,
     pub history: crate::stories::History,
 }
+const RELIEF_MARKER: u32 = 0x524b;
 const GATHERING_MARKER: u32 = 0x524a;
 const BOND_MARKER: u32 = 0x5249;
 const HISTORY_MARKER: u32 = 0x5248;
@@ -52,6 +54,21 @@ const STORY_MARKER: u32 = 0x5247;
 const MARKER: u32 = 0x5246;
 impl Serialize for Tail {
     fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        if let Some(r) = &self.relief {
+            return (
+                RELIEF_MARKER,
+                (
+                    self.scale.get(),
+                    &self.encounter,
+                    &self.stories,
+                    &self.history,
+                    &self.bond,
+                    &self.gathering,
+                    Some(r),
+                ),
+            )
+                .serialize(s);
+        }
         if let Some(g) = &self.gathering {
             return (
                 GATHERING_MARKER,
@@ -105,17 +122,24 @@ impl<'de> Deserialize<'de> for Tail {
             }
             fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Tail, A::Error> {
                 let tag = seq.next_element::<u32>().ok().flatten().unwrap_or(1);
-                if tag == GATHERING_MARKER {
-                    let (k, encounter, stories, history, bond, gathering) = seq
-                        .next_element::<(
-                            u32,
-                            Option<Encounter>,
-                            Option<crate::stories::Stories>,
-                            crate::stories::History,
-                            Option<crate::stories::Bond>,
-                            crate::gathering::Gathering,
-                        )>()?
-                        .ok_or_else(|| serde::de::Error::custom("lieu absent"))?;
+                if tag == GATHERING_MARKER || tag == RELIEF_MARKER {
+                    let (k, encounter, stories, history, bond, gathering, relief) =
+                        if tag == RELIEF_MARKER {
+                            seq.next_element()?
+                                .ok_or_else(|| serde::de::Error::custom("relève absente"))?
+                        } else {
+                            let (k, encounter, stories, history, bond, gathering) = seq
+                                .next_element::<(
+                                    u32,
+                                    Option<Encounter>,
+                                    Option<crate::stories::Stories>,
+                                    crate::stories::History,
+                                    Option<crate::stories::Bond>,
+                                    crate::gathering::Gathering,
+                                )>()?
+                                .ok_or_else(|| serde::de::Error::custom("lieu absent"))?;
+                            (k, encounter, stories, history, bond, Some(gathering), None)
+                        };
                     if stories.as_ref().is_some_and(|s| !s.valid())
                         || bond
                             .as_ref()
@@ -129,7 +153,8 @@ impl<'de> Deserialize<'de> for Tail {
                         stories,
                         history,
                         bond,
-                        gathering: Some(gathering),
+                        gathering,
+                        relief,
                     });
                 }
                 if tag == BOND_MARKER {
@@ -146,6 +171,7 @@ impl<'de> Deserialize<'de> for Tail {
                         return Err(serde::de::Error::custom("lien invalide"));
                     }
                     return Ok(Tail {
+                        relief: None,
                         gathering: None,
                         scale: DayScale::new(k),
                         encounter,
@@ -167,6 +193,7 @@ impl<'de> Deserialize<'de> for Tail {
                         return Err(serde::de::Error::custom("récits invalides"));
                     }
                     return Ok(Tail {
+                        relief: None,
                         gathering: None,
                         scale: DayScale::new(k),
                         encounter,
@@ -183,6 +210,7 @@ impl<'de> Deserialize<'de> for Tail {
                         return Err(serde::de::Error::custom("récits invalides"));
                     }
                     return Ok(Tail {
+                        relief: None,
                         gathering: None,
                         scale: DayScale::new(k),
                         encounter,
@@ -193,6 +221,7 @@ impl<'de> Deserialize<'de> for Tail {
                 }
                 if tag != MARKER {
                     return Ok(Tail {
+                        relief: None,
                         gathering: None,
                         scale: DayScale::new(tag),
                         encounter: None,
@@ -205,6 +234,7 @@ impl<'de> Deserialize<'de> for Tail {
                     .next_element::<(u32, Encounter)>()?
                     .ok_or_else(|| serde::de::Error::custom("rencontre absente"))?;
                 Ok(Tail {
+                    relief: None,
                     gathering: None,
                     scale: DayScale::new(k),
                     encounter: Some(e),

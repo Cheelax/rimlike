@@ -990,6 +990,6 @@ export function isCompatibleProtocol(version: number | undefined): boolean {
  * `crates/sim-wasm` (test `le_nombre_de_variantes_est_celui_du_protocole`),
  * à augmenter à chaque variante ajoutée en fin d'enum.
  */
-export const COMMAND_VARIANT_COUNT = 30;
+export const COMMAND_VARIANT_COUNT = 31;
 
 export { isWellFormedCommand } from "./command.js";

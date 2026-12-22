@@ -390,3 +390,10 @@ Contrats ajoutés le 2026-12-22 (lieu de rassemblement) :
 - frame.gathering contient x, y puis les identifiants des colons présents
   dans le carré 3 × 3, ou rien sans lieu. canGather interroge le moteur.
   L’inspection ne commande rien tant que le joueur ne clique pas sur le bouton.
+
+Contrats ajoutés le 2026-12-22 (relève à la chasse) :
+- Protocole 12, commande 30 Relieve (colon, aide et cible u32, travail u8, décision bool).
+  Fin 0x524b après décision, événement 54 avec texte figé dans story_notes.
+- frame.foodShortage conserve les trois premières valeurs (MAX × 3 si fatigue seule).
+  Les trois suivantes, facultatives, indiquent colon, gibier, transfert pour fatigue.
+  reliefOffer interroge le moteur à la demande. Voir docs/protocol.md.

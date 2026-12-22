@@ -554,9 +554,10 @@ fn place(s: &Sim, enabled: bool, placed: &mut u64, batch: &mut Vec<Command>) {
 }
 
 #[cfg(not(feature = "job-metrics"))]
-fn gathering_trial() {
+fn gathering_trial(relief: bool) {
     println!(
-        "biome,seed,foyer,lieu,pose,vivants,vivres10,premier,dialogues,travail,us1,us2,us3,hash"
+        "biome,seed,foyer,lieu,pose,vivants,vivres10,premier,dialogues,travail,us1,us2,us3,hash{}",
+        if relief { ",releves" } else { "" }
     );
     for biome in [Biome::Grassland, Biome::TemperateForest, Biome::Desert] {
         for seed in 1..=12 {
@@ -572,9 +573,30 @@ fn gathering_trial() {
                     };
                     let mut first = 0;
                     let mut placed = 0;
+                    let mut accepted = 0;
                     for _ in 0..LIMIT / PLAN_INTERVAL {
                         let mut batch = orders(&s, strategy, enclosure);
                         place(&s, enabled, &mut placed, &mut batch);
+                        // Décision avant les autres ordres du lot, sur l'état affiché.
+                        if relief {
+                            if let [pawn, animal, _, helper, job, _, distance, _] =
+                                s.relief_offer()[..]
+                            {
+                                if distance != u32::MAX {
+                                    accepted += 1;
+                                    batch.insert(
+                                        0,
+                                        Command::Relieve {
+                                            pawn,
+                                            helper,
+                                            animal,
+                                            job: job as u8,
+                                            accept: true,
+                                        },
+                                    );
+                                }
+                            }
+                        }
                         for dt in 0..PLAN_INTERVAL {
                             s.step(if dt == 0 { &batch } else { &[] });
                             m.observe(&s, true);
@@ -601,14 +623,19 @@ fn gathering_trial() {
                     let food = food_days_tenths(&s.stored_totals(), live);
                     let work = m.work();
                     println!(
-                        "{},{seed},{},{enabled},{placed},{live},{food},{first},{},{work},{},{},{},{:016x}",
+                        "{},{seed},{},{enabled},{placed},{live},{food},{first},{},{work},{},{},{},{:016x}{}",
                         biome as u8,
                         strategy == Strategy::Hearth,
                         m.completed,
                         times[0],
                         times[1],
                         times[2],
-                        s.state_hash()
+                        s.state_hash(),
+                        if relief {
+                            format!(",{accepted}")
+                        } else {
+                            String::new()
+                        }
                     );
                 }
             }
@@ -631,8 +658,8 @@ pub fn run(args: &[String]) -> u8 {
         }
 
         #[cfg(not(feature = "job-metrics"))]
-        [arg] if arg == "--lieu" => {
-            gathering_trial();
+        [arg] if arg == "--lieu" || arg == "--releve" => {
+            gathering_trial(arg == "--releve");
             return 0;
         }
         #[cfg(feature = "job-metrics")]
@@ -674,7 +701,7 @@ pub fn run(args: &[String]) -> u8 {
         }
         _ => {
             eprintln!(
-                "disputes [--foyer | --pause | --souple | --bilan | --perf | --lieu | --extension | --prairies | --exemple FICHIER | --garde FICHIER]"
+                "disputes [--foyer | --pause | --souple | --bilan | --perf | --lieu | --releve | --extension | --prairies | --exemple FICHIER | --garde FICHIER]"
             );
             return 2;
         }

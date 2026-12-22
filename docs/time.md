@@ -18,6 +18,8 @@ création, qui **étire le jour et le travail sans toucher à la physique**.
 Ce fichier est l'**inventaire** : chaque constante en ticks du sim, sa famille,
 et la raison en une ligne. C'est lui qui fait foi quand on ajoute une durée.
 
+La relève de chasse reste discrète pendant un quart de journée après la décision (durée sociale, à l’échelle K).
+
 ## Les quatre familles
 
 | famille | ce que c'est | ce que K en fait |
