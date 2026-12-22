@@ -308,6 +308,13 @@ pub enum Job {
         retries: u8,
         wait: u16,
     },
+    AwaitMeal {
+        helper: u32,
+        at: (u32, u32),
+    },
+    Bring {
+        load: Option<crate::ItemStack>,
+    },
 }
 
 impl Job {
@@ -339,6 +346,8 @@ impl Job {
             Job::Scout { .. } => 34,
             Job::Prairie { .. } => 35,
             Job::Retreat { .. } => 36,
+            Job::AwaitMeal { .. } => 37,
+            Job::Bring { .. } => 38,
             Job::Flee => 13,
             Job::Break { .. } => 14,
             Job::Downed => 15,

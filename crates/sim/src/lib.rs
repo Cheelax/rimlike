@@ -612,6 +612,14 @@ pub enum Command {
         count: u8,
         serial: [u8; 4],
     },
+    BringMeal {
+        serial: u32,
+        pawn: u32,
+        item: u32,
+        job: u8,
+        helper: u32,
+        activity: u8,
+    },
 }
 
 #[derive(Debug)]
@@ -1099,6 +1107,7 @@ impl Sim {
                         | Command::Relieve { .. }
                         | Command::FirstAid { .. }
                         | Command::Portion { .. }
+                        | Command::BringMeal { .. }
                         | Command::AssignButcher { .. }
                 )
             }) {
@@ -1118,6 +1127,14 @@ impl Sim {
     fn apply(&mut self, command: &Command) {
         match *command {
             Command::Nop => {}
+            Command::BringMeal {
+                serial,
+                pawn,
+                item,
+                job,
+                helper,
+                activity,
+            } => self.bring_meal(serial, pawn, item, job, helper, activity),
             Command::FirstAid { .. } => self.order_aid(command),
             Command::MutualAid {
                 nonce,

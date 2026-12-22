@@ -256,6 +256,35 @@ describe("le vrai processus natif produit le même état que le WASM", () => {
     }
   });
 
+  it.each([false, true])("reprend le repas porté, annulation %s", async cancel => {
+    const initial = readFileSync(new URL("../../../crates/sim/tests/fixtures/meal-4.bin", import.meta.url));
+    const browser = wasm.WasmSim.restore(initial);
+    const map = "apport";
+    try {
+      await native.restore(map, initial);
+      for (const n of [125, 200]) {
+        const row = browser.meal_plan(2);
+        const k = 12 + 2 * row[11];
+        const frames: Uint8Array[][] = Array.from({ length: n }, () => []);
+        if (n === 125) frames[0] = [wasm.WasmSim.encode_bring_meal(row[1], 2, row[3], row[4], row[k + 1], row[k + 2])];
+        else if (cancel) frames[0] = [wasm.WasmSim.encode_portion(row[1], 2, row[3], row[4], true)];
+        for (const order of frames[0]) browser.apply_encoded(order);
+        await native.step(map, browser.tick(), frames);
+        browser.step(n);
+        expect((await native.inspect(map)).hash).toBe(browser.hash());
+        if (n === 125) {
+          expect(browser.portion_offer(2)[0]).toBe(13);
+          await native.remove(map);
+          await native.restore(map, browser.snapshot());
+        }
+      }
+      expect(browser.story_notes().filter(t => t.includes("se souvient"))).toHaveLength(cancel ? 0 : 2);
+    } finally {
+      browser.free();
+      await native.remove(map);
+    }
+  });
+
   it.each([false, true])("recharge la portion de Gabriel, annulation %s", async cancel => {
     const initial = readFileSync(new URL("../../../crates/sim/tests/fixtures/relief-25.bin", import.meta.url));
     const browser = wasm.WasmSim.restore(initial);

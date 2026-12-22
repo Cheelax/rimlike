@@ -251,7 +251,7 @@ impl Sim {
         if self.pawns[i].is_starving()
             && !matches!(
                 self.pawns[i].job,
-                Job::Eat { .. }
+                Job::Eat { .. } | Job::AwaitMeal{..}
                     | Job::Sleep { .. }
                     | Job::Move { manual: true }
                     | Job::AidTraveler
@@ -286,6 +286,8 @@ impl Sim {
         }
         self.break_if_desperate(i);
         match self.pawns[i].job.clone() {
+            Job::AwaitMeal { .. } => {}
+            Job::Bring { .. } => self.tick_bring(i),
             Job::Idle => self.find_job(i, salvo, check),
             Job::Retreat {
                 home,
@@ -2065,7 +2067,7 @@ impl Sim {
         self.pawns[i].job = Job::Idle;
     }
 
-    fn do_eat(&mut self, i: usize, item: u32) {
+    pub(super) fn do_eat(&mut self, i: usize, item: u32) {
         if self.stop_portion(i, item) {
             self.abandon_job(i);
             return;
@@ -3597,6 +3599,8 @@ impl Sim {
         }
         let now = self.tick;
         let preservation = self.research.is_done(Tech::Preservation);
+        // La charge est exposée à la température du porteur pendant ce seul calcul.
+        let carried = self.expose_meal();
         let mut k = 0;
         while k < self.items.len() {
             // La durée de vie est en jours : elle suit l'échelle. Le pas
@@ -3636,6 +3640,7 @@ impl Sim {
             s.spoil_at = now + u64::from(s.freshness / effective);
             k += 1;
         }
+        self.pack_meal(carried);
     }
 
     // ------------------------------------------------------------------

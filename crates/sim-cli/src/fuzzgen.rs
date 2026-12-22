@@ -10,7 +10,7 @@ use sim::{
 };
 
 /// Nombre de variantes de `Command` couvertes par le générateur.
-pub const VARIANT_COUNT: usize = 34;
+pub const VARIANT_COUNT: usize = 35;
 
 /// Noms des variantes, dans l'ordre choisi par `random_command` (utilisé
 /// pour l'indice renvoyé). Sert uniquement à l'affichage des statistiques.
@@ -49,6 +49,7 @@ pub const VARIANT_NAMES: [&str; VARIANT_COUNT] = [
     "AssignButcher",
     "Portion",
     "FirstAid",
+    "BringMeal",
 ];
 
 const TRIGGER_RAID_VARIANT: usize = 8;
@@ -528,6 +529,14 @@ pub fn random_command(rng: &mut Rng, sim: &Sim, size: u32) -> (Command, usize) {
                 random_goodwill(rng),
                 random_goodwill(rng),
             ],
+        },
+        34 => Command::BringMeal {
+            serial: rng.below(3),
+            pawn: rng.below(5),
+            item: rng.below(100),
+            job: 0,
+            helper: rng.below(5),
+            activity: 0,
         },
         33 => Command::FirstAid {
             serial: rng.below(3),

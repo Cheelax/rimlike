@@ -670,6 +670,15 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-22 — **Une part pour un proche.** Depuis Besoins, le joueur
+  compare le retrait à une livraison, sans suspendre le temps. Même
+  réservation, même part, une seule mission. Les jobs 37 et 38 gardent
+  le rendez-vous et la pile transportée, fraîcheur comprise. L’arrivée
+  déclenche le repas ordinaire et les deux souvenirs si la satiété monte.
+  Le protocole 24 ajoute la commande 35. Aucun changement de fin de
+  sauvegarde. Sur 765 scènes, le retrait direct reste le plus rapide en
+  médiane. [Mesures et captures](benchmarks/recits/entraide.md).
+
 - 2026-12-22 — **Relève des pompiers.** En v23 le propriétaire compare
   les marches et peut transférer un foyer réservé à un renfort disponible.
   Le progrès reste sur le foyer, sans travail pendant le trajet. Le

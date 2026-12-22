@@ -29,6 +29,7 @@ hungry.free();
 it.each([
   ["secours", wounded, 900],
   ["suivi", pursuit, 1250],
+  ["apport", readFileSync(new URL("../../../crates/sim/tests/fixtures/meal-4.bin", import.meta.url)), 111000],
   ["portion", portion, 36196],
   ["relève", scene, 31200],
   ["dépeçage", prairie, 102000],
@@ -60,7 +61,7 @@ it.each([
   const b = new LockstepClient({ ...options, transport: guest });
   guest.onReconnect(() => b.reconnect());
   async function until(done: () => boolean) {
-    const deadline = Date.now() + (mission === "portion" ? 10000 : 4000);
+    const deadline = Date.now() + (mission === "portion" || mission === "apport" ? 10000 : 4000);
     while (!done()) {
       if (Date.now() > deadline) throw Error("Délai dépassé " + errors.join(", "));
       if (a.sim && b.sim) {
@@ -89,6 +90,14 @@ it.each([
       await until(() => a.tick >= 15 && b.tick >= 15);
       expect(sims[0].first_aid(1)[2]).toBe(2);
       expect(sims[0].story_notes().filter(t => t.includes("ordre reçu"))).toHaveLength(1);
+    } else if (mission === "apport") {
+      const row = sims[0].meal_plan(2);
+      const k = 12 + 2 * row[11];
+      const cmd = WasmSim.encode_bring_meal(row[1], 2, row[3], row[4], row[k + 1], row[k + 2]);
+      a.issue(cmd);
+      b.issue(cmd);
+      await until(() => a.tick >= 125 && b.tick >= 125);
+      expect(sims[0].portion_offer(2)[0]).toBe(13);
     } else if (mission === "portion") {
       const [, serial, pawn, item, job] = sims[0].portion_offer(1);
       const cmd = WasmSim.encode_portion(serial, pawn, item, job, false);
@@ -123,6 +132,12 @@ it.each([
     if (mission === "secours") {
       expect(sims.at(-1)!.first_aid(1)[2]).toBe(2);
       expect(sims.at(-1)!.story_notes().filter(t => t.includes("ordre reçu"))).toHaveLength(1);
+    }
+    if (mission === "apport") {
+      expect(sims.at(-1)!.portion_offer(2)[0]).toBe(13);
+      await until(() => a.tick === b.tick && b.tick >= 340);
+      expect(b.sim!.hash()).toBe(a.sim!.hash());
+      expect(sims.at(-1)!.story_notes().filter(t => t.includes("se souvient"))).toHaveLength(2);
     }
     if (mission === "portion") {
       expect(sims.at(-1)!.portion_offer(1)[0]).toBe(2);

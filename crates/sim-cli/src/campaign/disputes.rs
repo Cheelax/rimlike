@@ -285,7 +285,7 @@ impl Meetings {
 fn play(seed: u64, biome: Biome, strategy: Strategy) {
     let managed = strategy != Strategy::Idle;
     let mut m = Meetings {
-        jobs: vec![0; 33],
+        jobs: vec![0; 39],
         ..Default::default()
     };
     let mut s = Sim::new_in_biome(seed, 64, 64, biome);
@@ -576,13 +576,14 @@ fn gathering_trial(relief: bool, butcher: bool, portion: bool) {
                     let enclosure = starting_center(&s).and_then(|at| choose_enclosure(&s, at));
                     let mut tape = Vec::new();
                     let mut m = Meetings {
-                        jobs: vec![0; 33],
+                        jobs: vec![0; 39],
                         ..Default::default()
                     };
                     let mut first = 0;
                     let mut placed = 0;
                     let mut accepted = 0;
                     let mut missions = 0;
+                    let audit = std::env::var_os("MEAL_AUDIT").is_some();
                     for _ in 0..LIMIT / PLAN_INTERVAL {
                         let mut batch = orders(&s, strategy, enclosure);
                         if portion {
@@ -667,7 +668,38 @@ fn gathering_trial(relief: bool, butcher: bool, portion: bool) {
                             }
                         }
                         for dt in 0..PLAN_INTERVAL {
+                            // Relevé avant le pas fatal, uniquement dans le diagnostic désert.
+                            let endangered = if audit && biome == Biome::Desert {
+                                s.pawns()
+                                    .iter()
+                                    .filter(|p| p.is_colonist() && p.hunger == 0 && p.hp <= 1)
+                                    .map(|p| {
+                                        (
+                                            p.id,
+                                            p.job.code(),
+                                            p.path.len(),
+                                            s.portion_offer(p.id)[0],
+                                            s.items()
+                                                .iter()
+                                                .filter(|i| i.kind.is_food())
+                                                .map(|i| i.count)
+                                                .sum::<u32>(),
+                                        )
+                                    })
+                                    .collect::<Vec<_>>()
+                            } else {
+                                Vec::new()
+                            };
                             s.step(if dt == 0 { &batch } else { &[] });
+                            for (id, job, steps, state, food) in endangered {
+                                if !s.pawns().iter().any(|p| p.id == id && p.is_alive()) {
+                                    eprintln!(
+                                        "Faim,{seed},{},{enabled},{},{id},{job},{steps},{state},{food}",
+                                        strategy == Strategy::Hearth,
+                                        s.tick() - 1
+                                    );
+                                }
+                            }
                             m.observe(&s, true);
                             if first == 0 && m.completed > 0 {
                                 first = s.tick();

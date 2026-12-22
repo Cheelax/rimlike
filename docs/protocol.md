@@ -2734,3 +2734,24 @@ nombre de positions à une case ou moins du feu, intensité maximale, x et y
 de la première position à ce maximum, nombre de points et couples x,y,
 départ compris. La marche est estimée à état constant. Aucun effet sur
 le hasard, le hash ou le snapshot.
+
+### Apport de repas
+
+La v24 ajoute la commande 35 BringMeal. Série de Portion, bénéficiaire,
+pile, activité du bénéficiaire (u8), porteur, activité du porteur (u8).
+Les autres champs sont des u32 postcard. L’indice 34 reste interne.
+Le premier ordre valide prend la réservation. La commande 32 avec
+annulation reste valable pendant les deux marches (activité 37).
+Les jobs AwaitMeal (37) et Bring (38) sont ajoutés en fin d’enum.
+Le premier contient le rendez-vous et le porteur, le second une pile
+optionnelle retirée du sol, avec sa fraîcheur et son id d’origine.
+
+La lecture meal_plan(id) reprend portion_offer. En état 1, après les
+11 entiers, trajet direct puis disponibilité (0 disponible, 1 urgence,
+2 retour impossible, 3 aucun volontaire, 4 pile inaccessible au porteur).
+Si disponible, suivent id du porteur, activité, trajet à la pile et
+trajet retour. Un trajet commence par le nombre de points puis les
+couples x,y, départ inclus. État 11, après le code viennent x,y de la
+frontière puis x,y de la pile. États 12 et 13, approche puis transport,
+les 11 entiers sont suivis de l’id du porteur. En transport la position
+est celle du porteur. Les notes utilisent l’événement 56 de chaque colon.

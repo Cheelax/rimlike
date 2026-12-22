@@ -209,6 +209,7 @@ export class SimHandle implements SimLike {
 
   hasCarcass(): boolean { return this.inner.has_carcass(); }
   firstAid(id: number): Uint32Array { return this.inner.first_aid(id); }
+  mealPlan(id: number): Uint32Array { return this.inner.meal_plan(id); }
   portionOffer(id: number): Uint32Array { return this.inner.portion_offer(id); }
   butcherOffer(): Uint32Array { return this.inner.butcher_offer(); }
 

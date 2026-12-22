@@ -186,6 +186,21 @@ fn main() {
                             ));
                         }
                     }
+                    if trace && seed == 28 && matches!(t, 37296 | 39592) {
+                        for p in s.pawns().iter().filter(|p| p.is_colonist()) {
+                            println!(
+                                "Diagnostic {biome:?} {mode} {t} {} {:?} {:?} {:?}",
+                                p.id,
+                                p.tile(),
+                                s.portion_offer(p.id),
+                                s.items()
+                                    .iter()
+                                    .filter(|i| i.kind.is_food())
+                                    .map(|i| (i.count, i.x, i.y, i.reserved_by))
+                                    .collect::<Vec<_>>()
+                            );
+                        }
+                    }
                     let burns = s.burn_stats();
                     let burning = s.map().fire_count() > 0;
                     s.step(&orders);
