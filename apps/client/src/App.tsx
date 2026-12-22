@@ -33,7 +33,7 @@ import { raidNotice } from "./raidStatus";
 import { idleContext } from "./idleContext";
 import { colonyCenter, START_ZOOM } from "./framing";
 import { addToast, pruneToasts, toastLabel, visibleToasts, type QueuedToast } from "./toastQueue";
-import { emptyFoodStocks, hasShelter, hasShelterPlans, FIRST_STEPS, loadFirstSteps, nextStep, saveFirstSteps, type FirstStepId } from "./firstSteps";
+import { craftingPlan, emptyFoodStocks, hasShelter, hasShelterPlans, FIRST_STEPS, loadFirstSteps, nextStep, saveFirstSteps, type FirstStepId } from "./firstSteps";
 import { AlbumPage } from "./AlbumPage";
 import { keepsakes, type Keepsake } from "./album";
 import { loadLocal, saveLocal } from "./pins";
@@ -458,6 +458,7 @@ interface Stats {
   witnesses: string[];
   raidStatus: number[];
   hasCarcass: boolean;
+  spotPlan: ReturnType<typeof craftingPlan>;
   foodShortage: number[];
   /** Id du marchand présent (`frame.traderPresent`), −1 s'il n'y en a pas. */
   traderPresent: number;
@@ -560,6 +561,7 @@ const INITIAL: Stats = {
   witnesses: [],
   raidStatus: [0, 0, 0, 0, 0, 0xffffffff],
   hasCarcass: false,
+  spotPlan: null,
   foodShortage: [],
   traderPresent: -1,
   traderLeavesIn: 0,
@@ -2888,6 +2890,7 @@ export function App() {
         raidStatus: Array.from(f.raidStatus),
         foodShortage: Array.from(f.foodShortage),
         hasCarcass: f.hasCarcass,
+        spotPlan: craftingPlan(f.blueprints),
         traderPresent: f.traderPresent,
         traderLeavesIn: f.traderLeavesIn,
         traderOffers: Array.from(f.traderOffers),
@@ -3230,6 +3233,7 @@ export function App() {
   const [hungryId, reserved, gameId, helped, prey, tired] = stats.foodShortage;
   const [, , , helper, previousJob, approach, butcher, opinion] = offer;
   const [phase, , , cook, sx, sy, task, outward, back, cx, cy, corpse] = cut;
+  const plan = stats.spotPlan;
   const lastCut = butcherOpen ? eventLogRef.current.slice().reverse().find(e => e.kind === 55) : undefined;
   useEffect(() => {
     if (!butcherOpen || !session || activePanel !== null || reliefOpen) {
@@ -3377,7 +3381,7 @@ export function App() {
   // l'impose de toute façon, docs/protocol.md §11.2).
   const startSeed = Math.max(0, Math.floor(imposedSeed ?? seed));
   const toolDescriptions: Partial<Record<Tool, string>> = {
-    select: "Inspecter et diriger les colons", chop: "Désigner les arbres à couper", mine: "Extraire pierre et minerai", harvest: "Récolter les ressources mûres", stockpile: "Tracer une zone de stockage", growing: "Tracer une parcelle cultivée", cancel: "Retirer ordres, zones et chantiers", wall: "Délimiter une pièce, case par case", door: "Créer un passage dans un mur", floor: "Poser un plancher ou un dallage", bed: "Un couchage pour un colon", campfire: "Cuisiner et chauffer une pièce", craftingSpot: "Fabriquer armes et vêtements",
+    select: "Inspecter et diriger les colons", chop: "Désigner les arbres à couper", mine: "Extraire pierre et minerai", harvest: "Récolter les ressources mûres", stockpile: "Tracer une zone de stockage", growing: "Tracer une parcelle cultivée", cancel: "Retirer ordres, zones et chantiers", wall: "Délimiter une pièce, case par case", door: "Créer un passage dans un mur", floor: "Poser un plancher ou un dallage", bed: "Un couchage pour un colon", campfire: "Cuisiner et chauffer une pièce", craftingSpot: "Dépecer le gibier, fabriquer armes et vêtements",
   };
   const selectionClose = <button className="panel-close" aria-label="Fermer la sélection" onClick={() => actionsRef.current?.clearSelection()}><Icon name="close" size={18} /></button>;
   const dockActions: DockAction[] = [
@@ -3591,7 +3595,7 @@ export function App() {
               actionsRef.current?.clearSelection();
               setReliefOpen(false);
               setButcherOpen(v => !v);
-            }}><strong>Dépouille</strong><span>Suivre le dépeçage →</span></button>}
+            }}><strong>Dépouille</strong><span>{stats.hasCraftingSpot ? "Suivre le dépeçage" : plan ? "Poste en chantier" : "Poste manquant"} →</span></button>}
             {helped !== undefined && <button className="raid-status relief-alert" aria-expanded={reliefOpen} onClick={() => {
               closePanel();
               actionsRef.current?.clearSelection();
@@ -3639,7 +3643,7 @@ export function App() {
             {phase >= 4 && <p>{({
               4: "Dépouille réservée par " + stats.names[cook],
               5: "Raid, incendie ou blessé à secourir. La mission doit attendre.",
-              6: "Construisez un poste de fabrication.",
+              6: "Le dépeçage nécessite un poste de fabrication.",
               7: "Tous les postes de fabrication sont occupés.",
               8: "Aucun trajet trouvé de la dépouille aux postes examinés.",
               9: "Activez la cuisine dans les priorités d’un colon.",
@@ -3647,6 +3651,16 @@ export function App() {
               11: "Les cuisiniers disponibles doivent manger, dormir ou se rétablir.",
               12: "Aucun cuisinier examiné ne peut atteindre cette dépouille.",
             } as Record<number, string>)[phase]}</p>}
+            {!stats.hasCraftingSpot && stats.hasCarcass && <>
+              <p>{phase !== 6 && "Un poste de fabrication permet de dépecer la prise. "}La viande peut se manger crue, même sans feu.</p>
+              <p>{plan ? "Bois livré au poste · " + plan.delivered + "/" + plan.cost : "Poste · 10 bois · choisir une case libre près du stock"}<br />Bois en stock · {stats.stored[0]}</p>
+              <div>
+                {plan ? <button onClick={() => actionsRef.current?.focusTile(plan.x, plan.y)}>Voir le chantier ({plan.x}, {plan.y})</button>
+                  : <button onClick={() => { setButcherOpen(false); setTool("craftingSpot"); }}>Placer le poste</button>}
+                {stats.stored[0] < (plan ? plan.cost - plan.delivered : 10) &&
+                  <button onClick={() => { setButcherOpen(false); setTool("chop"); }}>Désigner du bois</button>}
+              </div>
+            </>}
             {lastCut && <p role="status"><b>Journal · {lastCut.tick}</b><br />{lastCut.text}</p>}
           </section>}
           {reliefOpen && offer[0] === helped && offer[1] === prey && offer.length > 0 && (

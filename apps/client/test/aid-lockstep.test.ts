@@ -1,3 +1,4 @@
+import { desertMeal } from "./desertMeal";
 import { desertTrail } from "./desertTrail";
 import { memories, pageOf } from "../src/album";
 import { readFileSync } from "node:fs";
@@ -23,8 +24,9 @@ function wrap(sim: WasmSim, offset: number, places: number[]) {
   };
 }
 
-it.each([18_001, 16_081, 8_281, 500, 22_166, 100_603, 655_561, 6_483, 6_482, 6_480, 0, 28_920, 57_721, 19_801, 13_201, 47_204, 100_800, 24_401, 7_600, 9_027, 10_799])("retrouve le même choix et le même hash après coupure au tick %i", async (offset) => {
-  initSync({ module: readFileSync(new URL("../src/wasm/sim_bg.wasm", import.meta.url)) });
+it.each([2_148, 18_001, 16_081, 8_281, 500, 22_166, 100_603, 655_561, 6_483, 6_482, 6_480, 0, 28_920, 57_721, 19_801, 13_201, 47_204, 100_800, 24_401, 7_600, 9_027, 10_799])("retrouve le même choix et le même hash après coupure au tick %i", async (offset) => {
+  const { memory } = initSync({ module: readFileSync(new URL("../src/wasm/sim_bg.wasm", import.meta.url)) });
+  const meal = offset === 2_148;
   const relief = offset === 18_001;
   const stone = offset === 16_081;
   const stars = offset === 8_281;
@@ -42,7 +44,7 @@ it.each([18_001, 16_081, 8_281, 500, 22_166, 100_603, 655_561, 6_483, 6_482, 6_4
   const rain = offset === 7_600 || lise;
   const beacon = rain || offset === 24_401;
   const quick = offset === 100_800;
-  const server = await startServer({ port: 0, worldDayScale: relief || stone || stars || lesson || early || secondBasket || frost || merchant || quick || relay || beacon || offset === 13_201 ? 1 : 30, log: () => {}, roomOptions: { tickRate: 1200, bundleTicks: 18 } });
+  const server = await startServer({ port: 0, worldDayScale: meal || relief || stone || stars || lesson || early || secondBasket || frost || merchant || quick || relay || beacon || offset === 13_201 ? 1 : 30, log: () => {}, roomOptions: { tickRate: 1200, bundleTicks: 18 } });
   const clients: LockstepClient[] = [];
   const sims: WasmSim[] = [];
   const errors: string[] = [];
@@ -57,7 +59,7 @@ it.each([18_001, 16_081, 8_281, 500, 22_166, 100_603, 655_561, 6_483, 6_482, 6_4
     const client = new LockstepClient({
       transport,
       createSim: async (seed, width, height, biome, scale) => {
-        sim = relief ? desertTrail() : stone ? WasmSim.restore(readFileSync(new URL("../../../crates/sim/tests/fixtures/stone-v36.bin", import.meta.url))) : lesson ? WasmSim.restore(readFileSync(new URL("../../../crates/sim/tests/fixtures/lesson-v34.bin", import.meta.url))) : basket ? WasmSim.restore(readFileSync(new URL(early ? "../../../crates/sim/tests/fixtures/first-v32.bin" : secondBasket
+        sim = meal ? desertMeal(memory) : relief ? desertTrail() : stone ? WasmSim.restore(readFileSync(new URL("../../../crates/sim/tests/fixtures/stone-v36.bin", import.meta.url))) : lesson ? WasmSim.restore(readFileSync(new URL("../../../crates/sim/tests/fixtures/lesson-v34.bin", import.meta.url))) : basket ? WasmSim.restore(readFileSync(new URL(early ? "../../../crates/sim/tests/fixtures/first-v32.bin" : secondBasket
           ? "../../../crates/sim/tests/fixtures/return-v32.bin"
           : "../../../crates/sim/tests/fixtures/basket-v31.bin", import.meta.url))) : frost ? WasmSim.restore(readFileSync(new URL(feed ? "../../../crates/sim/tests/fixtures/feed-v29.bin" : "../../../crates/sim/tests/fixtures/frost-v27.bin", import.meta.url))) : relay ? WasmSim.restore(readFileSync(new URL("../../../crates/sim/tests/fixtures/lise-v26.bin", import.meta.url))) : quick
           ? WasmSim.restore(readFileSync(new URL("../../../crates/sim/tests/fixtures/before-quarrel.bin", import.meta.url)))
@@ -87,7 +89,7 @@ it.each([18_001, 16_081, 8_281, 500, 22_166, 100_603, 655_561, 6_483, 6_482, 6_4
           sim.step(398);
           sim.apply_encoded(WasmSim.encode_beacon(2, 3, 1, false));
           sim.step(1029);
-        } else if (!relief && !lesson && !basket && !quick && !frost) sim.step(offset);
+        } else if (!meal && !relief && !lesson && !basket && !quick && !frost) sim.step(offset);
         return wrap(sim, offset, places);
       },
       restoreSim: async (bytes) => {
@@ -117,13 +119,29 @@ it.each([18_001, 16_081, 8_281, 500, 22_166, 100_603, 655_561, 6_483, 6_482, 6_4
     await until(() => a.client.state.phase === "lobby");
     const b = join("bob");
     await until(() => a.client.state.players.length === 2);
-    if (relief) a.client.startGame(11, 48, 48);
+    if (meal) a.client.startGame(4, 48, 48);
+    else if (relief) a.client.startGame(11, 48, 48);
     else if (stone || stars) a.client.startGame(3, 48, 48);
     else if (lesson || basket) a.client.startGame(secondBasket ? 3 : 1, 48, 48);
     else if (merchant) a.client.startGame(2, 32, 32);
     else if (rain) a.client.startGame(4, 128, 128);
     else a.client.startGame(relay ? 15 : beacon ? 38 : quick ? 1 : offset === 47_204 ? 7 : offset === 13_201 ? 5 : 42, 64, 64);
     await until(() => clients.every((c) => c.tick >= 3 && c.sim !== null));
+    if (meal) {
+      expect(a.sim().has_carcass()).toBe(true);
+      const build = WasmSim.encode_build(5, 0, 20, 24, 20, 24);
+      a.client.issue(build);
+      b.client.issue(build);
+      await until(() => a.sim().blueprints_len() === 8);
+      b.drop();
+      await until(() => b.restored() > 0 && b.client.state.phase === "running" &&
+        a.client.tick === b.client.tick && a.sim().tick() >= 3600);
+      expect(a.sim().blueprints_len()).toBe(0);
+      expect(a.sim().stored_totals()[12]).toBeGreaterThan(0);
+      expect(b.sim().snapshot()).toEqual(a.sim().snapshot());
+      expect(errors).toEqual([]);
+      return;
+    }
     if (relief) {
       expect(a.sim().stars()[18]).toBe(10);
       b.drop();

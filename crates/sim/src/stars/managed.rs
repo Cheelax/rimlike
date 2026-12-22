@@ -315,3 +315,4 @@ fn desert_relief() {
     assert!(matches!(s.stars()[18], 4 | 5));
     assert_eq!(stats(&s)[4], i64::from(s.stars()[18] == 4));
 }
+mod meals;

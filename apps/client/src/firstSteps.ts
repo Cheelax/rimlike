@@ -31,6 +31,15 @@ export function hasShelter({ features, width }: Pick<MapMessage, "features" | "w
   return false;
 }
 
+export function craftingPlan(plans: Int32Array) {
+  for (let i = 0; i + BLUEPRINT_STRIDE <= plans.length; i += BLUEPRINT_STRIDE) {
+    if (plans[i + 1] === BUILD_KIND.CraftingSpot) {
+      return { x: plans[i + 3], y: plans[i + 4], delivered: plans[i + 5], cost: plans[i + 6] };
+    }
+  }
+  return null;
+}
+
 export function hasShelterPlans(plans: Int32Array): boolean {
   for (let i = 1; i < plans.length; i += BLUEPRINT_STRIDE) {
     if (plans[i] === BUILD_KIND.Wall || plans[i] === BUILD_KIND.Door) return true;
