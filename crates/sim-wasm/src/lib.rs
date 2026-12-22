@@ -662,6 +662,9 @@ impl WasmSim {
     pub fn story_notes(&self) -> Vec<String> {
         self.inner.story_notes()
     }
+    pub fn fire_watch(&self) -> Vec<u32> {
+        self.inner.fire_watch()
+    }
     pub fn prairie_plan(&self, id: u32, wind: u8) -> Vec<u32> {
         self.inner.prairie_plan(id, wind)
     }

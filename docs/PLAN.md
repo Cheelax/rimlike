@@ -670,6 +670,15 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-22 — **Rappeler la garde.** Le décès du banc sec survient
+  après le coupe-feu, sur un trajet de lutte devenu dangereux. Les
+  pompiers refusent une case en feu et revérifient le pas. Le joueur
+  peut rappeler la garde ou un pompier sans arrêter le monde. Le retour
+  vise le point de départ praticable le plus central (trois candidats, une seule reprise), repère
+  stable même si les autres colons se déplacent. L’aval connaît le
+  résultat, les travaux achevés restent acquis. Voir les
+  [mesures](benchmarks/recits/prairie.md).
+
 - 2026-12-22 — **Le vent des brandons.** Deux propriétaires présents
   sur des cases voisines partagent un front et son récit. Le vent régional
   transporte les braises, puis la météo locale décide des départs de feu

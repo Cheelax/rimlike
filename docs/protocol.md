@@ -2680,3 +2680,25 @@ sans réinjecter l’ordre. Le résultat est publié après validation de
 l’ensemble du snapshot et, en mode persistant, écriture du monde.
 Les anciens mondes n’ont pas de front. Aucune commande automatique en
 solo ou en salle nommée. La version d’IPC natif ne change pas.
+
+### Rappel face au feu
+
+En v22, le propriétaire envoie aid_order avec action recall, camp,
+donor, serial du front, count 1, pawn et job 35 (garde) ou 27 (lutte).
+Le relais vérifie la paire et le propriétaire. Le moteur revérifie le
+colon vivant, debout et toujours engagé. Jamais de pause de décision.
+
+- Pendant la garde, la commande interne 34 action 8 reprend le nonce de
+  la sortie, avec count 35 et le colon dans serial. Le lot doit encore
+  pouvoir être enregistré avant le bilan. L’octet 10 du reçu sans travail
+  indique le rappel (1) ou le blocage (2). Le tick de bilan ne bouge pas.
+  Une garde interrompue ne crée pas de bande et ne retire aucune volée.
+  Les animaux qui ont déjà marché conservent leurs positions.
+- Après un départ de feu, count 27 et un nouveau nonce demandent le
+  retour d’un pompier. Le reçu donne en 9 le résultat (0 trop tard,
+  1 retour, 2 pas de chemin). Les compteurs de travail et d’impact
+  dans le registre du monde ne changent pas. FireSide.recall rend
+  le dernier résultat visible dans les deux camps.
+- Retreat s’ajoute à la fin de Job, avec destination, budget de reprise
+  et attente. Le chemin du pawn reste sérialisé normalement. La lecture
+  des anciens jobs et reçus reste inchangée. Le champ recall est facultatif.

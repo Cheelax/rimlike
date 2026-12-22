@@ -36,8 +36,8 @@
 // Version 18 : le retour de Basile et les récits avancent indépendamment.
 // Version 19 : commande interne d’entraide et reçu de stock.
 // Version 20 : reconnaissance du passage de Basile.
-// Version 21 : sorties de prairie, reçus de travail et front régional.
-export const PROTOCOL_VERSION = 21;
+// Version 22 : rappel de garde et retour des pompiers.
+export const PROTOCOL_VERSION = 22;
 
 /** Ticks de simulation par seconde. Contrat partagé par tous les clients. */
 export const TICK_RATE = 60;
@@ -708,7 +708,7 @@ export interface GoodwillReportMessage {
 
 export interface AidOrder {
   type: "aid_order";
-  action: "ask" | "send" | "decline" | "propose" | "safe" | "scout" | "break" | "herd" | "beat";
+  action: "ask" | "send" | "decline" | "propose" | "safe" | "scout" | "break" | "herd" | "beat" | "recall";
   pawn?: number;
   job?: number;
   camp: number;
@@ -746,6 +746,7 @@ export interface AidEntry {
 }
 
 export interface FireSide {
+  recall?: "withdrawn" | "returning" | "blocked" | "late";
   until?: number;
   tile: number;
   action?: "break" | "herd" | "beat";

@@ -98,10 +98,10 @@ export class NativeCheckpointStore {
     const value: unknown = JSON.parse(raw);
     if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("Checkpoint invalide");
     const v = value as Record<string, unknown>;
-    // La v21 relit les fins v8 à v20 à l’identique. Un checkpoint
+    // La v22 relit les fins v8 à v21 à l’identique. Un checkpoint
     // ne contient aucun ordre à rejouer.
     const compatible = v.protocolVersion === PROTOCOL_VERSION
-      || (PROTOCOL_VERSION === 21 && integer(v.protocolVersion, 8, 20));
+      || (PROTOCOL_VERSION === 22 && integer(v.protocolVersion, 8, 21));
     if (v.version !== NATIVE_CHECKPOINT_VERSION || !compatible) {
       throw new Error("Version de checkpoint incompatible");
     }

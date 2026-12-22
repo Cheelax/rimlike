@@ -3401,7 +3401,8 @@ export function App() {
           <div className="colony-status">
             {ownCamp && front && worldNet && roomTile !== null &&
               <Prairie key={roomTile + "-" + front.day} front={front} tile={roomTile} net={worldNet}
-                names={stats.names} herd={stats.livestockCount}
+                names={stats.names} herd={stats.livestockCount} fires={stats.fireCount}
+                watch={async () => await bridgeRef.current?.rpc("fireWatch") as Uint32Array}
                 plan={async id => await bridgeRef.current?.rpc("prairiePlan",id,front.wind) as Uint32Array}
                 draw={points => rendererRef.current?.setAidRoute(points,points.length/2,true)}
                 send={o => worldRef.current?.orderAid(o)} focus={(x,y) => actionsRef.current?.focusTile(x,y)}

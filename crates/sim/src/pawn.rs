@@ -303,6 +303,11 @@ pub enum Job {
         nonce: [u8; 8],
         post: crate::path::Tile,
     },
+    Retreat {
+        home: crate::path::Tile,
+        retries: u8,
+        wait: u16,
+    },
 }
 
 impl Job {
@@ -333,6 +338,7 @@ impl Job {
             Job::AidTraveler => 32,
             Job::Scout { .. } => 34,
             Job::Prairie { .. } => 35,
+            Job::Retreat { .. } => 36,
             Job::Flee => 13,
             Job::Break { .. } => 14,
             Job::Downed => 15,

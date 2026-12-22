@@ -43,6 +43,7 @@ pub mod regions;
 mod relief;
 mod rescue;
 pub mod research;
+mod retreat;
 pub mod rng;
 pub mod scenario;
 mod scout;

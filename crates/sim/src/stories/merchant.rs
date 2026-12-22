@@ -97,6 +97,15 @@ impl Sim {
     }
 
     pub(crate) fn mutual_aid(&mut self, nonce: [u8; 8], action: u8, count: u8, serial: u32) {
+        if action == 8 && count == 35 {
+            if self.tail.receipt.is_some_and(|r| {
+                r[..8] == nonce && (4..=6).contains(&r[8]) && r[9] == 0 && r[10] == 0
+            }) {
+                let status = self.recall_fire(serial, 35);
+                self.tail.receipt.as_mut().unwrap()[10] = status;
+            }
+            return;
+        }
         if self.tail.receipt.is_some_and(|r| r[..8] == nonce) {
             return;
         }
@@ -113,7 +122,9 @@ impl Sim {
         receipt[8] = action;
         // 0 = refus, sinon quantité. Le délai tient sur quatre octets.
         receipt[10..].copy_from_slice(&left.to_le_bytes());
-        if (4..=7).contains(&action) {
+        if action == 8 {
+            receipt[9] = self.recall_fire(serial, 27);
+        } else if (4..=7).contains(&action) {
             receipt[10..].fill(0);
             self.prairie(&mut receipt, count, serial);
         } else if action == 3 {

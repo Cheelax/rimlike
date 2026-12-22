@@ -679,6 +679,13 @@ export class Room {
     this.requestKeepSnapshot();
   }
 
+  // Le rappel ne décale pas la vérification de la sortie en cours.
+  recallGuard(payload: Uint8Array, until: number) {
+    if (this.tick + this.bundleTicks > until) return false;
+    this.scheduler.submit(0xffffffff, payload, this.now());
+    return true;
+  }
+
   submitAid(payload: Uint8Array, duration = 1): number {
     const tick = this.scheduler.submit(0xffffffff, payload, this.now());
     this.waitingStock = duration === 1;
