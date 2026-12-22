@@ -345,6 +345,18 @@ mod tests {
         }
     }
     #[test]
+    fn beacon_preserves_world_receipt_at_end_of_snapshot() {
+        let mut s = scene();
+        let receipt = [1, 2, 3, 4, 5, 6, 7, 8, 2, 6, 11, 0, 12, 0];
+        s.tail.receipt = Some(receipt);
+        let bytes = s.snapshot();
+        assert!(bytes.ends_with(&receipt));
+        let copy = Sim::restore(&bytes).unwrap();
+        assert_eq!(copy.tail.receipt, Some(receipt));
+        assert_eq!(copy.beacon(true), s.beacon(true));
+    }
+
+    #[test]
     fn old_meal_snapshot_roundtrips() {
         let bytes = include_bytes!("../tests/fixtures/meal-4.bin");
         let s = Sim::restore(bytes).unwrap();

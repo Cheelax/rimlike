@@ -87,7 +87,8 @@ impl Serialize for Tail {
             if let Some(b) = &self.beacon {
                 return (
                     BEACON_MARKER,
-                    (data, &self.aid.follow, &self.contract, &self.receipt, b),
+                    // Le serveur lit directement les 14 derniers octets du reçu.
+                    (data, &self.aid.follow, &self.contract, b, &self.receipt),
                 )
                     .serialize(s);
             }
@@ -232,7 +233,7 @@ impl<'de> Deserialize<'de> for Tail {
                         || tag == CONTRACT_MARKER
                     {
                         let (data, follow) = if tag == BEACON_MARKER {
-                            let (data, follow, debt, result, b) = seq
+                            let (data, follow, debt, b, result) = seq
                                 .next_element()?
                                 .ok_or_else(|| serde::de::Error::custom("balise absente"))?;
                             contract = debt;
