@@ -48,7 +48,8 @@
 // Version 35 : premier ouvrage autonome.
 // Version 36 : nuit des étoiles filantes.
 // Version 37 : piste de la pierre du matin.
-export const PROTOCOL_VERSION = 37;
+// Version 38 : accord différé sur la piste.
+export const PROTOCOL_VERSION = 38;
 
 /** Ticks de simulation par seconde. Contrat partagé par tous les clients. */
 export const TICK_RATE = 60;

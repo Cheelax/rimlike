@@ -670,6 +670,13 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-22 — **Conserver la piste.** Sur 68 veilles achevées en
+  gestion continue, 44 lendemains sans témoin assez nourri et sept
+  interruptions avant réponse. Le joueur peut autoriser un départ
+  différé sans toucher aux priorités, au sommeil ni aux vivres.
+  Le lieu et le résultat restent fixes. Protocole 38.
+  [Mesure et limites](benchmarks/recits/indice.md).
+
 - 2026-12-22 — **La pierre du matin.** À 10 h après une veille réussie,
   occasion unique pour un observateur en état de partir. Le site influe
   sur la durée et les chances de la fouille. Le choix reste facultatif

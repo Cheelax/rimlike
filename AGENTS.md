@@ -520,3 +520,8 @@ Contrats ajoutés le 2026-12-22 (La pierre du matin) :
 - Protocole 37, commande 43 SeekStone, job 45, événement 61.
 - Piste sous 0x525b, suite facultative de frame.stars à l’indice 18.
   Notes seeker, stone et p + id. Voir docs/protocol.md.
+
+Contrats ajoutés le 2026-12-22 (piste conservée) :
+- Protocole 38, commande 43 inchangée. Phase 10 en attente, 11 à 15
+  terminales sous 0x525b. frame.stars[34] donne le motif, [36] le
+  délai de conservation pendant le choix. Trajet dès [37]. Voir docs/protocol.md.

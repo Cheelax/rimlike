@@ -9,20 +9,22 @@ export function StonePage({ data, notes, renderer, order, fold, album }: {
   data: number[]; notes: Record<string, string[]>; renderer: RefObject<Renderer | null>;
   order: (choice: number) => void; fold: () => void; album: () => void;
 }) {
-  const [leg, , x, y, hx, hy, left, out, search, back, elapsed, found, food, rest, hunger, fatigue, asleep, odds] = data.slice(18);
+  const [leg, , x, y, hx, hy, left, out, search, back, elapsed, found, food, rest, hunger, fatigue, reason, odds, windowTicks] = data.slice(18);
   const [preview, setPreview] = useState(false);
+  const waiting = leg === 10;
+  const cause = ["disponible", "sommeil en cours", "repas nécessaire · 24 % de satiété requis", "activité en cours"][reason];
   const name = notes.seeker?.[0];
   const line = useRef<SVGPolylineElement>(null);
   const focus = () => {
     setPreview(true);
-    renderer.current?.frameAidRoute(Uint32Array.from([hx, hy, ...data.slice(36)]));
+    renderer.current?.frameAidRoute(Uint32Array.from([hx, hy, ...data.slice(37)]));
   };
   useEffect(() => {
     if (leg >= 4) return;
     let frame = 0;
     const project = () => {
       if (line.current && renderer.current) {
-        const points = [hx, hy, ...data.slice(36)];
+        const points = [hx, hy, ...data.slice(37)];
         const path = [];
         for (let i = 0; i < points.length; i += 2)
           path.push(renderer.current.starPoint(points[i] - .5, points[i + 1]).join(","));
@@ -43,19 +45,26 @@ export function StonePage({ data, notes, renderer, order, fold, album }: {
     </>}
     <aside className="first-steps beacon-page basket-page star-page" data-open="true" aria-label="La pierre du matin">
       <div className="first-steps-heading"><strong>La pierre du matin</strong>
-        <button onClick={fold}>{leg < 4 ? "Replier" : "Fermer"}</button></div>
-      {leg === 0 ? <>
+        <button onClick={fold}>{leg < 4 || waiting ? "Replier" : "Fermer"}</button></div>
+      {waiting ? <>
+        <p><strong>Piste conservée</strong> · {name} · {cause}</p>
+        <p>Satiété {points(food)} % · repos {points(rest)} %</p>
+        <p>Départ automatique dès que {name} sera libre, réveillé et suffisamment nourri. Aucun repas réservé.</p>
+        <small>La piste disparaît dans {Math.ceil(left / 60)} s à ×1.</small>
+        <button className="beacon-go" onClick={() => order(2)}>Annuler le départ</button>
+      </> : leg === 0 ? <>
         <p>{name} croit avoir vu tomber une pierre. {data[4] ? "Depuis l’horizon, la trajectoire était nette." : "Près du camp, la lueur brouillait la piste."}</p>
         <button aria-pressed={preview} onClick={focus}>
           <strong>Voir la piste · {x}, {y} ↗</strong>
           <span>Aller {seconds(out)} s · fouille {seconds(search)} s · retour {seconds(back)} s</span>
-          <span>≈ {seconds(out + search + back)} s sans travailler à ×1{asleep ? " · interrompt le sommeil" : ""}</span>
+          <span>≈ {seconds(out + search + back)} s sans travailler à ×1</span>
           <span>Satiété {points(food)} % (−{points(hunger)} pts)</span>
           <span>Repos {points(rest)} % (−{points(fatigue)} pts)</span>
         </button>
         <p>{odds} % de chances de trouver un minerai. Il faudra rentrer puis le ranger.</p>
+        <p>{name} · {cause}. Départ dès que possible, sans réveil ni repas réservé, dans les {Math.ceil(windowTicks / 60)} s à ×1.</p>
         <small>Sans réponse dans {Math.ceil(left / 60)} s à ×1, personne ne part.</small>
-        <button className="beacon-go" disabled={!preview} onClick={() => order(1)}>Suivre la piste avec {name}</button>
+        <button className="beacon-go" disabled={!preview} onClick={() => order(1)}>Conserver la piste et envoyer {name}</button>
         <button onClick={() => order(0)}>Préserver le repos et le travail</button>
       </> : leg < 4 ? <>
         <p>{name} · {leg === 1 ? "Vers la terre remuée" : leg === 2 ? "Fouille sur place" : found ? "Un fragment brillant ! Retour avec le minerai." : "Rien sous la terre. Retour les mains vides."}</p>

@@ -3048,3 +3048,22 @@ deux besoins en millionièmes, le sommeil, la probabilité en pourcentage
 et les couples x,y du trajet aller hors départ. Durées en ticks.
 Le fait 4 de l’album garde uniquement un index du catalogue des prénoms,
 la phase terminale et le site de la veille.
+
+### Version 38 · Piste conservée
+
+Commande 43 inchangée. 1 autorise le départ immédiat si disponible
+ou le passage en attente. 2 annule aussi cette attente dès le tick
+suivant. 0 refuse uniquement une offre. Le premier choix applicable
+l’emporte. Le délai de réponse reste de 1 800 ticks. La confirmation
+remplace l’échéance par celle de conservation comptée depuis l’offre.
+Dans la phase 10, started date l’accord. Au départ il date la marche.
+Aucun champ ajouté au snapshot. Les variantes sont ajoutées à la fin
+de Leg sous 0x525b, les anciens checkpoints restent lisibles.
+
+stars[18] ajoute 10 attente, 11 faim à échéance, 12 sommeil à échéance,
+13 activité à échéance, 14 annulation avant départ et 15 danger.
+En phases 0 à 3 et 10, stars[34] indique 0 libre, 1 sommeil, 2 faim
+(prioritaire), 3 activité. [35] garde la probabilité, [36] indique
+pendant le choix les ticks restant avant la perte de la piste en cas
+d’accord (0 sinon). Le trajet commence en [37]. [24] décompte le délai
+de réponse puis celui de conservation. Aucune entrée d’album en attente.
