@@ -291,11 +291,30 @@ fn desert_intervention() {
     let (id, _, Some(animal)) = s.food_shortage().unwrap() else {
         panic!("gibier attendu")
     };
-    // Sauvegarde v11 créée sur 54b2fba avant la relève.
-    assert_eq!(
-        bytes.as_slice(),
-        include_bytes!("../../tests/fixtures/relief-25.bin")
+    // Sauvegarde v11 créée sur 54b2fba avant la relève. La pluie du
+    // tick 24 306 ajoute seulement l'offre et son entrée dans le carnet.
+    let old = include_bytes!("../../tests/fixtures/relief-25.bin");
+    let mut expected = Sim::restore(old).unwrap();
+    assert_eq!(expected.snapshot(), old);
+    assert!(expected.beacon(false).is_empty());
+    assert_eq!(s.beacon(false), [0, 58, 56, 6100, u32::MAX, u32::MAX]);
+    expected.tail.beacon = s.tail.beacon;
+    let pos = expected.events.iter().position(|e| e.seq == 14).unwrap();
+    for event in &mut expected.events[pos..] {
+        event.seq += 1;
+    }
+    expected.events.insert(
+        pos,
+        crate::GameEvent {
+            seq: 14,
+            tick: 24306,
+            kind: EventKind::Beacon,
+            arg: 0,
+        },
     );
+    expected.next_event_seq += 1;
+    expected.tail.history.note(14, "La pluie fouette la pierre. L’orage est possible, sans certitude. Le volet de la vieille balise bat dans le vent (58, 56).".into());
+    assert_eq!(bytes, expected.snapshot());
     let offer = s.relief_offer();
     eprintln!("offre {offer:?}");
     assert_eq!(offer.len(), 8);
