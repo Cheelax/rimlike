@@ -37,6 +37,7 @@ import {
   encodeMessage,
   isDayScale,
   isWellFormedCommand,
+  type Bundle,
   type ClientMessage,
   type ErrorCode,
   type PlayerId,
@@ -170,6 +171,8 @@ export interface RoomOptions {
   readonly tile?: TileRoom;
   /** Rouvre depuis un snapshot ; exige `tile` ou `restore.seed`. */
   readonly restore?: RoomRestore;
+  /** Journal d’entraide, dans l’ordre exact diffusé aux clients. */
+  readonly onBundle?: (bundle: Bundle) => void;
   /** Appelé quand l'hôte remonte un snapshot de conservation. */
   readonly onSnapshot?: (snapshot: RoomSnapshotReport) => void;
   /**
@@ -217,6 +220,7 @@ export class Room {
   private readonly tile: TileRoom | null;
   /** Échelle du jour de la salle (voir `RoomOptions.dayScale`). */
   private readonly dayScaleValue: number;
+  private readonly onBundle: RoomOptions["onBundle"];
   private readonly onSnapshot: ((snapshot: RoomSnapshotReport) => void) | null;
   private readonly onHostReady: ((hostId: PlayerId) => void) | null;
   private readonly takePendingTraders: (() => number) | null;
@@ -279,6 +283,7 @@ export class Room {
     if (!isDayScale(this.dayScaleValue)) {
       throw new RangeError(`dayScale doit être un entier dans [${DAY_SCALE_MIN}, ${DAY_SCALE_MAX}]`);
     }
+    this.onBundle = options.onBundle;
     this.onSnapshot = options.onSnapshot ?? null;
     this.onHostReady = options.onHostReady ?? null;
     this.takePendingTraders = options.takePendingTraders ?? null;
@@ -651,6 +656,7 @@ export class Room {
   }
 
   /** Identifiant réservé, indépendant des départs de joueurs. */
+  aidBlocked: "orders" | "room" | undefined;
   private receiptTick = Infinity;
   private thawing = false;
 
@@ -670,6 +676,7 @@ export class Room {
     if (this.thawing && bundle.ticks.some(t => t.commands.some(c => c.payload[0] === 12))) {
       this.thawing = false;
     }
+    this.onBundle?.(bundle);
     this.history.push(bundle);
     const message: ServerMessage = { type: "bundle", ...bundle };
     const text = encodeMessage(message);
@@ -693,7 +700,7 @@ export class Room {
    * Réclame à l'hôte l'état de la colonie, pour conservation. `forPlayer` vaut
    * `NO_PLAYER` : personne n'attend ce snapshot, il est destiné au serveur.
    */
-  private requestKeepSnapshot(): void {
+  requestKeepSnapshot(): void {
     const host = this.players.find((p) => p.id === this.hostId);
     if (host === undefined || this.onSnapshot === null) {
       return;

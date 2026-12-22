@@ -3,12 +3,43 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { PROTOCOL_VERSION, decodeServerMessage, encodeMessage, isWellFormedCommand, type AidOrder } from "@rimlike/protocol";
+import { AidEngine, AidReference } from "../../server/src/aid-reference.js";
 import { startServer } from "../../server/src/server.js";
 import { LockstepClient } from "../src/net/LockstepClient";
 import { WsTransport } from "../src/net/WsTransport";
 import { initSync, WasmSim } from "../src/wasm/sim.js";
 
-it("lie chaque mouvement au checkpoint malgré la concurrence, la coupure et deux redémarrages", async () => {
+it("rejoue depuis la graine malgré un snapshot intermédiaire falsifié et une avance rapide", async () => {
+  initSync({ module: readFileSync(new URL("../src/wasm/sim_bg.wasm", import.meta.url)) });
+  const engine = new AidEngine();
+  const options = { seed: 3, width: 32, height: 32, biome: 4, dayScale: 1 };
+  const sim = new WasmSim(3n, 32, 32);
+  try {
+    const reference = new AidReference();
+    const zone = WasmSim.encode_set_zone(1, 0, 0, 31, 31);
+    reference.record({ from: 0, to: 5999, ticks: [{ tick: 1, commands: [{ player: 1, payload: zone }] }] });
+    sim.step(1);
+    sim.apply_encoded(zone);
+    sim.step(5999);
+    const saved = { ...options, tick: 6000, savedAt: 0, data: Uint8Array.of(9), replay: reference.at(6000) };
+    const reopened = new AidReference(saved);
+    const jump = WasmSim.encode_fast_forward(600);
+    reopened.record({ from: 6000, to: 6002, ticks: [{ tick: 6000, commands: [{ player: 1, payload: jump }] }] });
+    sim.apply_encoded(jump);
+    sim.step(3);
+    const data = await engine.reproduce(reopened.at(6003)!, 6003, options);
+    expect(Buffer.from(data).equals(sim.snapshot())).toBe(true);
+    expect(reopened.at(6004)).toBeNull();
+    reopened.record({ from: 6004, to: 6006, ticks: [] });
+    expect(reopened.at(6007)).toBeNull();
+  } finally {
+    sim.free();
+    await engine.close();
+  }
+});
+
+it.each(["normal", "avant", "débit", "réception", "indisponible"])(
+  "vérifie le don malgré concurrence, coupure et redémarrages · %s", async scenario => {
   initSync({ module: readFileSync(new URL("../src/wasm/sim_bg.wasm", import.meta.url)) });
   const dir = mkdtempSync(join(tmpdir(), "rimlike-aid-"));
   let now = 0;
@@ -18,6 +49,9 @@ it("lie chaque mouvement au checkpoint malgré la concurrence, la coupure et deu
   const clients: LockstepClient[] = [];
   const sims: WasmSim[] = [];
   const errors: string[] = [];
+  const notices = new Map<string, string>();
+  let recovered = false;
+  let corrupt = scenario === "débit" ? 5 : scenario === "réception" ? 4 : 0;
   const room = (tile: number) => {
     const transport = new WsTransport(server.url);
     const client = new LockstepClient({ transport, createSim: async () => { throw Error("snapshot absent"); },
@@ -29,7 +63,15 @@ it("lie chaque mouvement au checkpoint malgré la concurrence, la coupure et deu
         const sim = WasmSim.restore(bytes);
         sims.push(sim);
         return { tick: () => sim.tick(), hash: () => sim.hash(), step: n => sim.step(n),
-          applyEncoded: b => sim.apply_encoded(b), snapshot: () => sim.snapshot() };
+          applyEncoded: b => sim.apply_encoded(b), snapshot: () => {
+            const data = sim.snapshot();
+            // Même reçu, autre état de carte après la commande interne.
+            if (scenario === "avant" && tile === 5 && !recovered) data[0] ^= 1;
+            if (tile === corrupt && data.at(-5) === 3 && data.at(-6) === (tile === 5 ? 1 : 2)) {
+              data[0] ^= 1;
+            }
+            return data;
+          } };
       } });
     clients.push(client);
     client.join("tile-" + tile, "visiteur");
@@ -39,6 +81,7 @@ it("lie chaque mouvement au checkpoint malgré la concurrence, la coupure et deu
     const socket = new WsTransport(server.url);
     socket.onMessage(raw => {
       const m = decodeServerMessage(raw);
+      if (m?.type === "aid_book" && m.notice) notices.set(name, m.notice);
       if (m?.type === "world_error") errors.push(m.code);
     });
     socket.send(encodeMessage({ type: "world_join", name, token, protocol: PROTOCOL_VERSION }));
@@ -76,10 +119,15 @@ it("lie chaque mouvement au checkpoint malgré la concurrence, la coupure et deu
       sim.step(1);
       server.world.saveSnapshot("tile-" + tile, { data: sim.snapshot(), tick: sim.tick(), width: sim.width(), height: sim.height() });
     }
+    if (scenario === "indisponible") {
+      const snapshot = server.world.snapshotFor("tile-5")!;
+      server.world.saveSnapshot("tile-5", { ...snapshot, replay: null });
+      await restart();
+    }
     const alice = connect(a.name, a.token);
     const bob = connect(b.name, b.token);
     const first = room(4);
-    room(5);
+    const second = room(5);
     await until(() => clients.every(c => c.sim !== null));
     const ask: AidOrder = { type: "aid_order", action: "ask", serial: Number(debt.contract()[0]), camp: 4, donor: 5, count: 6 };
     const send = encodeMessage({ ...ask, action: "send", count: 3 });
@@ -95,6 +143,20 @@ it("lie chaque mouvement au checkpoint malgré la concurrence, la coupure et deu
     await until(() => !server.room("tile-4"));
     bob.send(send);
     bob.send(send);
+    if (scenario === "avant" || scenario === "débit" || scenario === "indisponible") {
+      await until(() => [a, b].every(player => notices.get(player.name)?.includes("Aucun débit")));
+      expect(stock(5)).toBe(14);
+      expect(server.world.caravans.count).toBe(0);
+      expect(server.world.aid[0]?.state).toBe("open");
+      if (scenario === "indisponible") return;
+      corrupt = 0;
+      recovered = true;
+      second.simulateDrop();
+      await until(() => !server.room("tile-5"));
+      room(5);
+      await until(() => !!clients.at(-1)?.sim);
+      bob.send(send);
+    }
     await until(() => server.world.aid[0]?.state === "travelling" && errors.length === 4);
     expect(stock(5)).toBe(11);
     expect(server.world.caravans.count).toBe(1);
@@ -106,6 +168,14 @@ it("lie chaque mouvement au checkpoint malgré la concurrence, la coupure et deu
     again.send(encodeMessage({ type: "caravan_delivered", id: server.world.aid[0]!.caravan }));
     await until(() => errors.length === 6);
     room(4);
+    if (scenario === "réception") {
+      await until(() => !!notices.get(b.name)?.includes("Caisse en attente"));
+      expect(stock(4)).toBe(0);
+      expect(server.world.caravans.pendingArrivals(4)).toHaveLength(1);
+      corrupt = 0;
+      await restart();
+      room(4);
+    }
     await until(() => server.world.aid[0]?.state === "delivered");
     expect(stock(4)).toBe(3);
     await restart();

@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { TICK_RATE, MUTUAL_AID_COMMAND, type AidEntry, type AidOrder } from "@rimlike/protocol";
 import { findRoute, type World } from "@rimlike/world";
 import type { Room, RoomSnapshotReport } from "./room.js";
+import { AidEngine, type AidReference } from "./aid-reference.js";
 import type { WorldState } from "./world.js";
 
 interface Pending {
@@ -10,6 +11,8 @@ interface Pending {
   count: number;
   nonce: Buffer;
   tick: number;
+  bytes: Buffer;
+  timer: NodeJS.Timeout;
   reject: (reason: string) => void;
 }
 
@@ -20,11 +23,39 @@ const touches = (e: AidEntry, tile: number) => e.camp === tile || e.donor === ti
 export class AidLedger {
   private pending = new Map<string, Pending>();
 
+  private engine = new AidEngine();
+  private notices = new Map<number, string>();
+
+  notice(key: string) {
+    for (const [tile, message] of this.notices) {
+      if (this.state.settlementAt(tile)?.owner === key) return message;
+    }
+  }
+
+  private notify(e: AidEntry, message?: string) {
+    for (const tile of [e.camp, e.donor]) {
+      if (message) this.notices.set(tile, "Cases " + e.camp + " et " + e.donor + " · " + message);
+      else this.notices.delete(tile);
+    }
+    this.refresh();
+  }
+
+  async close() {
+    for (const p of this.pending.values()) clearTimeout(p.timer);
+    this.pending.clear();
+    await this.engine.close();
+  }
+
   constructor(private state: WorldState, private globe: World, private rooms: Map<string, Room>,
-    private changed: () => void) {}
+    private changed: () => void, private refresh: () => void) {}
 
   drop(name: string) {
-    this.pending.delete(name);
+    const p = this.pending.get(name);
+    if (p) {
+      clearTimeout(p.timer);
+      this.pending.delete(name);
+      this.notify(p.entry, "Connexion interrompue. Aucun mouvement confirmé. Rouvrez le camp.");
+    }
   }
 
   canAbandon(tile: number) {
@@ -33,6 +64,7 @@ export class AidLedger {
   }
 
   forget(tile: number) {
+    this.notices.delete(tile);
     const book = this.state.aid;
     book.splice(0, book.length, ...book.filter(e => !touches(e, tile)));
   }
@@ -79,6 +111,10 @@ export class AidLedger {
     const room = this.rooms.get(name);
     if (!room?.readyForAid || this.pending.has(name))
       return reject("Camp indisponible ou envoi en cours.");
+    if (room.aidBlocked) {
+      if (action !== 2) this.notify(entry, "Validation suspendue. Rouvrez le camp " + name.slice(5) + ". Ressources conservées.");
+      return;
+    }
     const nonce = randomBytes(8);
     const bytes = Buffer.alloc(15);
     bytes[0] = MUTUAL_AID_COMMAND;
@@ -86,21 +122,83 @@ export class AidLedger {
     bytes[9] = action;
     bytes[10] = count;
     bytes.writeUInt32LE(entry.serial, 11);
-    const tick = room.submitAid(bytes);
-    this.pending.set(name, { entry, action, count, nonce, tick, reject });
+    const timer = setTimeout(() => this.suspend(name, room, "Référence indisponible"), 15_000);
+    this.pending.set(name, { entry, action, count, nonce, tick: Infinity, bytes, timer, reject });
+    this.notify(entry, "Vérification en cours. Aucun mouvement confirmé.");
+    room.requestKeepSnapshot();
   }
 
-  checkpoint(name: string, report: RoomSnapshotReport) {
+  private suspend(name: string, room: Room, reason: string, divergent = false) {
     const p = this.pending.get(name);
-    if (!p || report.tick <= p.tick) return this.state.saveSnapshot(name, report);
+    if (!p) return;
+    clearTimeout(p.timer);
+    this.pending.delete(name);
+    room.receivedAid();
+    // Après diffusion, la partie locale contient potentiellement un débit
+    // ou un crédit provisoire. Ne plus la laisser avancer ni la sauvegarder.
+    room.aidBlocked = p.tick === Infinity && !divergent ? "orders" : "room";
+    if (room.aidBlocked === "room") room.stop();
+    this.notify(p.entry, reason + (p.action === 2 ? ". Caisse en attente." : ". Aucun débit.") +
+      " Rouvrez le camp " + name.slice(5) + " depuis la dernière sauvegarde.");
+  }
+
+  async checkpoint(name: string, report: RoomSnapshotReport, ref: AidReference, biome: number) {
+    const room = this.rooms.get(name);
+    if (!room || room.aidBlocked === "room" || ref.busy || report.tick > room.tick ||
+        report.tick < (this.state.snapshotFor(name)?.tick ?? 0)) return false;
+    const p = this.pending.get(name);
+    if (p && p.tick !== Infinity && report.tick <= p.tick) return false;
+    const replay = ref.at(report.tick);
+    // Hors transfert, garder le journal indépendamment du snapshot du joueur.
+    // Les cartes ayant déjà participé ne reviennent jamais à un état non vérifié.
+    if (!p && !ref.verified && (!replay || report.tick - replay.from < 36_000))
+      return this.state.saveSnapshot(name, { ...report, replay });
+    ref.busy = true;
+    try {
+      if (!replay) throw Error("Journal absent");
+      const data = await this.engine.reproduce(replay, report.tick, {
+        seed: room.seed!, biome, dayScale: room.dayScale, width: report.width, height: report.height,
+      });
+      if (this.rooms.get(name) !== room || (p && this.pending.get(name) !== p)) return false;
+      if (!Buffer.from(data).equals(report.data)) {
+        this.suspend(name, room, "Désaccord avec le moteur du serveur", true);
+        return false;
+      }
+      ref.compact(report.tick, data);
+      ref.verified ||= !!p;
+      const verified = { ...report, data, verifiedAid: ref.verified };
+      if (p && p.tick !== Infinity) return this.commit(name, verified, p);
+      if (!this.state.saveSnapshot(name, verified)) return false;
+      if (p) {
+        if (p.action === 1 && this.state.hours >= p.entry.deadline) {
+          this.suspend(name, room, "Demande expirée");
+          return true;
+        }
+        p.tick = room.submitAid(p.bytes);
+      }
+      return true;
+    } catch {
+      if (this.rooms.get(name) !== room) return false;
+      if (!p && !ref.verified) return this.state.saveSnapshot(name, { ...report, replay });
+      if (p && this.pending.get(name) === p) this.suspend(name, room, "Référence native indisponible");
+      return false;
+    } finally {
+      ref.busy = false;
+      if (!p && this.pending.has(name) && this.rooms.get(name) === room) room.requestKeepSnapshot();
+    }
+  }
+
+  private commit(name: string, report: RoomSnapshotReport, p: Pending) {
     const receipt = Buffer.from(report.data.subarray(-14));
     if (receipt.length !== 14 || !receipt.subarray(0, 8).equals(p.nonce) || receipt[8] !== p.action) return false;
     const n = receipt[9]!;
     if (n > p.count || (p.action !== 0 && n !== 0 && n !== p.count)) return false;
     if (!this.state.saveSnapshot(name, report)) return false;
-    this.drop(name);
+    clearTimeout(p.timer);
+    this.pending.delete(name);
     this.rooms.get(name)?.receivedAid();
     if (!n) {
+      this.notify(p.entry, "Contrat clos ou stock libre insuffisant. Aucun débit.");
       p.reject("Contrat clos ou stock libre modifié. Vérifiez les réserves.");
       return true;
     }
@@ -124,6 +222,8 @@ export class AidLedger {
       this.state.caravans.markDelivered(e.caravan);
       e.state = ticks ? "delivered" : "late";
     }
+    this.notices.delete(e.camp);
+    this.notices.delete(e.donor);
     this.changed();
     return true;
   }

@@ -724,6 +724,7 @@ export interface AidEntry {
 export interface AidBook {
   type: "aid_book";
   entries: AidEntry[];
+  notice?: string;
   hours: number;
   hourMs: number;
   tickMs: number;

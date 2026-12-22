@@ -2522,7 +2522,36 @@ revient à ce checkpoint ou retrouve le mouvement avec sa contrepartie.
 Le déchargement attend le rattrapage du gel. La fermeture du contrat
 n’annule pas la livraison. L’abandon est bloqué pendant le transfert.
 
-Comme les autres sauvegardes de salle, le reçu repose sur un hôte qui
-exécute le moteur du jeu. Le relais ne resimule pas une carte pour
-authentifier un snapshot fabriqué. La reprise sur disque suppose la
-persistance du monde activée et un stockage fonctionnel.
+Le serveur utilise le processus de [simulation native](native-sim.md).
+Compiler avec `pnpm build:native` et fournir le chemin absolu de
+`rimlike-native` via `RIMLIKE_NATIVE_SIM_BIN` hors de l'arborescence source.
+Le binaire et le WASM doivent provenir de la même révision.
+
+Le serveur conserve les commandes de chaque bundle de case dans leur ordre
+de diffusion. Le journal facultatif `replay` du fichier monde contient la
+position réseau de départ, la référence en base64 (null pour une création
+depuis la graine) et les ticks non vides. Un journal explicitement null
+interdit la validation (trou ou dépassement de 4 Mio de commandes encodées).
+Sans ce champ, une sauvegarde locale antérieure est admise comme référence
+de migration. Son histoire antérieure ne peut pas être vérifiée.
+
+À la demande, au départ et à l'arrivée, le serveur compare deux fois les
+octets complets au rejeu natif, avant émission puis après application
+de la commande 34. Le tick réseau sert à découper le journal, le tick
+natif à enchaîner les lots de 6 000 pas, même après avance rapide.
+Seul le résultat natif peut confirmer le reçu. Les checkpoints ultérieurs
+d'une carte engagée (`verifiedAid`) restent contrôlés pour éviter qu'un
+ancien stock ne remplace le nouveau. Les autres cartes compactent le
+journal par comparaison après 36 000 ticks. Les salles nommées restent
+hors de ce mécanisme. Le serveur ne valide pas ici la provenance des
+marchandises des caravanes ordinaires.
+
+En cas d'écart ou après 15 s sans confirmation, le champ facultatif
+`aid_book.notice` informe les deux propriétaires. Si la commande est déjà
+partie, l'horloge de la carte s'arrête pour empêcher de jouer sur un solde
+provisoire. Tous les occupants doivent sortir de la salle puis la rouvrir
+depuis le dernier état confirmé. Un envoi non confirmé se redemande, une
+caisse arrivée attend le prochain déchargement. Les avis sont transitoires.
+La persistance du monde et un disque fonctionnel sont nécessaires pour la
+reprise. L'écriture par renommage reste asynchrone, une confirmation en
+mémoire ne garantit pas que le renommage a déjà eu lieu.
