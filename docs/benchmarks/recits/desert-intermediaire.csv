@@ -1,0 +1,7 @@
+version,mode,tick,id,nom,x,y,tache,chemin,lieu,faim,repos,pv,sang,malade,repas,hostiles,feu,temperature,total,libres,accessibles
+mid,B1,90160,3,Adam,26,26,7,0,0,0,812038,1,1000,false,69204,0,0,260,3,2,2
+mid,B1,115360,116,Julia,32,36,7,11,0,0,0,1,1000,false,90506,0,0,193,22,22,22
+sleep,A1,114630,3,Adam,34,22,1,32,0,0,237308,766,1000,false,102166,2,0,206,46,46,46
+sleep,A1,115200,3,Adam,34,22,1,32,0,0,211088,745,1000,false,102166,2,0,214,46,46,46
+sleep,A1,115800,3,Adam,34,22,1,32,0,0,183488,724,1000,false,102166,2,0,224,46,46,46
+sleep,A1,116158,3,Adam,34,22,12,0,0,0,167020,647,1000,false,102166,2,0,224,46,46,46

@@ -1,0 +1,75 @@
+A0 11595 ventre vide 1
+A0 11595 ventre vide 2
+A0 11595 ventre vide 3
+A1 11595 ventre vide 1
+A1 11595 ventre vide 2
+A1 11595 ventre vide 3
+A0 25233 ventre vide 3
+A1 25233 ventre vide 3
+A0 31795 ventre vide 1
+A1 31795 ventre vide 1
+A0 37501 ColonistDied 2 dernier repas Some(30917)
+A1 37501 ColonistDied 2 dernier repas Some(30917)
+A divergence 0 à 50945
+A divergence 1 à 50951
+A divergence 2 à 51152
+A divergence 5 à 51152
+A divergence 3 à 51589
+A0 57628 ventre vide 1
+A0 58794 ventre vide 3
+A1 58794 ventre vide 3
+A divergence 4 à 62181
+A0 68720 ventre vide 1
+A0 73050 ventre vide 3
+A1 87846 ventre vide 3
+A1 93111 ventre vide 1
+A1 101469 ventre vide 1
+A0 101980 ventre vide 3
+A0 113757 ventre vide 1
+A0 114919 ventre vide 3
+A1 115962 ventre vide 119
+A0 118533 ventre vide 116
+A0 fin 4 dd8b3bbcf52e2121
+A1 fin 4 020df49126f8a047
+A2 fin 4 598319f3a83e168b
+A3 fin 3 fb5bf340168fc3a0
+A4 fin 4 562bb0cc8e8ac90b
+B0 11595 ventre vide 1
+B0 11595 ventre vide 2
+B0 11595 ventre vide 3
+B1 11595 ventre vide 1
+B1 11595 ventre vide 2
+B1 11595 ventre vide 3
+B0 25233 ventre vide 3
+B1 25233 ventre vide 3
+B0 31795 ventre vide 1
+B1 31795 ventre vide 1
+B0 37501 ColonistDied 2 dernier repas Some(30917)
+B1 37501 ColonistDied 2 dernier repas Some(30917)
+B divergence 0 à 50945
+B divergence 1 à 50951
+B divergence 2 à 51152
+B divergence 5 à 51152
+B divergence 3 à 51589
+B1 57628 ventre vide 1
+B0 58794 ventre vide 3
+B1 58794 ventre vide 3
+B1 65933 ventre vide 116
+B divergence 4 à 69329
+B1 71380 ventre vide 1
+B0 72000 ventre vide 118
+B0 75052 ventre vide 3
+B1 75566 ventre vide 1
+B0 77089 ventre vide 1
+B1 80074 ventre vide 3
+B1 80338 ventre vide 116
+B1 82871 ColonistDied 1 dernier repas Some(73392)
+B1 83559 ColonistDied 3 dernier repas Some(69204)
+B0 84216 ColonistDied 118 dernier repas Some(66040)
+B1 84701 ColonistDied 116 dernier repas Some(71617)
+B0 98781 ventre vide 3
+B0 fin 3 5b5eafe33d6f764a
+B1 fin 0 597a947e5df4be47
+B2 fin 0 10f6d4af29ea6233
+B3 fin 3 60a95fc29d52719f
+B4 fin 4 4ab81712bac7bd16
