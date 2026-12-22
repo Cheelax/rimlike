@@ -46,7 +46,26 @@ function illustrate({ title, parts }: ReturnType<typeof pageOf>, sheet: HTMLImag
     const w = image.naturalWidth / 4, h = image.naturalHeight / (portrait ? 3 : 4);
     g.fillStyle = "#a58b60";
     g.fillRect(90, y, 900, 2);
-    g.drawImage(image, art % 4 * w, Math.floor(art / 4) * h, w, h, 75, y + 10, 168, 168);
+    if (art === 16) {
+      g.save();
+      g.translate(75, y + 10);
+      const sky = g.createLinearGradient(0, 0, 0, 168);
+      sky.addColorStop(0, "#10203e"); sky.addColorStop(1, "#7087a0");
+      g.fillStyle = sky;
+      g.beginPath(); g.arc(84, 84, 82, 0, 2 * Math.PI); g.clip(); g.fillRect(0, 0, 168, 168);
+      g.fillStyle = "#ffedbd";
+      for (let i = 1; i < 44; i++) g.fillRect(i * 83 % 155, i * 47 % 119, 2, 2);
+      for (const [x, h] of [[43, 74], [88, 85], [78, 46]]) {
+        g.beginPath(); g.moveTo(x, h); g.lineTo(x + 61, h - 36); g.lineTo(x + 3, h + 4); g.fill();
+      }
+      g.fillStyle = "#121e30";
+      for (const x of [68, 98]) {
+        g.beginPath(); g.arc(x, 109, 11, 0, 2 * Math.PI); g.fill();
+        g.fillRect(x - 13, 118, 26, 34);
+      }
+      g.beginPath(); g.ellipse(84, 161, 95, 25, 0, 0, Math.PI * 2); g.fill();
+      g.restore();
+    } else g.drawImage(image, art % 4 * w, Math.floor(art / 4) * h, w, h, 75, y + 10, 168, 168);
     g.fillStyle = red;
     g.font = "bold 55px Georgia, serif";
     g.fillText(title, 268, y + (time ? 89 : 112), 720);

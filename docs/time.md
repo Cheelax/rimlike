@@ -372,3 +372,8 @@ restant et de la disponibilité du duo. La marche garde la cadence des
 déplacements. Les 180 × K ticks de démonstration comptent comme du temps
 de travail, sans production ni expérience. La pratique conserve le seuil
 de construction mis à l’échelle et le gain ordinaire d’une XP par geste.
+### Nuit des étoiles filantes
+
+À 21 h selon l’échelle du jour. Fenêtre de 900 ticks réels et passages
+espacés de 90 ticks réels, comme une animation jouée sur place. Marche
+ordinaire, besoins au rythme K, effort supplémentaire par passage observé.

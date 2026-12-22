@@ -46,7 +46,8 @@
 // Version 33 : accord anticipé et annulation du premier panier.
 // Version 34 : premier chantier à deux.
 // Version 35 : premier ouvrage autonome.
-export const PROTOCOL_VERSION = 35;
+// Version 36 : nuit des étoiles filantes.
+export const PROTOCOL_VERSION = 36;
 
 /** Ticks de simulation par seconde. Contrat partagé par tous les clients. */
 export const TICK_RATE = 60;

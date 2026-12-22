@@ -1,0 +1,377 @@
+//! Les deux places sont fixées à l'invitation. Aucun déplacement avant accord.
+use crate::{EventKind, Feature, Job, Pawn, Sim, Weather, map::chebyshev, path::Tile};
+use serde::{Deserialize, Serialize};
+
+type Point = (u32, u32);
+const PERIOD: u32 = 90;
+const COST: u32 = 12_000;
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+enum Stage {
+    Offer,
+    Walk,
+    Look,
+    Done,
+    Rest,
+    Silent,
+    Clouds,
+    Danger,
+    Blocked,
+    Cancelled,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+struct Site {
+    at: Point,
+    walk: u32,
+    visible: u32,
+}
+impl Site {
+    fn seats(self) -> [Point; 2] {
+        [self.at, (self.at.0 + 1, self.at.1)]
+    }
+}
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) struct Night {
+    ids: [u32; 2],
+    names: [String; 2],
+    sites: [Site; 2],
+    stage: Stage,
+    far: bool,
+    deadline: u64,
+    elapsed: u32,
+}
+impl Night {
+    fn site(&self) -> Site {
+        self.sites[usize::from(self.far)]
+    }
+    fn seen(&self) -> u32 {
+        self.elapsed / PERIOD
+    }
+    fn result(&self) -> String {
+        let [a, b] = &self.names;
+        let action = match self.stage {
+            Stage::Done => format!(
+                "ont compté {} étoiles filantes {}.",
+                self.seen(),
+                if self.far {
+                    "à l’horizon"
+                } else {
+                    "près du camp"
+                }
+            ),
+            Stage::Cancelled => "ont écourté leur sortie.".into(),
+            Stage::Rest => "ont préféré garder leurs forces.".into(),
+            Stage::Silent => "ont laissé passer la nuit.".into(),
+            Stage::Clouds => "ont perdu de vue les étoiles sous les nuages.".into(),
+            Stage::Danger => "ont renoncé à la veille pour reprendre leurs activités.".into(),
+            Stage::Blocked => "ont trouvé le passage ou la vue obstrués.".into(),
+            _ => String::new(),
+        };
+        format!("{a} et {b} {action}")
+    }
+}
+
+fn free(p: &Pawn) -> bool {
+    matches!(
+        p.job,
+        Job::Idle | Job::Move { manual: false } | Job::Chat { .. }
+    ) && p.carrying.is_none()
+}
+impl Sim {
+    fn safe_watch(&self, p: &Pawn) -> bool {
+        p.is_colonist()
+            && p.is_alive()
+            && !p.is_downed()
+            && !p.sick
+            && !p.is_bleeding()
+            && p.hunger >= 110_000
+            && p.rest >= 300_000
+            && self.displayed_job(p) != 33
+    }
+    fn emergency(&self) -> bool {
+        self.map.fire_count() != 0
+            || self.raider_alive()
+            || self
+                .pawns
+                .iter()
+                .any(|q| q.is_colonist() && q.is_alive() && (q.is_bleeding() || q.is_downed()))
+    }
+    fn view_at(&self, at: Point, far: bool) -> u32 {
+        let (x, y) = at;
+        if x == 0 || y == 0 || x + 2 >= self.map.width() || y + 1 >= self.map.height() {
+            return 0;
+        }
+        for u in x..=x + 1 {
+            if self.map.is_indoor(u, y)
+                || self.map.feature(u, y) != Feature::None
+                || !self.can_gather(u, y)
+                || self.blueprints.iter().any(|b| (b.x, b.y) == (u, y))
+            {
+                return 0;
+            }
+        }
+        // Au camp, la lueur masque les traînées basses. Hors du camp,
+        // les deux bords du champ de vision doivent être libres.
+        if !far {
+            return 2;
+        }
+        let open = [x - 1, x, x + 1, x + 2]
+            .into_iter()
+            .filter(|&u| {
+                self.map.feature(u, y - 1) == Feature::None && !self.map.is_indoor(u, y - 1)
+            })
+            .count();
+        if open < 3 { 0 } else { open as u32 + 1 }
+    }
+    fn star_routes(&self, pair: [usize; 2], site: Site) -> Option<([Vec<Tile>; 2], u32)> {
+        let mut routes = [vec![], vec![]];
+        let mut longest = 0;
+        for (j, seat) in site.seats().into_iter().enumerate() {
+            let p = &self.pawns[pair[j]];
+            let route = self.colonist_path(p.tile(), seat)?;
+            if route.len() > 32 {
+                return None;
+            }
+            longest = longest.max(self.walk_ticks(&mut p.clone(), &route)?);
+            routes[j] = route;
+        }
+        (longest <= 540).then_some((routes, longest))
+    }
+    fn star_site(&self, pair: [usize; 2], far: bool, minimum: u32) -> Option<Site> {
+        let [a, b] = pair.map(|i| self.pawns[i].tile());
+        let mid = ((a.0 + b.0) / 2, (a.1 + b.1) / 2);
+        let mut candidates = vec![];
+        for x in mid.0.saturating_sub(12)..=(mid.0 + 12).min(self.map.width() - 1) {
+            for y in mid.1.saturating_sub(12)..=(mid.1 + 12).min(self.map.height() - 1) {
+                let d = chebyshev(mid, (x, y));
+                if (if far { 8..=12 } else { 0..=4 }).contains(&d) {
+                    let visible = self.view_at((x, y), far);
+                    if visible > 0 {
+                        candidates.push((
+                            chebyshev(a, (x, y)).max(chebyshev(b, (x + 1, y))),
+                            x,
+                            y,
+                            visible,
+                        ))
+                    }
+                }
+            }
+        }
+        candidates.sort_unstable();
+        candidates
+            .into_iter()
+            .take(24)
+            .find_map(|(_, x, y, visible)| {
+                let mut site = Site {
+                    at: (x, y),
+                    visible,
+                    walk: 0,
+                };
+                site.walk = self.star_routes(pair, site)?.1;
+                (!far || site.walk > minimum + 30).then_some(site)
+            })
+    }
+    fn invite_stars(&self) -> Option<Night> {
+        if self.weather != Weather::Clear || self.emergency() {
+            return None;
+        }
+        let mut eligible = self
+            .pawns
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| {
+                self.safe_watch(p) && free(p) && p.hunger >= 185_000 && p.rest >= 420_000
+            })
+            .map(|(i, _)| i);
+        let pair = [eligible.next()?, eligible.next()?];
+        let near = self.star_site(pair, false, 0)?;
+        let far = self.star_site(pair, true, near.walk)?;
+        Some(Night {
+            ids: pair.map(|i| self.pawns[i].id),
+            names: pair.map(|i| self.pawns[i].name.clone()),
+            sites: [near, far],
+            stage: Stage::Offer,
+            far: false,
+            deadline: self.tick + 900,
+            elapsed: 0,
+        })
+    }
+    fn observers(&self, n: &Night) -> Result<[usize; 2], Stage> {
+        if self.weather != Weather::Clear {
+            return Err(Stage::Clouds);
+        }
+        if self.emergency() {
+            return Err(Stage::Danger);
+        }
+        let find = |id| {
+            self.pawns
+                .iter()
+                .position(|p| {
+                    p.id == id
+                        && self.safe_watch(p)
+                        && if n.stage == Stage::Offer {
+                            free(p)
+                        } else {
+                            p.job == Job::Stargaze
+                        }
+                })
+                .ok_or(Stage::Danger)
+        };
+        Ok([find(n.ids[0])?, find(n.ids[1])?])
+    }
+    pub(super) fn watch_stars(&mut self, choice: u8) {
+        let Some(mut n) = self.tail.stars.take() else {
+            return;
+        };
+        if choice == 3 && matches!(n.stage, Stage::Walk | Stage::Look) {
+            self.end_stars(&mut n, Stage::Cancelled);
+        } else if n.stage == Stage::Offer && choice <= 2 {
+            if choice == 0 {
+                self.end_stars(&mut n, Stage::Rest)
+            } else {
+                n.far = choice == 2;
+                let site = n.site();
+                match self.observers(&n).and_then(|pair| {
+                    if self.view_at(site.at, n.far) < site.visible {
+                        return Err(Stage::Blocked);
+                    }
+                    let (routes, time) = self.star_routes(pair, site).ok_or(Stage::Blocked)?;
+                    Ok((pair, routes, time))
+                }) {
+                    Ok((pair, routes, time)) => {
+                        n.sites[usize::from(n.far)].walk = time;
+                        for (i, path) in pair.into_iter().zip(routes) {
+                            self.abandon_job(i);
+                            self.pawns[i].job = Job::Stargaze;
+                            self.pawns[i].set_path(path);
+                        }
+                        n.stage = Stage::Walk;
+                    }
+                    Err(reason) => self.end_stars(&mut n, reason),
+                }
+            }
+        }
+        self.tail.stars = Some(n)
+    }
+    fn end_stars(&mut self, n: &mut Night, stage: Stage) {
+        n.stage = stage;
+        for (j, id) in n.ids.iter().enumerate() {
+            if let Some(i) = self
+                .pawns
+                .iter()
+                .position(|p| p.id == *id && p.job == Job::Stargaze)
+            {
+                if stage == Stage::Done {
+                    self.pawns[i].remember(n.ids[1 - j], n.seen() as i32, self.tick)
+                }
+                self.abandon_job(i)
+            }
+        }
+        self.tail.history.note(
+            self.next_event_seq,
+            format!("Nuit des étoiles · {}", n.result()),
+        );
+        self.push_event(EventKind::Stars, n.seen());
+    }
+    fn advance_stars(&mut self, n: &mut Night) -> Result<(), Stage> {
+        if self.tick > n.deadline.saturating_add(1000)
+            || (n.stage == Stage::Offer && self.tick >= n.deadline)
+        {
+            return Err(Stage::Silent);
+        }
+        let pair = self.observers(n)?;
+        if n.stage == Stage::Offer {
+            if (n.deadline - self.tick) % 30 == 0 {
+                for (j, site) in n.sites.iter_mut().enumerate() {
+                    if self.view_at(site.at, j == 1) < site.visible {
+                        return Err(Stage::Blocked);
+                    }
+                    site.walk = self.star_routes(pair, *site).ok_or(Stage::Blocked)?.1;
+                }
+            }
+            return Ok(());
+        }
+        let site = n.site();
+        if self.view_at(site.at, n.far) < site.visible {
+            return Err(Stage::Blocked);
+        }
+        if pair.iter().any(|&i| self.pawns[i].is_moving()) {
+            return Ok(());
+        }
+        if pair.map(|i| self.pawns[i].tile()) != site.seats() {
+            return Err(Stage::Blocked);
+        }
+        n.stage = Stage::Look;
+        n.elapsed += 1;
+        if n.elapsed % PERIOD == 0 {
+            for i in pair {
+                self.pawns[i].rest -= COST
+            }
+            if n.seen() == site.visible {
+                return Err(Stage::Done);
+            }
+        }
+        Ok(())
+    }
+    pub(super) fn tick_stars(&mut self) {
+        if self.tail.stars.is_none() {
+            if self.time_of_day() == 21 * (self.ticks_per_day() / 24) {
+                self.tail.stars = self.invite_stars()
+            }
+            return;
+        }
+        if self
+            .tail
+            .stars
+            .as_ref()
+            .is_some_and(|n| matches!(n.stage, Stage::Offer | Stage::Walk | Stage::Look))
+        {
+            let mut n = self.tail.stars.take().unwrap();
+            if let Err(stage) = self.advance_stars(&mut n) {
+                self.end_stars(&mut n, stage)
+            }
+            self.tail.stars = Some(n)
+        }
+    }
+    pub fn stars(&self) -> Vec<u32> {
+        let Some(n) = &self.tail.stars else {
+            return vec![];
+        };
+        let mut out = vec![
+            n.stage as u32,
+            n.ids[0],
+            n.ids[1],
+            n.deadline.saturating_sub(self.tick) as u32,
+            u32::from(n.far),
+            n.elapsed,
+            n.seen(),
+            PERIOD,
+        ];
+        for site in n.sites {
+            out.extend([
+                site.at.0,
+                site.at.1,
+                site.walk,
+                site.visible,
+                (COST * site.visible
+                    + crate::pawn::REST_DECAY
+                        * (site.walk + site.visible * PERIOD).div_ceil(self.day_scale()))
+                .div_ceil(10000),
+            ]);
+        }
+        out
+    }
+    pub(super) fn star_notes(&self, out: &mut Vec<String>) {
+        if let Some(n) = &self.tail.stars {
+            out.extend(["stars".into(), format!("{} et {}", n.names[0], n.names[1])]);
+            if n.stage == Stage::Done {
+                for j in 0..2 {
+                    out.extend([format!("p{}",n.ids[j]),format!("Avec {}, j’ai compté {} étoiles filantes. On a fait le même vœu sans se le dire.",n.names[1-j],n.seen())])
+                }
+            }
+            if n.stage as u8 >= 3 {
+                out.extend(["starsResult".into(), n.result()])
+            }
+        }
+    }
+}

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { memories, pageOf, type AlbumSource } from "../src/album";
+import { keepsakes, restoreFact, memories, pageOf, type AlbumSource } from "../src/album";
 
 const empty: AlbumSource = {
   lesson: [], basket: [], notes: {}, entries: [], ticksPerDay: 14400, clockOffsetTicks: 0,
@@ -52,4 +52,15 @@ it("conserve l’ordre du journal à tick égal et omet les faits inconnus", () 
   const result = memories({ ...empty, entries });
   expect(pageOf(result, [2, 1, 0, 1]).parts.map(p => p.title)).toEqual(["À l’étal", "Marché conclu", "Le foulard rouge"]);
   expect(result[2].time).toBe("jour 2 00:00");
+});
+it("ne garde que le duo et les étoiles réellement observées", () => {
+  const stars = [3, 1111, 2222, 0, 1, 450, 5];
+  const notes = { stars: ["Emma et Lucas"], starsResult: ["secret"] };
+  const [item] = keepsakes({ ...empty, stars, notes });
+  expect(restoreFact(item.facts)).toEqual(item);
+  expect(item.body).toContain("Emma et Lucas ont compté 5");
+  expect(JSON.stringify(item)).not.toMatch(/1111|2222|secret/);
+  expect(keepsakes({ ...empty, stars, notes: { stars: ["Emma et intrus"] } })).toEqual([]);
+  expect(keepsakes({ ...empty, stars: [7, ...stars.slice(1)], notes })).toEqual([]);
+  expect(() => restoreFact([3, 1, 2, 8, 1])).toThrow();
 });

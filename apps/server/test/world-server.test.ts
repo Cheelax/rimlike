@@ -469,7 +469,7 @@ describe("salle d'une case", () => {
     // La v32 ignore le premier accord en attente et son annulation.
     // La v33 ignore le premier chantier à deux.
     // La v34 ignore le premier ouvrage autonome.
-    expect(PROTOCOL_VERSION).toBe(35);
+    expect(PROTOCOL_VERSION).toBe(36);
     const client = await connect();
     client.send({ type: "join", room: "démo", name: "vieux", protocol });
     const error = await client.next("error");

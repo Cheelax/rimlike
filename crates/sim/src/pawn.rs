@@ -322,6 +322,7 @@ pub enum Job {
     },
     Feast,
     Apprentice,
+    Stargaze,
 }
 
 impl Job {
@@ -360,6 +361,7 @@ impl Job {
             Job::Fodder { .. } => 41,
             Job::Feast => 42,
             Job::Apprentice => 43,
+            Job::Stargaze => 44,
             Job::Flee => 13,
             Job::Break { .. } => 14,
             Job::Downed => 15,

@@ -52,6 +52,7 @@ pub mod rng;
 pub mod scenario;
 mod scout;
 pub mod social;
+mod stars;
 mod stories;
 pub mod storyteller;
 pub mod testmap;
@@ -327,6 +328,7 @@ pub enum EventKind {
     FirstAid = 57,
     Beacon = 58,
     Frost = 59,
+    Stars = 60,
 }
 
 /// `arg` dépend du genre : nombre de pillards pour un raid, id du pawn sinon.
@@ -651,6 +653,9 @@ pub enum Command {
     },
     AssignBuild {
         site: Option<u32>,
+    },
+    WatchStars {
+        choice: u8,
     },
 }
 
@@ -1040,6 +1045,7 @@ impl Sim {
                 portion: None,
                 aid: Default::default(),
                 relief: None,
+                stars: None,
                 lesson: None,
                 feast: None,
                 missed: None,
@@ -1133,8 +1139,15 @@ impl Sim {
     pub fn step(&mut self, commands: &[Command]) {
         self.migrate_contract();
         // Un refus concurrent ne peut pas annuler un accord du même tick.
+        let mut star_answered = false;
         let mut answered = false;
         for command in commands {
+            if matches!(command, Command::WatchStars { choice: 0..=3 }) {
+                if star_answered {
+                    continue;
+                }
+                star_answered = true;
+            }
             if matches!(command, Command::HarvestMeal { .. }) {
                 if answered {
                     continue;
@@ -1169,6 +1182,7 @@ impl Sim {
         self.refresh_gathering();
         self.check_lesson();
         self.tick_feast();
+        self.tick_stars();
         self.check_relief();
         self.check_butchery();
         self.check_beacon();
@@ -1180,6 +1194,7 @@ impl Sim {
     fn apply(&mut self, command: &Command) {
         match *command {
             Command::Nop => {}
+            Command::WatchStars { choice } => self.watch_stars(choice),
             Command::TeachBuild { teach } => self.answer_lesson(teach),
             Command::AssignBuild { site } => self.assign_build(site),
             Command::HarvestMeal { share } => self.answer_feast(share),

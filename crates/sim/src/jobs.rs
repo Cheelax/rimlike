@@ -306,7 +306,8 @@ impl Sim {
                 via,
                 nonce,
             } => self.tick_scout(i, remaining, home, via, nonce),
-            Job::Apprentice
+            Job::Stargaze
+            | Job::Apprentice
             | Job::Feast
             | Job::Fodder { .. }
             | Job::Frost

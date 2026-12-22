@@ -511,3 +511,7 @@ Contrats ajoutés le 2026-12-22 (premier ouvrage autonome) :
 - Protocole 35, commande 41 AssignBuild, variante Follow sous 0x5259.
 - frame.lesson ajoute le suivi en phase 4, clé soloBuild et fiche du novice.
   Voir docs/protocol.md.
+Contrats ajoutés le 2026-12-22 (La nuit des étoiles filantes) :
+- Protocole 36, commande 42 WatchStars, job 44 Stargaze, événement 60.
+- Fin facultative 0x525a et trame stars. Les fiches, le journal et
+  l’album utilisent les clés de storyNotes. Voir docs/protocol.md.
