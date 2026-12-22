@@ -109,3 +109,39 @@ avec accord passent de 2,51 à 2,65 s (+5,2 %), celles avec refus de
 7 remises et 1 rupture sont inchangés. Un seul passage par version,
 lecture des pages et sorties incluses. La variation comparable du témoin
 refus et les trajectoires différentes empêchent d’isoler le coût par tick.
+
+### Délai de Basile
+
+Chromium 143 sous Windows, forêt tempérée 32 × 32, graine 2, mêmes zones.
+Accepter le premier accord en sondant tous les 120 ticks (28 920 à K1,
+246 000 à K30). À K1, choisir aussi la première option à 32 640.
+Les durées ci-dessous sont les arrondis à la seconde supérieure au début
+de chaque phase. Le premier pas a déjà consommé un tick.
+
+| Échelle | Retour à ×1 | Retour à ×10 | Réponse à ×1 | Réponse à ×10 |
+|---|---:|---:|---:|---:|
+| K1 | 8 min | 48 s | 70 s | 7 s |
+| K30 | 4 h | 24 min | 70 s | 7 s |
+
+Les sauvegardes WASM chargées via `loadSnapshot` évitent d’attendre quatre
+heures. Pour chaque vitesse et échelle, vérifier la progression, la stabilité
+du tick et du texte en [pause](marchand/delai-pause.jpg), puis la reprise.
+En repartant à 600 ticks de l’expiration, le bouton disparaît sans clic dans
+les quatre cas. Le HUD relit le décompte toutes les 500 ms. Un changement
+de phase ou la fin du contrat se voit dès la trame reçue. Aucune horloge
+locale ne prolonge le décompte en l’absence de trames.
+
+À K1, sauvegarder à 56 520, avancer à 57 670 [avant le retour](marchand/delai-retour.jpg)
+et reprendre à ×1. À 57 748, [le récit reste ouvert](marchand/delai-reponse.jpg)
+et il reste 4 172 ticks pour répondre. Un clic [ouvre le contrat](marchand/delai-choix.jpg).
+Honorer la promesse laisse 188 légumes sur 194 et [les deux choix de Louis](marchand/delai-suite.jpg).
+Recharger la sauvegarde locale rétablit les 1 200 ticks du trajet, soit 20 s à ×1.
+
+En salle locale à ×1, rouvrir le snapshot du tick 57 720 ou 1 110 000.
+Connecter un deuxième navigateur, interrompre sa connexion TCP puis attendre
+son retour par le snapshot de l’hôte. Après reconnexion à [K1](marchand/delai-multi1.jpg),
+les deux joueurs lisent 1 min 5 s aux ticks 58 058 et 58 064. À
+[K30](marchand/delai-multi30.jpg), ils lisent tous deux 1 min 7 s au tick
+1 110 236 (3 964 ticks restants). Les captures montrent les choix ouverts quelques secondes plus tard. Dans les deux salles, le second joueur
+paie et le bouton disparaît chez les deux. Ces essais utilisent deux contextes
+Chromium sur le même poste, sans serveur distant.

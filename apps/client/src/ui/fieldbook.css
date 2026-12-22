@@ -139,4 +139,14 @@ body:has(.traveler[data-open="true"]) .minimap { visibility: hidden; }
 .traveler button.aid-send { background: #485632; color: #fff7db; text-align: center; margin: 4px 0; }
 .traveler button:disabled { opacity: .65; cursor: default; }
 
+.colony-status button.contract-clock {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: #382715;
+  border-color: #926436;
+}
+.colony-status button.contract-clock:hover { background: #ebcf99; }
 .colony-status button.contract-return { background: #ffe4a8; border-color: #97612e; color: #682b13; font-weight: bold; }

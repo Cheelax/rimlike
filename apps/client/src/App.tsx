@@ -15,6 +15,7 @@ import { HelpPanel } from "./HelpPanel";
 import { FirstStepsPanel } from "./FirstStepsPanel";
 import { restoredJournal } from "./travelerJournal";
 import { StoryPage } from "./StoryPage";
+import { contractChanged, contractClock } from "./contractClock";
 import { TravelerPage } from "./TravelerPage";
 import { raidNotice } from "./raidStatus";
 import { idleContext } from "./idleContext";
@@ -1589,6 +1590,10 @@ export function App() {
         lastFrameAt = now;
         curPawns = f.pawns;
         const previous = freshSim ? null : lastFrame;
+        if (contractChanged(lastFrame?.contract ?? INITIAL.contract, f.contract) ||
+            (freshSim && f.contract.length)) {
+          setStats(prev => ({ ...prev, contract: f.contract, story: f.story, paused, speed }));
+        }
         lastFrame = f;
         if (!framedOnColony) {
           const center = colonyCenter(f.pawns, f.animals);
@@ -1695,6 +1700,7 @@ export function App() {
         currentSeed = loadingSeed;
         showSeed(currentSeed);
         loadingSeed = null;
+        showContract(undefined);
         freshSim = true;
         applySelection([]);
         setToasts([]);
@@ -3371,13 +3377,16 @@ export function App() {
             <button className="all-stock" aria-expanded={activePanel === "stock"} onClick={() => setPanel("stock", (v) => !v)}><Icon name="box" size={16} /><span>Toutes les réserves</span></button>
           </div>
           <div className="colony-status">
-            {stats.contract.length > 0 && <button aria-pressed={inContracts && pageVisible} aria-live="polite"
-              className={stats.contract[3] ? "contract-return" : undefined}
+            {stats.contract.length > 0 && <button aria-expanded={inContracts && pageVisible}
+              className={stats.contract[3] ? "contract-clock contract-return" : "contract-clock"}
               onClick={() => {
                 actionsRef.current?.clearSelection();
                 closePanel();
                 showContract(inContracts && pageVisible ? undefined : stats.contract[0]);
-              }}>Contrats · {stats.contract[3] ? "Basile est de retour" : "Basile"}</button>}
+              }}>
+              <strong aria-live="polite">Contrats · {stats.contract[3] ? "Basile est de retour" : "Basile"}</strong>
+              <span>{contractClock(stats.contract, stats.speed, stats.paused)}</span>
+            </button>}
             {(stats.story.length > 0 || stats.traveler.length > 0) && (activePanel !== null || stats.inspect || stats.selection.length > 0) && (
               <button onClick={() => {
                 actionsRef.current?.clearSelection();
