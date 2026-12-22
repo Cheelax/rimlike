@@ -21,8 +21,10 @@ describe("le vrai processus natif produit le même état que le WASM", () => {
     const map = "chantier";
     try {
       await native.restore(map, browser.snapshot());
-      for (const n of [1, 100, 200, 400]) {
-        const commands = [true, false].map(v => wasm.WasmSim.encode_teach_build(v));
+      for (const n of [1, 100, 200, 400, 120, 400]) {
+        const commands = browser.lesson()[0] === 4
+          ? [wasm.WasmSim.encode_assign_build(browser.lesson()[16]), wasm.WasmSim.encode_assign_build()]
+          : [true, false].map(v => wasm.WasmSim.encode_teach_build(v));
         for (const command of commands) browser.apply_encoded(command);
         await native.step(map, browser.tick(), Array.from({ length: n }, (_, i) => i ? [] : commands));
         browser.step(n);
@@ -33,6 +35,7 @@ describe("le vrai processus natif produit le même état que le WASM", () => {
       }
       expect(browser.lesson()[0]).toBe(4);
       expect(browser.lesson()[11]).toBe(442);
+      expect(browser.lesson()[15]).toBe(8);
     } finally {
       browser.free();
       await native.remove(map);

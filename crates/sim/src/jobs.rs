@@ -1171,7 +1171,7 @@ impl Sim {
             .blueprints
             .iter()
             .enumerate()
-            .filter(|(_, b)| b.ready() && b.reserved_by.is_none())
+            .filter(|(_, b)| b.ready() && b.reserved_by.is_none() && !self.assigned_site(b.id))
             .map(|(k, b)| (chebyshev(from, (b.x, b.y)), b.x, b.y, k))
             .collect();
         candidates.sort_unstable();
@@ -1334,7 +1334,11 @@ impl Sim {
 
     /// Chemin vers la cible si elle est franchissable, sinon vers une voisine.
     /// Toujours pour un colon, comme le reste du module.
-    fn path_to_work(&self, from: (u32, u32), target: (u32, u32)) -> Option<Vec<path::Tile>> {
+    pub(crate) fn path_to_work(
+        &self,
+        from: (u32, u32),
+        target: (u32, u32),
+    ) -> Option<Vec<path::Tile>> {
         if self.map.passable_for(target.0, target.1, Walker::COLONIST) {
             return self.colonist_path(from, target);
         }
@@ -2219,12 +2223,15 @@ impl Sim {
         let Some(worker) = self.lesson_worker(i, blueprint) else {
             return;
         };
-        self.blueprints[k].progress += self.pawns[worker].work_step(WorkType::Build);
+        let step = self.pawns[worker].work_step(WorkType::Build);
+        self.track_build(worker, k, step);
+        self.blueprints[k].progress += step;
         self.gain_xp(worker, WorkType::Build);
         if self.blueprints[k].progress < self.scaled(kind.work_ticks_with(material, masonry)) * 100
         {
             return;
         }
+        self.finish_first_build(k, worker);
         self.finish_lesson(blueprint);
         self.complete_blueprint(k);
         self.pawns[i].job = Job::Idle;

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { beforeAll, expect, it } from "vitest";
 import { initSync } from "../src/wasm/sim.js";
 import { SimHandle } from "../src/sim/SimHandle";
-import { encodeHarvestMeal } from "../src/sim/commands";
+import { encodeHarvestMeal, encodeTeachBuild } from "../src/sim/commands";
 import { SimRunner } from "../src/worker/SimRunner";
 
 beforeAll(() => {
@@ -10,6 +10,32 @@ beforeAll(() => {
 });
 
 // Horloge pilotée, sans latence de rendu. Les mesures Chromium sont séparées.
+it.each([1, 10])("leçon à ×%i avec trois secondes de réaction", async speed => {
+  const snapshot = readFileSync(new URL("../../../docs/benchmarks/recits/autonomie-450.bin", import.meta.url));
+  for (const enabled of [false, true]) {
+    const runner = new SimRunner();
+    const sim = await SimHandle.restore(snapshot);
+    try {
+      runner.setSim(sim);
+      runner.setStorySpeed(enabled);
+      runner.setSpeed(speed);
+      let now = 0;
+      runner.advance(now);
+      while (!sim.lesson().length && now < 1500) runner.advance(now += 20);
+      expect(sim.lesson()[0]).toBe(0);
+      expect(runner.speed).toBe(enabled ? 1 : speed);
+      for (let i = 0; i < 150; i++) runner.advance(now += 20);
+      sim.applyEncoded(encodeTeachBuild(true));
+      runner.setSpeed(10);
+      for (let i = 0; i < 60; i++) runner.advance(now += 20);
+      expect(sim.lesson()[0]).toBe(speed === 10 && !enabled ? 6 : 4);
+      expect(runner.speed).toBe(10);
+    } finally {
+      runner.setSim(null);
+    }
+  }
+});
+
 it.each([1, 4])("D%i à ×10, réponse trois secondes après le premier affichage", async seed => {
   const snapshot = readFileSync(new URL(`../../../docs/benchmarks/recits/rythme-d${seed}.bin`, import.meta.url));
   for (const enabled of [false, true]) {

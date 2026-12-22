@@ -3,7 +3,7 @@ import { FrostPage } from "./FrostPage";
 import { BeaconPage } from "./BeaconPage";
 import { HarvestPage } from "./HarvestPage";
 import { LessonPage } from "./LessonPage";
-import { encodeTeachBuild, encodeHarvestMeal, encodeBringFodder, encodeFrost, encodeBeacon } from "./sim/commands";
+import { encodeAssignBuild, encodeTeachBuild, encodeHarvestMeal, encodeBringFodder, encodeFrost, encodeBeacon } from "./sim/commands";
 import { MealRoutes } from "./MealRoutes";
 import { CommandDock } from "./ui/CommandDock";
 import { Icon } from "./ui/Icon";
@@ -970,7 +970,8 @@ export function App() {
   const lesson = stats.lesson;
   const [foldedLesson, foldLesson] = useState(-1);
   useEffect(() => { if (!lesson.length) foldLesson(-1); }, [lesson.length]);
-  const showLesson = lesson.length > 0 && foldedLesson !== lesson[0] && pageVisible && !bookOpen;
+  const lessonKey = lesson[15] === 8 ? 8 : lesson[0];
+  const showLesson = lesson.length > 0 && foldedLesson !== lessonKey && pageVisible && !bookOpen;
   const showBasket = !showLesson && basket.length > 0 && foldedBasket !== basketKey
     && pageVisible && !bookOpen && !mealOpen && (!nightOpen || !!stats.frost[14]);
   const multi = session?.mode === "multi";
@@ -1659,7 +1660,7 @@ export function App() {
           speed = 1;
           setSlowdown(f.slowdown);
         }
-        if (f.slowdown || lastFrame?.lesson[0] !== f.lesson[0] || lastFrame?.harvestMeal[0] !== f.harvestMeal[0] ||
+        if (f.slowdown || lastFrame?.lesson[0] !== f.lesson[0] || lastFrame?.lesson[15] !== f.lesson[15] || lastFrame?.harvestMeal[0] !== f.harvestMeal[0] ||
             contractChanged(lastFrame?.contract ?? INITIAL.contract, f.contract) ||
             (freshSim && f.contract.length)) {
           setStats(prev => ({
@@ -3485,7 +3486,7 @@ export function App() {
                 {lesson[0] === 4 ? "Carnet · Premier chantier" : "Premier chantier à deux"}
               </button>}
             {basket.length > 0 && !showBasket && (basket[0] <= 3 || [7, 8].includes(basket[0])) &&
-              <button onClick={() => { foldMeal(meal[7]); hideNight(nightKey); foldLesson(lesson[0]); foldBasket(-1); closePanel(); actionsRef.current?.clearSelection(); openBook(false); }}>
+              <button onClick={() => { foldMeal(meal[7]); hideNight(nightKey); foldLesson(lessonKey); foldBasket(-1); closePanel(); actionsRef.current?.clearSelection(); openBook(false); }}>
                 {basket[0] === 7 ? "Panier reporté" : basket[10] ? "Retour du panier" : basket[0] === 3 ? "Carnet · Premier panier" : "Premier panier"}
               </button>}
             {ownCamp && <button aria-expanded={bookOpen} onClick={() => openBook(!bookOpen)}>
@@ -3612,10 +3613,12 @@ export function App() {
             <AidPanel session={net} compare={compare} key={"aid-" + roomTile} tile={roomTile} net={worldNet} globe={globe} contract={stats.contract}
               status={stats.aidStatus} send={o => worldRef.current?.orderAid(o)} close={() => openBook(false)} />}
           {showLesson && <LessonPage levels={levels} data={lesson} names={stats.names} memory={stats.storyNotes.lesson?.[0]}
-            focus={() => rendererRef.current?.frameOn(lesson[3] + .5, lesson[4] + .5, 1.6)}
+            result={stats.storyNotes.soloBuild?.[0]}
+            assign={site => bridgeRef.current?.issue(encodeAssignBuild(site))}
+            focus={(x, y) => rendererRef.current?.frameOn(x + .5, y + .5, 1.6)}
             select={id => { actionsRef.current?.selectPawn(id); actionsRef.current?.focusPawn(id); }}
             answer={teach => bridgeRef.current?.issue(encodeTeachBuild(teach))}
-            fold={() => foldLesson(lesson[0])} />}
+            fold={() => foldLesson(lessonKey)} />}
           {showBasket &&
             <HarvestPage data={basket} speed={stats.speed} names={stats.names} memory={stats.storyNotes.basket?.[0]}
               focus={(x,y) => rendererRef.current?.frameOn(x + .5, y + .5, 1.6)}
