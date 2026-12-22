@@ -302,6 +302,27 @@ mod tests {
         assert_eq!(s.tail.receipt.unwrap()[9], 0);
     }
     #[test]
+    fn trapped_guard_reports_refusal_and_completes_the_strip() {
+        let mut s = camp();
+        let id = s.pawns[0].id;
+        s.mutual_aid([2; 8], 4, 0, id);
+        for _ in 0..110 {
+            s.step(&[])
+        }
+        let (x, y) = s.pawns[0].tile();
+        // Le mur sépare le poste des trois destinations centrales.
+        for b in 0..32 {
+            s.map.set_feature(x + 1, b, Feature::WallWood);
+        }
+        s.mutual_aid([2; 8], 8, 35, id);
+        assert_eq!(s.fire_watch()[4], 4);
+        assert_eq!(s.pawns[0].tile(), (x, y));
+        for _ in 110..WORK {
+            s.step(&[])
+        }
+        assert!(s.tail.receipt.unwrap()[9] >= 3);
+    }
+    #[test]
     fn burning_post_is_left_on_foot() {
         let mut s = camp();
         let pos = s.pawns[0].tile();

@@ -176,7 +176,7 @@ export function Prairie({
           </p>
           {guards.map(({id, job, hp, distance, phase, blocked, path}) => (
             <section key={id}>
-              <strong>{names[id]} · {["En mission", "En repli", "À destination", "Retour bloqué · sur place"][phase]} · {hp} PV</strong>
+              <strong>{names[id]} · {["En mission", "En repli", "À destination", "Retour bloqué · sur place", "Retour impossible · garde maintenue"][phase]} · {hp} PV</strong>
               {distance === 0xffffffff ? "Aucune flamme" : distance === 0 ? "En feu !" : "Feu à " + distance + (distance === 1 ? " case" : " cases")}
               {blocked ? " · trajet menacé ou impraticable" : ""}
               <button onClick={() => { track(watching === id ? undefined : id); follow(id); }}>

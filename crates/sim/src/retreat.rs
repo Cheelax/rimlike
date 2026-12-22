@@ -99,6 +99,14 @@ impl Sim {
         for (i, p) in self.pawns.iter().enumerate() {
             let (x, y) = p.tile();
             let phase = match p.job {
+                Job::Prairie { nonce, .. }
+                    if self
+                        .tail
+                        .receipt
+                        .is_some_and(|r| r[..8] == nonce && r[10] == 2) =>
+                {
+                    4
+                }
                 Job::Prairie { .. } | Job::Firefight { .. } => 0,
                 Job::Retreat { home, .. } if !p.is_moving() => {
                     if (x, y) == (home.0.into(), home.1.into()) {
