@@ -153,7 +153,8 @@ body:has(.traveler[data-open="true"]) .minimap { visibility: hidden; }
 
 .first-steps.beacon-page {
   top: 180px;
-  max-height: calc(100dvh - 310px);
+  max-height: calc(100dvh - 365px);
+  width: min(366px, calc(100vw - 32px));
   border-left: 4px solid #aa631b;
   z-index: 5;
   font-size: 13px;
@@ -163,3 +164,7 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
   body:has(.beacon-page[data-open="true"]) .first-steps.traveler { visibility: hidden; }
   body:has(.beacon-page[data-open="false"]) .first-steps.traveler { top: 247px; max-height: calc(100dvh - 350px); }
 }
+
+.beacon-page .beacon-risk { display: block; color: #892c17; }
+.beacon-page button[aria-pressed="true"] { border-color: #88491d; }
+.beacon-page .beacon-go { margin-top: 4px; background: #663614; color: #fff3da; width: 100%; }

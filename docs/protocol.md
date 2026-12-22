@@ -2769,6 +2769,10 @@ inchangés. Le lecteur accepte encore les anciennes fins.
 La trame beacon est vide ou contient phase, x, y, ticks restants,
 premier et second id (MAX en leur absence). Phases 0 choix, 1 montée,
 2 volet tenu, 3 mèche en route, 4 allumée, 5 interruption, 6 délai,
-7 refus. La lecture beacon(true) ajoute pour chaque candidat id, tâche
-et durée de marche (MAX si aucun chemin). beaconRoute(id) donne les
-couples x,y depuis la case du colon.
+7 refus. La lecture beacon(true) ajoute six valeurs par candidat, id, tâche,
+durée de marche (MAX si aucun chemin), satiété en %, risques du trajet
+et risques de l’attente. Au premier choix, l’attente indique les risques
+supplémentaires si le colon tient jusqu’à l’échéance. Au second, elle
+concerne la personne au volet pendant la marche du porteur. Bits 1 faim
+critique, 2 humeur sous le seuil de crise, 4 fatigue, 8 feu sur le trajet.
+beaconRoute(id) donne les couples x,y depuis la case du colon.

@@ -671,10 +671,11 @@ est un joueur de plus, présent partout.
 ## 8. Journal des décisions
 
 - 2026-12-22 — **La lanterne du col.** Une seule occasion après
-  le premier quart de jour, au premier orage naturel avec deux colons vivants et
-  un affleurement accessible. La première moitié du front laisse le temps de
-  tenir le volet puis de porter la mèche. Aucune modification du tirage
-  météo ni des éclairs. Les deux participants gagnent chacun l’équivalent
+  le premier quart de jour, sous la pluie ou l’orage, si deux colons peuvent
+  gagner un affleurement. La pluie annonce un risque incertain jusqu’au
+  prochain tirage. Un orage naturel laisse la moitié de sa durée pour agir.
+  La lecture des risques de faim et de crise ne tire aucun aléa. La toundra
+  de référence conserve désormais l’offre et son expiration dans le carnet. Les deux participants gagnent chacun l’équivalent
   de deux bavardages amicaux. [Mesures et captures](benchmarks/recits/balise.md).
 
 - 2026-12-22 — **Une part pour un proche.** Depuis Besoins, le joueur
