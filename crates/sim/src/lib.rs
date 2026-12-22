@@ -1017,7 +1017,16 @@ impl Sim {
             self.apply(command);
         }
         self.tick_traveler();
-        self.update(!commands.is_empty());
+        let check = if self.tail.gathering.is_some()
+            && commands
+                .iter()
+                .any(|c| !matches!(c, Command::Nop | Command::SetGathering(_)))
+        {
+            jobs::JobCheck::Orders
+        } else {
+            jobs::JobCheck::Timed
+        };
+        self.update(check);
         self.refresh_gathering();
         self.tick += 1;
     }
@@ -1231,7 +1240,7 @@ impl Sim {
         }
     }
 
-    fn update(&mut self, ordered: bool) {
+    fn update(&mut self, check: jobs::JobCheck) {
         // La couche « intérieur » d'abord : tout ce qui suit lit des
         // températures. Elle ne coûte que si un mur, une porte ou un feu a
         // bougé depuis le dernier tick.
@@ -1280,7 +1289,7 @@ impl Sim {
             } else {
                 None
             };
-            self.tick_pawn(i, outdoor, corpses, &mut salvo, ordered);
+            self.tick_pawn(i, outdoor, corpses, &mut salvo, check);
             if let Some(before) = before {
                 self.spring_trap(i, before);
             }

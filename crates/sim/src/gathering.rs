@@ -23,6 +23,19 @@ struct Walk {
 }
 
 impl Sim {
+    pub(super) fn gathering_interrupted(&self, i: usize) -> bool {
+        let p = &self.pawns[i];
+        p.is_hungry()
+            || p.is_tired()
+            || p.sick
+            || self.map.fire_count() != 0
+            || self.raider_alive()
+            || self
+                .pawns
+                .iter()
+                .any(|q| q.is_colonist() && q.is_alive() && (q.is_bleeding() || q.is_downed()))
+    }
+
     pub fn can_gather(&self, x: u32, y: u32) -> bool {
         self.map.in_bounds(x as i32, y as i32)
             && self.map.fire_at(x, y) == 0
@@ -93,10 +106,7 @@ impl Sim {
         self.pawns[i].idle_ticks = idle;
         if idle < 90
             || chebyshev(from, at) <= 1
-            || self.pawns[i].is_hungry()
-            || self.pawns[i].sick
-            || self.map.fire_count() != 0
-            || self.raider_alive()
+            || self.gathering_interrupted(i)
             || !self.can_gather(at.0, at.1)
             || g.fire != (self.map.feature(at.0, at.1) == Feature::Campfire)
         {
@@ -140,6 +150,9 @@ impl Sim {
         true
     }
 }
+
+#[cfg(test)]
+mod replay;
 
 #[cfg(test)]
 mod tests {
@@ -257,6 +270,99 @@ mod tests {
         s.map.set_fire(10, 3, 2);
         s.step(&[]);
         assert!(s.gathering().is_empty());
+    }
+
+    #[test]
+    fn waiting_pair_cannot_delay_a_meal_or_sleep() {
+        for hungry in [true, false] {
+            let mut s = camp();
+            let id = s.spawn_pawn(2, 3, Faction::Colony);
+            s.set_gathering(Some((10, 3)));
+            for p in &mut s.pawns {
+                p.idle_ticks = 100;
+            }
+            s.tick = 100 - u64::from(s.pawns[0].id);
+            if hungry {
+                s.spawn_item(crate::ItemKind::Meal, 1, 3, 3);
+                s.pawn_mut(id).unwrap().hunger = 200000;
+            } else {
+                s.pawn_mut(id).unwrap().rest = 100000;
+            }
+            s.step(&[]);
+            assert!(
+                matches!(s.pawns[1].job, Job::Eat { .. } | Job::Sleep { .. }),
+                "{:?}",
+                s.pawns[1].job
+            );
+        }
+    }
+
+    #[test]
+    fn nop_does_not_change_idle_cadence() {
+        let mut s = camp();
+        s.spawn_pawn(2, 3, Faction::Colony);
+        s.set_gathering(Some((10, 3)));
+        for p in &mut s.pawns {
+            p.idle_ticks = 100;
+        }
+        s.tick = 101 - u64::from(s.pawns[0].id);
+        let mut other = s.clone();
+        s.step(&[]);
+        other.step(&[crate::Command::Nop]);
+        assert_eq!(s.state_hash(), other.state_hash());
+    }
+
+    #[test]
+    fn help_and_food_preempt_an_active_chat_in_every_phase() {
+        for phase in 0..5 {
+            let mut s = camp();
+            let id = s.spawn_pawn(2, 3, Faction::Colony);
+            s.set_gathering(Some((10, 3)));
+            for p in &mut s.pawns {
+                p.idle_ticks = 100;
+            }
+            s.tick = 100 + phase - u64::from(s.pawns[0].id);
+            assert!(s.try_start_chat(0));
+            let mut hungry = s.clone();
+            hungry.spawn_item(crate::ItemKind::Meal, 1, 3, 3);
+            hungry.pawns[0].hunger = crate::pawn::HUNGRY;
+            hungry.step(&[]);
+            assert!(matches!(hungry.pawns[0].job, Job::Eat { .. }));
+            let mut fire = s.clone();
+            fire.map.set_feature(3, 3, Feature::Tree);
+            assert!(fire.ignite(3, 3));
+            fire.step(&[]);
+            assert!(!matches!(fire.pawns[0].job, Job::Chat { .. }));
+            s.pawn_mut(id)
+                .unwrap()
+                .add_injury(crate::BodyPart::LeftArm, 80, 40);
+            s.step(&[]);
+            assert!(matches!(s.pawns[0].job, Job::Tend { .. }));
+        }
+    }
+
+    #[test]
+    fn new_work_for_one_partner_interrupts_the_duo() {
+        let mut s = camp();
+        s.spawn_pawn(2, 3, Faction::Colony);
+        s.set_gathering(Some((10, 3)));
+        s.map.set_feature(2, 2, Feature::Tree);
+        for p in &mut s.pawns {
+            p.idle_ticks = 100;
+        }
+        s.pawns[0].priorities.fill(0);
+        assert!(s.try_start_chat(0));
+        s.step(&[crate::Command::Designate {
+            kind: crate::Designation::Chop,
+            x0: 2,
+            y0: 2,
+            x1: 2,
+            y1: 2,
+        }]);
+        assert!(matches!(s.pawns[1].job, Job::Work { .. }));
+        s.step(&[]);
+        assert!(matches!(s.pawns[0].job, Job::Idle));
+        assert_eq!(s.pawns[0].last_chat_with(s.pawns[1].id), 0);
     }
 
     #[test]

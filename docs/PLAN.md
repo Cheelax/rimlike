@@ -670,6 +670,14 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-22 — **Urgences au rassemblement.** Avec un lieu, le voisin
+  sollicité doit aussi avoir été libre. La conversation cède devant
+  la faim, le sommeil, la maladie, le danger et le secours. Les ordres
+  qui ouvrent du travail pour un membre du duo peuvent l’interrompre.
+  Un Nop et la désignation du lieu ne déclenchent plus la recherche anticipée.
+  Les deux bandes d’ordres du désert 12 sont figées dans les tests pour
+  distinguer l’influence du joueur, de la cadence et des tirages.
+
 - 2026-12-22 — **Lieu de rassemblement facultatif.** L’inspection permet
   de choisir un sol dégagé ou un feu de camp. Après les besoins, les urgences,
   le billet, les métiers et le bavardage spontané, un colon libre peut

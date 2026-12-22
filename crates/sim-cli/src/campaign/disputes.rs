@@ -194,10 +194,22 @@ struct Meetings {
     needs: u64,
     starts: u64,
     completed: u64,
+    by_pair: std::collections::BTreeMap<(u32, u32), (u64, u64)>,
+    min_gap: Option<u64>,
+    available: u64,
     talking: Vec<(u32, u32)>,
 }
 
 impl Meetings {
+    fn work(&self) -> u64 {
+        self.jobs
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| matches!(i, 2..=5 | 8..=11 | 16..=18 | 20 | 21 | 23 | 24 | 26..=30))
+            .map(|(_, n)| n)
+            .sum()
+    }
+
     // Les paires et métiers sont échantillonnés jusqu’au premier échange inclus.
     // Les débuts et fins couvrent en revanche les 120 000 ticks.
     fn observe(&mut self, s: &Sim, before: bool) {
@@ -232,6 +244,13 @@ impl Meetings {
                 }
                 if s.tick() > 1 && a.last_chat_with(b.id) == s.tick() - 1 {
                     self.completed += 1;
+                    let (count, last) = self.by_pair.entry(pair).or_default();
+                    if *count > 0 {
+                        let gap = s.tick() - *last;
+                        self.min_gap = Some(self.min_gap.map_or(gap, |m| m.min(gap)));
+                    }
+                    *count += 1;
+                    *last = s.tick();
                 }
                 if before {
                     let near = chebyshev(a.tile(), b.tile()) <= sim::social::CHAT_RADIUS;
@@ -243,6 +262,19 @@ impl Meetings {
                         self.guard += 1;
                     }
                     self.both += u64::from(free && near);
+                    if free
+                        && near
+                        && s.map().fire_count() == 0
+                        && [a, b].iter().all(|p| {
+                            p.idle_ticks > 0
+                                && !p.is_hungry()
+                                && !p.is_tired()
+                                && !p.sick
+                                && !p.enemy_present
+                        })
+                    {
+                        self.available += 1;
+                    }
                 }
             }
         }
@@ -496,6 +528,31 @@ fn prairie_chat_survives_reload() {
     );
 }
 
+mod investigation;
+
+fn place(s: &Sim, enabled: bool, placed: &mut u64, batch: &mut Vec<Command>) {
+    if enabled && *placed == 0 && s.map().campfire_count() > 0 {
+        let n = s
+            .map()
+            .features()
+            .iter()
+            .position(|&f| f == Feature::Campfire as u8)
+            .unwrap() as u32;
+        batch.push(Command::SetGathering(Some((n % 64, n / 64))));
+        *placed = s.tick();
+    } else if enabled && *placed == 0 && s.tick() == 6000 {
+        // Sans feu au premier bilan, choisir le sol libre le plus central.
+        let (_, x, y) = (0..64)
+            .flat_map(|x| (0..64).map(move |y| (x, y)))
+            .filter(|&(x, y)| s.can_gather(x, y))
+            .map(|p| (chebyshev(p, (32, 32)), p.0, p.1))
+            .min()
+            .unwrap();
+        batch.push(Command::SetGathering(Some((x, y))));
+        *placed = s.tick();
+    }
+}
+
 #[cfg(not(feature = "job-metrics"))]
 fn gathering_trial() {
     println!(
@@ -517,26 +574,7 @@ fn gathering_trial() {
                     let mut placed = 0;
                     for _ in 0..LIMIT / PLAN_INTERVAL {
                         let mut batch = orders(&s, strategy, enclosure);
-                        if enabled && placed == 0 && s.map().campfire_count() > 0 {
-                            let n = s
-                                .map()
-                                .features()
-                                .iter()
-                                .position(|&f| f == Feature::Campfire as u8)
-                                .unwrap() as u32;
-                            batch.push(Command::SetGathering(Some((n % 64, n / 64))));
-                            placed = s.tick();
-                        } else if enabled && placed == 0 && s.tick() == 6000 {
-                            // Sans feu au premier bilan, choisir le sol libre le plus central.
-                            let (_, x, y) = (0..64)
-                                .flat_map(|x| (0..64).map(move |y| (x, y)))
-                                .filter(|&(x, y)| s.can_gather(x, y))
-                                .map(|p| (chebyshev(p, (32, 32)), p.0, p.1))
-                                .min()
-                                .unwrap();
-                            batch.push(Command::SetGathering(Some((x, y))));
-                            placed = s.tick();
-                        }
+                        place(&s, enabled, &mut placed, &mut batch);
                         for dt in 0..PLAN_INTERVAL {
                             s.step(if dt == 0 { &batch } else { &[] });
                             m.observe(&s, true);
@@ -561,13 +599,7 @@ fn gathering_trial() {
                     }
                     let live = colonist_ids(&s).len() as u32;
                     let food = food_days_tenths(&s.stored_totals(), live);
-                    let work: u64 = m
-                        .jobs
-                        .iter()
-                        .enumerate()
-                        .filter(|(i, _)| matches!(i, 2..=5 | 8..=11 | 16..=18 | 20 | 21 | 23 | 24 | 26..=30))
-                        .map(|(_, n)| n)
-                        .sum();
+                    let work = m.work();
                     println!(
                         "{},{seed},{},{enabled},{placed},{live},{food},{first},{},{work},{},{},{},{:016x}",
                         biome as u8,
@@ -587,6 +619,17 @@ fn gathering_trial() {
 pub fn run(args: &[String]) -> u8 {
     let strategy = match args {
         [] => Strategy::Campaign,
+        #[cfg(not(feature = "job-metrics"))]
+        [arg] if arg == "--extension" => {
+            investigation::extension();
+            return 0;
+        }
+        #[cfg(feature = "job-metrics")]
+        [arg] if arg == "--prairies" => {
+            investigation::prairies();
+            return 0;
+        }
+
         #[cfg(not(feature = "job-metrics"))]
         [arg] if arg == "--lieu" => {
             gathering_trial();
@@ -631,7 +674,7 @@ pub fn run(args: &[String]) -> u8 {
         }
         _ => {
             eprintln!(
-                "disputes [--foyer | --pause | --souple | --bilan | --perf | --lieu | --exemple FICHIER | --garde FICHIER]"
+                "disputes [--foyer | --pause | --souple | --bilan | --perf | --lieu | --extension | --prairies | --exemple FICHIER | --garde FICHIER]"
             );
             return 2;
         }
