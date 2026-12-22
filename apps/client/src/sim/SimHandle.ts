@@ -190,6 +190,7 @@ export class SimHandle implements SimLike {
     return notes;
   }
 
+  frost(plans = false): number[] { return Array.from(this.inner.frost(plans)); }
   beaconRoute(id: number): Uint32Array { return this.inner.beacon_route(id); }
   beacon(routes = false): number[] { return Array.from(this.inner.beacon(routes)); }
   gathering(): number[] { return Array.from(this.inner.gathering()); }

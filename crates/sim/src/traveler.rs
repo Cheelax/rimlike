@@ -38,6 +38,7 @@ pub(super) struct Encounter {
 /// Le même décodage sert à postcard, au processus natif et au WASM.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Tail {
+    pub frost: Option<crate::frost::Night>,
     pub crossing: Option<crate::beacon::Crossing>,
     pub beacon: Option<crate::beacon::Beacon>,
     pub aid: crate::rescue::Orders,
@@ -53,6 +54,7 @@ pub(super) struct Tail {
     pub bond: Option<crate::stories::Bond>,
     pub history: crate::stories::History,
 }
+const FROST_MARKER: u32 = 0x5255;
 const INCIDENT_MARKER: u32 = 0x5254;
 const CROSSING_MARKER: u32 = 0x5253;
 const BEACON_MARKER: u32 = 0x5252;
@@ -70,7 +72,8 @@ const STORY_MARKER: u32 = 0x5247;
 const MARKER: u32 = 0x5246;
 impl Serialize for Tail {
     fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        if self.beacon.is_some()
+        if self.frost.is_some()
+            || self.beacon.is_some()
             || self.receipt.is_some()
             || self.contract.is_some()
             || self.aid.serial != 0
@@ -87,6 +90,22 @@ impl Serialize for Tail {
                 &self.portion,
                 &self.aid,
             );
+            if let Some(n) = &self.frost {
+                return (
+                    FROST_MARKER,
+                    (
+                        data,
+                        &self.aid.follow,
+                        &self.contract,
+                        &self.beacon,
+                        &self.crossing,
+                        self.crossing.as_ref().and_then(|c| c.incident),
+                        n,
+                        &self.receipt,
+                    ),
+                )
+                    .serialize(s);
+            }
             if let Some(b) = &self.beacon {
                 if let Some(c) = &self.crossing {
                     if let Some(incident) = c.incident {
@@ -234,7 +253,7 @@ impl<'de> Deserialize<'de> for Tail {
             }
             fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Tail, A::Error> {
                 let tag = seq.next_element::<u32>().ok().flatten().unwrap_or(1);
-                if matches!(tag, CROSSING_MARKER | INCIDENT_MARKER)
+                if matches!(tag, CROSSING_MARKER | INCIDENT_MARKER | FROST_MARKER)
                     || tag == BEACON_MARKER
                     || tag == GATHERING_MARKER
                     || tag == RELIEF_MARKER
@@ -245,6 +264,7 @@ impl<'de> Deserialize<'de> for Tail {
                     || tag == RECEIPT_MARKER
                     || tag == CONTRACT_MARKER
                 {
+                    let mut frost = None;
                     let mut crossing = None;
                     let mut beacon = None;
                     let mut contract = None;
@@ -254,13 +274,27 @@ impl<'de> Deserialize<'de> for Tail {
                     let mut butchery = None;
                     let (k, encounter, stories, history, bond, gathering, relief) = if tag
                         == AID_MARKER
-                        || matches!(tag, CROSSING_MARKER | INCIDENT_MARKER)
+                        || matches!(tag, CROSSING_MARKER | INCIDENT_MARKER | FROST_MARKER)
                         || tag == BEACON_MARKER
                         || tag == FOLLOW_MARKER
                         || tag == RECEIPT_MARKER
                         || tag == CONTRACT_MARKER
                     {
-                        let (data, follow) = if tag == INCIDENT_MARKER {
+                        let (data, follow) = if tag == FROST_MARKER {
+                            let (data, follow, debt, b, c, incident, n, result) = seq
+                                .next_element()?
+                                .ok_or_else(|| serde::de::Error::custom("gelée absente"))?;
+                            let mut c: Option<crate::beacon::Crossing> = c;
+                            if let Some(x) = &mut c {
+                                x.incident = incident;
+                            }
+                            contract = debt;
+                            beacon = b;
+                            crossing = c;
+                            frost = Some(n);
+                            receipt = result;
+                            (data, follow)
+                        } else if tag == INCIDENT_MARKER {
                             let (data, follow, debt, b, c, incident, result) = seq
                                 .next_element()?
                                 .ok_or_else(|| serde::de::Error::custom("incident absent"))?;
@@ -357,6 +391,7 @@ impl<'de> Deserialize<'de> for Tail {
                         return Err(serde::de::Error::custom("récits invalides"));
                     }
                     return Ok(Tail {
+                        frost,
                         crossing,
                         beacon,
                         scale: DayScale::new(k),
@@ -390,6 +425,7 @@ impl<'de> Deserialize<'de> for Tail {
                         receipt: None,
                         contract: None,
                         butchery: None,
+                        frost: None,
                         crossing: None,
                         beacon: None,
                         portion: None,
@@ -419,6 +455,7 @@ impl<'de> Deserialize<'de> for Tail {
                         receipt: None,
                         contract: None,
                         butchery: None,
+                        frost: None,
                         crossing: None,
                         beacon: None,
                         portion: None,
@@ -443,6 +480,7 @@ impl<'de> Deserialize<'de> for Tail {
                         receipt: None,
                         contract: None,
                         butchery: None,
+                        frost: None,
                         crossing: None,
                         beacon: None,
                         portion: None,
@@ -461,6 +499,7 @@ impl<'de> Deserialize<'de> for Tail {
                         receipt: None,
                         contract: None,
                         butchery: None,
+                        frost: None,
                         crossing: None,
                         beacon: None,
                         portion: None,
@@ -481,6 +520,7 @@ impl<'de> Deserialize<'de> for Tail {
                     receipt: None,
                     contract: None,
                     butchery: None,
+                    frost: None,
                     crossing: None,
                     beacon: None,
                     portion: None,

@@ -252,7 +252,9 @@ impl Sim {
             self.livestock_shelter(i);
             return;
         }
-        self.livestock_graze(i);
+        if !self.frost_herd(i) {
+            self.livestock_graze(i);
+        }
     }
 
     /// Se mettre à l'abri le temps d'une bande.

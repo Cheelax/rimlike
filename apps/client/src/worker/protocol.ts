@@ -248,6 +248,7 @@ export interface FrameMessage {
   /** Dette ou retour, au format de story, avec son propre numéro de décision. */
   readonly contract: string[];
   /** Balise (six entiers) puis traversée de Lise éventuelle, voir docs/protocol.md. */
+  readonly frost: number[];
   readonly beacon: number[];
   /** x, y puis colons présents dans le carré de trois cases de côté. */
   readonly gathering: number[];

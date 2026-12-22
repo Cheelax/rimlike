@@ -472,3 +472,8 @@ Contrats ajoutés le 2026-12-22 (le miroir de Lise) :
 - Protocole 26, commande 36 phases 8 et 9. Fin facultative 0x5253.
   La trame beacon conserve ses six premiers entiers et la lampe en phase 4.
   Voir docs/protocol.md pour le trajet et les candidats.
+
+Contrats ajoutés le 2026-12-22 (La première gelée) :
+- Protocole 28, commande 37 Frost, job 40, événement 59.
+- Fin 0x5255 seulement avec une nuit. Trame frost et lecture frost(true)
+  à la demande dans le Worker. Voir docs/protocol.md.

@@ -2822,3 +2822,19 @@ La fin 0x5254 ajoute l’incident après la traversée et avant le reçu
 désormais l’échéance pendant le guidage. Si le guide était déjà parti
 en v26, cette date avait été effacée. Il continue, sans délai inventé
 en cas d’interruption. Checkpoints natifs 8 à 26 toujours relus.
+
+### Protocole 28 — La première gelée
+
+Commande 37 Frost (action u8, colon u32, job attendu u8). Actions 1 coupe,
+2 garde, 3 refus. Le premier ordre valide clôt le choix. Job 40, événement
+59 avec note du journal. La fin 0x5255 conserve les options de balise et
+traversée, l’incident éventuel puis la nuit avant le reçu. Les checkpoints
+des protocoles 8 à 27 restent acceptés.
+
+Trame frost vide ou seize u32 : choix (0 attente, 1–3 comme la commande,
+4 silence), colon (MAX si aucun), x, y, ticks avant minuit et avant 6 h,
+prévision en dixièmes signés, plants et bêtes exposés au soir, légumes
+coupés, plants gelés, bêtes à couvert, ticks consacrés, en mission,
+bilan disponible, nombre de bêtes appelées. frost(true) ajoute pour chaque
+possibilité action, colon, job, ticks jusqu’à la première coupe ou à la
+prise de garde, x et y. Le moteur revalide ces possibilités à réception.

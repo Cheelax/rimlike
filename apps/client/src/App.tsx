@@ -1,5 +1,6 @@
+import { FrostPage } from "./FrostPage";
 import { BeaconPage } from "./BeaconPage";
-import { encodeBeacon } from "./sim/commands";
+import { encodeFrost, encodeBeacon } from "./sim/commands";
 import { MealRoutes } from "./MealRoutes";
 import { CommandDock } from "./ui/CommandDock";
 import { Icon } from "./ui/Icon";
@@ -437,6 +438,7 @@ interface Stats {
   aidStatus: number[];
   contract: string[];
   storyNotes: Record<string, string[]>;
+  frost: number[];
   beacon: number[];
   traveler: Uint32Array;
   witnesses: string[];
@@ -534,6 +536,7 @@ const INITIAL: Stats = {
   aidStatus: [],
   contract: [],
   storyNotes: {},
+  frost: [],
   beacon: [],
   traveler: new Uint32Array(),
   witnesses: [],
@@ -937,6 +940,9 @@ export function App() {
   const isHostRef = useRef(false);
 
   const [comparison, compare] = useState<import("@rimlike/world").Passage | null>(null);
+  const [hiddenNight, hideNight] = useState("");
+  const nightKey = [stats.frost[0], stats.frost[14]].join("-");
+  const nightOpen = stats.frost.length > 0 && hiddenNight !== nightKey;
   const [beaconClosed, closeBeacon] = useState(false);
   const [crossingClosed, closeCrossing] = useState(false);
   const passage = stats.beacon[6];
@@ -1452,7 +1458,7 @@ export function App() {
         const kind = events[o + 2];
         audio.current?.event(kind);
         const arg = events[o + 3];
-        let text = kind >= 51 && kind <= 58 ? [kind === 58 ? "Balise" : kind === 57 ? "Secours" : kind === 56 ? "Repas" : kind === 55 ? "Dépeçage" : kind === 54 ? "Relève" : storyLabel(kind, arg), ...(notes["e" + seq] ?? [])].join(" · ") : eventLabel(kind, arg, names, goodwill, previousNames);
+        let text = kind >= 51 && kind <= 59 ? [kind === 59 ? "Gel" : kind === 58 ? "Balise" : kind === 57 ? "Secours" : kind === 56 ? "Repas" : kind === 55 ? "Dépeçage" : kind === 54 ? "Relève" : storyLabel(kind, arg), ...(notes["e" + seq] ?? [])].join(" · ") : eventLabel(kind, arg, names, goodwill, previousNames);
         // L'annonce de raid (21) ne porte que la manière d'aborder la colonie
         // (`arg`) : la tribu qui la mène est un champ à part du `frame`
         // (`lastRaidFaction`), posé par le sim au même tick que l'événement —
@@ -2760,6 +2766,7 @@ export function App() {
         aidStatus: f.aidStatus,
         contract: f.contract,
         storyNotes: f.storyNotes,
+        frost: f.frost,
         beacon: f.beacon,
         traveler: f.traveler,
         witnesses: f.witnesses,
@@ -3543,7 +3550,14 @@ export function App() {
           {ownCamp && bookOpen && globe && worldNet && roomTile !== null &&
             <AidPanel session={net} compare={compare} key={"aid-" + roomTile} tile={roomTile} net={worldNet} globe={globe} contract={stats.contract}
               status={stats.aidStatus} send={o => worldRef.current?.orderAid(o)} close={() => openBook(false)} />}
-          {stats.beacon.length > 0 && showBeacon && activePanel === null && !stats.inspect && !bookOpen &&
+          {stats.frost.length > 0 && activePanel === null && !stats.inspect && !bookOpen &&
+            (nightOpen ? <FrostPage data={stats.frost} names={stats.names}
+              read={async () => await bridgeRef.current?.rpc("frost", true) as number[]}
+              focus={(x, y) => rendererRef.current?.frameOn(x + .5, y + .5, 1.6)}
+              order={(action, id, job) => bridgeRef.current?.issue(encodeFrost(action, id, job))}
+              close={() => hideNight(nightKey)} /> :
+              !stats.frost[14] && <aside className="first-steps beacon-page frost-return"><button onClick={() => hideNight("")}>La première gelée</button></aside>)}
+          {!nightOpen && stats.beacon.length > 0 && showBeacon && activePanel === null && !stats.inspect && !bookOpen &&
             <BeaconPage key={passage ? "lise" : "balise"} data={stats.beacon} weather={stats.weather} names={stats.names}
               overview={() => rendererRef.current?.frameBeaconRoute()}
               close={() => passage ? closeCrossing(true) : closeBeacon(true)}

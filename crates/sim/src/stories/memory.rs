@@ -203,6 +203,7 @@ impl Sim {
         }
         self.bond_notes(&mut lines);
         self.crossing_notes(&mut lines);
+        self.frost_notes(&mut lines);
         for (seq, text) in &self.tail.history.notes {
             if self.events.first().is_some_and(|e| *seq >= e.seq) {
                 lines.extend([format!("e{seq}"), text.clone()]);
