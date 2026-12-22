@@ -1026,28 +1026,38 @@ impl Sim {
             .iter()
             .position(|p| p.id == target && p.is_alive())
         else {
+            self.end_aid(self.pawns[i].id, "interrompu · blessé perdu");
             self.abandon_job(i);
             return;
         };
         if self.aid_blocked(i, target) {
             self.end_aid(
                 self.pawns[i].id,
-                "interrompu · trajet bloqué ou besoin vital",
+                if self.pawns[i].rest == 0 || self.pawns[i].is_starving() {
+                    "interrompu · besoin vital"
+                } else {
+                    "interrompu · trajet bloqué ou en feu"
+                },
             );
             self.abandon_job(i);
             return;
         }
         if !self.pawns[k].needs_tending() {
+            self.end_aid(self.pawns[i].id, "interrompu · soins devenus inutiles");
             self.abandon_job(i);
             return;
         }
+        let distance = chebyshev(self.pawns[i].tile(), self.pawns[k].tile());
         if self.pawns[i].is_moving() {
-            self.pawns[i].advance(&self.map);
-            return;
+            if distance <= 1 && self.tail.aid.follow.iter().any(|r| r.0 == self.pawns[i].id) {
+                self.pawns[i].path.clear();
+            } else {
+                self.pawns[i].advance(&self.map);
+                return;
+            }
         }
-        if chebyshev(self.pawns[i].tile(), self.pawns[k].tile()) > 1 {
-            self.end_aid(self.pawns[i].id, "interrompu · blessé hors de portée");
-            self.abandon_job(i);
+        if distance > 1 {
+            self.follow_patient(i, k);
             return;
         }
         let progress =

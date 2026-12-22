@@ -31,7 +31,8 @@
 // Version 12 : relève à la chasse. Version 13 : dépeçage confié.
 // Version 14 : retrait prioritaire d’une portion.
 // Version 15 : pansement sur ordre.
-export const PROTOCOL_VERSION = 15;
+// Version 16 : reprise du trajet de secours.
+export const PROTOCOL_VERSION = 16;
 
 /** Ticks de simulation par seconde. Contrat partagé par tous les clients. */
 export const TICK_RATE = 60;

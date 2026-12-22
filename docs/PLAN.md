@@ -670,6 +670,13 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-22 — **Rejoindre un blessé mobile.** En forêt, 58 ordres sur 62
+  finissaient hors de portée. À la rupture de contact, autoriser deux
+  reprises de huit pas au plus, sans traverser le feu ni exposer le
+  secouriste à plusieurs ennemis. Arrêt dès le retour à portée. Le travail
+  acquis reste dans Tend, unique réservation. Le triage spontané ne change
+  pas. Bornes de jeu à réévaluer, voir les [essais](benchmarks/recits/suivi.md).
+
 - 2026-12-22 — **Secours en combat.** La fiche du blessé permet de détourner un
   défenseur vers un pansement. Sur les 63 raids comparables, la défense réflexe
   empêchait toute fin de pansement sur ordre. Le secouriste choisi s'expose

@@ -49,6 +49,7 @@ pub(super) struct Tail {
     pub bond: Option<crate::stories::Bond>,
     pub history: crate::stories::History,
 }
+const FOLLOW_MARKER: u32 = 0x524f;
 const AID_MARKER: u32 = 0x524e;
 const PORTION_MARKER: u32 = 0x524d;
 const BUTCHERY_MARKER: u32 = 0x524c;
@@ -61,22 +62,23 @@ const MARKER: u32 = 0x5246;
 impl Serialize for Tail {
     fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         if self.aid.serial != 0 {
-            return (
-                AID_MARKER,
-                (
-                    self.scale.get(),
-                    &self.encounter,
-                    &self.stories,
-                    &self.history,
-                    &self.bond,
-                    &self.gathering,
-                    &self.relief,
-                    &self.butchery,
-                    &self.portion,
-                    &self.aid,
-                ),
-            )
-                .serialize(s);
+            let data = (
+                self.scale.get(),
+                &self.encounter,
+                &self.stories,
+                &self.history,
+                &self.bond,
+                &self.gathering,
+                &self.relief,
+                &self.butchery,
+                &self.portion,
+                &self.aid,
+            );
+            return if self.aid.follow.is_empty() {
+                (AID_MARKER, data).serialize(s)
+            } else {
+                (FOLLOW_MARKER, (data, &self.aid.follow)).serialize(s)
+            };
         }
         if let Some(order) = &self.portion {
             return (
@@ -184,18 +186,29 @@ impl<'de> Deserialize<'de> for Tail {
                     || tag == BUTCHERY_MARKER
                     || tag == PORTION_MARKER
                     || tag == AID_MARKER
+                    || tag == FOLLOW_MARKER
                 {
-                    let mut aid = Default::default();
+                    let mut aid = crate::rescue::Orders::default();
                     let mut portion = None;
                     let mut butchery = None;
                     let (k, encounter, stories, history, bond, gathering, relief) =
-                        if tag == AID_MARKER {
-                            let (k, e, s, h, b, g, r, cut, food, orders) = seq
-                                .next_element()?
-                                .ok_or_else(|| serde::de::Error::custom("secours absent"))?;
+                        if tag == AID_MARKER || tag == FOLLOW_MARKER {
+                            let (data, follow) = if tag == FOLLOW_MARKER {
+                                seq.next_element()?
+                                    .ok_or_else(|| serde::de::Error::custom("suivi absent"))?
+                            } else {
+                                (
+                                    seq.next_element()?.ok_or_else(|| {
+                                        serde::de::Error::custom("secours absent")
+                                    })?,
+                                    Vec::new(),
+                                )
+                            };
+                            let (k, e, s, h, b, g, r, cut, food, orders) = data;
                             butchery = cut;
                             portion = food;
                             aid = orders;
+                            aid.follow = follow;
                             (k, e, s, h, b, g, r)
                         } else if tag == PORTION_MARKER {
                             let (k, e, s, h, b, g, r, cut, order) = seq
@@ -482,9 +495,18 @@ impl Sim {
 
     // Rejouer uniquement le mouvement sur une copie, à santé constante.
     pub(super) fn walk_ticks(&self, p: &mut Pawn, route: &[path::Tile]) -> Option<u32> {
+        self.walk_until(p, route, None)
+    }
+
+    pub(super) fn walk_until(
+        &self,
+        p: &mut Pawn,
+        route: &[path::Tile],
+        patient: Option<Point>,
+    ) -> Option<u32> {
         p.set_path(route.to_vec());
         let mut ticks = 0;
-        while p.is_moving() {
+        while p.is_moving() && patient.is_none_or(|t| crate::map::chebyshev(p.tile(), t) > 1) {
             let before = (p.x, p.y, p.path.len());
             p.advance(&self.map);
             if before == (p.x, p.y, p.path.len()) {

@@ -411,3 +411,7 @@ Contrats ajoutés le 2026-12-22 (portion prioritaire) :
 Contrats ajoutés le 2026-12-22 (secours en combat) :
 - Protocole 15, commande 33 FirstAid, lecture firstAid(id), activité 17.
   Événement 57 avec texte figé dans story_notes, fin facultative 0x524e.
+
+Contrats ajoutés le 2026-12-22 (suivi du blessé) :
+- Protocole 16, même commande 33 et même lecture firstAid. Fin 0x524f
+  pendant une reprise de trajet, voir docs/protocol.md.

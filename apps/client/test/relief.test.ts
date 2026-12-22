@@ -18,6 +18,8 @@ raid.step(900);
 const wounded = Buffer.from(raid.snapshot());
 raid.free();
 
+const pursuit = readFileSync(new URL("../../../crates/sim/tests/fixtures/aid-v15.bin", import.meta.url));
+
 const hungry = WasmSim.restore(scene);
 hungry.hunt(90, true);
 hungry.step(36196 - 31200);
@@ -26,6 +28,7 @@ hungry.free();
 
 it.each([
   ["secours", wounded, 900],
+  ["suivi", pursuit, 1250],
   ["portion", portion, 36196],
   ["relève", scene, 31200],
   ["dépeçage", prairie, 102000],
@@ -75,7 +78,10 @@ it.each([
     a.startGame(25, 64, 64);
     await until(() => !!a.sim && !!b.sim);
     expect(Buffer.from(sims[0].snapshot()).equals(initial)).toBe(true);
-    if (mission === "secours") {
+    if (mission === "suivi") {
+      await until(() => a.tick >= 21 && b.tick >= 21);
+      expect(sims[0].story_notes().join(" ")).toContain("trajet recalculé");
+    } else if (mission === "secours") {
       const offer = sims[0].first_aid(1);
       const k = 13 + 2 * offer[12];
       a.issue(WasmSim.encode_first_aid(0, 900, 1, offer[4], offer[5], false));
@@ -109,6 +115,11 @@ it.each([
     await until(() => sims.length > 2 && b.state.phase === "running" && a.tick === b.tick && b.tick >= 45);
     expect(b.state.lastReconnectAt).not.toBeNull();
     expect(b.sim!.hash()).toBe(a.sim!.hash());
+    if (mission === "suivi") {
+      await until(() => a.tick === b.tick && b.tick >= 90);
+      expect(b.sim!.hash()).toBe(a.sim!.hash());
+      expect(sims.at(-1)!.story_notes().filter(t => t.includes("trajet recalculé"))).toHaveLength(2);
+    }
     if (mission === "secours") {
       expect(sims.at(-1)!.first_aid(1)[2]).toBe(2);
       expect(sims.at(-1)!.story_notes().filter(t => t.includes("ordre reçu"))).toHaveLength(1);

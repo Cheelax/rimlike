@@ -637,3 +637,13 @@ interrompu après la compression.
 main au triage, qui peut reprendre le même blessé. Pour conserver le triage
 automatique, laissez simplement la partie avancer. Le journal (N) conserve
 le résultat. [Exemple dans le désert](benchmarks/recits/secours.md).
+
+### Si le blessé se déplace
+
+Ouvrir la fiche du blessé pour voir le trajet et les délais restants.
+Sur ordre, le secouriste tente de le rejoindre deux fois au maximum,
+sur huit pas au plus par reprise. Il refuse un détour en feu ou exposé
+à plusieurs ennemis. Une seule menace peut donc encore le frapper.
+Annuler sur la fiche pour laisser le triage agir. Après interruption,
+la fiche en donne la raison et permet de renvoyer un colon si le blessé
+a encore besoin de soins et que personne ne s’en occupe.
