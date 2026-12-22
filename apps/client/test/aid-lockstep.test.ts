@@ -1,3 +1,4 @@
+import { memories, pageOf } from "../src/album";
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { startServer } from "../../server/src/server.js";
@@ -136,6 +137,17 @@ it.each([500, 22_166, 100_603, 655_561, 6_483, 6_482, 6_480, 0, 28_920, 57_721, 
       expect(b.sim().story_notes().filter(s => s === "soloBuild")).toHaveLength(1);
       expect(b.sim().hash()).toBe(a.sim().hash());
       expect(b.sim().story_notes()).toEqual(a.sim().story_notes());
+      const album = (sim: WasmSim) => {
+        const notes = sim.story_notes();
+        const source = memories({
+          lesson: Array.from(sim.lesson()), basket: [], entries: [],
+          notes: { lesson: [notes[notes.indexOf("lesson") + 1]] },
+          ticksPerDay: sim.ticks_per_day(), clockOffsetTicks: 0,
+        });
+        return pageOf(source, [1, 0]);
+      };
+      expect(album(b.sim()).text).toContain("Sarah a réalisé un mur");
+      expect(album(b.sim())).toEqual(album(a.sim()));
       expect(errors).toEqual([]);
       return;
     }

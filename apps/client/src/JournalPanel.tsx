@@ -26,6 +26,7 @@ export interface JournalEntry {
 export type JournalFilter = "all" | EventCategory;
 
 export interface JournalPanelProps {
+  readonly openAlbum: () => void;
   /** Du plus ancien au plus récent (comme reçu) ; le panneau affiche l'inverse. */
   readonly entries: readonly JournalEntry[];
   readonly ticksPerDay: number;
@@ -51,7 +52,7 @@ const FILTERS: { id: JournalFilter; label: string }[] = [
 ];
 
 export function JournalPanel({
-  entries,
+  openAlbum, entries,
   ticksPerDay,
   clockOffsetTicks,
   filter,
@@ -66,6 +67,7 @@ export function JournalPanel({
   return (
     <div className="journal-panel" onContextMenu={(e) => e.preventDefault()}>
       <div className="panel-title">Journal<button className="panel-close" aria-label="Fermer : Journal" onClick={onClose}><Icon name="close" size={18} /></button></div>
+      <button className="wide" onClick={openAlbum}>Créer une page illustrée</button>
       <div className="journal-filters">
         {FILTERS.map((f) => (
           <button key={f.id} className={f.id === filter ? "active" : ""} onClick={() => onFilterChange(f.id)}>

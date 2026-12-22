@@ -670,6 +670,10 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-22 — **Page illustrée du carnet.** Le client compose localement
+  une sélection de la trame courante, sans ajouter de date aux souvenirs
+  personnels. [Essais et exports](benchmarks/recits/page-illustree.md).
+
 - 2026-12-22 — **Premier ouvrage autonome.** Après la leçon, un ordre
   ponctuel peut réserver la construction d’un plan réel sans modifier
   les priorités. Le premier ouvrage entièrement réalisé par le novice

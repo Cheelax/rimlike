@@ -3,7 +3,8 @@ import { JOB_LABELS } from "./render/terrain";
 const kinds = ["Mur", "Porte", "Sol", "Lit", "Feu de camp", "Atelier", "Tombe", "Table de recherche", "Piège", "Forge"];
 const titles = ["Premier chantier à deux", "En chemin", "La démonstration", "À ton tour", "Carnet · Premier chantier", "En solo", "Occasion passée", "Leçon interrompue"];
 
-export function LessonPage({ data, names, levels, memory, result, assign, focus, select, answer, fold }: {
+export function LessonPage({ openAlbum, data, names, levels, memory, result, assign, focus, select, answer, fold }: {
+  openAlbum: () => void;
   data: number[];
   names: Record<number, string>;
   levels: Map<number, number[]>;
@@ -67,5 +68,6 @@ export function LessonPage({ data, names, levels, memory, result, assign, focus,
     {phase <= 4 && <div className="lesson-pair">
       {[a, b].filter(id => names[id]).map(id => <button key={id} onClick={() => select(id)}>Fiche · {names[id]}</button>)}
     </div>}
+    {phase === 4 && <button onClick={openAlbum}>Illustrer ce souvenir</button>}
   </aside>;
 }
