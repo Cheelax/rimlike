@@ -1,4 +1,4 @@
-﻿# Paul saigne pendant le raid
+# Paul saigne pendant le raid
 
 Démarrer un solo dans Chromium avec le client de développement. Pour
 reproduire le raid, exécuter dans la console du client, une fois la carte ouverte.
