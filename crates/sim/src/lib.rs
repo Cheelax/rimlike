@@ -1124,7 +1124,15 @@ impl Sim {
     /// clients reçoivent la même liste dans le même ordre pour ce tick.
     pub fn step(&mut self, commands: &[Command]) {
         self.migrate_contract();
+        // Un refus concurrent ne peut pas annuler un accord du même tick.
+        let mut answered = false;
         for command in commands {
+            if matches!(command, Command::HarvestMeal { .. }) {
+                if answered {
+                    continue;
+                }
+                answered = true;
+            }
             self.apply(command);
         }
         self.tick_traveler();

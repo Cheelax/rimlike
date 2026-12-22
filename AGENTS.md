@@ -496,3 +496,8 @@ Contrats ajoutés le 2026-12-22 (panier reporté) :
 - Protocole 32, même commande 39, nouvelles phases postcard en fin
   d’enum sous 0x5258. La phase publique 7 indique le report, 8 l’accord en attente.
   `frame.harvestMeal` ajoute retour, réserve minimale et faim continue.
+
+Contrats ajoutés le 2026-12-22 (accord au premier panier) :
+- Protocole 33, commande 39 inchangée. Phase 8 dès la première invitation,
+  9 après annulation. Motif d’attente en indice 13 de frame.harvestMeal.
+  Voir docs/protocol.md pour le traitement des ordres au même tick.

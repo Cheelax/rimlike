@@ -4198,6 +4198,11 @@ fn basket_campaign() {
 #[test]
 #[ignore = "huit jours de fondation, observation à chaque tick"]
 fn basket_extended() {
+    let reaction: u64 = std::env::var("REACTION")
+        .unwrap_or("180".into())
+        .parse()
+        .unwrap();
+    let early = std::env::var_os("EARLY").is_some();
     for k in [1, 30] {
         for seed in 1..=4 {
             for biome in [Biome::TemperateForest, Biome::Desert] {
@@ -4212,6 +4217,9 @@ fn basket_extended() {
                     .collect();
                 let (mut first, mut hungry, mut open, mut window) = (0, 0, 0, 0);
                 let mut played = None::<Sim>;
+                let mut reasons = [0u32; 12];
+                let mut invitation = 0;
+                let mut next = false;
                 let mut reopened = 0;
                 let mut departure = None;
                 let (mut choice, mut free, mut delay, mut pending) = (0, 0, 0, false);
@@ -4245,6 +4253,7 @@ fn basket_extended() {
                     }
                     if first == 0 {
                         first = t + 1;
+                        invitation = first;
                     }
                     let save = |name: &str| {
                         if let Ok(dir) = std::env::var("BASKET_DIR") {
@@ -4263,6 +4272,12 @@ fn basket_extended() {
                         continue;
                     }
                     if pending && m[9] == day as u32 / 2 - 1 {
+                        invitation = t + 1;
+                        // Le report clôt le premier accord. Le retour exige un nouveau choix.
+                        if early && let Some(previous) = played.take() {
+                            assert_eq!(previous.snapshot(), s.snapshot());
+                            delay = 0;
+                        }
                         save("return");
                         println!("retour {} {m:?}", t + 1);
                     }
@@ -4276,8 +4291,32 @@ fn basket_extended() {
                                 .any(|p| m[1..3].contains(&p.id) && p.is_hungry()),
                         );
                         open += m[8];
+                        reasons[m[13] as usize] += 1;
+                        if k == 1
+                            && biome == Biome::Desert
+                            && (seed == 1 || seed == 4)
+                            && (m[8] != 0 || next)
+                        {
+                            println!(
+                                "D{seed} {} {m:?} métiers {:?}",
+                                t + 1,
+                                s.pawns()
+                                    .iter()
+                                    .filter(|p| m[1..3].contains(&p.id))
+                                    .map(|p| s.displayed_job(p))
+                                    .collect::<Vec<_>>()
+                            );
+                        }
                     }
-                    if played.is_none() && (m[8] != 0 || pending) && t % 60 == 0 {
+                    next = m[8] != 0;
+                    if t + 1 == first {
+                        save("first");
+                    }
+                    if played.is_none()
+                        && (early || m[8] != 0 || pending)
+                        && t + 1 >= invitation + reaction
+                        && (t + 1 - invitation - reaction) % 60 == 0
+                    {
                         save("choice");
                         choice = t + 1;
                         free = m[5];
@@ -4310,7 +4349,7 @@ fn basket_extended() {
                 };
                 let p = played.as_ref().unwrap_or(&s);
                 println!(
-                    "K{k} {seed} {biome:?} {first} {hungry}/{window} open={open}+{reopened} pending={pending} {choice} {free} {delay} depart={departure:?} phase={} {} {}",
+                    "K{k} {seed} {biome:?} {first} {hungry}/{window} motifs={reasons:?} open={open}+{reopened} pending={pending} {choice} {free} {delay} depart={departure:?} phase={} {} {}",
                     p.harvest_meal()[0],
                     stats(&s),
                     stats(p)

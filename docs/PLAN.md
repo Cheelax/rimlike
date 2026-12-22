@@ -670,6 +670,12 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-22 — **Accord au premier panier.** Deux déserts rapides ne
+  laissent qu’un tick au joueur. Les deux invitations acceptent un accord
+  révocable sans réservation. La faim continue peut reporter une première
+  invitation acceptée, avec un nouveau choix au retour. Un refus ou une
+  annulation clôt le récit. [Mesures et captures](benchmarks/recits/accord-panier.md).
+
 - 2026-12-22 — **Panier reporté.** Dans le désert rapide, deux fenêtres
   apparemment fermées offrent en fait un et six ticks de partage. On ne
   réinvite que si au moins un convive a faim à chaque tick de la première
