@@ -97,3 +97,108 @@ fn emergency_death_or_wall_releases_the_helper() {
         assert!(s.story_notes().join(" ").contains("interrompu"));
     }
 }
+
+#[test]
+fn follow_from_v15_keeps_one_reservation_and_survives_reload() {
+    // Désert 30, Antoine envoyé au tick 900 sous la v15, sauvegarde à 1250.
+    let bytes = include_bytes!("fixtures/aid-v15.bin");
+    let mut s = Sim::restore(bytes).unwrap();
+    assert_eq!(s.snapshot(), bytes);
+    while s.tick() < 1266 {
+        s.step(&[])
+    }
+    let row = s.first_aid(1);
+    assert_eq!((row[2], row[4]), (2, 2));
+    assert_eq!(&row[row.len() - 2..], &[19, 24]);
+    let mut copy = Sim::restore(&s.snapshot()).unwrap();
+    while s.tick() < 1552 {
+        s.step(&[]);
+        copy.step(&[]);
+        assert!(
+            s.pawns()
+                .iter()
+                .filter(|p| matches!(
+                    p.job,
+                    Job::Tend { target: 1, .. } | Job::Rescue { target: 1, .. }
+                ))
+                .count()
+                <= 1
+        );
+    }
+    assert_eq!(s.state_hash(), copy.state_hash());
+    let notes = s.story_notes().join(" ");
+    assert_eq!(notes.matches("trajet recalculé").count(), 2);
+    assert!(notes.contains("saignement arrêté (+472 ticks)"));
+    assert!(notes.contains("pansement terminé (+652 ticks)"));
+}
+
+#[test]
+fn forest_rejects_crossfire_and_stops_after_two_detours() {
+    for (seed, tick, id, reason, retries) in [
+        (2, 528, 1, "plusieurs ennemis", 0),
+        (8, 644, 2, "après deux reprises", 2),
+    ] {
+        let mut s = Sim::new_in_biome(seed, 64, 64, Biome::TemperateForest);
+        s.step(&[Command::TriggerRaid]);
+        while s.tick() < tick {
+            s.step(&[])
+        }
+        let a = s.first_aid(id);
+        s.step(&[Command::FirstAid {
+            serial: a[0],
+            seen: a[1],
+            patient: id,
+            helper: a[4],
+            job: a[5] as u8,
+            cancel: false,
+        }]);
+        for _ in 1..300 {
+            s.step(&[])
+        }
+        let notes = s.story_notes().join(" ");
+        assert!(notes.contains(reason), "{notes}");
+        assert_eq!(notes.matches("trajet recalculé").count(), retries);
+        assert_ne!(s.first_aid(id).get(2), Some(&2));
+    }
+}
+
+#[test]
+fn emergency_or_cancel_during_follow_releases_order() {
+    for cancel in [false, true] {
+        let mut s = Sim::restore(include_bytes!("fixtures/aid-v15.bin")).unwrap();
+        while s.tick() < 1266 {
+            s.step(&[])
+        }
+        if cancel {
+            s.step(&[order(&s, true)])
+        } else {
+            s.pawn_mut(2).unwrap().rest = 0;
+            s.step(&[])
+        }
+        assert_ne!(s.first_aid(1).get(2), Some(&2));
+        assert!(s.story_notes().join(" ").contains(if cancel {
+            "annulé"
+        } else {
+            "besoin vital"
+        }));
+    }
+}
+
+#[test]
+fn patient_behind_walls_releases_the_order() {
+    let mut s = Sim::restore(include_bytes!("fixtures/aid-v15.bin")).unwrap();
+    while s.tick() < 1265 {
+        s.step(&[])
+    }
+    let (x, y) = s.pawn_mut(1).unwrap().tile();
+    for a in x - 1..=x + 1 {
+        for b in y - 1..=y + 1 {
+            if (a, b) != (x, y) {
+                s.map_mut().set_feature(a, b, Feature::WallWood);
+            }
+        }
+    }
+    s.step(&[]);
+    assert!(s.story_notes().join(" ").contains("blessé inaccessible"));
+    assert_ne!(s.first_aid(1).get(2), Some(&2));
+}

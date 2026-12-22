@@ -16,6 +16,22 @@ beforeAll(async () => {
 afterAll(async () => { await native?.close(); });
 
 describe("le vrai processus natif produit le même état que le WASM", () => {
+  it("reprend les deux trajets de secours depuis la v15", async () => {
+    const browser = wasm.WasmSim.restore(readFileSync(new URL("../../../crates/sim/tests/fixtures/aid-v15.bin", import.meta.url)));
+    try {
+      for (const n of [25, 80, 210]) {
+        await native.restore("suivi", browser.snapshot());
+        await native.step("suivi", browser.tick(), Array.from({ length: n }, () => []));
+        browser.step(n);
+        expect((await native.inspect("suivi")).hash).toBe(browser.hash());
+        await native.remove("suivi");
+      }
+      expect(browser.story_notes().join(" ")).toContain("pansement terminé");
+    } finally {
+      browser.free();
+    }
+  });
+
   it("reprend le secours en plein raid du désert", async () => {
     const browser = wasm.WasmSim.new_in_biome(30n, 64, 64, 6);
     const map = "secours";

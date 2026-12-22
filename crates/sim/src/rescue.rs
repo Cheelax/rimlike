@@ -8,6 +8,9 @@ use serde::{Deserialize, Serialize};
 pub(super) struct Orders {
     pub serial: u32,
     active: Vec<Mission>,
+    // Écrit séparément sous le marqueur de suivi, pour relire les ordres v15.
+    #[serde(skip)]
+    pub follow: Vec<(u32, u8)>,
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct Mission {
@@ -18,11 +21,34 @@ struct Mission {
 }
 
 impl Orders {
+    fn remove(&mut self, i: usize) -> Mission {
+        let m = self.active.remove(i);
+        self.follow.retain(|&(id, _)| id != m.helper);
+        m
+    }
     pub(super) fn assigned(&self, id: u32) -> bool {
         self.active.iter().any(|m| m.helper == id)
     }
 }
 impl Sim {
+    fn route_danger(&self, points: &[(u32, u32)]) -> usize {
+        self.pawns
+            .iter()
+            .filter(|e| {
+                e.is_raider_like()
+                    && e.is_alive()
+                    && !e.is_downed()
+                    && points.iter().any(|&t| {
+                        chebyshev(e.tile(), t)
+                            <= if e.weapon == Some(ItemKind::Bow) {
+                                crate::combat::BOW_RANGE
+                            } else {
+                                1
+                            }
+                    })
+            })
+            .count()
+    }
     fn aid_candidate(&self, p: &Pawn) -> bool {
         p.is_alive()
             && p.is_colonist()
@@ -102,7 +128,14 @@ impl Sim {
                 };
                 (route, 0)
             };
-            let Some(walk) = self.walk_ticks(&mut p.clone(), &route) else {
+            let contact = self
+                .tail
+                .aid
+                .follow
+                .iter()
+                .any(|r| r.0 == p.id)
+                .then(|| patient.tile());
+            let Some(walk) = self.walk_until(&mut p.clone(), &route, contact) else {
                 continue;
             };
             let finish = walk
@@ -119,23 +152,7 @@ impl Sim {
             let points: Vec<_> = std::iter::once(p.tile())
                 .chain(route.iter().map(|&(x, y)| (x.into(), y.into())))
                 .collect();
-            let danger = self
-                .pawns
-                .iter()
-                .filter(|e| {
-                    e.is_raider_like()
-                        && e.is_alive()
-                        && !e.is_downed()
-                        && points.iter().any(|&t| {
-                            chebyshev(e.tile(), t)
-                                <= if e.weapon == Some(ItemKind::Bow) {
-                                    crate::combat::BOW_RANGE
-                                } else {
-                                    1
-                                }
-                        })
-                })
-                .count();
+            let danger = self.route_danger(&points);
             let mut row = vec![
                 p.id,
                 p.job.code() as u32,
@@ -235,13 +252,23 @@ impl Sim {
     }
     pub(super) fn end_aid(&mut self, helper: u32, reason: &str) {
         if let Some(i) = self.tail.aid.active.iter().position(|m| m.helper == helper) {
-            let m = self.tail.aid.active.remove(i);
+            let m = self.tail.aid.remove(i);
             self.aid_note(&m, reason, false);
         }
     }
     pub(super) fn interrupt_aid(&mut self, i: usize) {
         if !self.tail.aid.active.is_empty() {
-            self.end_aid(self.pawns[i].id, "interrompu")
+            let p = &self.pawns[i];
+            let reason = if !p.is_alive() {
+                "interrompu · secouriste perdu"
+            } else if p.is_downed() {
+                "interrompu · secouriste à terre"
+            } else if p.is_starving() || p.rest == 0 {
+                "interrompu · besoin vital"
+            } else {
+                "interrompu · autre priorité"
+            };
+            self.end_aid(p.id, reason)
         }
     }
     pub(super) fn compress_aid(&mut self, i: usize, target: u32) {
@@ -264,9 +291,67 @@ impl Sim {
             .iter()
             .position(|m| m.patient == target && m.helper == self.pawns[i].id)
         {
-            let m = self.tail.aid.active.remove(index);
+            let m = self.tail.aid.remove(index);
             self.aid_note(&m, "pansement terminé", true)
         }
+    }
+    // Seulement à l'arrivée ou après rupture du contact pendant le geste.
+    // Le même Tend garde la réservation et le travail déjà effectué.
+    pub(super) fn follow_patient(&mut self, i: usize, k: usize) {
+        let p = &self.pawns[i];
+        let helper = p.id;
+        let Some(m) = self
+            .tail
+            .aid
+            .active
+            .iter()
+            .find(|m| m.helper == helper)
+            .cloned()
+        else {
+            self.abandon_job(i);
+            return;
+        };
+        let retries = self
+            .tail
+            .aid
+            .follow
+            .iter()
+            .find(|r| r.0 == helper)
+            .map_or(0, |r| r.1);
+        let from = p.tile();
+        let to = self.pawns[k].tile();
+        let reason = if retries >= 2 {
+            "interrompu · blessé encore en mouvement après deux reprises"
+        } else if chebyshev(from, to) > 8 {
+            "interrompu · blessé trop loin"
+        } else if let Some(route) = self.aid_path(from, to) {
+            let points: Vec<_> = std::iter::once(from)
+                .chain(route.iter().map(|&(x, y)| (x.into(), y.into())))
+                .collect();
+            if route.len() > 8 {
+                "interrompu · détour trop long"
+            } else if self.route_danger(&points) > 1 {
+                "interrompu · plusieurs ennemis sur le nouveau trajet"
+            } else {
+                self.tail.aid.follow.retain(|r| r.0 != helper);
+                self.tail.aid.follow.push((helper, retries + 1));
+                self.pawns[i].set_path(route);
+                self.aid_note(
+                    &m,
+                    if retries == 0 {
+                        "trajet recalculé · 1/2"
+                    } else {
+                        "trajet recalculé · 2/2"
+                    },
+                    false,
+                );
+                return;
+            }
+        } else {
+            "interrompu · blessé inaccessible ou trajet en feu"
+        };
+        self.end_aid(helper, reason);
+        self.abandon_job(i);
     }
     pub(super) fn aid_blocked(&self, i: usize, target: u32) -> bool {
         let p = &self.pawns[i];
@@ -292,7 +377,14 @@ impl Sim {
                 || self.medic(m.patient).is_none_or(|p| p.id != m.helper)
             {
                 let (helper, patient) = (m.helper, m.patient);
-                self.end_aid(helper, "interrompu · blessé ou secouriste indisponible");
+                let reason = if !self.pawns.iter().any(|p| p.id == patient && p.is_alive()) {
+                    "interrompu · blessé perdu"
+                } else if self.patient(patient).is_none() {
+                    "interrompu · soins devenus inutiles"
+                } else {
+                    "interrompu · secouriste indisponible"
+                };
+                self.end_aid(helper, reason);
                 if let Some(k) = self.pawns.iter().position(|p| {
                     p.id == helper && matches!(p.job,Job::Tend{target,..} if target==patient)
                 }) {

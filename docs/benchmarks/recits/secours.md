@@ -1,5 +1,7 @@
 # Paul saigne pendant le raid
 
+Résultats historiques du protocole 15. Voir [le suivi en v16](suivi.md).
+
 Démarrer un solo dans Chromium avec le client de développement. Pour
 reproduire le raid, exécuter dans la console du client, une fois la carte ouverte.
 

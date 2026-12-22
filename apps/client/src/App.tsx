@@ -3607,14 +3607,16 @@ export function App() {
               {patient !== undefined && (!!aidState || aidLog.length > 0) && (
                 <section className="portion first-aid" aria-label="Secours">
                   <strong>{["Secours", "Secours · triage automatique", "Secours sur ordre", "Soin automatique", "Transport en cours"][aidState ?? 0]}</strong>
+                  {aidLog.map(e => <div className="portion-event" key={e.seq}>{e.tick} · {e.text.replace(/^Secours · /, "")}</div>)}
+                  {aidState === 2 && <div>Le secouriste peut corriger son trajet deux fois. Annulez pour rendre la main au triage.</div>}
                   {aidState === 1 && <div>Sans ordre, le triage continue. Sur ordre, le secouriste cesse de se défendre.{!helpers.length && " Personne de disponible avec un trajet praticable."}</div>}
                   {helpers.length > 0 && <div>Estimations en ticks · 60 par seconde à ×1. {bleed !== 0xffffffff && "Sang épuisé dans ≈ " + bleed + "."}</div>}
                   {helpers.map(h => (
                     <div className="portion-event" key={h.id}>
                       <b>{stats.names[h.id]}</b> · {aidState === 1 && h.job !== 0 ? "interrompt son activité" : "activité"} · {JOB_LABELS[h.job]}
                       <div>Mêlée {h.melee} · manipulation {h.hands} %</div>
-                      <div className={h.danger ? "aid-warning" : ""}>{h.points.length / 2 - 1} cases · {h.danger} {h.danger > 1 ? "ennemis" : "ennemi"} à portée du trajet</div>
-                      <div>Marche {h.walk} · {bleed !== 0xffffffff && <b className={h.first >= bleed ? "aid-warning" : ""}>compression {h.first} · </b>}fin {h.finish}</div>
+                      <div className={h.danger ? "aid-warning" : ""}>{h.points.length / 2 - 1} {h.points.length === 4 ? "case" : "cases"} · {h.danger} {h.danger > 1 ? "ennemis" : "ennemi"} à portée du trajet</div>
+                      <div>Marche restante {h.walk} · {bleed !== 0xffffffff && <b className={h.first >= bleed ? "aid-warning" : ""}>compression {h.first} · </b>}fin {h.finish}</div>
                       <div className="aid-buttons">
                         <button onClick={() => { setPreview(h.id); rendererRef.current?.frameAidRoute(h.points); }}>{route === h ? "Cadrer le trajet" : "Voir le trajet"}</button>
                         {aidState !== 3 && <button className="portion-go" onClick={() => bridgeRef.current?.issue(encodeFirstAid(aidSerial, seen, patient, h.id, h.job, aidState === 2))}>
@@ -3623,7 +3625,6 @@ export function App() {
                       </div>
                     </div>
                   ))}
-                  {aidLog.map(e => <div className="portion-event" key={e.seq}>{e.tick} · {e.text.replace(/^Secours · /, "")}</div>)}
                 </section>
               )}
               {stats.storyNotes["p" + sel.id] && <details className="story-memories" open>

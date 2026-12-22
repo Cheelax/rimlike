@@ -2444,3 +2444,14 @@ Chaque ligne contient id, activité, mêlée, manipulation en %, nombre
 d'ennemis à portée géométrique, marche, premier soin, fin, nombre de points
 puis couples x,y depuis la case actuelle. Les durées restantes sont en
 ticks. Événement 57, argument patient et texte figé dans story_notes.
+
+### Version 16 — rejoindre un blessé mobile
+
+Commande 33 et lecture firstAid inchangées. Les clients v15 divergent dès
+une rupture de contact et sont donc refusés. Pendant une reprise uniquement,
+le marqueur 0x524f remplace 0x524e et ajoute après ses données une liste
+de couples (id du secouriste u32, reprises effectuées u8). La v15 se relit
+avec une liste vide. Les checkpoints natifs v8 à v15 restent lisibles.
+Le chemin courant et le travail accompli restent dans le colon et son Tend.
+Les durées supposent que le blessé reste sur place, avec arrêt à portée
+pendant la reprise. La portée géométrique inclut le départ et la destination.
