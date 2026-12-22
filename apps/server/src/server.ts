@@ -914,8 +914,8 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     const entries = uncertain ? [] : worldState.aid.filter(e => worldState.settlementAt(e.camp)?.owner === key ||
       worldState.settlementAt(e.donor)?.owner === key);
     // Le récit commun n’expose ni le journal de commandes ni son tick de reprise.
-    const story = ({tile, action, name, work, spot, fires, origin, absent}: import("@rimlike/protocol").FireSide) =>
-      ({tile, action, name, work, spot, fires, origin, absent});
+    const story = ({tile, action, name, work, spot, fires, origin, absent, recall}: import("@rimlike/protocol").FireSide) =>
+      ({tile, action, name, work, spot, fires, origin, absent, recall});
     const fronts = uncertain ? [] : worldState.fronts.filter(f => [f.up, f.down].some(s =>
       worldState.settlementAt(s.tile)?.owner === key)).map(f => ({...f, up: story(f.up), down: story(f.down)}));
     send(member.socket, encodeMessage({ type: "aid_book", ...(fronts.length && {fronts}), entries, notice: uncertain ? undefined : aid.notice(key),

@@ -458,7 +458,7 @@ describe("salle d'une case", () => {
     // La v17 immobilise le carnet pendant la dette.
     // La v18 ignore les reçus de caravane.
     // La v19 ignore les éclaireurs.
-    expect(PROTOCOL_VERSION).toBe(21);
+    expect(PROTOCOL_VERSION).toBe(22);
     const client = await connect();
     client.send({ type: "join", room: "démo", name: "vieux", protocol });
     const error = await client.next("error");

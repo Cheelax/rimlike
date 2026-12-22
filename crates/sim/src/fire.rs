@@ -900,7 +900,7 @@ impl Sim {
             }
             *budget -= 1;
             self.count_firefight_path(1);
-            if let Some(p) = path::find_path_for(&self.map, from, (x, y), Walker::COLONIST) {
+            if let Some(p) = path::find_path_for(&self.map, from, (x, y), Walker::FIREFIGHTER) {
                 return Beside::Path(p);
             }
         }
@@ -914,6 +914,37 @@ impl Sim {
     /// d'intensité, et la case retombe à zéro d'un coup : **le combustible est
     /// conservé** — un arbre sauvé des flammes reste un arbre.
     pub(crate) fn do_firefight(&mut self, i: usize, at: (u32, u32), progress: u32) {
+        // La ligne peut avoir avancé depuis la réservation.
+        let (x, y) = self.pawns[i].tile();
+        if self.map.fire_at(x, y) != 0 {
+            // Si le poste lui-même prend feu, dégager la case à pied.
+            // Pas d'A* supplémentaire, seulement les quatre sorties directes.
+            self.abandon_job(i);
+            let mut exits = vec![];
+            for (dx, dy) in [(-1, 0), (0, -1), (0, 1), (1, 0)] {
+                let (a, b) = (x as i32 + dx, y as i32 + dy);
+                if self.map.in_bounds(a, b)
+                    && self
+                        .map
+                        .passable_for(a as u32, b as u32, Walker::FIREFIGHTER)
+                {
+                    exits.push((a as u16, b as u16));
+                }
+            }
+            if let Some(&home) = exits.first() {
+                self.pawns[i].set_path(vec![home]);
+                self.pawns[i].job = Job::Retreat {
+                    home,
+                    retries: 0,
+                    wait: 0,
+                };
+            }
+            return;
+        }
+        if self.unsafe_step(i) {
+            self.abandon_job(i);
+            return;
+        }
         let level = if self.map.in_bounds(at.0 as i32, at.1 as i32) {
             self.map.fire_at(at.0, at.1)
         } else {
@@ -969,6 +1000,7 @@ impl Sim {
             || matches!(
                 self.pawns[i].job,
                 Job::Firefight { .. }
+                    | Job::Retreat { .. }
                     | Job::Eat { .. }
                     | Job::Sleep { .. }
                     | Job::Move { manual: true }

@@ -318,3 +318,9 @@ soit 120 ticks restants à la cadence de FIRE_INTERVAL. La fenêtre de
 décision dure une demi-heure du globe, avec un minimum de 45 secondes.
 Le délai entre deux alertes se compte en jours du globe (six changements
 de jour au minimum). Les camps hors ligne ne rattrapent aucun incendie.
+
+Le retour de garde conserve la marche physique du colon. Une fois arrivé
+ou bloqué, il reste en retrait 300 ticks physiques (cinq secondes à 60 Hz)
+avant de reprendre ses priorités, sauf interruption. La sortie immédiate
+d’une case en feu ne réserve que le temps d’un pas. L’affichage interroge
+la simulation toutes les 350 ms tant que le panneau est ouvert.

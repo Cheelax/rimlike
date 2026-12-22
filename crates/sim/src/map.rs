@@ -859,7 +859,8 @@ impl Map {
     /// `path::Walker::avoids_fire`), et il coûte cher sans être un mur — un
     /// colon cerné par les flammes traverse plutôt que de rester planté.
     pub fn move_cost_for(&self, x: u32, y: u32, walker: crate::path::Walker) -> Option<u32> {
-        if (walker.avoids_traps && self.feature(x, y) == Feature::SpikeTrap)
+        if (walker.blocks_fire && self.fire_at(x, y) != 0)
+            || (walker.avoids_traps && self.feature(x, y) == Feature::SpikeTrap)
             || (walker.avoids_doors && self.feature(x, y).is_door())
             || (walker.confined_room != 0 && self.room(x, y) != walker.confined_room)
         {

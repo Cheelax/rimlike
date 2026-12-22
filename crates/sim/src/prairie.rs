@@ -125,7 +125,8 @@ impl Sim {
         nonce: [u8; 8],
         post: Tile,
     ) {
-        if remaining == 0
+        if self.unsafe_step(i)
+            || remaining == 0
             || self.raider_alive()
             || self.map.fire_count() != 0
             || !self
@@ -269,6 +270,65 @@ mod tests {
         assert_eq!(s.tail.receipt.unwrap()[9], 4);
         assert_eq!(s.map.get(x.into(), y.into()), Terrain::Dirt);
         assert_eq!(s.map.get(x.into(), u32::from(y) + 1), Terrain::Grass);
+    }
+    #[test]
+    fn recall_is_idempotent_and_replans_only_once() {
+        let mut s = camp();
+        let id = s.pawns[0].id;
+        s.mutual_aid([2; 8], 4, 0, id);
+        for _ in 0..110 {
+            s.step(&[])
+        }
+        let pos = s.pawns[0].tile();
+        s.mutual_aid([2; 8], 8, 35, id);
+        assert_eq!(s.pawns[0].tile(), pos);
+        assert_eq!(s.tail.receipt.unwrap()[9..11], [0, 1]);
+        let before = s.snapshot();
+        s.mutual_aid([2; 8], 8, 35, id);
+        assert_eq!(s.snapshot(), before);
+        for _ in 0..2 {
+            let &(x, y) = s.pawns[0].path.last().unwrap();
+            s.map.set_feature(x.into(), y.into(), Feature::WallWood);
+            s.step(&[]);
+            assert!(matches!(s.pawns[0].job, Job::Retreat { retries: 0, .. }));
+        }
+        assert_eq!(s.fire_watch()[4], 3);
+        let mut b = Sim::restore(&s.snapshot()).unwrap();
+        for _ in 0..310 {
+            s.step(&[]);
+            b.step(&[])
+        }
+        assert_eq!(s.snapshot(), b.snapshot());
+        assert_eq!(s.tail.receipt.unwrap()[9], 0);
+    }
+    #[test]
+    fn burning_post_is_left_on_foot() {
+        let mut s = camp();
+        let pos = s.pawns[0].tile();
+        s.map.set_fire(pos.0, pos.1, 3);
+        s.do_firefight(0, pos, 0);
+        assert_eq!(s.pawns[0].tile(), pos);
+        assert!(s.pawns[0].is_moving());
+        for _ in 0..14 {
+            s.step(&[])
+        }
+        assert_ne!(s.pawns[0].tile(), pos);
+    }
+    #[test]
+    fn firefighter_stops_before_new_flames() {
+        let mut s = camp();
+        let (x, y) = s.pawns[0].tile();
+        s.pawns[0].set_path(vec![((x + 1) as u16, y as u16)]);
+        s.pawns[0].job = Job::Firefight {
+            at: (x + 2, y),
+            progress: 0,
+        };
+        s.map.set_fire(x + 2, y, 1);
+        s.map.set_fire(x + 1, y, 3);
+        assert_eq!(s.fire_watch()[5], 1);
+        s.do_firefight(0, (x + 2, y), 0);
+        assert_eq!(s.pawns[0].tile(), (x, y));
+        assert_eq!(s.pawns[0].job, Job::Idle);
     }
     #[test]
     fn herd_moves_and_beating_is_reserved_for_empty_camps() {

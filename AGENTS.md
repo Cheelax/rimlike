@@ -444,3 +444,11 @@ Contrats ajoutés le 2026-12-22 (Le vent des brandons) :
 - prairie_plan(id, wind) renvoie le nombre de candidats, leurs triplets
   id / activité / disponibilité, puis les couples x,y du trajet proposé.
   Voir docs/protocol.md. La fin de snapshot 0x5251 reste inchangée.
+
+Contrats ajoutés le 2026-12-22 (rappel face au feu) :
+- Protocole 22, commande interne 34, action 8. Activité 36, Job::Retreat
+  en fin d’enum. Pas de nouvelle fin de snapshot.
+- fire_watch() à la demande donne par colon id, activité, PV, distance
+  de Chebyshev au feu (MAX sans feu), phase (mission, retour, arrivé,
+  bloqué), danger sur le chemin, nombre de points, puis couples x,y
+  depuis la case actuelle. Voir docs/protocol.md.

@@ -4,6 +4,7 @@ use sim::{Biome, Climate, Command, Sim, Weather};
 use std::time::Instant;
 
 fn main() {
+    let tracing = std::env::var_os("TRACE").is_some();
     for mode in [0, 1, 2, 4, 6] {
         let mut times = vec![];
         let (mut works, mut starts, mut worst, mut lost, mut total) = (0, 0, 0, 0, 0);
@@ -56,12 +57,39 @@ fn main() {
             });
             starts += s.fires_lit();
             let mut peak = s.fires_lit();
+            let mut trace = vec![];
             for _ in 1..3000 {
+                if tracing && (mode == 4 || mode == 2) {
+                    for p in s.pawns().iter().filter(|p| p.is_colonist()) {
+                        let (x, y) = p.tile();
+                        trace.push((
+                            p.id,
+                            s.tick(),
+                            (x, y),
+                            p.job.code(),
+                            s.map().fire_at(x, y),
+                            p.hp,
+                        ));
+                    }
+                }
                 s.step(&[]);
                 peak = peak.max(s.fires_lit())
             }
             us += start.elapsed().as_micros();
             times.push(us);
+            for p in trace
+                .iter()
+                .filter(|v| v.1 == 301 && !s.pawns().iter().any(|q| q.id == v.0))
+            {
+                println!("mort {seed} {} volontaire {pawn}", p.0);
+                let mut prev = None;
+                for &(id, t, pos, j, f, h) in &trace {
+                    if id == p.0 && prev != Some((pos, j, f, h)) {
+                        println!("{t} {pos:?} {j} {f} {h}");
+                        prev = Some((pos, j, f, h));
+                    }
+                }
+            }
             worst = worst.max(peak);
             total += peak;
             lost += 3 - s

@@ -287,6 +287,11 @@ impl Sim {
         self.break_if_desperate(i);
         match self.pawns[i].job.clone() {
             Job::Idle => self.find_job(i, salvo, check),
+            Job::Retreat {
+                home,
+                retries,
+                wait,
+            } => self.tick_retreat(i, home, retries, wait),
             Job::Prairie {
                 remaining,
                 action,
@@ -2240,7 +2245,10 @@ impl Sim {
     pub(crate) fn replan_paths_through(&mut self, x: u32, y: u32) {
         let tile: path::Tile = (x as u16, y as u16);
         for i in 0..self.pawns.len() {
-            if !self.pawns[i].path.contains(&tile) {
+            // Le repli vérifie le prochain pas et possède son propre budget.
+            if matches!(self.pawns[i].job, Job::Retreat { .. })
+                || !self.pawns[i].path.contains(&tile)
+            {
                 continue;
             }
             let dest = self.pawns[i].path[0];

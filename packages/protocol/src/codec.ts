@@ -683,12 +683,12 @@ export function validateClientMessage(value: unknown): ClientMessage | null {
     case "aid_order": {
       const { action, camp, donor, serial, count } = value;
       if ((action !== "ask" && action !== "send" && action !== "decline" && action !== "propose" &&
-          action !== "safe" && action !== "scout" && action !== "break" && action !== "herd" && action !== "beat") ||
+          action !== "safe" && action !== "scout" && action !== "break" && action !== "herd" && action !== "beat" && action !== "recall") ||
         !isTileId(camp) || !isTileId(donor) || camp === donor ||
         !isInRange(serial, 0, 0xffffffff) || !isInRange(count, 1, 6)) return null;
-      if (action === "scout" || action === "break" || action === "herd" || action === "beat") {
+      if (action === "scout" || action === "break" || action === "herd" || action === "beat" || action === "recall") {
         const { pawn, job } = value;
-        if (!isInRange(pawn, 0, 0xffffffff) || !isInRange(job, 0, 35)) return null;
+        if (!isInRange(pawn, 0, 0xffffffff) || !isInRange(job, 0, 36) || (action === "recall" && (count !== 1 || (job !== 35 && job !== 27)))) return null;
         return { type: "aid_order", action, camp, donor, serial, count, pawn, job };
       }
       return { type: "aid_order", action, camp, donor, serial, count };
@@ -967,6 +967,7 @@ export function validateServerMessage(value: unknown): ServerMessage | null {
       const { fronts } = value;
       const spot = (v: unknown) => v === undefined || (Array.isArray(v) && v.length === 2 && v.every(n => isInRange(n, 0, 191)));
       const side = (s: unknown) => isRecord(s) && isTileId(s.tile) && orders(s.orders) &&
+        (s.recall === undefined || s.recall === "withdrawn" || s.recall === "returning" || s.recall === "blocked" || s.recall === "late") &&
         (s.until === undefined || isInRange(s.until, 0, Number.MAX_SAFE_INTEGER)) &&
         (s.action === undefined || s.action === "break" || s.action === "herd" || s.action === "beat") &&
         (s.name === undefined || typeof s.name === "string") && spot(s.spot) && spot(s.origin) &&

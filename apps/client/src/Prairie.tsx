@@ -27,7 +27,13 @@ function story(s: FireSide) {
       : s.fires
         ? s.fires + (s.fires === 1 ? " foyer a pris." : " foyers ont pris.")
         : "Aucun départ de feu.";
-  return [work, end].filter(Boolean).join(" ") || "En attente.";
+  const recall = s.recall && {
+    withdrawn: "Garde rappelée avant la fin. Cette sortie ne réduit pas les volées.",
+    returning: "Repli ordonné après impact. Les efforts déjà accomplis restent acquis.",
+    blocked: "Retour impossible vers le centre. Le rappel a échoué.",
+    late: "Rappel trop tardif ou mission interrompue.",
+  }[s.recall];
+  return [work, end, recall].filter(Boolean).join(" ") || "En attente.";
 }
 
 export function Prairie({
@@ -38,8 +44,10 @@ export function Prairie({
   focus,
   follow,
   plan,
+  watch,
   draw,
   herd,
+  fires,
   names,
 }: {
   front: PrairieFront;
@@ -48,9 +56,11 @@ export function Prairie({
   send: (o: AidOrder) => void;
   focus: (x: number, y: number) => void;
   follow: (id: number) => void;
+  watch: () => Promise<Uint32Array>;
   plan: (id: number) => Promise<Uint32Array>;
   draw: (points: Uint32Array) => void;
   herd: number;
+  fires: number;
   names: Readonly<Record<number, string>>;
 }) {
   const [open, show] = useState(false);
@@ -96,6 +106,32 @@ export function Prairie({
     draw(route);
     return () => draw(new Uint32Array());
   }, [active, preview, status]);
+  const [watching, track] = useState<number>();
+  const [data, updateWatch] = useState(new Uint32Array());
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    const poll = async () => {
+      const row = await watch().catch(() => undefined);
+      if (live && row) updateWatch(new Uint32Array(row));
+    };
+    void poll();
+    const timer = setInterval(poll, 350);
+    return () => { live = false; clearInterval(timer); };
+  }, [open]);
+  const guards = [];
+  for (let i = 0; i < data.length;) {
+    const [id, job, hp, distance, phase, blocked, length] = data.subarray(i, i + 7);
+    const path = data.subarray(i + 7, i + 7 + length * 2);
+    guards.push({ id, job, hp, distance, phase, blocked, path });
+    i += 7 + length * 2;
+  }
+  const tracked = guards.find(g => g.id === watching);
+  useEffect(() => {
+    if (!open || !tracked) return;
+    draw(tracked.path);
+    return () => draw(new Uint32Array());
+  }, [open, watching, data]);
   const roster = [];
   for (let i = 1; i <= status[0] * 3; i += 3)
     roster.push({ id: status[i], job: status[i + 1], ready: !!status[i + 2] });
@@ -115,10 +151,10 @@ export function Prairie({
     });
   }
   const done = [up, down].every((s) => s.absent || s.fires !== undefined);
-  const clock = done ? "Récit" : left ? Math.floor(left / 60) + " min " + (left % 60) + " s" : "Passage du front";
+  const clock = done && fires && me.fires ? "Suivre les pompiers" : done ? "Récit" : left ? Math.floor(left / 60) + " min " + (left % 60) + " s" : "Passage du front";
   return (
     <>
-      <button className={done ? "" : "danger raid-status"} aria-expanded={open} onClick={() => show(!open)}>
+      <button className={done && !fires ? "" : "danger raid-status"} aria-expanded={open} onClick={() => show(!open)}>
         <strong>Feu de prairie · {clock}</strong>
         {!done && (
           <span>
@@ -138,6 +174,23 @@ export function Prairie({
           <p>
             {done ? "Le front est passé." : "Jusqu’à deux foyers par camp sur sol sec."} {owner(up)} → {owner(down)}
           </p>
+          {guards.map(({id, job, hp, distance, phase, blocked, path}) => (
+            <section key={id}>
+              <strong>{names[id]} · {["En mission", "En repli", "À destination", "Retour bloqué · sur place"][phase]} · {hp} PV</strong>
+              {distance === 0xffffffff ? "Aucune flamme" : distance === 0 ? "En feu !" : "Feu à " + distance + (distance === 1 ? " case" : " cases")}
+              {blocked ? " · trajet menacé ou impraticable" : ""}
+              <button onClick={() => { track(watching === id ? undefined : id); follow(id); }}>
+                {watching === id ? "Masquer" : "Suivre"} le trajet · {path.length / 2 - 1} pas
+              </button>
+              {!phase && (job === 35 || !!me.fires) && <>
+                <button onClick={() => {
+                  track(id);
+                  send({type:"aid_order", action:"recall", serial:day, camp:tile, donor:other.tile, count:1, pawn:id, job});
+                }}>Rappeler {names[id]}</button>
+                <small>{job === 35 ? "La sortie inachevée ne protège personne." : "Les travaux terminés restent acquis."}</small>
+              </>}
+            </section>
+          ))}
           {[up, down].map((s) => (
             <section key={s.tile}>
               <strong>
@@ -149,6 +202,9 @@ export function Prairie({
               {me === s && s.origin && <button onClick={() => focus(...s.origin!)}>Voir le départ du feu</button>}
             </section>
           ))}
+          {up.action === "break" && up.recall === "withdrawn" && (
+            <p>Sans coupe-feu en amont, deux volées peuvent atteindre {owner(down)}.</p>
+          )}
           {up.action === "break" && !!up.work && (
             <p>
               Grâce au coupe-feu de {up.name}, une seule volée atteint {owner(down)}.

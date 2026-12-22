@@ -9,6 +9,7 @@ import type { WorldState } from "./world.js";
 import { Prairie, type Intervention } from "./prairie.js";
 
 interface FireTask extends Intervention {
+  recalling?: boolean;
   bytes: Buffer;
   tick: number;
   timer: NodeJS.Timeout;
@@ -71,7 +72,9 @@ export class AidLedger {
     const s = op.side;
     delete s.until;
     const spot: [number, number] = receipt ? [receipt.readUInt16LE(10), receipt.readUInt16LE(12)] : [0,0];
-    if (op.action === 7) {
+    if (op.action === 8) {
+      s.recall = receipt?.[9] === 1 ? "returning" : receipt?.[9] === 2 ? "blocked" : "late";
+    } else if (op.action === 7) {
       if (!receipt) s.absent = true;
       else {
         s.fires = receipt[9]!;
@@ -81,6 +84,7 @@ export class AidLedger {
       s.name = op.name;
       s.work = receipt?.[9] ?? 0;
       if (s.work) s.spot = spot;
+      else if (receipt?.[10]) s.recall = receipt[10] === 1 ? "withdrawn" : "blocked";
     }
     void this.changed();
   }
@@ -195,6 +199,32 @@ export class AidLedger {
 
   order(key: string, order: AidOrder, reject: Pending["reject"]) {
     const { camp, donor, serial, count, action } = order;
+    if (action === "recall") {
+      const front = this.state.fronts.find(f => f.day === serial &&
+        ((f.up.tile === camp && f.down.tile === donor) || (f.down.tile === camp && f.up.tile === donor)));
+      const side = front && (front.up.tile === camp ? front.up : front.down);
+      const name = this.state.roomFor(camp);
+      const room = this.rooms.get(name);
+      if (!side || !front || this.state.settlementAt(camp)?.owner !== key || order.pawn === undefined ||
+          !room?.readyForAid || room.aidBlocked || this.pending.has(name)) return reject("Rappel réservé au propriétaire du camp disponible.");
+      const fire = this.fires.get(name);
+      if (order.job === 35 && fire && fire.side === side && fire.action >= 4 && fire.action <= 6 &&
+          fire.tick !== Infinity && !fire.recalling) {
+        const bytes = Buffer.from(fire.bytes);
+        bytes[9] = 8;
+        bytes[10] = 35;
+        bytes.writeUInt32LE(order.pawn, 11);
+        if (room.recallGuard(bytes, fire.tick)) {
+          fire.recalling = true;
+          return;
+        }
+      }
+      if (order.job === 27 && !fire && !side.until && side.fires) {
+        this.launch({ front, side, action: 8, count: 27, pawn: order.pawn });
+        return;
+      }
+      return reject("Trop tard ou ordre déjà en cours.");
+    }
     if (action === "break" || action === "herd" || action === "beat") return this.prairie.order(key, order, reject);
     const a = this.state.settlementAt(camp);
     const b = this.state.settlementAt(donor);
@@ -328,7 +358,7 @@ export class AidLedger {
         if (!this.state.saveSnapshot(name, { width, height, tick, data, verifiedAid: true }))
           throw Error("État déjà dépassé");
         if (p?.action === 3 && entry) entry.savedTick = tick;
-        if (fire && fire.tick !== Infinity && fire.action !== 7) {
+        if (fire && fire.tick !== Infinity && fire.action < 7) {
           fire.side.until = fire.tick;
           fire.side.name = fire.name;
           if (receipts.length) fire.side.orders = [...fire.side.orders ?? [], ...receipts].slice(-64);
@@ -392,7 +422,7 @@ export class AidLedger {
       if (this.reconcile(room.tileId!, observation)) void this.changed();
       if (fire) {
         if (fire.tick === Infinity) {
-          if (fire.action !== 7) {
+          if (fire.action < 7) {
             const candidate = observation?.scouts?.find(s => s[0] === fire.pawn);
             fire.name = candidate?.[1];
             if (!candidate?.[3]) {
@@ -400,7 +430,7 @@ export class AidLedger {
               return true;
             }
           }
-          fire.tick = room.submitAid(fire.bytes, fire.action === 7 ? 1 : 300);
+          fire.tick = room.submitAid(fire.bytes, fire.action >= 7 ? 1 : 300);
         } else {
           const receipt = Buffer.from(data.subarray(-14));
           this.endFire(name, receipt.subarray(0,9).equals(fire.bytes.subarray(1,10)) ? receipt : undefined);

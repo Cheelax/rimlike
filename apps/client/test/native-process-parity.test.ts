@@ -16,6 +16,34 @@ beforeAll(async () => {
 afterAll(async () => { await native?.close(); });
 
 describe("le vrai processus natif produit le même état que le WASM", () => {
+  it("reprend le retour de garde entre deux pas, y compris avec rappel en double", async () => {
+    const browser = wasm.WasmSim.new_scaled(1n,64,64,5,30);
+    const map = "retour";
+    try {
+      const state = await native.restore(map, browser.snapshot());
+      const [id] = state.scouts!.find(s => s[3])!;
+      const guard = Uint8Array.of(34, 1, 2, 3, 4, 5, 6, 7, 8, 4, 0, id, id >>> 8, id >>> 16, id >>> 24);
+      const recall = guard.slice();
+      recall.set([8,35],9);
+      for (const [orders,n] of [[[guard],120], [[recall,recall],3], [[],400]] as const) {
+        for (const order of orders) browser.apply_encoded(order);
+        await native.step(map, browser.tick(), Array.from({length:n}, (_,i) => i ? [] : [...orders]));
+        browser.step(n);
+        const snapshot = (await native.snapshot(map)).data;
+        expect(Buffer.from(snapshot).equals(browser.snapshot())).toBe(true);
+        if (n === 3) {
+          expect(browser.fire_watch()[1]).toBe(36);
+          expect(snapshot.at(-5)).toBe(0);
+          await native.remove(map);
+          await native.restore(map,snapshot);
+        }
+      }
+    } finally {
+      browser.free();
+      await native.remove(map);
+    }
+  });
+
   it.each([4,6,7])("prairie, action %i et reprise au milieu du travail", async action => {
     const browser = wasm.WasmSim.new_scaled(1n,64,64,5,30);
     const map = "prairie";

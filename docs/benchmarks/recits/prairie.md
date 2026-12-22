@@ -74,3 +74,90 @@ Le rappel constate les bêtes à couvert à la fin de la sortie, puis elles
 reprennent leur vie normale. La protection régionale reste acquise.
 Prochaine mesure utile, suivre les blessures et les trajets de lutte sur
 une saison complète avec des camps construits et des troupeaux dispersés.
+
+## Rappeler la garde · 22 décembre 2026
+
+### Décès sur af81522
+
+Rejeu des 48 graines ci-dessus avec et sans coupe-feu. Un seul décès,
+graine 1 avec coupe-feu. Le volontaire nº 1 (Louis) termine son travail
+en (23,33) puis flâne. Au tick 1 721 il repart de (4,29), cette fois
+comme pompier. Il passe par (12,24), (18,16), (23,10), (28,6), entre
+en (28,5) au tick 2 294 et y reste sur une flamme de niveau 3. La
+destination choisie au départ n’est plus sûre. Le moteur vérifiait
+la cible à éteindre mais ne revérifiait pas le prochain pas.
+
+De 2 300 à 2 570, 28 impacts de 36 points sans saignement. Les
+blessures fusionnent au-delà de huit entrées. À 100 PV au tick 2 541,
+le travail s’interrompt, puis une activité de soin apparaît au tick
+2 542. La lutte reprend au plus tard au tick 2 551. À 2 561 il reste
+28 PV, la brûlure suivante est fatale. Aucun déplacement hors des flammes
+pendant cette interruption. La garde initiale avait bien abouti.
+La variable TRACE active le relevé des déplacements, changements
+d’activité, intensité et PV des disparus dans le banc court.
+
+Après correction, les pompiers contournent les flammes et vérifient le
+pas, y compris les diagonales. Si le poste prend lui-même feu, une
+sortie adjacente libre permet de se dégager à pied. Aucun bonus de vie.
+Sans intervention du joueur, sur les mêmes 48 graines, aucune perte
+avec ou sans coupe-feu. Respectivement 43 et 0 travaux, 39 et 71 foyers,
+212 et 312 cases cumulées (245 et 324 avant), pire carte 47 et 39.
+Médiane et p95 sans trace en µs, 698 et 846 avec coupe-feu, 696 et
+1 005 sans. Un succès sur ces graines ne garantit pas la survie ailleurs.
+
+### Deux propriétaires dans Chromium
+
+Serveur local persistant, deux contextes, cartes de prairie 64² à K30.
+Sur le front 20 → 964, graines 8 et 11, Marie quitte le poste avant
+achèvement. Alice termine sa bande de quatre cases. Le voisin voit
+l’absence de protection amont. Le passage est accéléré de 160 s comme
+dans le premier essai. [Sortie](repli-sortie.jpg) · [Retour](repli-retour.jpg)
+· [Conséquence en aval](repli-aval.jpg).
+
+Deuxième partie, front préparé après impact pour rejouer la situation
+de Louis. Carte amont graine 1 chargée au tick 1 980, vent vers le sud,
+trois cases dégagées et un foyer. Le bilan initial de l’aval est fixé
+pour cet essai. Rappel par le bouton pendant la lutte. Louis se replie
+à six cases du feu, tandis que Sarah et Marie voient leur route menacée.
+Le récit d’Aube conserve la protection. [Trajet](repli-danger.jpg) ·
+[Repli](repli-pompier.jpg) · [Travail conservé](repli-acquis.jpg).
+
+Le test prairie coupe le serveur après diffusion du rappel et repart
+du fichier déjà écrit. Il vérifie le refus de l’ordre du voisin, le
+doublon du propriétaire, le bilan commun et l’absence de second départ.
+Le test de parité compare les octets après double rappel au même tick,
+restauration en mouvement et reprise du travail ordinaire.
+
+### Saison en camps bâtis
+
+`cargo run -j1 --release -p sim-cli --example prairie_season`.
+Huit graines par ligne, 15 jours de 14 400 ticks, 64², 34 °C de base,
+temps clair, mode paisible, trois lits, enceinte en bois avec portes,
+stockage et ravitaillement quotidien de 24 repas. Quatre lapins domestiques
+dispersés au départ et libres ensuite. Trois fronts imposés par carte
+aux jours 0, 6 et 12, 300 ticks de préparation. Premier volontaire
+disponible. Le rappel vise au plus un pompier par front, observé tous
+les 30 ticks à quatre cases ou moins du feu. Six ordres en prairie,
+cinq en savane. Les autres continuent la lutte.
+
+| Biome et stratégie | Sorties réussies / 24 | Foyers | Blessures | Garde / lutte / repli (ticks) | ms par carte, médiane |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Prairie, sans garde | 0 | 32 | 4 | 0 / 11 378 / 64 | 195 |
+| Prairie, coupe-feu | 6 | 29 | 9 | 1 794 / 14 932 / 119 | 194 |
+| Prairie, rentrer les bêtes | 10 | 24 | 12 | 3 887 / 27 013 / 160 | 196 |
+| Prairie, coupe-feu puis rappel | 5 | 32 | 32 | 1 495 / 43 063 / 4 273 | 194,5 |
+| Savane, sans garde | 0 | 36 | 28 | 0 / 16 743 / 61 | 190 |
+| Savane, coupe-feu | 2 | 32 | 24 | 598 / 24 032 / 155 | 201 |
+| Savane, rentrer les bêtes | 6 | 28 | 1 | 2 392 / 13 385 / 16 | 193,5 |
+| Savane, coupe-feu puis rappel | 3 | 33 | 17 | 1 196 / 23 663 / 4 066 | 199 |
+
+Aucune perte parmi les 24 colons et 32 bêtes de départ par ligne.
+Blessures = baisses de PV des colons ou du bétail sur une case en feu
+aux ticks de combustion, y compris les expositions répétées. Ce relevé
+peut manquer un feu éteint dans le même tick. Le temps de repli inclut
+les dégagements immédiats et l’attente. Chronométrage natif avec relevés,
+hors génération du camp. Le sol nu du camp limite les sites de coupe.
+Les trajectoires divergent après chaque action. Sur cet échantillon,
+rappeler systématiquement à quatre cases peut alourdir la lutte en
+prairie. À comparer ensuite avec un rappel conditionné par une route
+menacée et la présence d’un remplaçant, sur plus de graines.

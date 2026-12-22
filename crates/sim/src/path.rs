@@ -39,6 +39,8 @@ pub struct Walker {
     /// n'est pas une propriété du marcheur mais un court-circuit, posé par
     /// `find_path_for` quand — et seulement quand — la carte brûle.
     pub avoids_fire: bool,
+    /// Interdit les flammes aux pompiers et aux retours de garde.
+    pub blocks_fire: bool,
     /// Les portes sont fermées à ce marcheur pendant la veille.
     pub avoids_doors: bool,
     /// Une besogne automatique reste dans cette pièce (0 : aucune restriction).
@@ -46,11 +48,16 @@ pub struct Walker {
 }
 
 impl Walker {
+    pub const FIREFIGHTER: Walker = Walker {
+        blocks_fire: true,
+        ..Walker::COLONIST
+    };
     /// Celui qui ne sait rien : pillard, bête, marchand. C'est le défaut, donc
     /// ce que voient les appels historiques (`find_path`).
     pub const ANYONE: Walker = Walker {
         avoids_traps: false,
         avoids_fire: false,
+        blocks_fire: false,
         avoids_doors: false,
         confined_room: 0,
     };
@@ -58,6 +65,7 @@ impl Walker {
     pub const COLONIST: Walker = Walker {
         avoids_traps: true,
         avoids_fire: false,
+        blocks_fire: false,
         avoids_doors: false,
         confined_room: 0,
     };
