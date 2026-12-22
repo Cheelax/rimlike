@@ -70,3 +70,24 @@ sont stockées, seules deux connexions monde sont actives. Les variations
 de mémoire et de médiane ne suffisent pas à établir un gain. Pas de test
 de panne physique du disque. Les reçus récents sont bornés et un ordre
 introuvable reste incertain, voir [le protocole](../../protocol.md#ordres-et-persistance-pendant-le-transport).
+
+### Ordres traités par le moteur natif
+
+Avec `--orders`, les mêmes deux connexions monde restent ouvertes.
+Une salle active envoie un objectif de fabrication par lot après livraison,
+pendant la dette. Mesure du départ de la commande à la réception du lot,
+attente du tick comprise. Après chaque réponse, restauration du snapshot du
+fichier et contrôle de l’objectif. Même moteur natif release et mêmes
+bibliothèques de protocole pour les deux relais, sources du serveur 8af153a
+puis nouvelles sources. Cinq échauffements puis 61 ordres par taille.
+
+| Cartes | Relais | Médiane | p95 | RSS Node (Mio) | Objectifs absents du fichier |
+|---:|---|---:|---:|---:|---:|
+| 2 | 8af153a | 62,11 ms | 63,88 ms | 111,0 | 0/61 |
+| 2 | Reprise | 62,17 ms | 71,44 ms | 93,8 | 0/61 |
+| 96 | 8af153a | 60,60 ms | 77,50 ms | 234,6 | 0/61 |
+| 96 | Reprise | 61,18 ms | 82,38 ms | 217,6 | 0/61 |
+
+La RSS exclut le processus Rust. Cette série ne mesure pas 96 salles actives.
+Les captures précèdent une précision de vocabulaire du message de reconnexion
+qui situe désormais la réponse manquante avant la coupure.

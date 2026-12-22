@@ -1689,7 +1689,7 @@ export function App() {
           const pending = state.lastReconnectUnconfirmed ?? 0;
           pushToast(["Connexion rétablie",
             lost && `${lost} ordre${lost > 1 ? "s non envoyés" : " non envoyé"}`,
-            pending && `${pending} ordre${pending > 1 ? "s" : ""} sans confirmation, vérifiez vos consignes`,
+            pending && `${pending} ordre${pending > 1 ? "s" : ""} sans réponse avant la coupure`,
           ].filter(Boolean).join(" · "));
         }
       },
