@@ -297,6 +297,12 @@ pub enum Job {
         via: crate::path::Tile,
         nonce: [u8; 8],
     },
+    Prairie {
+        remaining: u32,
+        action: u8,
+        nonce: [u8; 8],
+        post: crate::path::Tile,
+    },
 }
 
 impl Job {
@@ -326,6 +332,7 @@ impl Job {
             Job::Pillage { .. } => 31,
             Job::AidTraveler => 32,
             Job::Scout { .. } => 34,
+            Job::Prairie { .. } => 35,
             Job::Flee => 13,
             Job::Break { .. } => 14,
             Job::Downed => 15,

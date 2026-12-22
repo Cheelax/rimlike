@@ -275,7 +275,7 @@ export class WorldClient {
     this.phase = "connecting";
     this.reconnectingFlag = true;
     // Le welcome peut précéder le carnet pendant une écriture.
-    if (this.aid) this.aid = { ...this.aid, entries: [], persistence: "uncertain" };
+    if (this.aid) this.aid = { ...this.aid, entries: [], fronts: [], persistence: "uncertain" };
     this.attemptsValue += 1;
     this.send({
       type: "world_join",

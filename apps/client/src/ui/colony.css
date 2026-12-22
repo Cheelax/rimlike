@@ -316,3 +316,9 @@ body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-hei
 @media (max-width: 839px) {
   .first-steps.aid-panel { z-index: 9; }
 }
+
+.colony-status .prairie { white-space: normal; line-height: 1.4; overflow-y: auto; }
+.colony-status .prairie section button { display: block; margin: 7px 0 3px; }
+.colony-status .prairie section { padding: 6px 0; }
+.prairie-orders { display: flex; flex-wrap: wrap; gap: 6px; }
+.colony-status .prairie h2, .colony-status .prairie p { margin: 4px 0 8px; }

@@ -419,6 +419,7 @@ export const JOB_LABELS = [
   "secourt Milo",
   "écrit un mot d’excuse",
   "reconnaît le passage",
+  "veille sur la prairie",
 ] as const;
 
 // Accords du lexique français de names.rs. Le sim ne fournit pas de genre.
@@ -637,6 +638,7 @@ const FIRE_STARTED_LABELS: Readonly<Record<number, string>> = {
   0: "La foudre a mis le feu",
   1: "Le feu de camp a mis le feu alentour",
   2: "Un incendie a été allumé",
+  3: "Des braises traversent la prairie",
 };
 
 /**

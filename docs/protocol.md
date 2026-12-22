@@ -2639,3 +2639,44 @@ Le tronc commun garde ses heures d’entrée. Le globe compare le détour
 ambre au col turquoise. Les anciennes sauvegardes sans schedule gardent
 l’interpolation antérieure, y compris acceleratedAt si présent.
 Le manifeste reste inchangé. La réception et le paiement sont distincts.
+
+## Le vent des brandons
+
+La v21 ajoute les fronts facultatifs de `aid_book`. Seuls les deux
+propriétaires voient le récit. Le relais retient le dernier front par
+paire tant que ses cases ne sont pas engagées ailleurs. Une prairie ou
+savane active depuis au moins 600 ticks peut être en amont. Pour chaque
+paire orientée de voisins de propriétaires distincts, un tirage stable
+(graine, cases, jour) sur trois ouvre la fenêtre. La latitude et la
+longitude fixent la composante dominante du vent vers l’aval.
+Chaque camp doit être ouvert par son propriétaire au déclenchement.
+À l’impact, un absent est épargné, sans rappel ultérieur.
+
+Le propriétaire transmet `aid_order` avec camp local, donor voisin,
+serial égal au jour du front, count à 1, pawn, job et action break, herd
+ou beat. Le premier ordre valide réserve la sortie. Le relais contrôle
+la disponibilité actuelle par rejeu natif et Rust la vérifie de nouveau
+au départ. Le travail peut échouer si le colon devient indisponible
+ou si le site change. Les boutons affichent une prévision réactualisée.
+La commande 34 n’est jamais admise directement d’un joueur.
+
+| Action interne | Sens | Reçu, octet 9 |
+| --- | --- | --- |
+| 4 | Terre nue sur 3 à 5 cases d’herbe libres, perpendiculaires au vent | Nombre de cases |
+| 5 | Repli du troupeau vers une pièce ou les colons | Bêtes à couvert ou groupées à la fin |
+| 6 | Sans troupeau, battue des braises | 1 si achevée |
+| 7 | Impact de 1 ou 2 brandons | Nombre de foyers réellement allumés |
+
+Le premier octet du nonce donne le vent (0 est, 1 sud, 2 ouest, 3 nord).
+Le champ serial de la commande porte le colon et count le plafond à
+l’impact. Les octets 10 à 13 du reçu portent x,y en u16 petit-boutiste
+(poste de travail ou dernier foyer). Seul un résultat positif protège.
+Un coupe-feu retire une volée locale et, en amont, une volée chez le
+voisin. Les autres sorties réussies couvrent les deux volées locales.
+
+Le serveur conserve le tick de fin avec le snapshot vérifié avant de
+diffuser le départ. Après redémarrage, il attend le reçu du même travail
+sans réinjecter l’ordre. Le résultat est publié après validation de
+l’ensemble du snapshot et, en mode persistant, écriture du monde.
+Les anciens mondes n’ont pas de front. Aucune commande automatique en
+solo ou en salle nommée. La version d’IPC natif ne change pas.

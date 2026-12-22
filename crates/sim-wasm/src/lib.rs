@@ -662,6 +662,9 @@ impl WasmSim {
     pub fn story_notes(&self) -> Vec<String> {
         self.inner.story_notes()
     }
+    pub fn prairie_plan(&self, id: u32, wind: u8) -> Vec<u32> {
+        self.inner.prairie_plan(id, wind)
+    }
     pub fn aid_status(&self) -> Vec<u32> {
         let mut status = self.inner.aid_status().to_vec();
         if status[1] > 0 {

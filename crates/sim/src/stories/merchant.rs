@@ -113,7 +113,10 @@ impl Sim {
         receipt[8] = action;
         // 0 = refus, sinon quantité. Le délai tient sur quatre octets.
         receipt[10..].copy_from_slice(&left.to_le_bytes());
-        if action == 3 {
+        if (4..=7).contains(&action) {
+            receipt[10..].fill(0);
+            self.prairie(&mut receipt, count, serial);
+        } else if action == 3 {
             if left > 0 {
                 self.start_scout(serial, count, nonce);
             }

@@ -437,3 +437,10 @@ Contrats ajoutés le 2026-12-22 (le passage de Basile) :
   d’enum, activité 34. Aucun nouveau marqueur de snapshot.
 - aid_status() conserve ses deux premiers entiers et ajoute pendant la
   dette les triplets id, activité et disponibilité. Voir docs/protocol.md.
+
+Contrats ajoutés le 2026-12-22 (Le vent des brandons) :
+- Protocole 21, commande interne 34, actions 4 à 7. Job Prairie ajouté
+  en fin d’enum, activité 35. FireStarted de cause 3 pour le front.
+- prairie_plan(id, wind) renvoie le nombre de candidats, leurs triplets
+  id / activité / disponibilité, puis les couples x,y du trajet proposé.
+  Voir docs/protocol.md. La fin de snapshot 0x5251 reste inchangée.

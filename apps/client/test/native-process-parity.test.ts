@@ -16,6 +16,30 @@ beforeAll(async () => {
 afterAll(async () => { await native?.close(); });
 
 describe("le vrai processus natif produit le même état que le WASM", () => {
+  it.each([4,6,7])("prairie, action %i et reprise au milieu du travail", async action => {
+    const browser = wasm.WasmSim.new_scaled(1n,64,64,5,30);
+    const map = "prairie";
+    try {
+      const state = await native.restore(map, browser.snapshot());
+      const [id] = state.scouts!.find(s => s[3])!;
+      const order = Uint8Array.of(34, 0, 2, 3, 4, 5, 6, 7, 8, action, 2, id, id >>> 8, id >>> 16, id >>> 24);
+      browser.apply_encoded(order);
+      for (const start of [true,false]) {
+        await native.step(map, browser.tick(), Array.from({length:150}, (_,i) => start && !i ? [order] : []));
+        browser.step(150);
+        const snapshot = (await native.snapshot(map)).data;
+        expect(Buffer.from(snapshot).equals(browser.snapshot())).toBe(true);
+        if (start) {
+          await native.remove(map);
+          await native.restore(map,snapshot);
+        } else if (action !== 7) expect(snapshot.at(-5)).toBeGreaterThan(0);
+      }
+    } finally {
+      browser.free();
+      await native.remove(map);
+    }
+  });
+
   it("garde le même éclaireur au retour après une sauvegarde à mi-chemin", async () => {
     const browser = wasm.WasmSim.restore(readFileSync(new URL("../../../crates/sim/tests/fixtures/debt-v17.bin", import.meta.url)));
     const map = "passage";

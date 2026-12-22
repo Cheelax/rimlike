@@ -683,12 +683,12 @@ export function validateClientMessage(value: unknown): ClientMessage | null {
     case "aid_order": {
       const { action, camp, donor, serial, count } = value;
       if ((action !== "ask" && action !== "send" && action !== "decline" && action !== "propose" &&
-          action !== "safe" && action !== "scout") ||
+          action !== "safe" && action !== "scout" && action !== "break" && action !== "herd" && action !== "beat") ||
         !isTileId(camp) || !isTileId(donor) || camp === donor ||
         !isInRange(serial, 0, 0xffffffff) || !isInRange(count, 1, 6)) return null;
-      if (action === "scout") {
+      if (action === "scout" || action === "break" || action === "herd" || action === "beat") {
         const { pawn, job } = value;
-        if (!isInRange(pawn, 0, 0xffffffff) || !isInRange(job, 0, 34)) return null;
+        if (!isInRange(pawn, 0, 0xffffffff) || !isInRange(job, 0, 35)) return null;
         return { type: "aid_order", action, camp, donor, serial, count, pawn, job };
       }
       return { type: "aid_order", action, camp, donor, serial, count };
@@ -964,9 +964,20 @@ export function validateServerMessage(value: unknown): ServerMessage | null {
       const { entries, hours, hourMs, tickMs, persistence } = value;
       if (persistence !== undefined && persistence !== "disk" && persistence !== "memory" && persistence !== "uncertain") return null;
       const orders = (v: unknown) => v === undefined || (Array.isArray(v) && v.length <= 64 && v.every(isReceipt));
+      const { fronts } = value;
+      const spot = (v: unknown) => v === undefined || (Array.isArray(v) && v.length === 2 && v.every(n => isInRange(n, 0, 191)));
+      const side = (s: unknown) => isRecord(s) && isTileId(s.tile) && orders(s.orders) &&
+        (s.until === undefined || isInRange(s.until, 0, Number.MAX_SAFE_INTEGER)) &&
+        (s.action === undefined || s.action === "break" || s.action === "herd" || s.action === "beat") &&
+        (s.name === undefined || typeof s.name === "string") && spot(s.spot) && spot(s.origin) &&
+        (s.work === undefined || isInRange(s.work, 0, 255)) && (s.fires === undefined || isInRange(s.fires, 0, 2)) &&
+        (s.absent === undefined || typeof s.absent === "boolean");
+      if (fronts !== undefined && (!Array.isArray(fronts) || !fronts.every(f => isRecord(f) &&
+        isInRange(f.day, 0, 0xffffffff) && isInRange(f.wind, 0, 3) && isGameHours(f.deadline) &&
+        side(f.up) && side(f.down)))) return null;
       const stock = (v: unknown) => v === undefined || v === "debit" || v === "credit";
       const scout = (s: unknown) => Array.isArray(s) && s.length === 4 && isInRange(s[0], 0, 0xffffffff)
-        && typeof s[1] === "string" && isInRange(s[2], 0, 34) && typeof s[3] === "boolean";
+        && typeof s[1] === "string" && isInRange(s[2], 0, 35) && typeof s[3] === "boolean";
       if (!Array.isArray(entries) || !isGameHours(hours) || !isGameHours(hourMs) || !isGameHours(tickMs) ||
         !entries.every(e => isRecord(e) && isTileId(e.camp) && isTileId(e.donor) &&
           orders(e.campOrders) && orders(e.donorOrders) && stock(e.pendingStock) && stock(e.interruptedStock) &&
@@ -984,7 +995,7 @@ export function validateServerMessage(value: unknown): ServerMessage | null {
           isInRange(e.serial, 0, 0xffffffff) && isInRange(e.wanted, 1, 6) &&
           isInRange(e.sent, 0, e.wanted) && isGameHours(e.deadline) && typeof e.caravan === "string" &&
           typeof e.state === "string" && ["open","declined","travelling","arrived","delivered","late"].includes(e.state))) return null;
-      return { type: "aid_book", ...(persistence && { persistence }), entries, hours, hourMs, tickMs,
+      return { type: "aid_book", ...(fronts && {fronts}), ...(persistence && { persistence }), entries, hours, hourMs, tickMs,
         ...(typeof value.notice === "string" ? { notice: value.notice } : {}) };
     }
     case "world_caravans": {
