@@ -77,6 +77,7 @@ function frame(): FrameMessage {
     tps: 60,
     difficulty: 2,
     wealth: 1240,
+    beacon: [],
     gathering: [],
     story: [],
     contract: [], aidStatus: [],

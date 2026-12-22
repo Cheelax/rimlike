@@ -941,6 +941,20 @@ impl WasmSim {
             cancel,
         })
     }
+    pub fn beacon_route(&self, pawn: u32) -> Vec<u32> {
+        self.inner.beacon_route(pawn)
+    }
+    pub fn beacon(&self, routes: bool) -> Vec<u32> {
+        self.inner.beacon(routes)
+    }
+    pub fn encode_beacon(phase: u8, pawn: u32, job: u8, stop: bool) -> Vec<u8> {
+        encode(&sim::Command::Beacon {
+            phase,
+            pawn,
+            job,
+            stop,
+        })
+    }
     pub fn meal_plan(&self, pawn: u32) -> Vec<u32> {
         self.inner.meal_plan(pawn)
     }

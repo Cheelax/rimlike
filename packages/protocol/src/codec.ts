@@ -985,7 +985,7 @@ export function validateServerMessage(value: unknown): ServerMessage | null {
         side(f.up) && side(f.down)))) return null;
       const stock = (v: unknown) => v === undefined || v === "debit" || v === "credit";
       const scout = (s: unknown) => Array.isArray(s) && s.length === 4 && isInRange(s[0], 0, 0xffffffff)
-        && typeof s[1] === "string" && isInRange(s[2], 0, 35) && typeof s[3] === "boolean";
+        && typeof s[1] === "string" && isInRange(s[2], 0, 36) && typeof s[3] === "boolean";
       if (!Array.isArray(entries) || !isGameHours(hours) || !isGameHours(hourMs) || !isGameHours(tickMs) ||
         !entries.every(e => isRecord(e) && isTileId(e.camp) && isTileId(e.donor) &&
           orders(e.campOrders) && orders(e.donorOrders) && stock(e.pendingStock) && stock(e.interruptedStock) &&
@@ -1058,7 +1058,7 @@ export function isCompatibleProtocol(version: number | undefined): boolean {
  * `crates/sim-wasm` (test `le_nombre_de_variantes_est_celui_du_protocole`),
  * à augmenter à chaque variante ajoutée en fin d'enum.
  */
-export const COMMAND_VARIANT_COUNT = 36;
+export const COMMAND_VARIANT_COUNT = 37;
 /** Ordre interne, exclu des commandes entrantes des joueurs. */
 export const MUTUAL_AID_COMMAND = 34;
 

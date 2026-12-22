@@ -256,6 +256,34 @@ describe("le vrai processus natif produit le même état que le WASM", () => {
     }
   });
 
+  it("retrouve les deux gardiens du col après une reprise pendant la montée", async () => {
+    const browser = wasm.WasmSim.new_scaled(38n, 64, 64, 4, 1);
+    const map = "balise";
+    try {
+      browser.step(24_401);
+      await native.restore(map, browser.snapshot());
+      for (const n of [300, 413, 500, 500]) {
+        const row = browser.beacon(true);
+        const orders = row[0] === 0
+          ? [wasm.WasmSim.encode_beacon(0, 2, row[10], false), wasm.WasmSim.encode_beacon(0, 1, row[7], false)]
+          : row[0] === 2 ? [wasm.WasmSim.encode_beacon(2, 1, row[7], false)] : [];
+        for (const order of orders) browser.apply_encoded(order);
+        await native.step(map, browser.tick(), Array.from({ length: n }, (_, i) => i ? [] : orders));
+        browser.step(n);
+        expect((await native.inspect(map)).hash).toBe(browser.hash());
+        if (n === 300) {
+          await native.remove(map);
+          await native.restore(map, browser.snapshot());
+        }
+      }
+      expect(browser.beacon(false)[0]).toBe(4);
+      expect(browser.story_notes().some(t => t.includes("Louis a tenu le volet. Sophie"))).toBe(true);
+    } finally {
+      browser.free();
+      await native.remove(map);
+    }
+  });
+
   it.each([false, true])("reprend le repas porté, annulation %s", async cancel => {
     const initial = readFileSync(new URL("../../../crates/sim/tests/fixtures/meal-4.bin", import.meta.url));
     const browser = wasm.WasmSim.restore(initial);

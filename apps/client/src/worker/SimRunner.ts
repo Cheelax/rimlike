@@ -108,6 +108,7 @@ export interface RunnerSim extends SimLike {
   raidStatus(): Uint32Array;
   hasCarcass(): boolean;
   foodShortage(): Uint32Array;
+  beacon(): number[];
   gathering(): number[];
   story(): string[];
   aidStatus(): number[];
@@ -431,6 +432,7 @@ export class SimRunner {
       raidStatus: sim.raidStatus(),
       foodShortage: sim.foodShortage(),
       hasCarcass: sim.hasCarcass(),
+      beacon: sim.beacon(),
       gathering: sim.gathering(),
       story: sim.story(),
       aidStatus: this.lockstep ? sim.aidStatus() : [],

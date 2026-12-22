@@ -86,6 +86,9 @@ impl Sim {
             let day = self.ticks_per_day();
             let duration = day / 4 + self.rng.below(3 * (day / 4));
             self.weather_until = self.tick + u64::from(duration);
+            if self.weather == Weather::Storm {
+                self.offer_beacon(duration);
+            }
             self.weather_noise = self.rng.range_i32(-WEATHER_NOISE, WEATHER_NOISE + 1);
         }
         self.freeze_or_thaw();

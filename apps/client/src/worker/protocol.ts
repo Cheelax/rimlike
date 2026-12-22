@@ -248,6 +248,7 @@ export interface FrameMessage {
   /** Dette ou retour, au format de story, avec son propre numéro de décision. */
   readonly contract: string[];
   /** x, y puis colons présents dans le carré de trois cases de côté. */
+  readonly beacon: number[];
   readonly gathering: number[];
   /** p + id pour la fiche, e + séquence pour la ligne de journal. */
   readonly storyNotes: Record<string, string[]>;

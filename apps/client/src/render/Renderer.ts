@@ -238,6 +238,23 @@ export class Renderer {
   private readonly viewCornerHit = new THREE.Vector3();
   private readonly hover: THREE.Mesh;
   /** Case inspectée hors pawn (`inspect.ts`), teintée comme une note au crayon rouge. */
+  private readonly beaconRoute = new THREE.Line(new THREE.BufferGeometry(),
+    new THREE.LineBasicMaterial({ color: 0xffdc83, transparent: true, depthTest: false, depthWrite: false }));
+  private readonly beacon = new THREE.Group();
+  private readonly glass = new THREE.Mesh(new THREE.CylinderGeometry(.3,.34,.65,8), new THREE.MeshBasicMaterial());
+  private readonly glow = new THREE.Mesh(
+    new THREE.CircleGeometry(3.2,40).rotateX(-Math.PI/2),
+    new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: `varying vec2 vUv;
+        void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `varying vec2 vUv;
+        void main(){
+          float strength = 1.0 - smoothstep(0.0, 0.5, distance(vUv, vec2(0.5)));
+          gl_FragColor = vec4(1.0, 0.68, 0.22, strength * 0.75);
+        }`,
+    }),
+  );
   private readonly gatheringMark = new THREE.Mesh(
     new THREE.RingGeometry(1.13, 1.24, 40).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ color: 0xffdc83, transparent: true, opacity: 0.88, depthWrite: false }),
@@ -416,6 +433,18 @@ export class Renderer {
     );
     this.gatheringMark.visible = false;
     this.scene.add(this.gatheringMark);
+    const brass = new THREE.MeshStandardMaterial({ color: 0x86552b });
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(.19,.42,1.7,8), brass);
+    post.position.y = .85;
+    this.glass.position.y = 2;
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(.52,.46,8), brass);
+    cap.position.y = 2.53;
+    this.glow.position.y = .07;
+    this.beacon.add(post, this.glass, cap, this.glow);
+    this.beacon.visible = false;
+    this.beaconRoute.renderOrder = 20;
+    this.beaconRoute.visible = false;
+    this.scene.add(this.beacon, this.beaconRoute);
     this.inspectMark.visible = false;
     this.scene.add(this.hover, this.dragRect, this.placementGrid, this.inspectMark);
 
@@ -1631,6 +1660,24 @@ export class Renderer {
   setInspected(tile: TilePos | null): void {
     this.inspectMark.visible = tile !== null;
     if (tile) this.inspectMark.position.set(tile.x + 0.5, 0.023, tile.y + 0.5);
+  }
+
+  setBeaconRoute(points: Uint32Array): void {
+    this.beaconRoute.visible = points.length > 2;
+    if (!this.beaconRoute.visible) return;
+    const path = [];
+    for (let i = 0; i < points.length; i += 2)
+      path.push(new THREE.Vector3(points[i] + .5, .15, points[i + 1] + .5));
+    this.beaconRoute.geometry.dispose();
+    this.beaconRoute.geometry = new THREE.BufferGeometry().setFromPoints(path);
+  }
+
+  setBeacon([phase, x, y]: readonly number[]): void {
+    this.beacon.visible = phase !== undefined;
+    if (!this.beacon.visible) return;
+    this.beacon.position.set(x + .5, 0, y + .5);
+    this.glass.material.color.setHex(phase === 4 ? 0xfff6a0 : phase < 4 ? 0x94d8e6 : 0x394550);
+    this.glow.visible = phase === 4;
   }
 
   setGathering(point: readonly number[]): void {

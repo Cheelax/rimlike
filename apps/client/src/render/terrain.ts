@@ -423,6 +423,7 @@ export const JOB_LABELS = [
   "se replie",
   "attend sa part",
   "apporte le repas",
+  "veille à la balise",
 ] as const;
 
 // Accords du lexique français de names.rs. Le sim ne fournit pas de genre.

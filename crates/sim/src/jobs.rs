@@ -306,7 +306,7 @@ impl Sim {
                 via,
                 nonce,
             } => self.tick_scout(i, remaining, home, via, nonce),
-            Job::AidTraveler => {
+            Job::Beacon | Job::AidTraveler => {
                 if self.pawns[i].path.last().is_some_and(|&(x, y)| {
                     !self.map.passable_for(x.into(), y.into(), Walker::COLONIST)
                         || self.map.fire_at(x.into(), y.into()) != 0

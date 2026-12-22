@@ -324,3 +324,8 @@ ou bloqué, il reste en retrait 300 ticks physiques (cinq secondes à 60 Hz)
 avant de reprendre ses priorités, sauf interruption. La sortie immédiate
 d’une case en feu ne réserve que le temps d’un pas. L’affichage interroge
 la simulation toutes les 350 ms tant que le panneau est ouvert.
+
+### Lanterne du col
+La fenêtre vaut la première moitié de la durée tirée par la météo, déjà à
+l’échelle du jour. Marche ordinaire sans multiplication par K. La date
+limite absolue est exclusive et survit à la restauration.

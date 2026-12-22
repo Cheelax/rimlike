@@ -670,6 +670,13 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-22 — **La lanterne du col.** Une seule occasion après
+  le premier quart de jour, au premier orage naturel avec deux colons vivants et
+  un affleurement accessible. La première moitié du front laisse le temps de
+  tenir le volet puis de porter la mèche. Aucune modification du tirage
+  météo ni des éclairs. Les deux participants gagnent chacun l’équivalent
+  de deux bavardages amicaux. [Mesures et captures](benchmarks/recits/balise.md).
+
 - 2026-12-22 — **Une part pour un proche.** Depuis Besoins, le joueur
   compare le retrait à une livraison, sans suspendre le temps. Même
   réservation, même part, une seule mission. Les jobs 37 et 38 gardent
