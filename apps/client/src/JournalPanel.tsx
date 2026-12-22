@@ -67,7 +67,7 @@ export function JournalPanel({
   return (
     <div className="journal-panel" onContextMenu={(e) => e.preventDefault()}>
       <div className="panel-title">Journal<button className="panel-close" aria-label="Fermer : Journal" onClick={onClose}><Icon name="close" size={18} /></button></div>
-      <button className="wide" onClick={openAlbum}>Créer une page illustrée</button>
+      <button className="wide" onClick={openAlbum}>Album local · Créer une page illustrée</button>
       <div className="journal-filters">
         {FILTERS.map((f) => (
           <button key={f.id} className={f.id === filter ? "active" : ""} onClick={() => onFilterChange(f.id)}>

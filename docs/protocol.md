@@ -258,7 +258,10 @@ resynchronisation de ce joueur (`resync_cooldown`).
 
 **`welcome`** — réponse à `join`. `tick` est le prochain tick que le serveur
 planifiera (0 en lobby). `seed`, `width`, `height` sont présents dès que la
-salle a démarré.
+salle a démarré. Le champ facultatif `foundedAt` reprend la date publique de
+création de la salle ou de fondation de la colonie en millisecondes Unix.
+Sans cette valeur le client désactive l’épinglage multi. Aucun fait de
+l’album personnel ne transite sur le réseau.
 
 ```json
 {

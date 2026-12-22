@@ -670,6 +670,11 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-22 — **Album personnel.** Les épingles restent dans le navigateur,
+  séparées du snapshot. En solo elles suivent le point de sauvegarde.
+  En multi la fondation publique de la salle distingue les parties.
+  [Parcours et limites](benchmarks/recits/album-local.md).
+
 - 2026-12-22 — **Page illustrée du carnet.** Le client compose localement
   une sélection de la trame courante, sans ajouter de date aux souvenirs
   personnels. [Essais et exports](benchmarks/recits/page-illustree.md).

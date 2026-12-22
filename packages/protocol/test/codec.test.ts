@@ -168,6 +168,7 @@ describe("encodeMessage / decodeMessage", () => {
   const serverMessages: ServerMessage[] = [
     {
       type: "welcome",
+      foundedAt: 1234567890123,
       protocol: PROTOCOL_VERSION,
       playerId: 1,
       isHost: true,

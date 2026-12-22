@@ -32,7 +32,8 @@ import { colonyCenter, START_ZOOM } from "./framing";
 import { addToast, pruneToasts, toastLabel, visibleToasts, type QueuedToast } from "./toastQueue";
 import { emptyFoodStocks, hasShelter, hasShelterPlans, FIRST_STEPS, loadFirstSteps, nextStep, saveFirstSteps, type FirstStepId } from "./firstSteps";
 import { AlbumPage } from "./AlbumPage";
-import { memories, type Memory } from "./album";
+import { keepsakes, type Keepsake } from "./album";
+import { loadLocal, saveLocal } from "./pins";
 import { JournalPanel, type JournalEntry, type JournalFilter } from "./JournalPanel";
 import { Minimap, type MinimapHandle } from "./Minimap";
 import { decodeResearch, researchPercent, TECH_METALLURGY, TECHS } from "./research";
@@ -768,8 +769,11 @@ export function App() {
   const setShowOptions = (value: PanelToggle) => setPanel("options", value);
   const showHelp = activePanel === "help";
   const setShowHelp = (value: PanelToggle) => setPanel("help", value);
-  const albumFrame = useRef<Pick<FrameMessage, "lesson" | "harvestMeal" | "storyNotes" | "events" | "ticksPerDay"> | null>(null);
-  const [album, setAlbum] = useState<Memory[] | null>(null);
+  const albumFrame = useRef<Pick<FrameMessage, "lesson" | "harvestMeal" | "storyNotes" | "events" | "ticksPerDay" | "tick" | "timeOfDay"> | null>(null);
+  const [album, setAlbum] = useState<Keepsake[] | null>(null);
+  const albumTick = useRef(0);
+  const localPins = useRef<Keepsake[]>([]);
+  const [albumWarning, warnAlbum] = useState("");
   const [journalFilter, setJournalFilter] = useState<JournalFilter>("all");
   const [sound, setSound] = useState(loadSound);
   const soundRef = useRef(sound);
@@ -978,12 +982,14 @@ export function App() {
     if (!frame) return;
     const entries = [];
     for (let i = 0; i + EVENT_STRIDE <= frame.events.length; i += EVENT_STRIDE) {
-      entries.push({ tick: frame.events[i + 1], kind: frame.events[i + 2] });
+      entries.push({ seq: frame.events[i] >>> 0, tick: frame.events[i + 1] >>> 0, kind: frame.events[i + 2] });
     }
     setShowJournal(true);
-    setAlbum(memories({
+    albumTick.current = frame.tick;
+    setAlbum(keepsakes({
       lesson: frame.lesson, basket: frame.harvestMeal, notes: frame.storyNotes, entries,
-      ticksPerDay: frame.ticksPerDay, clockOffsetTicks: stats.clockOffsetTicks,
+      ticksPerDay: frame.ticksPerDay,
+      clockOffsetTicks: (frame.timeOfDay - frame.tick % frame.ticksPerDay + frame.ticksPerDay) % frame.ticksPerDay,
     }));
   };
   const [foldedLesson, foldLesson] = useState(-1);
@@ -1241,6 +1247,13 @@ export function App() {
     const host = sceneHostRef.current;
     if (!host || !session) return;
     const isMulti = session.mode === "multi";
+    localPins.current = [];
+    albumFrame.current = null;
+    setAlbum(null);
+    warnAlbum("");
+    let loadedId: string | undefined;
+    let loading = false;
+    let loadingAlbum: ReturnType<typeof loadLocal> | undefined;
     let currentSeed = session.mode === "solo" ? session.seed : null;
     let loadingSeed: number | null = null;
     showSeed(currentSeed);
@@ -1777,21 +1790,32 @@ export function App() {
       },
       onSaved: (bytes) => {
         try {
-          // Une sauvegarde antérieure au sélecteur n'a pas de graine connue.
-          localStorage.removeItem(SAVE_KEY + ".seed");
-          localStorage.setItem(SAVE_KEY, bytesToBase64(bytes));
-          if (currentSeed !== null) localStorage.setItem(SAVE_KEY + ".seed", String(currentSeed));
+          const old = localStorage.getItem(SAVE_KEY);
+          if (old?.startsWith("{")) {
+            let replace = true;
+            try {
+              const previous = loadLocal(localStorage, old);
+              replace = !!previous.warning || (previous.pins.length > 0 && previous.id !== loadedId);
+            } catch { /* point de reprise illisible */ }
+            if (replace && !window.confirm("Remplacer la sauvegarde locale et son album ?")) return;
+          }
+          loadedId = saveLocal(localStorage, SAVE_KEY, bytesToBase64(bytes), localPins.current, currentSeed);
+          warnAlbum("");
           flash("Partie sauvegardée");
         } catch (e) {
           flash(`Sauvegarde impossible : ${String(e)}`);
         }
       },
       onLoaded: (failure) => {
+        loading = false;
         if (failure !== undefined) {
           flash(`Chargement impossible : ${failure}`);
           return;
         }
         setSlowdown(undefined);
+        loadedId = loadingAlbum?.id;
+        localPins.current = loadingAlbum?.pins ?? [];
+        warnAlbum(loadingAlbum?.warning ?? "");
         currentSeed = loadingSeed;
         showSeed(currentSeed);
         loadingSeed = null;
@@ -1799,7 +1823,7 @@ export function App() {
         freshSim = true;
         applySelection([]);
         setToasts([]);
-        flash("Partie chargée");
+        flash(loadingAlbum?.warning || "Partie chargée");
       },
       onError: showError,
     });
@@ -1930,25 +1954,32 @@ export function App() {
         selectSpeed(value);
       },
       save() {
+        if (loading) return;
         // `localStorage` n'existe pas dans un Worker : il rend les octets, on écrit.
         if (isMulti) return;
         bridge.save();
       },
       load() {
-        if (isMulti) return;
+        if (isMulti || loading) return;
         let b64: string | null = null;
         try {
           b64 = localStorage.getItem(SAVE_KEY);
           const saved = localStorage.getItem(SAVE_KEY + ".seed");
           loadingSeed = saved !== null && /^\d{1,10}$/.test(saved) ? Number(saved) : null;
         } catch {
-          /* stockage indisponible */
+          flash("Stockage indisponible");
+          return;
         }
         if (!b64) {
           flash("Aucune sauvegarde");
           return;
         }
-        bridge.load(base64ToBytes(b64));
+        try {
+          loadingAlbum = loadLocal(localStorage, b64);
+          if ("seed" in loadingAlbum) loadingSeed = loadingAlbum.seed ?? null;
+          bridge.load(base64ToBytes(loadingAlbum.data));
+          loading = true;
+        } catch { flash("Sauvegarde illisible"); }
       },
       triggerRaid() {
         if (!live()) return;
@@ -2406,6 +2437,9 @@ export function App() {
         loadSnapshot: (bytes: Uint8Array) => {
           if (multi) throw new Error("Chargement de scène réservé au solo");
           loadingSeed = null;
+          if (loading) return;
+          loading = true;
+          loadingAlbum = undefined;
           bridge.load(bytes.slice());
         },
         get frame() {
@@ -4058,7 +4092,13 @@ export function App() {
               onClose={() => setShowFactions(false)}
             />
           )}
-          {album && <AlbumPage source={album} close={() => setAlbum(null)} />}
+          {album && session && <AlbumPage key={JSON.stringify([net?.foundedAt, worldNet?.playerKey])} source={album} close={() => setAlbum(null)}
+            initial={localPins.current} warning={albumWarning} update={pins => { localPins.current = pins; }}
+            room={session.mode === "multi" ? {
+              server: session.server, name: session.room, tick: albumTick.current,
+              player: worldSession ? (worldNet?.playerKey ? "world:" + worldNet.playerKey : "") : "room:" + session.name,
+              foundedAt: net?.foundedAt,
+            } : undefined} />}
           {showJournal && (
             <JournalPanel
               openAlbum={openAlbum}

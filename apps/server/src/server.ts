@@ -1546,7 +1546,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       // Échelle du jour du monde : la même pour toutes les salles de ce
       // serveur, case ou nommée (docs/protocol.md §3.2, docs/PLAN.md §6).
       dayScale: worldDayScale,
-      tile: { id: tileId, seed: settlement.seed, climate, dayOfYear, biome, goodwill },
+      tile: { id: tileId, foundedAt: settlement.createdAt, seed: settlement.seed, climate, dayOfYear, biome, goodwill },
       ...(snapshot !== undefined
         ? {
             restore: {

@@ -756,6 +756,7 @@ export function validateServerMessage(value: unknown): ServerMessage | null {
         type: "welcome",
         protocol: value.protocol,
         playerId: value.playerId,
+        ...(isTick(value.foundedAt) && Number.isSafeInteger(value.foundedAt) ? { foundedAt: value.foundedAt } : {}),
         isHost: value.isHost,
         players,
         state,

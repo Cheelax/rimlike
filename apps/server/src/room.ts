@@ -59,6 +59,7 @@ export type ClockStarter = (onBundle: () => void, intervalMs: number) => StopClo
 
 /** Case du globe portée par la salle : la graine y est imposée. */
 export interface TileRoom {
+  readonly foundedAt?: number;
   readonly id: number;
   readonly seed: number;
   /**
@@ -402,6 +403,7 @@ export class Room {
       type: "welcome",
       protocol: PROTOCOL_VERSION,
       playerId: player.id,
+      foundedAt: this.tile?.foundedAt ?? this.createdAt,
       isHost: player.id === this.hostId,
       players: this.playerList(),
       state: this.roomState,

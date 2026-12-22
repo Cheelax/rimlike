@@ -1,5 +1,6 @@
 import { useMemo, useEffect, useRef, useState } from "react";
-import { pageOf, type Memory } from "./album";
+import { pageOf, type Keepsake } from "./album";
+import { changeRoom, combine, readRoom, FAILURE, INVALID, LIMIT, roomKey } from "./pins";
 import portraits from "./render/portraits.webp?inline";
 import workshop from "./render/workshop.webp?inline";
 import "./album.css";
@@ -97,10 +98,57 @@ function Preview({ page }: { page: ReturnType<typeof pageOf> }) {
   </section>;
 }
 
-export function AlbumPage({ source, close }: { source: Memory[]; close: () => void }) {
+interface AlbumProps {
+  source: Keepsake[];
+  initial: Keepsake[];
+  warning: string;
+  update: (pins: Keepsake[]) => void;
+  room?: { server: string; name: string; player: string; tick: number; foundedAt?: number };
+  close: () => void;
+}
+
+export function AlbumPage({ source: recent, initial, warning, update, room, close }: AlbumProps) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [chosen, choose] = useState<number[]>([]);
-  const page = useMemo(() => pageOf(source, chosen), [source, chosen]);
+  const [pins, setPins] = useState(initial);
+  const [storageKey, setKey] = useState("");
+  const [message, notify] = useState(warning);
+  const [chosen, choose] = useState<string[]>([]);
+  const source = useMemo(() => combine(recent, pins), [recent, pins]);
+  const page = useMemo(() => pageOf(source, chosen.map(key => source.findIndex(p => p.key === key))), [source, chosen]);
+  const { server, name, player, foundedAt, tick } = room ?? {};
+  useEffect(() => {
+    if (!server || !name || !player || tick === undefined) return;
+    if (foundedAt === undefined) {
+      notify("Ce serveur ne distingue pas les parties. Épinglage indisponible.");
+      return;
+    }
+    let active = true;
+    roomKey(server, name, player, foundedAt).then(key => {
+      if (!active) return;
+      const raw = localStorage.getItem(key);
+      try {
+        setPins(readRoom(raw, tick));
+        setKey(key);
+      } catch (error) {
+        notify(error instanceof Error && error.message.startsWith("Cette reprise") ? error.message : INVALID);
+      }
+    }).catch(() => { if (active) notify(FAILURE); });
+    return () => { active = false; };
+  }, [server, name, player, foundedAt, tick]);
+
+  function toggle(item: Keepsake, pinned: boolean) {
+    if (!pinned && pins.length >= LIMIT) return notify("Album plein. Retirez un souvenir avant d’en épingler un autre.");
+    const next = pinned ? pins.filter(p => p.key !== item.key) : [...pins, item];
+    if (room) {
+      try {
+        const error = changeRoom(localStorage, storageKey, room.tick, pins, next);
+        if (error) return notify(error);
+      } catch { return notify(FAILURE); }
+    } else update(next);
+    if (pinned) choose(chosen.filter(key => key !== item.key));
+    setPins(next);
+    notify(pinned ? "Souvenir retiré." : "Souvenir épinglé.");
+  }
   useEffect(() => {
     const element = dialog.current!;
     element.showModal();
@@ -108,22 +156,34 @@ export function AlbumPage({ source, close }: { source: Memory[]; close: () => vo
   }, []);
   return <dialog ref={dialog} className="album" aria-label="Carnet illustré"
     onCancel={close} onKeyDown={e => e.stopPropagation()}>
-    <div className="panel-title">Carnet illustré<button onClick={close}>Retour au journal</button></div>
+    <div className="panel-title">Mon album · {pins.length}/{LIMIT}<button onClick={close}>Retour au journal</button></div>
+    <p>Sur ce navigateur uniquement · {room ? "Enregistrement local automatique pour ce profil et cette colonie."
+      : "Sauvegardez la partie après chaque modification pour retrouver cet album à la reprise. Charger rétablit les épingles sauvegardées."}</p>
+    <div role="status">{message}</div>
     {!source.length ? <p>Aucun souvenir à illustrer pour l’instant. Revenez après une leçon, un repas partagé ou une visite.</p> :
       <div className="album-columns">
         <div>
           <h3>Choisissez vos souvenirs · {chosen.length}/3</h3>
           <p>Les souvenirs sans date sont regroupés par thème. Seuls les faits datés suivent le calendrier.</p>
           <div className="album-list">
-            {source.map(({ title, time, body }, i) => <button key={i} aria-pressed={chosen.includes(i)}
-              disabled={chosen.length === 3 && !chosen.includes(i)}
-              onClick={() => choose(chosen.includes(i) ? chosen.filter(n => n !== i) : [...chosen, i])}>
-              <b>{chosen.includes(i) && "✓ "}{title} {time && "· " + time}</b>{body}
-            </button>)}
+            {source.map(item => {
+              const { key, title, time, body } = item;
+              const selected = chosen.includes(key);
+              const pinned = pins.some(p => p.key === key);
+              return <div key={key} className="album-card">
+                <button aria-pressed={selected} disabled={chosen.length === 3 && !selected}
+                  onClick={() => choose(selected ? chosen.filter(n => n !== key) : [...chosen, key])}>
+                  <b>{selected && "✓ "}{title} {time && "· " + time}</b>{body}
+                </button>
+                <button disabled={!!room && !storageKey} onClick={() => toggle(item, pinned)}>
+                  {pinned ? "★ Épinglé · Retirer" : "☆ Épingler"}
+                </button>
+              </div>;
+            })}
           </div>
           <p>Le texte et l’image restent sur cet appareil. Rien n’est publié.</p>
         </div>
-        {chosen.length ? <Preview key={chosen.join()} page={page} /> : <p>Sélectionnez un souvenir pour voir la page.</p>}
+        {chosen.length ? <Preview key={page.text} page={page} /> : <p>Sélectionnez un souvenir pour voir la page.</p>}
       </div>}
   </dialog>;
 }
