@@ -33,7 +33,7 @@ Constantes partagées (`packages/protocol/src/messages.ts`) :
 
 | Constante | Valeur | Rôle |
 |---|---|---|
-| `PROTOCOL_VERSION` | 18 | Incrémentée à chaque changement incompatible (10 : dispute dans le carnet, commande 28 inchangée, fin 0x5249, 9 : coût de réparation sur ChooseStory, mêmes octets mais simulation incompatible, 8 : apprentissages et fin 0x5248, 7 : `ChooseStory`, commande 28, numéro de récit u32 et choix u8 entre 0 et 1, fin de snapshot 0x5247, 6 : commande 27 `HostTraveler`, id du colon, x et y en u32 avec contrôle des bornes de la carte, sans modification de snapshot, 5 : secours du voyageur, job et extension des snapshots, commande 26 `AidTraveler` avec action 0 à 2 puis id du colon u32, 4 : défense autonome et pillage, nouveaux jobs des snapshots ; 3 : échelle du jour, §3.2 ; 2 : identité par jeton, §11.2) |
+| `PROTOCOL_VERSION` | 23 | Incrémentée à chaque changement incompatible (10 : dispute dans le carnet, commande 28 inchangée, fin 0x5249, 9 : coût de réparation sur ChooseStory, mêmes octets mais simulation incompatible, 8 : apprentissages et fin 0x5248, 7 : `ChooseStory`, commande 28, numéro de récit u32 et choix u8 entre 0 et 1, fin de snapshot 0x5247, 6 : commande 27 `HostTraveler`, id du colon, x et y en u32 avec contrôle des bornes de la carte, sans modification de snapshot, 5 : secours du voyageur, job et extension des snapshots, commande 26 `AidTraveler` avec action 0 à 2 puis id du colon u32, 4 : défense autonome et pillage, nouveaux jobs des snapshots ; 3 : échelle du jour, §3.2 ; 2 : identité par jeton, §11.2) |
 | `TICK_RATE` | 60 | Ticks de sim par seconde |
 | `BUNDLE_TICKS` | 3 | Ticks par bundle, donc 20 bundles/s |
 | `BUNDLE_INTERVAL_MS` | 50 | Période d'émission d'un bundle |
@@ -2702,3 +2702,35 @@ colon vivant, debout et toujours engagé. Jamais de pause de décision.
 - Retreat s’ajoute à la fin de Job, avec destination, budget de reprise
   et attente. Le chemin du pawn reste sérialisé normalement. La lecture
   des anciens jobs et reçus reste inchangée. Le champ recall est facultatif.
+
+### Relève des pompiers
+
+En v23, après impact, le propriétaire peut conserver le pompier en
+poste (aucun ordre), le rappeler ou envoyer une relève. Pour une relève,
+`aid_order` porte `action: "relief"`, le camp, le voisin dans donor, le
+jour dans serial, count 1, le pompier dans pawn, le renfort dans helper,
+son activité dans job et la case du foyer dans target [x,y]. Le relais
+verrouille la salle comme pour le rappel. Commande interne 34, action 9,
+serial = pompier, count = activité du renfort. Le nonce contient x, y,
+deux octets aléatoires puis l’id du renfort en u32 petit-boutiste. En
+cas de collision avec le reçu précédent, le relais inverse le premier bit
+du premier octet aléatoire avant l’envoi. Le rejeu natif vérifie tout le snapshot.
+
+Le moteur exige que le pompier réserve encore ce foyer vivant et que
+l’autre colon soit disponible pour la tâche annoncée. Il calcule les
+deux trajets avant de déplacer la réservation et la progression. Aucun
+déplacement instantané. Le travail attend l’arrivée. Les règles normales
+de lutte et de repli s’appliquent à chaque pas, y compris si le chemin
+se ferme ou si le foyer s’éteint. L’octet 9 du reçu vaut 0 (trop tard),
+1 (relève envoyée), 2 (trajet bloqué) ou 3 (renfort indisponible).
+Le champ recall publie late, relieved, blocked ou unavailable. Le bilan
+de l’amont et les volées déjà reçues restent intacts.
+
+Lecture fire_relief(id) vide hors lutte. Sinon x, y du foyer, progression
+en centièmes de tick puis une ligne par trajet, dans l’ordre aller actuel,
+retour proposé et douze autres colons vivants au plus. Une ligne contient
+id, activité, disponibilité, durée de marche en ticks (MAX si impossible),
+nombre de positions à une case ou moins du feu, intensité maximale, x et y
+de la première position à ce maximum, nombre de points et couples x,y,
+départ compris. La marche est estimée à état constant. Aucun effet sur
+le hasard, le hash ou le snapshot.

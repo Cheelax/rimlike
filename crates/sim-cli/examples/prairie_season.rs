@@ -39,12 +39,43 @@ fn camp(seed: u64, biome: Biome) -> Sim {
     s
 }
 
+// Le joueur consulte le même aperçu que le panneau toutes les 30 itérations.
+// Menace prolongée ou feu maximal. Retour court en zone exposée et renfort
+// le moins longtemps exposé, puis le plus rapide, puis le plus petit id.
+fn relief(s: &Sim, id: u32) -> Option<(u32, u8)> {
+    let v = s.fire_relief(id);
+    let mut i = 3;
+    let mut candidates = vec![];
+    let mut n = 0;
+    while i < v.len() {
+        let r = &v[i..];
+        if n == 0 && r[4] < 2 && r[5] < 3 {
+            return None;
+        }
+        if n == 1 && (r[3] == u32::MAX || r[4] > 1) {
+            return None;
+        }
+        if n >= 2 && r[3] != u32::MAX && r[4] <= v[7] {
+            candidates.push((r[4], r[3], r[0], r[1] as u8));
+        }
+        n += 1;
+        i += 9 + 2 * r[8] as usize;
+    }
+    candidates
+        .into_iter()
+        .min()
+        .map(|(_, _, id, job)| (id, job))
+}
+
 fn main() {
     for biome in [Biome::Grassland, Biome::Savanna] {
-        for mode in [0, 4, 5, 8] {
+        for mode in [4, 8, 9] {
             let mut times = vec![];
-            let mut totals = [0u64; 10];
-            for seed in 1..=8 {
+            let mut totals = [0u64; 21];
+            for seed in 1..=32 {
+                let previous = totals;
+                let trace = std::env::var_os("TRACE").is_some();
+                let mut health = Vec::new();
                 let mut s = camp(seed, biome);
                 let initial: Vec<_> = s
                     .pawns()
@@ -81,18 +112,16 @@ fn main() {
                     if turn == 0 {
                         sent = false;
                         recalled = false;
-                        if let Some(p) = s.scouts().into_iter().find(|p| mode != 0 && p.3) {
+                        if let Some(p) = s.scouts().into_iter().find(|p| p.3) {
                             sent = true;
-                            orders.push(make(if mode == 8 { 4 } else { mode }, 0, p.0));
+                            orders.push(make(4, 0, p.0));
                         }
                     }
                     if turn == 300 {
                         let success =
                             sent && s.snapshot().iter().rev().nth(4).is_some_and(|&n| n > 0);
                         totals[0] += u64::from(success);
-                        if !success || mode != 5 {
-                            orders.push(make(7, if success { 1 } else { 2 }, 0))
-                        }
+                        orders.push(make(7, if success { 1 } else { 2 }, 0));
                     }
                     let mut observed = vec![];
                     for p in s
@@ -106,8 +135,20 @@ fn main() {
                         }
                         match p.job {
                             Job::Prairie { .. } => totals[3] += 1,
-                            Job::Firefight { .. } => {
+                            Job::Firefight { at, .. } => {
                                 totals[4] += 1;
+                                if mode == 9 && !recalled && orders.is_empty() && t % 30 == 0 {
+                                    if let Some((helper, job)) = relief(&s, p.id) {
+                                        let mut order = make(9, job, p.id);
+                                        if let Command::MutualAid { nonce, .. } = &mut order {
+                                            nonce[..2].copy_from_slice(&[at.0 as u8, at.1 as u8]);
+                                            nonce[4..].copy_from_slice(&helper.to_le_bytes());
+                                        }
+                                        orders.push(order);
+                                        recalled = true;
+                                        totals[8] += 1;
+                                    }
+                                }
                                 if mode == 8
                                     && !recalled
                                     && orders.is_empty()
@@ -125,7 +166,50 @@ fn main() {
                             _ => {}
                         }
                     }
+                    if trace {
+                        health.clear();
+                        for p in s
+                            .pawns()
+                            .iter()
+                            .filter(|p| p.is_colonist() || p.is_livestock())
+                        {
+                            let (x, y) = p.tile();
+                            health.push((
+                                p.id,
+                                p.is_livestock(),
+                                p.job.code(),
+                                p.hp,
+                                p.hunger,
+                                x,
+                                y,
+                                s.map().fire_at(x, y),
+                            ));
+                        }
+                    }
+                    let burns = s.burn_stats();
+                    let burning = s.map().fire_count() > 0;
                     s.step(&orders);
+                    if trace {
+                        for &(id, animal, job, hp, hunger, x, y, level) in &health {
+                            let after = s.pawns().iter().find(|p| p.id == id).map_or(0, |p| p.hp);
+                            if after < hp && (after == 0 || burns != s.burn_stats()) {
+                                println!(
+                                    "PV {biome:?} {mode} #{seed} t={t} id={id} bête={animal} job={job} {hp}->{after} satiété={hunger} ({x},{y}) feu={level} combustion_sur_carte={}",
+                                    burns != s.burn_stats()
+                                );
+                            }
+                        }
+                    }
+                    if burning && s.map().fire_count() == 0 {
+                        if let Some(e) = s
+                            .events()
+                            .iter()
+                            .rev()
+                            .find(|e| e.kind == sim::EventKind::FireOut)
+                        {
+                            totals[10] += u64::from(e.arg);
+                        }
+                    }
                     for (id, hp, x, y) in observed {
                         if s.map().fire_at(x, y) == 0 {
                             continue;
@@ -144,15 +228,27 @@ fn main() {
                     }
                 }
                 times.push(start.elapsed().as_millis());
+                totals[10] += u64::from(s.fires_lit());
+                for (i, [hits, damage]) in s.burn_stats().into_iter().enumerate() {
+                    totals[11 + i] += hits;
+                    totals[16 + i] += damage;
+                }
                 for (id, animal) in initial {
                     if !s.pawns().iter().any(|p| p.id == id) {
                         totals[6 + usize::from(animal)] += 1;
                     }
                 }
+                if trace {
+                    let delta: Vec<_> = totals.iter().zip(previous).map(|(a, b)| a - b).collect();
+                    println!("{biome:?} {mode} #{seed} {delta:?}");
+                }
+                if seed == 8 {
+                    println!("{biome:?} {mode} initial {totals:?}");
+                }
             }
             times.sort();
             println!(
-                "{biome:?} {mode} travaux foyers expositions garde lutte retour pertes bêtes rappels baissesPV {totals:?} ms {times:?}"
+                "{biome:?} {mode} travaux foyers expositions garde lutte retour pertes bêtes rappels baissesPV cases impacts[5] gravité[5] {totals:?} ms {times:?}"
             );
         }
     }

@@ -161,3 +161,111 @@ Les trajectoires divergent après chaque action. Sur cet échantillon,
 rappeler systématiquement à quatre cases peut alourdir la lutte en
 prairie. À comparer ensuite avec un rappel conditionné par une route
 menacée et la présence d’un remplaçant, sur plus de graines.
+
+## Qui prend le seau ? · 22 décembre 2026
+
+### Les 32 baisses de PV contre 9
+
+Sur les huit graines de prairie du banc précédent, les compteurs pris
+dans burn_pawns confirment 32 impacts de brûlure sur les colons avec
+rappel contre 9 en maintien. Répartition lutte / repli / autres activités
+des colons : 15 / 2 / 15 contre 5 / 1 / 3. Aucun impact sur le bétail.
+La sévérité brute vaut 384 contre 108. Elle précède la cicatrisation.
+
+La graine 5 passe de 29 à 226 cases incendiées et de 0 à 27 impacts.
+Avec rappel, 11 touchent des pompiers, un touche un colon en repli.
+Les 15 autres surviennent en plein soin (activité 17). Au tick 174 840
+le nº 28 est sur la case (42,2), déjà en feu. Du tick 174 850 au tick
+174 910, les nº 1 et 28 y prennent chacun sept nouveaux impacts.
+Le risque persiste quand le colon quitte la lutte pour soigner. Un
+impact en repli peut aussi correspondre au dégagement automatique.
+Les trajectoires divergent, on ne peut attribuer les 23 impacts
+supplémentaires aux seuls pas du retour.
+
+### Saison appariée
+
+Même camp et calendrier que ci-dessus. Graines 1 à 32 par biome,
+96 fronts par ligne. [Les 192 cartes](releve-saison.csv). Mode 4,
+maintien après tentative de coupe-feu. Mode 8, même préparation puis
+rappel à quatre cases. Mode 9, même préparation et maintien sauf si
+l’aller expose au moins deux positions ou approche une flamme de
+niveau 3, que le retour expose au plus une position et qu’un renfort
+peut rejoindre le foyer avec au plus autant de positions exposées que
+l’aller initial. Priorité au trajet le moins exposé puis au plus rapide
+puis au plus petit numéro. Départ inclus, rayon d’une case. Consultation
+tous les 30 ticks, au plus un ordre de lutte par front. Cette politique
+de comparaison ne pilote jamais le jeu.
+
+| Camp, décision | Ordres | Bandes | Foyers | Cases touchées | Lutte / repli / autre colon / bétail, impacts | Sévérité brute | Pertes colons / bêtes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Prairie, maintien | 0 | 21 | 114 | 869 | 24 / 7 / 7 / 0 | 456 | 3 / 0 |
+| Prairie, rappel | 27 | 20 | 121 | 1 566 | 47 / 11 / 43 / 10 | 1 500 | 3 / 0 |
+| Prairie, relève | 24 | 21 | 114 | 1 092 | 31 / 6 / 8 / 5 | 720 | 3 / 1 |
+| Savane, maintien | 0 | 11 | 123 | 651 | 17 / 1 / 8 / 7 | 732 | 0 / 0 |
+| Savane, rappel | 17 | 12 | 125 | 668 | 17 / 4 / 24 / 1 | 1 080 | 0 / 0 |
+| Savane, relève | 15 | 14 | 118 | 821 | 19 / 2 / 11 / 1 | 588 | 0 / 0 |
+
+Les pertes concernent les 96 colons et 128 lapins initiaux par ligne.
+Les impacts incluent les arrivants de la colonie. La colonne autres du
+CSV recense aussi les impacts hors colonie, exclus du tableau. Cases
+touchées = allumages cumulés, propagation comprise, sans dédoublonner
+un second feu au même endroit. En prairie 28, les trois colons de départ
+meurent à satiété nulle aux ticks 37 296 et 39 592, sans brûlure, dans
+les trois branches. En prairie 18 avec relève, le lapin nº 9 reste en
+(45,30) du tick 10 700 au tick 10 740. Cinq impacts de niveau 3 lui
+coûtent ses 150 PV. Aucune garantie de survie avec la relève.
+
+Le maintien donne le moins d’impacts et de cases touchées dans les deux
+biomes. La relève réduit la sévérité par rapport au rappel dans les deux
+biomes et au maintien en savane, où elle laisse cependant brûler 170
+cases de plus. Plusieurs mesures sont dominées par une seule graine.
+Le temps clair imposé, les repas déposés et les camps préparés limitent
+la portée de ces résultats. L’ancien compteur après tick manque un
+impact en prairie avec rappel et un en savane avec maintien. TRACE=1
+donne les détails par graine et les baisses de PV aux ticks où la carte
+enregistre une brûlure, ainsi que les disparitions. Une baisse simultanée
+ailleurs peut venir de la faim. Seuls les compteurs à la source attribuent
+les impacts au feu.
+
+### Trois décisions jouées dans Chromium
+
+Serveur local persistant, deux contextes et propriétaires, même couple
+Orme 20 et Aube 964, K30, 64², climat de base 34 °C. Front préparé
+après impact vers le sud. En amont, graine 6, départ du coupe-feu au
+tick 601 et allumage au tick 901. En aval, graine 11, bilan fixé à
+un foyer pour isoler l’effet sur le registre. Aucun arrêt de l’horloge.
+
+- Au tick de chargement 1 311, [comparaison du retour](releve-choix.jpg)
+  puis [maintien](releve-maintien.jpg). Même départ et
+  [rappel simple](releve-rappel.jpg) dans une autre partie.
+- Au chargement 2 001, Nathan combat en (28,2). L’aperçu indique
+  16 ticks acquis, une flamme de niveau 3 sur le bord du trajet,
+  14,8 s pour rentrer et 0,4 s pour faire venir Adam nº 2, inactif.
+  Adam nº 3 lutte déjà. [Relève](releve-releve.jpg) et
+  [récit chez Aube](releve-aval.jpg). Les trois cases restent acquises.
+
+Le test prairie envoie aussi l’ordre depuis le voisin, un doublon et
+un rappel concurrent. Après réouverture du fichier, un seul échange,
+même foyer et même bilan. La parité du processus natif et du WASM
+compare les octets après double envoi et concurrence au même tick,
+restauration et 600 ticks de marche et de lutte. Les durées affichées
+supposent la carte inchangée. Un renfort engagé ailleurs entre le clic
+et le lot peut manquer. Une route devenue dangereuse peut interrompre
+l’intervention après l’échange.
+
+### Coût du travail et du relevé
+
+`cargo run -j1 --release -p sim-cli --example prairie_season`, sans
+TRACE. Même bilan de jeu que le CSV. Chaque carte est chronométrée
+après création du camp, observations et décisions comprises. Le p95
+est la 31e durée triée sur 32. Le temps de repli inclut l’attente.
+Les mesures excluent le réseau et le rendu.
+
+| Biome et mode | Garde / lutte / repli (ticks) | Médiane (ms) | p95 (ms) |
+| --- | ---: | ---: | ---: |
+| Prairie 4 | 6 279 / 88 529 / 536 | 205 | 224 |
+| Prairie 8 | 5 980 / 171 550 / 22 185 | 205 | 218 |
+| Prairie 9 | 6 279 / 100 096 / 18 184 | 205 | 220 |
+| Savane 4 | 3 289 / 61 722 / 268 | 210,5 | 244 |
+| Savane 8 | 3 887 / 62 356 / 14 122 | 205,5 | 215 |
+| Savane 9 | 4 186 / 77 098 / 10 578 | 207,5 | 222 |

@@ -122,7 +122,11 @@ impl Sim {
         receipt[8] = action;
         // 0 = refus, sinon quantité. Le délai tient sur quatre octets.
         receipt[10..].copy_from_slice(&left.to_le_bytes());
-        if action == 8 {
+        if action == 9 {
+            let helper = u32::from_le_bytes(nonce[4..].try_into().unwrap());
+            receipt[9] =
+                self.replace_firefighter(serial, helper, count, (nonce[0].into(), nonce[1].into()));
+        } else if action == 8 {
             receipt[9] = self.recall_fire(serial, 27);
         } else if (4..=7).contains(&action) {
             receipt[10..].fill(0);

@@ -323,6 +323,49 @@ mod tests {
         assert!(s.tail.receipt.unwrap()[9] >= 3);
     }
     #[test]
+    fn relief_is_atomic_and_keeps_progress() {
+        let mut s = camp();
+        let (id, helper) = (s.pawns[0].id, s.pawns[1].id);
+        let at = (5, 5);
+        s.map.set_fire(5, 5, 2);
+        s.pawns[0].job = Job::Firefight { at, progress: 700 };
+        s.reservations.push(crate::Reservation {
+            x: 5,
+            y: 5,
+            pawn: id,
+        });
+        let before = s.snapshot();
+        assert_eq!(s.replace_firefighter(id, id, 27, at), 3);
+        assert_eq!(s.replace_firefighter(id, u32::MAX, 0, at), 3);
+        assert_eq!(s.replace_firefighter(id, helper, 7, at), 3);
+        assert_eq!(s.snapshot(), before);
+        for x in 4..=6 {
+            for y in 4..=6 {
+                s.map.set_feature(x, y, Feature::WallWood);
+            }
+        }
+        assert_eq!(s.replace_firefighter(id, helper, 0, at), 2);
+        assert_eq!(s.reservations[0].pawn, id);
+        s.map.set_feature(6, 6, Feature::None);
+        s.map.set_feature(6, 5, Feature::None);
+        let pos = s.pawns[1].tile();
+        assert_eq!(s.replace_firefighter(id, helper, 0, (6, 5)), 0);
+        let mut nonce = [5; 8];
+        nonce[4..].copy_from_slice(&helper.to_le_bytes());
+        s.mutual_aid(nonce, 9, 0, id);
+        s.mutual_aid(nonce, 9, 0, id);
+        assert_eq!(s.pawns[1].tile(), pos);
+        assert_eq!(s.reservations.len(), 1);
+        assert_eq!(s.reservations[0].pawn, helper);
+        assert_eq!(s.pawns[1].job, Job::Firefight { at, progress: 700 });
+        assert!(matches!(s.pawns[0].job, Job::Retreat { .. }));
+        let &(x, y) = s.pawns[1].path.last().unwrap();
+        s.map.set_fire(x.into(), y.into(), 3);
+        s.do_firefight(1, at, 700);
+        assert_eq!(s.pawns[1].tile(), pos);
+        assert!(s.reservations.is_empty());
+    }
+    #[test]
     fn burning_post_is_left_on_foot() {
         let mut s = camp();
         let pos = s.pawns[0].tile();

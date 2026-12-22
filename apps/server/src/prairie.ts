@@ -9,6 +9,8 @@ export interface Intervention {
   action: number;
   count: number;
   pawn: number;
+  helper?: number;
+  target?: [number, number];
   name?: string;
 }
 
