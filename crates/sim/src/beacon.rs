@@ -147,10 +147,14 @@ impl Sim {
     }
 
     // Projection à conditions constantes. Aucune avance du RNG ni de la carte.
+    fn beacon_needs_steps(&self, ticks: u32) -> u32 {
+        let k = u64::from(self.day_scale());
+        ((self.tick + u64::from(ticks)).div_ceil(k) - self.tick.div_ceil(k)) as u32
+    }
+
     fn beacon_risks(&self, p: &crate::Pawn, ticks: u32) -> u32 {
         let mut future = p.clone();
-        let k = u64::from(self.day_scale());
-        let steps = ((self.tick + u64::from(ticks)).div_ceil(k) - self.tick.div_ceil(k)) as u32;
+        let steps = self.beacon_needs_steps(ticks);
         future.hunger = future
             .hunger
             .saturating_sub(steps.saturating_mul(Self::hunger_loss(p, false)));
@@ -217,7 +221,7 @@ impl Sim {
         let Some(mut b) = self.tail.beacon else {
             return;
         };
-        if phase == 8 || phase == 9 {
+        if matches!(phase, 8..=10) {
             self.order_crossing(phase, pawn, job, stop);
             return;
         }
@@ -597,6 +601,133 @@ mod tests {
         }
     }
 
+    fn interrupted() -> Sim {
+        let bytes = include_bytes!("../tests/fixtures/lise-v26.bin");
+        let mut s = Sim::restore(bytes).unwrap();
+        assert_eq!(s.snapshot(), bytes);
+        let v = s.beacon(true);
+        assert_eq!(v[26], 3);
+        s.step(&[Command::Beacon {
+            phase: 9,
+            pawn: 1,
+            job: 10,
+            stop: false,
+        }]);
+        let mut s = Sim::restore(&s.snapshot()).unwrap();
+        for _ in 1..561 {
+            s.step(&[]);
+        }
+        let v = s.beacon(true);
+        assert_eq!((v[6], v[9], v[12], v[15], v[18]), (11, 1238, 1, 3, 299));
+        s
+    }
+    fn relay(stop: bool) -> Command {
+        Command::Beacon {
+            phase: 10,
+            pawn: 3,
+            job: 9,
+            stop,
+        }
+    }
+    #[test]
+    fn one_relay_charges_once_and_remembers_both_actions() {
+        let mut s = interrupted();
+        s.tail.receipt = Some([7; 14]);
+        let bytes = s.snapshot();
+        assert!(bytes.ends_with(&[7; 14]));
+        let mut copy = Sim::restore(&bytes).unwrap();
+        for sim in [&mut s, &mut copy] {
+            sim.step(&[
+                Command::Beacon {
+                    phase: 8,
+                    pawn: 3,
+                    job: 9,
+                    stop: true,
+                },
+                Command::Beacon {
+                    phase: 10,
+                    pawn: 3,
+                    job: 0,
+                    stop: false,
+                },
+                relay(false),
+                relay(true),
+            ]);
+            assert_eq!(sim.beacon(false)[6], 2);
+            for _ in 1..298 {
+                sim.step(&[])
+            }
+            let before = sim.pawns[2].rest;
+            sim.step(&[]);
+            assert_eq!(sim.beacon(false)[6], 4);
+            assert_eq!(before - sim.pawns[2].rest, 80000 + crate::pawn::REST_DECAY);
+            for _ in 0..2500 {
+                sim.step(&[])
+            }
+            assert_eq!(sim.beacon(false)[6], 6);
+            let notes = sim.story_notes();
+            assert_eq!(notes.iter().filter(|n| n.contains("−8 points")).count(), 1);
+            assert!(notes.iter().any(|n| n.contains("Jules")
+                && n.contains("crise de nerfs")
+                && n.contains("Julia a signalé")));
+        }
+        assert_eq!(s.state_hash(), copy.state_hash());
+    }
+    #[test]
+    fn relay_respects_refusal_deadline_and_emergencies() {
+        for expected in [8, 9, 10] {
+            let mut s = interrupted();
+            match expected {
+                8 => s.step(&[relay(true), relay(false)]),
+                9 => {
+                    s.tick += 1237;
+                    assert_eq!(s.beacon(true)[18], u32::MAX);
+                    s.step(&[relay(false)]);
+                    s.step(&[relay(false)]);
+                }
+                _ => {
+                    s.step(&[relay(false)]);
+                    s.pawns[2].gone = true;
+                    s.step(&[]);
+                }
+            }
+            for _ in 0..2000 {
+                s.step(&[])
+            }
+            assert_eq!(s.beacon(false)[6], expected);
+            assert!(!s.story_notes().join(" ").contains("−8 points"));
+        }
+    }
+
+    #[test]
+    fn relay_checks_the_remaining_trail_and_the_other_keeper() {
+        let mut s = interrupted();
+        let route = s.beacon_route(0);
+        let (x, y) = (route[2], route[3]);
+        let old = s.map.feature(x, y);
+        s.map.set_feature(x, y, Feature::Rock);
+        assert_eq!(s.beacon(true)[18], u32::MAX);
+        s.apply(&relay(false));
+        assert_eq!(s.beacon(false)[6], 11);
+        s.map.set_feature(x, y, old);
+        s.pawns[0].job = Job::Idle;
+        s.apply(&Command::Beacon {
+            phase: 10,
+            pawn: 1,
+            job: 0,
+            stop: false,
+        });
+        assert_eq!(s.beacon(false)[6], 11);
+        s.pawns[2].rest = 80_000;
+        assert_ne!(s.beacon(true)[22] & 16, 0);
+        s.step(&[relay(false)]);
+        for _ in 0..400 {
+            s.step(&[])
+        }
+        assert_eq!(s.beacon(false)[6], 10);
+        assert!(!s.story_notes().join(" ").contains("−8 points"));
+    }
+
     #[test]
     fn lost_guide_and_extinguished_lamp_cannot_complete_the_crossing() {
         let mut s = scene();
@@ -610,7 +741,10 @@ mod tests {
         s.step(&[answer(&s, 9)]);
         s.pawns.iter_mut().find(|p| p.id == id).unwrap().gone = true;
         s.check_beacon();
-        assert_eq!(s.beacon(false)[6], 10);
+        assert_eq!(s.beacon(false)[6], 11);
+        s.tick += 3600;
+        s.check_beacon();
+        assert_eq!(s.beacon(false)[6], 9);
         for p in &mut s.pawns {
             p.hp = 0
         }

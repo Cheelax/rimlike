@@ -1698,7 +1698,7 @@ export class Renderer {
   }
 
   setBeacon([phase, x, y, , , , stage, u, v]: readonly number[]): void {
-    this.lise.visible = stage > 0 && stage < 6;
+    this.lise.visible = (stage > 0 && stage < 6) || stage === 11;
     if (this.lise.visible) this.lise.position.set(u + .5, 0, v + (stage === 5 ? 1.25 : .5));
     this.beacon.visible = phase !== undefined;
     if (!this.beacon.visible) return;

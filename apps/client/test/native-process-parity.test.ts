@@ -256,6 +256,35 @@ describe("le vrai processus natif produit le même état que le WASM", () => {
     }
   });
 
+  it("retrouve le relais après la crise du guide sur une partie v26", async () => {
+    const sim = wasm.WasmSim.restore(readFileSync(new URL("../../../crates/sim/tests/fixtures/lise-v26.bin", import.meta.url)));
+    const map = "relais";
+    try {
+      await native.restore(map, sim.snapshot());
+      for (const [ticks, stage, command] of [
+        [561, 11, wasm.WasmSim.encode_beacon(9, 1, 10, false)],
+        [299, 4, wasm.WasmSim.encode_beacon(10, 3, 9, false)],
+        [342, 6, undefined], [900, 6, undefined], [900, 6, undefined],
+      ] as const) {
+        if (command) sim.apply_encoded(command);
+        await native.step(map, sim.tick(), Array.from({ length: ticks }, (_, i) => command && !i ? [command] : []));
+        sim.step(ticks);
+        expect(sim.beacon(false)[6]).toBe(stage);
+        expect((await native.inspect(map)).hash).toBe(sim.hash());
+        if (stage === 11) {
+          const snapshot = (await native.snapshot(map)).data;
+          const restored = wasm.WasmSim.restore(snapshot);
+          try { expect(restored.hash()).toBe(sim.hash()); } finally { restored.free(); }
+          await native.remove(map);
+          await native.restore(map, sim.snapshot());
+        }
+      }
+    } finally {
+      sim.free();
+      await native.remove(map);
+    }
+  });
+
   it.each([8, 9])("suit Lise après la pluie, décision %i", async phase => {
     const sim = wasm.WasmSim.new_scaled(4n, 128, 128, 4, 1);
     const map = "miroir";

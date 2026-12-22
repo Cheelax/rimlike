@@ -53,6 +53,7 @@ pub(super) struct Tail {
     pub bond: Option<crate::stories::Bond>,
     pub history: crate::stories::History,
 }
+const INCIDENT_MARKER: u32 = 0x5254;
 const CROSSING_MARKER: u32 = 0x5253;
 const BEACON_MARKER: u32 = 0x5252;
 const RECEIPT_MARKER: u32 = 0x5251;
@@ -88,6 +89,21 @@ impl Serialize for Tail {
             );
             if let Some(b) = &self.beacon {
                 if let Some(c) = &self.crossing {
+                    if let Some(incident) = c.incident {
+                        return (
+                            INCIDENT_MARKER,
+                            (
+                                data,
+                                &self.aid.follow,
+                                &self.contract,
+                                b,
+                                c,
+                                incident,
+                                &self.receipt,
+                            ),
+                        )
+                            .serialize(s);
+                    }
                     return (
                         CROSSING_MARKER,
                         (data, &self.aid.follow, &self.contract, b, c, &self.receipt),
@@ -218,7 +234,7 @@ impl<'de> Deserialize<'de> for Tail {
             }
             fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Tail, A::Error> {
                 let tag = seq.next_element::<u32>().ok().flatten().unwrap_or(1);
-                if tag == CROSSING_MARKER
+                if matches!(tag, CROSSING_MARKER | INCIDENT_MARKER)
                     || tag == BEACON_MARKER
                     || tag == GATHERING_MARKER
                     || tag == RELIEF_MARKER
@@ -238,13 +254,24 @@ impl<'de> Deserialize<'de> for Tail {
                     let mut butchery = None;
                     let (k, encounter, stories, history, bond, gathering, relief) = if tag
                         == AID_MARKER
-                        || tag == CROSSING_MARKER
+                        || matches!(tag, CROSSING_MARKER | INCIDENT_MARKER)
                         || tag == BEACON_MARKER
                         || tag == FOLLOW_MARKER
                         || tag == RECEIPT_MARKER
                         || tag == CONTRACT_MARKER
                     {
-                        let (data, follow) = if tag == CROSSING_MARKER {
+                        let (data, follow) = if tag == INCIDENT_MARKER {
+                            let (data, follow, debt, b, c, incident, result) = seq
+                                .next_element()?
+                                .ok_or_else(|| serde::de::Error::custom("incident absent"))?;
+                            let mut c: crate::beacon::Crossing = c;
+                            c.incident = Some(incident);
+                            contract = debt;
+                            receipt = result;
+                            beacon = Some(b);
+                            crossing = Some(c);
+                            (data, follow)
+                        } else if tag == CROSSING_MARKER {
                             let (data, follow, debt, b, c, result) = seq
                                 .next_element()?
                                 .ok_or_else(|| serde::de::Error::custom("passage absent"))?;

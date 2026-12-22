@@ -39,7 +39,8 @@
 // Version 22 : rappel de garde et retour des pompiers.
 // Version 23 : relève des pompiers.
 // Version 24 : apport de repas.
-export const PROTOCOL_VERSION = 26;
+// Version 27 : relais au volet après interruption du guide.
+export const PROTOCOL_VERSION = 27;
 
 /** Ticks de simulation par seconde. Contrat partagé par tous les clients. */
 export const TICK_RATE = 60;

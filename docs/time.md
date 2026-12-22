@@ -337,3 +337,8 @@ Après l’allumage, arrivée après 600 × K ticks, réponse pendant 3 600 × K
 ticks (fin exclusive). Le souvenir revient 1 800 × K ticks après l’issue.
 La marche ne change pas avec K. Seule, Lise avance d’une case du sentier
 tous les 18 ticks physiques. Accompagnée, elle suit les pas du guide.
+
+Un départ avec guide conserve la date limite de réponse. Elle ne limite
+pas la marche du guide. En cas d’interruption, seul le temps restant
+permet au second gardien d’atteindre le volet et de signaler. La marche
+de Lise après le signal peut continuer après l’échéance.
