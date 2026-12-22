@@ -38,7 +38,8 @@
 // Version 20 : reconnaissance du passage de Basile.
 // Version 22 : rappel de garde et retour des pompiers.
 // Version 23 : relève des pompiers.
-export const PROTOCOL_VERSION = 23;
+// Version 24 : apport de repas.
+export const PROTOCOL_VERSION = 24;
 
 /** Ticks de simulation par seconde. Contrat partagé par tous les clients. */
 export const TICK_RATE = 60;

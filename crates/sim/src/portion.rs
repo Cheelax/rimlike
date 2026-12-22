@@ -45,6 +45,34 @@ impl Sim {
         else {
             return vec![0];
         };
+        if let Job::AwaitMeal { helper, .. } = p.job {
+            if let Some(o) = self.active_portion() {
+                if let Some(q) = self.pawns.iter().find(|q| q.id == helper) {
+                    let carried = matches!(q.job, Job::Bring { load: Some(_) });
+                    let stack = match &q.job {
+                        Job::Bring { load: Some(s) } => Some(s),
+                        _ => self.items.iter().find(|s| s.id == o.item),
+                    };
+                    if let Some(s) = stack {
+                        let (x, y) = if carried { q.tile() } else { (s.x, s.y) };
+                        return vec![
+                            if carried { 13 } else { 12 },
+                            o.serial,
+                            id,
+                            o.item,
+                            37,
+                            s.kind as u32,
+                            s.count,
+                            x,
+                            y,
+                            q.path.len() as u32,
+                            s.freshness / 1000,
+                            helper,
+                        ];
+                    }
+                }
+            }
+        }
         let serial = self.tail.portion.as_ref().map_or(0, |o| o.serial);
         let row = |state, k: usize, n, steps| {
             let s = &self.items[k];
@@ -156,6 +184,14 @@ impl Sim {
             return;
         };
         if cancel {
+            if matches!(self.pawns[i].job, Job::AwaitMeal { .. })
+                && self
+                    .active_portion()
+                    .is_some_and(|o| o.serial == serial && o.pawn == pawn && o.item == item)
+            {
+                self.interrupt_delivery(i);
+                return;
+            }
             if self
                 .active_portion()
                 .is_some_and(|o| o.serial == serial && o.pawn == pawn && o.item == item)
@@ -226,6 +262,7 @@ impl Sim {
         self.log_portion(text);
     }
     pub(super) fn interrupt_portion(&mut self, i: usize) {
+        self.interrupt_delivery(i);
         if self
             .active_portion()
             .is_some_and(|o| o.pawn == self.pawns[i].id)
@@ -288,6 +325,16 @@ impl Sim {
             return;
         };
         let (pawn, item) = (o.pawn, o.item);
+        if let Some(i) = self
+            .pawns
+            .iter()
+            .position(|p| p.id == pawn && matches!(p.job, Job::AwaitMeal { .. }))
+        {
+            if self.delivery_pair().is_none() {
+                self.interrupt_delivery(i);
+            }
+            return;
+        }
         let p = self.pawns.iter().find(|p| {
             p.id == pawn
                 && p.is_alive()
@@ -306,6 +353,318 @@ impl Sim {
                 }
             }
             self.end_portion("Retrait interrompu · bénéficiaire ou portion indisponible.".into());
+        }
+    }
+}
+
+type Point = (u32, u32);
+
+fn route(out: &mut Vec<u32>, from: Point, path: &[crate::path::Tile]) {
+    out.extend([path.len() as u32 + 1, from.0, from.1]);
+    for &(x, y) in path {
+        out.extend([u32::from(x), u32::from(y)]);
+    }
+}
+
+impl Sim {
+    // Frontière accessible la plus proche de la pile. Aucune hypothèse sur
+    // la possibilité de creuser ce mur ou de franchir cette eau.
+    fn meal_frontier(&self, from: Point, to: Point) -> Point {
+        let walker = self.work_walker(from);
+        let mut seen = std::collections::BTreeSet::from([from]);
+        let mut todo = vec![from];
+        let mut best = None;
+        while let Some((x, y)) = todo.pop() {
+            for pos in [
+                (x.saturating_sub(1), y),
+                (x + 1, y),
+                (x, y.saturating_sub(1)),
+                (x, y + 1),
+            ] {
+                if pos.0 >= self.map.width() || pos.1 >= self.map.height() || !seen.insert(pos) {
+                    continue;
+                }
+                if self.map.passable_for(pos.0, pos.1, walker) {
+                    todo.push(pos)
+                } else {
+                    let key = (chebyshev(pos, to), pos);
+                    best = Some(best.map_or(key, |v| key.min(v)));
+                }
+            }
+        }
+        best.map_or(to, |v| v.1)
+    }
+
+    /// Aperçu à la demande. Même pile, même quantité pour les deux choix.
+    pub fn meal_plan(&self, id: u32) -> Vec<u32> {
+        let mut out = self.portion_offer(id);
+        let Some(p) = self.pawns.iter().find(|p| p.id == id) else {
+            return out;
+        };
+        let from = p.tile();
+        if out[0] == 11 {
+            if let Some(s) = self
+                .items
+                .iter()
+                .enumerate()
+                .filter(|(k, s)| s.kind.is_food() && self.shareable(*k) > 0)
+                .map(|(_, s)| s)
+                .min_by_key(|s| (chebyshev(from, (s.x, s.y)), s.kind.food_rank(), s.x, s.y))
+            {
+                let (x, y) = self.meal_frontier(from, (s.x, s.y));
+                out.extend([x, y, s.x, s.y]);
+            }
+        }
+        if out[0] != 1 {
+            return out;
+        }
+        let pile = (out[7], out[8]);
+        let direct = self.colonist_path(from, pile).unwrap();
+        route(&mut out, from, &direct);
+        if self.map.fire_count() != 0
+            || self.raider_alive()
+            || self
+                .pawns
+                .iter()
+                .any(|q| q.is_colonist() && q.is_alive() && (q.is_bleeding() || q.is_downed()))
+        {
+            out.push(1);
+            return out;
+        }
+        let Some(back) = self.colonist_path(pile, from) else {
+            out.push(2);
+            return out;
+        };
+        let mut candidates: Vec<_> = self
+            .pawns
+            .iter()
+            .filter(|q| {
+                q.id != id
+                    && q.is_colonist()
+                    && q.is_alive()
+                    && !q.is_hungry()
+                    && !q.is_tired()
+                    && !q.sick
+                    && q.carrying.is_none()
+                    && q.carrying_pawn.is_none()
+                    && self.displayed_job(q) != 33
+                    && matches!(
+                        q.job,
+                        Job::Idle
+                            | Job::Move { manual: false }
+                            | Job::Research { .. }
+                            | Job::Work { .. }
+                            | Job::Farm { .. }
+                            | Job::Build { .. }
+                            | Job::Chat { .. }
+                    )
+            })
+            .collect();
+        candidates.sort_by_key(|q| (chebyshev(q.tile(), pile), q.tile(), q.id));
+        let mut reason = 3;
+        for q in candidates {
+            reason = 4;
+            if let Some(path) = self.colonist_path(q.tile(), pile) {
+                out.extend([0, q.id, q.job.code() as u32]);
+                route(&mut out, q.tile(), &path);
+                route(&mut out, pile, &back);
+                return out;
+            }
+        }
+        out.push(reason);
+        out
+    }
+
+    pub(super) fn bring_meal(
+        &mut self,
+        serial: u32,
+        pawn: u32,
+        item: u32,
+        job: u8,
+        helper: u32,
+        activity: u8,
+    ) {
+        let v = self.meal_plan(pawn);
+        if !v.starts_with(&[1, serial, pawn, item, job.into()])
+            || !v[12 + 2 * v[11] as usize..].starts_with(&[0, helper, activity.into()])
+        {
+            return;
+        }
+        self.order_portion(serial, pawn, item, job, false);
+        if self.active_portion().is_none_or(|o| o.pawn != pawn) {
+            return;
+        }
+        let i = self.pawns.iter().position(|p| p.id == pawn).unwrap();
+        let j = self.pawns.iter().position(|p| p.id == helper).unwrap();
+        let at = self.pawns[i].tile();
+        let path = self
+            .colonist_path(self.pawns[j].tile(), (v[7], v[8]))
+            .unwrap();
+        self.abandon_job(j);
+        self.pawns[i].path.clear();
+        self.pawns[i].job = Job::AwaitMeal { helper, at };
+        self.pawns[j].job = Job::Bring { load: None };
+        self.pawns[j].set_path(path);
+        self.log_portion(format!(
+            "{} part chercher la part de {}.",
+            self.pawns[j].name, self.pawns[i].name
+        ));
+    }
+
+    fn delivery_pair(&self) -> Option<(usize, usize, u32)> {
+        let o = self.active_portion()?;
+        let i = self
+            .pawns
+            .iter()
+            .position(|p| p.id == o.pawn && p.is_alive() && !p.is_downed())?;
+        let Job::AwaitMeal { helper, at } = self.pawns[i].job else {
+            return None;
+        };
+        let j = self
+            .pawns
+            .iter()
+            .position(|p| p.id == helper && p.is_alive())?;
+        if self.pawns[i].tile() != at || self.gathering_interrupted(j) {
+            return None;
+        }
+        match &self.pawns[j].job {
+            Job::Bring { load: None }
+                if self
+                    .items
+                    .iter()
+                    .any(|s| s.id == o.item && s.count > 0 && s.reserved_by == Some(o.pawn)) => {}
+            Job::Bring { load: Some(s) } if s.id == o.item => {}
+            _ => return None,
+        }
+        Some((i, j, o.item))
+    }
+
+    pub(super) fn interrupt_delivery(&mut self, index: usize) {
+        if !matches!(
+            self.pawns[index].job,
+            Job::AwaitMeal { .. } | Job::Bring { .. }
+        ) {
+            return;
+        }
+        for p in &mut self.pawns {
+            if let Job::Bring { load: Some(mut s) } = p.job.clone() {
+                (s.x, s.y) = p.tile();
+                s.reserved_by = None;
+                self.items.push(s);
+            }
+            if matches!(p.job, Job::AwaitMeal { .. } | Job::Bring { .. }) {
+                p.path.clear();
+                p.job = Job::Idle;
+            }
+        }
+        if let Some(o) = self.active_portion() {
+            let item = o.item;
+            if let Some(s) = self.items.iter_mut().find(|s| s.id == item) {
+                s.reserved_by = None;
+            }
+            let text = if let Some(s) = self.items.iter().find(|s| s.id == item) {
+                format!("Apport interrompu · portion libre en ({}, {}).", s.x, s.y)
+            } else {
+                "Apport interrompu · portion disparue ou périmée.".into()
+            };
+            self.end_portion(text);
+        }
+    }
+
+    pub(super) fn tick_bring(&mut self, j: usize) {
+        let Some((i, _, item)) = self.delivery_pair() else {
+            self.interrupt_delivery(j);
+            return;
+        };
+        let here = self.pawns[j].tile();
+        let walker = self.work_walker(here);
+        if let Some(&(x, y)) = self.pawns[j].path.last() {
+            let next = (u32::from(x), u32::from(y));
+            if let Some((a, b)) = [next, (here.0, next.1), (next.0, here.1)]
+                .into_iter()
+                .find(|&(a, b)| !self.map.passable_for(a, b, walker))
+            {
+                self.log_portion(format!("Passage fermé en ({a}, {b})."));
+                self.interrupt_delivery(j);
+                return;
+            }
+            self.pawns[j].advance(&self.map);
+            return;
+        }
+        let at = self.pawns[i].tile();
+        if let Job::Bring { load: Some(mut s) } = self.pawns[j].job.clone() {
+            if here != at || !self.map.passable_for(at.0, at.1, walker) {
+                self.interrupt_delivery(j);
+                return;
+            }
+            (s.x, s.y) = here;
+            self.items.push(s);
+            self.pawns[j].job = Job::Idle;
+            self.pawns[i].job = Job::Eat { item };
+            self.tail.portion.as_mut().unwrap().arrived = true;
+            let before = self.pawns[i].hunger;
+            self.do_eat(i, item);
+            if self.pawns[i].hunger > before {
+                let (a, b) = (self.pawns[i].id, self.pawns[j].id);
+                self.pawns[i].remember(b, 1, self.tick);
+                self.pawns[j].remember(a, 1, self.tick);
+                self.log_portion(format!(
+                    "{} se souvient du repas apporté par {}.",
+                    self.pawns[i].name, self.pawns[j].name
+                ));
+                self.tail.history.note(
+                    self.next_event_seq,
+                    format!(
+                        "{} se souvient d’avoir nourri {}.",
+                        self.pawns[j].name, self.pawns[i].name
+                    ),
+                );
+                self.push_event(EventKind::Portion, b);
+            }
+            return;
+        }
+        let Some(k) = self
+            .items
+            .iter()
+            .position(|s| s.id == item && (s.x, s.y) == here)
+        else {
+            self.interrupt_delivery(j);
+            return;
+        };
+        let Some(path) = self.colonist_path(here, at) else {
+            self.interrupt_delivery(j);
+            return;
+        };
+        self.pawns[j].job = Job::Bring {
+            load: Some(self.items.remove(k)),
+        };
+        self.pawns[j].set_path(path);
+    }
+
+    pub(super) fn expose_meal(&mut self) -> Option<(usize, u32)> {
+        let id = self.active_portion()?.item;
+        let j = self
+            .pawns
+            .iter()
+            .position(|p| matches!(p.job, Job::Bring { load: Some(_) }))?;
+        let here = self.pawns[j].tile();
+        let Job::Bring { load } = &mut self.pawns[j].job else {
+            return None;
+        };
+        let mut s = load.take()?;
+        (s.x, s.y) = here;
+        self.items.push(s);
+        Some((j, id))
+    }
+    pub(super) fn pack_meal(&mut self, carried: Option<(usize, u32)>) {
+        if let Some((j, id)) = carried {
+            if self.items.last().is_some_and(|s| s.id == id) {
+                self.pawns[j].job = Job::Bring {
+                    load: self.items.pop(),
+                };
+            } else {
+                self.interrupt_delivery(j);
+            }
         }
     }
 }
@@ -343,6 +702,139 @@ mod tests {
             .sum()
     }
 
+    fn delivery() -> (Sim, Command) {
+        let (mut s, pawn) = scene();
+        let helper = s.spawn_pawn(8, 1, Faction::Colony);
+        let item = s.items[0].id;
+        let cmd = Command::BringMeal {
+            serial: 0,
+            pawn,
+            item,
+            job: 0,
+            helper,
+            activity: 0,
+        };
+        (s, cmd)
+    }
+
+    #[test]
+    fn shared_once_after_real_walk() {
+        let (mut s, cmd) = delivery();
+        let direct = order(&s, s.pawns[0].id, false);
+        let mut other = Sim::restore(&s.snapshot()).unwrap();
+        other.step(&[direct.clone(), cmd.clone()]);
+        assert_eq!(other.portion_offer(other.pawns[0].id)[0], 2);
+        s.step(&[cmd.clone(), direct, cmd]);
+        assert_eq!(s.portion_offer(s.pawns[0].id)[0], 12);
+        for _ in 0..100 {
+            if matches!(s.pawns[1].job, Job::Bring { load: Some(_) }) {
+                break;
+            }
+            s.step(&[]);
+        }
+        assert_eq!(meals(&s), 2);
+        assert_eq!(s.pawns[1].tile(), (10, 1));
+        assert!(s.pawns[0].is_hungry());
+        let mut restored = Sim::restore(&s.snapshot()).unwrap();
+        for _ in 0..400 {
+            s.step(&[]);
+            restored.step(&[]);
+            if s.active_portion().is_none() {
+                break;
+            }
+        }
+        assert_eq!(s.snapshot(), restored.snapshot());
+        assert_eq!(s.pawns[1].tile(), s.pawns[0].tile());
+        assert!(!s.pawns[0].is_hungry());
+        assert_eq!(meals(&s), 2);
+        assert_eq!(
+            s.story_notes()
+                .iter()
+                .filter(|n| n.contains("se souvient"))
+                .count(),
+            2
+        );
+    }
+
+    #[test]
+    fn return_interrupted() {
+        for mode in 0..7 {
+            let (mut s, cmd) = delivery();
+            let pawn = s.pawns[0].id;
+            s.items[0].freshness = 500000;
+            s.apply(&cmd);
+            for _ in 0..150 {
+                if s.pawns[1].tile().0 == 7 {
+                    break;
+                }
+                s.step(&[]);
+            }
+            let v = s.portion_offer(pawn);
+            assert_eq!(v[0], 13);
+            let here = s.pawns[1].tile();
+            match mode {
+                0 => s.apply(&Command::Portion {
+                    serial: v[1],
+                    pawn,
+                    item: v[3],
+                    job: 37,
+                    cancel: true,
+                }),
+                1 => s.apply(&Command::MoveTo { pawn, x: 2, y: 2 }),
+                2 => {
+                    s.pawns[1].hp = 0;
+                    s.remove_dead();
+                }
+                3 => {
+                    if let Job::Bring { load: Some(stack) } = &mut s.pawns[1].job {
+                        stack.freshness = 1;
+                    }
+                    s.spoil_items(120);
+                }
+                4 => {
+                    s.pawns[1].hunger = 0;
+                    s.check_portion();
+                }
+                5 => {
+                    s.map.set_feature(6, 1, crate::Feature::WallStone);
+                    for _ in 0..50 {
+                        s.step(&[]);
+                        if s.active_portion().is_none() {
+                            break;
+                        }
+                    }
+                }
+                _ => {
+                    s.pawns[0].hp = 0;
+                    s.remove_dead();
+                }
+            }
+            assert!(s.active_portion().is_none(), "mode {mode}");
+            assert!(s.items.iter().all(|i| i.reserved_by.is_none()));
+            assert_eq!(meals(&s), if mode == 3 { 2 } else { 3 });
+            if mode != 3 {
+                assert!(
+                    s.items
+                        .iter()
+                        .any(|i| i.id == v[3] && (i.x, i.y) == here && i.freshness <= 500000)
+                );
+            }
+            assert!(!s.story_notes().iter().any(|n| n.contains("se souvient")));
+        }
+    }
+
+    #[test]
+    fn closed_wall_has_a_location_but_no_order() {
+        let (mut s, cmd) = delivery();
+        for y in 0..7 {
+            s.map.set_feature(5, y, crate::Feature::WallStone);
+        }
+        let before = s.snapshot();
+        let v = s.meal_plan(s.pawns[0].id);
+        assert_eq!(v[..2], [11, 5]);
+        s.apply(&cmd);
+        assert_eq!(s.snapshot(), before);
+    }
     #[test]
     fn separate_pickup_and_consumption() {
         let (mut s, id) = scene();

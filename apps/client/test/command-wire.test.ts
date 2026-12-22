@@ -32,9 +32,11 @@ it("accepte chaque variante WASM et refuse toute troncature ou suffixe", () => {
   expect(isWellFormedCommand(W.encode_gathering(true, 64, 0), 64, 64)).toBe(false);
   expect(isWellFormedCommand(W.encode_assign_butcher(1, 380, 2, 64, 23, 21, true), 64, 64)).toBe(false);
   expect(commands).toHaveLength(MUTUAL_AID_COMMAND);
-  expect(MUTUAL_AID_COMMAND + 1).toBe(COMMAND_VARIANT_COUNT);
+  commands.push(W.encode_bring_meal(300, 2, 380, 24, 3, 10));
+  expect(commands.length + 1).toBe(COMMAND_VARIANT_COUNT);
+  expect(isWellFormedCommand(Uint8Array.of(MUTUAL_AID_COMMAND))).toBe(false);
   commands.forEach((bytes, index) => {
-    expect(bytes[0]).toBe(index);
+    expect(bytes[0]).toBe(index < MUTUAL_AID_COMMAND ? index : index + 1);
     expect(isWellFormedCommand(bytes), "variante " + index).toBe(true);
     for (let i = 0; i < bytes.length; i++) expect(isWellFormedCommand(bytes.subarray(0, i))).toBe(false);
     expect(isWellFormedCommand(Uint8Array.of(...bytes, 0))).toBe(false);

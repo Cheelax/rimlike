@@ -1,3 +1,4 @@
+import { MealRoutes } from "./MealRoutes";
 import { CommandDock } from "./ui/CommandDock";
 import { Icon } from "./ui/Icon";
 import { StockPanel } from "./ui/StockPanel";
@@ -124,7 +125,7 @@ import {
   encodeGathering,
   encodeRelieve,
   encodeAssignButcher,
-  encodePortion,
+  encodePortion, encodeBringMeal,
   encodeFirstAid,
   storyLabel,
   encodeGift,
@@ -3061,7 +3062,7 @@ export function App() {
     let disposed = false;
     let timer: number;
     const inspect = async () => {
-      const row = await bridgeRef.current?.rpc("portionOffer", diner).catch(() => undefined) as Uint32Array | undefined;
+      const row = await bridgeRef.current?.rpc("mealPlan", diner).catch(() => undefined) as Uint32Array | undefined;
       if (disposed) return;
       setPortion(Array.from(row ?? []));
       timer = window.setTimeout(inspect, 400);
@@ -3079,6 +3080,7 @@ export function App() {
     "Réservée · repas autonome", "Pile introuvable", "Pas faim",
     "Retrait en cours pour " + (stats.names[portion[1]] ?? "un autre colon"), "Indisponible pour le retrait",
     "Aucun aliment au sol", "Aucune part libre", "Aucun trajet parmi les piles examinées",
+    "En route vers la pile", "Repas en chemin",
   ][mealState];
   const idle = sel && sel.job === JOB_LABELS[0]
     ? idleContext(sel.id, stats.colonistBadges, stats.raidStatus[0])
@@ -3731,13 +3733,16 @@ export function App() {
                   {!!mealState && (mealState !== 6 || mealLog.length > 0) && (
                     <section className="portion" aria-label="Suivi du repas">
                       <strong>{sel.name} · {mealStatus}</strong>
-                      {beneficiary === sel.id && <>
+                      {mealState === 11 && <button onClick={() => actionsRef.current?.focusTile(portion[1], portion[2])}>Voir le passage bloqué ({portion[1]}, {portion[2]}) vers ({portion[3]}, {portion[4]})</button>}
+                      {mealState !== 11 && beneficiary === sel.id && <>
+                        {mealState === 1 && <MealRoutes row={portion} names={stats.names} send={(id, job) => bridgeRef.current?.issue(encodeBringMeal(portion, id, job))} />}
+                        {mealState >= 12 && <div>{stats.names[portion[11]]} apporte la portion.</div>}
                         <div>{mealState === 4 && "Au plus "}{amount} × {ITEM_NAMES[food]} · fraîcheur {Math.floor(fresh / 10)} %</div>
-                        <button onClick={() => actionsRef.current?.focusTile(foodX, foodY)}>Voir la pile ({foodX}, {foodY}) · {distance} pas</button>
+                        <button onClick={() => actionsRef.current?.focusTile(foodX, foodY)}>{mealState === 13 ? "Voir le porteur" : "Voir la pile"} ({foodX}, {foodY}) · {distance} pas</button>
                         {mealState === 1 && <button className="portion-go" onClick={() => bridgeRef.current?.issue(encodePortion(portion, false))}>
                           Aller manger maintenant
                         </button>}
-                        {(mealState === 2 || mealState === 3) && <button onClick={() => bridgeRef.current?.issue(encodePortion(portion, true))}>Annuler le retrait</button>}
+                        {(mealState === 2 || mealState === 3 || mealState >= 12) && <button onClick={() => bridgeRef.current?.issue(encodePortion(portion, true))}>Annuler le retrait</button>}
                       </>}
                       {mealLog.map(e => <div className="portion-event" key={e.seq}>{e.tick} · {e.text.replace(/^Repas · /, "")}</div>)}
                     </section>

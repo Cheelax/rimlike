@@ -1519,6 +1519,7 @@ impl Sim {
                 i += 1;
                 continue;
             }
+            self.interrupt_delivery(i);
             let p = self.pawns.remove(i);
             self.reservations.retain(|r| r.pawn != p.id);
             for q in &mut self.pawns {

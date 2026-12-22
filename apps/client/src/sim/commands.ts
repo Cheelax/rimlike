@@ -279,6 +279,9 @@ export function encodeAssignButcher(offer: number[], cancel: boolean): Uint8Arra
 export function encodeFirstAid(serial: number, seen: number, patient: number, helper: number, job: number, cancel: boolean): Uint8Array {
   return WasmSim.encode_first_aid(serial, seen, patient, helper, job, cancel);
 }
+export function encodeBringMeal([, serial, pawn, item, job]: number[], helper: number, activity: number): Uint8Array {
+  return WasmSim.encode_bring_meal(serial, pawn, item, job, helper, activity);
+}
 export function encodePortion([, serial, pawn, item, job]: number[], cancel: boolean): Uint8Array {
   return WasmSim.encode_portion(serial, pawn, item, job, cancel);
 }

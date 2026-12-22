@@ -299,6 +299,7 @@ impl Sim {
     /// sans cadavre, sans deuil et sans événement de mort. Rend le pawn prêt à
     /// voyager (sans job, sans chemin, sans charge, sans position).
     fn remove_for_caravan(&mut self, i: usize) -> Pawn {
+        self.interrupt_delivery(i);
         let mut p = self.pawns.remove(i);
         self.witness_left(p.id, false);
         self.reservations.retain(|r| r.pawn != p.id);

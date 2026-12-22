@@ -941,6 +941,26 @@ impl WasmSim {
             cancel,
         })
     }
+    pub fn meal_plan(&self, pawn: u32) -> Vec<u32> {
+        self.inner.meal_plan(pawn)
+    }
+    pub fn encode_bring_meal(
+        serial: u32,
+        pawn: u32,
+        item: u32,
+        job: u8,
+        helper: u32,
+        activity: u8,
+    ) -> Vec<u8> {
+        encode(&sim::Command::BringMeal {
+            serial,
+            pawn,
+            item,
+            job,
+            helper,
+            activity,
+        })
+    }
     pub fn portion_offer(&self, pawn: u32) -> Vec<u32> {
         self.inner.portion_offer(pawn)
     }

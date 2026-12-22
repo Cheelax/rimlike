@@ -457,3 +457,8 @@ Contrats ajoutés le 2026-12-22 (relève des pompiers) :
 - Protocole 23, commande interne 34 action 9. Même fin de snapshot.
 - fire_relief(id) à la demande dans le Worker. Cible, progression puis
   trajets aller, retour et renforts. Voir docs/protocol.md pour le format.
+
+Contrats ajoutés le 2026-12-22 (apport de repas) :
+- Protocole 24, commande 35 BringMeal, commande 32 pour annuler.
+  Jobs 37 et 38, événements 56. Lecture mealPlan dans le Worker.
+  Format des trois marches dans docs/protocol.md. Même fin de snapshot.
