@@ -1,0 +1,55 @@
+import { expect, it } from "vitest";
+import { memories, pageOf, type AlbumSource } from "../src/album";
+
+const empty: AlbumSource = {
+  lesson: [], basket: [], notes: {}, entries: [], ticksPerDay: 14400, clockOffsetTicks: 0,
+};
+
+function build(status: number) {
+  const lesson = Array(26).fill(0);
+  lesson[0] = 4;
+  lesson[1] = 123456;
+  lesson[2] = 234567;
+  lesson[15] = status;
+  lesson[19] = 7;
+  return lesson;
+}
+
+it("ne transforme ni proposition ni refus ni travail partagé en ouvrage autonome", () => {
+  expect(memories(empty)).toEqual([]);
+  expect(memories({ ...empty, lesson: [7], basket: [8], notes: { soloBuild: ["privé"] } })).toEqual([]);
+  for (let i = 0; i < 8; i++) expect(memories({ ...empty, lesson: build(i) })).toHaveLength(1);
+});
+
+it("relie les deux finitions malgré le départ du guide et indique la disparition", () => {
+  const notes = { lesson: ["Premier chantier à deux · mur (19, 20). Marie a guidé Sarah jusqu’au dernier geste (+442 XP en construction)."] };
+  const full = memories({ ...empty, lesson: build(9), notes });
+  const page = pageOf(full, [1, 0]);
+  expect(page.title).toBe("D’un chantier à l’autre");
+  expect(page.parts[0].body).toContain("Marie a montré le geste à Sarah");
+  expect(page.parts[1].body).toContain("Sarah a réalisé une table de recherche");
+  expect(page.text).toContain("disparu");
+  expect(page.text).not.toMatch(/123456|234567|442|19, 20/);
+  expect(pageOf(full, [1]).text).not.toContain("Marie");
+});
+
+it("ignore le texte libre, les identifiants, les liens et les noms hors catalogue", () => {
+  const secret = "X".repeat(500);
+  const entries = [{ kind: 26, tick: 0, text: "https://example.invalid", arg: 123456, seq: 234567 }];
+  const notes = {
+    lesson: [`Premier chantier à deux · mur (19, 20). ${secret} a guidé Sarah jusqu’au dernier geste (+442 XP en construction).`],
+    basket: ["Pseudo et Marie ont partagé deux légumes de la première récolte."],
+    p1: ["secret"], e1: ["secret"],
+  };
+  const result = memories({ ...empty, lesson: build(8), basket: [3], entries, notes });
+  expect(JSON.stringify(result)).not.toMatch(/XXX|Sarah|Marie|Pseudo|secret|https|123456|234567/);
+  expect(result[2].body).toContain("Deux convives");
+  expect(pageOf(result, [0, 1, 2, 3]).parts).toHaveLength(3);
+});
+
+it("conserve l’ordre du journal à tick égal et omet les faits inconnus", () => {
+  const entries = [26, 28, 99, 46].map(kind => ({ kind, tick: 14400 }));
+  const result = memories({ ...empty, entries });
+  expect(pageOf(result, [2, 1, 0, 1]).parts.map(p => p.title)).toEqual(["À l’étal", "Marché conclu", "Le foulard rouge"]);
+  expect(result[2].time).toBe("jour 2 00:00");
+});

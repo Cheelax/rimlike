@@ -13,7 +13,8 @@ const reasons = [
   "Aucun trajet trouvé vers une pile et le lieu du repas.",
 ];
 
-export function HarvestPage({ data, speed, names, memory, focus, answer, fold }: {
+export function HarvestPage({ openAlbum, data, speed, names, memory, focus, answer, fold }: {
+  openAlbum: () => void;
   data: number[];
   speed: number;
   names: Record<number, string>;
@@ -52,5 +53,6 @@ export function HarvestPage({ data, speed, names, memory, focus, answer, fold }:
       : "Le repas a été interrompu. Personne n’a mangé sa part."}</p>}
     {(phase === 1 || phase === 2) && <small>{cost} légumes réservés · encore {remaining} à ×{speed} pour finir.</small>}
     {(phase <= 3 || phase === 8) && <button onClick={() => focus(x, y)}>Voir le lieu · {x}, {y}</button>}
+    {phase === 3 && <button onClick={openAlbum}>Illustrer ce souvenir</button>}
   </aside>;
 }

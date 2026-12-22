@@ -31,6 +31,8 @@ import { idleContext } from "./idleContext";
 import { colonyCenter, START_ZOOM } from "./framing";
 import { addToast, pruneToasts, toastLabel, visibleToasts, type QueuedToast } from "./toastQueue";
 import { emptyFoodStocks, hasShelter, hasShelterPlans, FIRST_STEPS, loadFirstSteps, nextStep, saveFirstSteps, type FirstStepId } from "./firstSteps";
+import { AlbumPage } from "./AlbumPage";
+import { memories, type Memory } from "./album";
 import { JournalPanel, type JournalEntry, type JournalFilter } from "./JournalPanel";
 import { Minimap, type MinimapHandle } from "./Minimap";
 import { decodeResearch, researchPercent, TECH_METALLURGY, TECHS } from "./research";
@@ -766,6 +768,8 @@ export function App() {
   const setShowOptions = (value: PanelToggle) => setPanel("options", value);
   const showHelp = activePanel === "help";
   const setShowHelp = (value: PanelToggle) => setPanel("help", value);
+  const albumFrame = useRef<Pick<FrameMessage, "lesson" | "harvestMeal" | "storyNotes" | "events" | "ticksPerDay"> | null>(null);
+  const [album, setAlbum] = useState<Memory[] | null>(null);
   const [journalFilter, setJournalFilter] = useState<JournalFilter>("all");
   const [sound, setSound] = useState(loadSound);
   const soundRef = useRef(sound);
@@ -968,6 +972,20 @@ export function App() {
   const showBeacon = passage ? passage < 6 || !crossingClosed : stats.beacon[0] < 4 || !beaconClosed;
   const [bookOpen, openBook] = useState(false);
   const lesson = stats.lesson;
+  const openAlbum = () => {
+    // Le journal de session peut conserver des événements d’une autre sauvegarde.
+    const frame = albumFrame.current;
+    if (!frame) return;
+    const entries = [];
+    for (let i = 0; i + EVENT_STRIDE <= frame.events.length; i += EVENT_STRIDE) {
+      entries.push({ tick: frame.events[i + 1], kind: frame.events[i + 2] });
+    }
+    setShowJournal(true);
+    setAlbum(memories({
+      lesson: frame.lesson, basket: frame.harvestMeal, notes: frame.storyNotes, entries,
+      ticksPerDay: frame.ticksPerDay, clockOffsetTicks: stats.clockOffsetTicks,
+    }));
+  };
   const [foldedLesson, foldLesson] = useState(-1);
   useEffect(() => { if (!lesson.length) foldLesson(-1); }, [lesson.length]);
   const lessonKey = lesson[15] === 8 ? 8 : lesson[0];
@@ -1631,10 +1649,12 @@ export function App() {
       onFrame: (f) => {
         renderer.setGathering(f.gathering.length || ![1, 2].includes(f.harvestMeal[0])
           ? f.gathering : f.harvestMeal.slice(3, 5));
+        albumFrame.current = f;
         renderer.setLesson(f.lesson);
         renderer.setBeacon(f.beacon);
         const now = performance.now();
         if (freshSim) {
+          setAlbum(null);
           renderer.resetMeals();
           eventLogRef.current = restoredJournal(eventLogRef.current, f.events, f.names, f.witnesses, storyLabel, f.storyNotes)
             .slice(-MAX_JOURNAL_ENTRIES);
@@ -3612,7 +3632,7 @@ export function App() {
           {ownCamp && bookOpen && globe && worldNet && roomTile !== null &&
             <AidPanel session={net} compare={compare} key={"aid-" + roomTile} tile={roomTile} net={worldNet} globe={globe} contract={stats.contract}
               status={stats.aidStatus} send={o => worldRef.current?.orderAid(o)} close={() => openBook(false)} />}
-          {showLesson && <LessonPage levels={levels} data={lesson} names={stats.names} memory={stats.storyNotes.lesson?.[0]}
+          {showLesson && <LessonPage openAlbum={openAlbum} levels={levels} data={lesson} names={stats.names} memory={stats.storyNotes.lesson?.[0]}
             result={stats.storyNotes.soloBuild?.[0]}
             assign={site => bridgeRef.current?.issue(encodeAssignBuild(site))}
             focus={(x, y) => rendererRef.current?.frameOn(x + .5, y + .5, 1.6)}
@@ -3620,7 +3640,7 @@ export function App() {
             answer={teach => bridgeRef.current?.issue(encodeTeachBuild(teach))}
             fold={() => foldLesson(lessonKey)} />}
           {showBasket &&
-            <HarvestPage data={basket} speed={stats.speed} names={stats.names} memory={stats.storyNotes.basket?.[0]}
+            <HarvestPage openAlbum={openAlbum} data={basket} speed={stats.speed} names={stats.names} memory={stats.storyNotes.basket?.[0]}
               focus={(x,y) => rendererRef.current?.frameOn(x + .5, y + .5, 1.6)}
               answer={share => bridgeRef.current?.issue(encodeHarvestMeal(share))}
               fold={() => foldBasket(basketKey)} />}
@@ -4038,8 +4058,10 @@ export function App() {
               onClose={() => setShowFactions(false)}
             />
           )}
+          {album && <AlbumPage source={album} close={() => setAlbum(null)} />}
           {showJournal && (
             <JournalPanel
+              openAlbum={openAlbum}
               entries={eventLogRef.current}
               ticksPerDay={stats.ticksPerDay}
               clockOffsetTicks={stats.clockOffsetTicks}
