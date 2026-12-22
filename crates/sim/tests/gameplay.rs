@@ -234,6 +234,18 @@ fn hungry_pawn_eats_available_berries() {
 #[test]
 fn shortage_names_one_colonist_without_reserving_anything() {
     let mut s = clearing();
+    // La clairière contient déjà une harde. Ces bêtes sont destinées
+    // à l'apprivoisement et ne doivent pas être suggérées pour la chasse.
+    let herd: Vec<_> = s
+        .pawns()
+        .iter()
+        .filter(|p| p.faction == Faction::Animal)
+        .map(|p| Command::Tame {
+            animal: p.id,
+            on: true,
+        })
+        .collect();
+    s.step(&herd);
     assert_eq!(s.food_shortage(), None);
     let a = s.pawns()[0].id;
     let b = s.pawns()[1].id;
