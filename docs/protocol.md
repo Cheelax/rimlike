@@ -2933,3 +2933,25 @@ des deux convives a eu faim à chaque tick observable de la première
 offre). Les refus, interruptions et expirations sont définitifs.
 Une commande pendant le report est sans effet. L’ordre ne contient
 pas de numéro d’offre et porte sur celle active au tick d’application.
+
+### Accord au premier panier · protocole 33
+
+Commande 39 inchangée. Seule la première réponse du tick est traitée.
+Sur une offre, faux refuse et vrai autorise le départ immédiat ou différé.
+En attente (phase 8), faux annule définitivement (phase 9), vrai est sans
+effet. Une fois la pile réservée, aucune réponse ne change le trajet.
+Comme en v32 la commande vise la proposition active à réception.
+
+Sous 0x5258, les variantes internes 14 et 15 représentent le premier accord
+sans puis avec suivi de faim continue. La variante 16 marque l’annulation.
+Aucun champ ajouté au snapshot. Une attente sans départ expire en phase 5,
+sauf disparition d’un convive (6) ou faim continue à la première échéance
+(7, nouvelle décision au retour). Le moteur vérifie les conditions après
+les métiers à chaque tick d’attente. Seul un départ réserve deux légumes.
+
+La trame ajoute en indice 13 le premier motif applicable, ou zéro.
+1 convive absent, 2 faim, 3 fatigue, 4 maladie, 5 urgence, 6 satiété,
+7 travail incompatible ou charge, 8 faim ailleurs dans la colonie au
+retour, 9 réserve insuffisante, 10 piles trop petites, 11 trajet introuvable
+parmi les candidats testés. Les indices 3 et 4 suivent le lieu courant
+pendant l’attente. Le délai (9) couvre aussi le trajet et le repas.

@@ -961,7 +961,7 @@ export function App() {
   const passage = stats.beacon[6];
   const showBeacon = passage ? passage < 6 || !crossingClosed : stats.beacon[0] < 4 || !beaconClosed;
   const [bookOpen, openBook] = useState(false);
-  const showBasket = basket.length > 0 && basket[0] !== 5 && foldedBasket !== basketKey
+  const showBasket = basket.length > 0 && foldedBasket !== basketKey
     && pageVisible && !bookOpen && !mealOpen && (!nightOpen || !!stats.frost[14]);
   const multi = session?.mode === "multi";
   /** Case du globe jouée en ce moment, `null` en solo ou en salle nommée. */
@@ -3445,7 +3445,7 @@ export function App() {
                 draw={points => rendererRef.current?.setAidRoute(points,points.length/2,true)}
                 send={o => worldRef.current?.orderAid(o)} focus={(x,y) => actionsRef.current?.focusTile(x,y)}
                 follow={id => actionsRef.current?.focusPawn(id)} />}
-            {basket.length > 0 && !showBasket && (basket[0] <= 3 || basket[0] >= 7) &&
+            {basket.length > 0 && !showBasket && (basket[0] <= 3 || [7, 8].includes(basket[0])) &&
               <button onClick={() => { foldMeal(meal[7]); hideNight(nightKey); foldBasket(-1); closePanel(); actionsRef.current?.clearSelection(); openBook(false); }}>
                 {basket[0] === 7 ? "Panier reporté" : basket[10] ? "Retour du panier" : basket[0] === 3 ? "Carnet · Premier panier" : "Premier panier"}
               </button>}
@@ -3573,7 +3573,7 @@ export function App() {
             <AidPanel session={net} compare={compare} key={"aid-" + roomTile} tile={roomTile} net={worldNet} globe={globe} contract={stats.contract}
               status={stats.aidStatus} send={o => worldRef.current?.orderAid(o)} close={() => openBook(false)} />}
           {showBasket &&
-            <HarvestPage data={basket} names={stats.names} memory={stats.storyNotes.basket?.[0]}
+            <HarvestPage data={basket} speed={stats.speed} names={stats.names} memory={stats.storyNotes.basket?.[0]}
               focus={(x,y) => rendererRef.current?.frameOn(x + .5, y + .5, 1.6)}
               answer={share => bridgeRef.current?.issue(encodeHarvestMeal(share))}
               fold={() => foldBasket(basketKey)} />}

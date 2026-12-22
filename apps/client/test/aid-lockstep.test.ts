@@ -21,10 +21,11 @@ function wrap(sim: WasmSim, offset: number, places: number[]) {
   };
 }
 
-it.each([100_603, 655_561, 6_483, 6_482, 6_480, 0, 28_920, 57_721, 19_801, 13_201, 47_204, 100_800, 24_401, 7_600, 9_027, 10_799])("retrouve le même choix et le même hash après coupure au tick %i", async (offset) => {
+it.each([22_166, 100_603, 655_561, 6_483, 6_482, 6_480, 0, 28_920, 57_721, 19_801, 13_201, 47_204, 100_800, 24_401, 7_600, 9_027, 10_799])("retrouve le même choix et le même hash après coupure au tick %i", async (offset) => {
   initSync({ module: readFileSync(new URL("../src/wasm/sim_bg.wasm", import.meta.url)) });
   const secondBasket = offset === 100_603;
-  const basket = secondBasket || offset === 655_561;
+  const early = offset === 22_166;
+  const basket = early || secondBasket || offset === 655_561;
   const returned = offset === 57_721;
   const merchant = offset === 28_920 || returned;
   const missed = offset === 6_483;
@@ -35,7 +36,7 @@ it.each([100_603, 655_561, 6_483, 6_482, 6_480, 0, 28_920, 57_721, 19_801, 13_20
   const rain = offset === 7_600 || lise;
   const beacon = rain || offset === 24_401;
   const quick = offset === 100_800;
-  const server = await startServer({ port: 0, worldDayScale: secondBasket || frost || merchant || quick || relay || beacon || offset === 13_201 ? 1 : 30, log: () => {}, roomOptions: { tickRate: 1200, bundleTicks: 18 } });
+  const server = await startServer({ port: 0, worldDayScale: early || secondBasket || frost || merchant || quick || relay || beacon || offset === 13_201 ? 1 : 30, log: () => {}, roomOptions: { tickRate: 1200, bundleTicks: 18 } });
   const clients: LockstepClient[] = [];
   const sims: WasmSim[] = [];
   const errors: string[] = [];
@@ -50,7 +51,7 @@ it.each([100_603, 655_561, 6_483, 6_482, 6_480, 0, 28_920, 57_721, 19_801, 13_20
     const client = new LockstepClient({
       transport,
       createSim: async (seed, width, height, biome, scale) => {
-        sim = basket ? WasmSim.restore(readFileSync(new URL(secondBasket
+        sim = basket ? WasmSim.restore(readFileSync(new URL(early ? "../../../crates/sim/tests/fixtures/first-v32.bin" : secondBasket
           ? "../../../crates/sim/tests/fixtures/return-v32.bin"
           : "../../../crates/sim/tests/fixtures/basket-v31.bin", import.meta.url))) : frost ? WasmSim.restore(readFileSync(new URL(feed ? "../../../crates/sim/tests/fixtures/feed-v29.bin" : "../../../crates/sim/tests/fixtures/frost-v27.bin", import.meta.url))) : relay ? WasmSim.restore(readFileSync(new URL("../../../crates/sim/tests/fixtures/lise-v26.bin", import.meta.url))) : quick
           ? WasmSim.restore(readFileSync(new URL("../../../crates/sim/tests/fixtures/before-quarrel.bin", import.meta.url)))
@@ -118,13 +119,13 @@ it.each([100_603, 655_561, 6_483, 6_482, 6_480, 0, 28_920, 57_721, 19_801, 13_20
       const cmd = WasmSim.encode_harvest_meal(true);
       a.client.issue(cmd);
       b.client.issue(cmd);
-      await until(() => secondBasket
+      await until(() => early || secondBasket
         ? a.sim().harvest_meal()[0] === 8
         : [1, 2].includes(a.sim().harvest_meal()[0]));
       b.drop();
       await until(() => b.restored() > 0 && b.client.state.phase === "running" &&
         a.client.tick === b.client.tick && a.sim().harvest_meal()[0] === 3);
-      if (!secondBasket) expect(b.sim().harvest_meal()[5]).toBe(4);
+      if (!early && !secondBasket) expect(b.sim().harvest_meal()[5]).toBe(4);
       expect(b.sim().harvest_meal()[10]).toBe(Number(secondBasket));
       expect(b.sim().hash()).toBe(a.sim().hash());
       expect(errors).toEqual([]);

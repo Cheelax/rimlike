@@ -247,7 +247,7 @@ export interface FrameMessage {
   readonly aidStatus: number[];
   /** Dette ou retour, au format de story, avec son propre numéro de décision. */
   readonly contract: string[];
-  /** Panier, dont retour, minimum à garder et faim continue aux indices 10 à 12. */
+  /** Panier, dont retour, minimum à garder et faim continue aux indices 10 à 12, motif d’attente en 13. */
   readonly harvestMeal: number[];
   /** Bête, espèce, x, y, gel, réservées, hors stock, issue, délai,
    * puis tant que la faim persiste, réservées, hors stock, stock, [x, y, réservataire éventuel]. */
