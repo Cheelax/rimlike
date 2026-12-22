@@ -202,6 +202,10 @@ export class SimHandle implements SimLike {
     return this.inner.traveler_name(slot);
   }
 
+  foodShortage(): Uint32Array {
+    return this.inner.food_shortage();
+  }
+
   /** État de défense calculé par le sim ; voir `raidStatus.ts`. */
   raidStatus(): Uint32Array {
     return this.inner.raid_status();

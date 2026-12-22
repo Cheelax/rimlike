@@ -255,6 +255,9 @@ impl Sim {
             )
             && !self.returning_to_shelter(i)
             && self.food_available()
+            // Une pile murée ne doit pas faire abandonner la récolte à chaque
+            // pas. À l'arrêt, find_job effectue déjà cette recherche.
+            && (matches!(self.pawns[i].job, Job::Idle) || self.meal_route(i).is_some())
         {
             self.abandon_job(i);
         }
@@ -479,6 +482,39 @@ impl Sim {
             && matches!(p.job, Job::Move { manual: false })
             && self.map.room(p.tile().0, p.tile().1) == 0
             && self.raid_stance() != combat::Stance::Free
+    }
+
+    /// Une seule pénurie pour le HUD. Le gibier est un repère à inspecter,
+    /// sans garantie de trajet ni de réussite de la chasse.
+    pub fn food_shortage(&self) -> Option<(u32, bool, Option<u32>)> {
+        let hungry = self
+            .pawns
+            .iter()
+            .filter(|p| {
+                p.is_colonist()
+                    && p.is_alive()
+                    && p.is_hungry()
+                    && !matches!(p.job, Job::Eat { .. })
+            })
+            .min_by_key(|p| (p.hunger, p.id))?;
+        if self.food_available() {
+            return None;
+        }
+        let reserved = self.items.iter().any(|s| s.kind.is_food());
+        let game = self
+            .pawns
+            .iter()
+            .filter(|p| {
+                p.faction == Faction::Animal
+                    && p.is_alive()
+                    && matches!(p.species, Some(Species::Deer | Species::Rabbit))
+                    && !p.hunted
+                    && !p.tame_marked
+                    && self.map.crafting_spot_count() > 0
+            })
+            .min_by_key(|p| (chebyshev(hungry.tile(), p.tile()), p.tile(), p.id))
+            .map(|p| p.id);
+        Some((hungry.id, reserved, game))
     }
 
     fn food_available(&self) -> bool {
@@ -1029,6 +1065,17 @@ impl Sim {
 
     /// Va manger la meilleure nourriture accessible : repas, puis baies, puis cru.
     fn try_start_eat(&mut self, i: usize) -> bool {
+        let Some((k, p)) = self.meal_route(i) else {
+            return false;
+        };
+        self.items[k].reserved_by = Some(self.pawns[i].id);
+        let item = self.items[k].id;
+        self.pawns[i].set_path(p);
+        self.pawns[i].job = Job::Eat { item };
+        true
+    }
+
+    fn meal_route(&self, i: usize) -> Option<(usize, Vec<path::Tile>)> {
         let from = self.pawns[i].tile();
         let walker = self.work_walker(from);
         let mut candidates: Vec<(u32, u32, u32, u32, usize)> = self
@@ -1045,15 +1092,10 @@ impl Sim {
         candidates.sort_unstable();
         for &(_, _, x, y, k) in candidates.iter().take(PATH_ATTEMPTS) {
             if let Some(p) = self.colonist_path(from, (x, y)) {
-                let id = self.pawns[i].id;
-                self.items[k].reserved_by = Some(id);
-                let item = self.items[k].id;
-                self.pawns[i].set_path(p);
-                self.pawns[i].job = Job::Eat { item };
-                return true;
+                return Some((k, p));
             }
         }
-        false
+        None
     }
 
     fn try_start_build(&mut self, i: usize) -> bool {

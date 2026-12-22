@@ -5,6 +5,7 @@ import { TOOLS, type Tool } from "./tools";
 interface FirstStepsPanelProps {
   readonly plans: boolean;
   readonly emptyFood: boolean;
+  readonly shortageShown: boolean;
   readonly hasCrops: boolean;
   readonly onInspect: () => void;
   readonly completed: readonly FirstStepId[];
@@ -16,7 +17,7 @@ interface FirstStepsPanelProps {
   readonly onSpeed: (speed: number) => void;
 }
 
-export function FirstStepsPanel({ plans, emptyFood, hasCrops, onInspect, completed, onHide, onTool, onCraft, speed, onSpeed }: FirstStepsPanelProps) {
+export function FirstStepsPanel({ plans, emptyFood, shortageShown, hasCrops, onInspect, completed, onHide, onTool, onCraft, speed, onSpeed }: FirstStepsPanelProps) {
   const step = FIRST_STEPS.find((entry) => !completed.includes(entry.id));
   const craftShortcut = SHORTCUTS.find((entry) => entry.group === "panneaux" && entry.keys === KEY.craft);
   return (
@@ -41,9 +42,9 @@ export function FirstStepsPanel({ plans, emptyFood, hasCrops, onInspect, complet
           {step.craft && craftShortcut && <button onClick={onCraft}>{craftShortcut.action} <kbd>{craftShortcut.keys}</kbd></button>}
         </div>
       )}
-      {emptyFood ? (
+      {emptyFood || shortageShown ? (
         <div className="first-steps-food">
-          <strong role="status">Réserves alimentaires vides</strong>
+          {!shortageShown && <strong role="status">Réserves alimentaires vides</strong>}
           <div className="first-steps-actions">
             <button onClick={() => onTool("harvest")}>Récolter</button>
             {hasCrops

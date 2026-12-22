@@ -61,6 +61,7 @@ impl Log {
             }
             if t % 600 == 0
                 || p.hp <= 1
+                || (p.is_bleeding() && t % 10 == 0)
                 || (81000..85000).contains(&t) && t % 10 == 0
                 || [37500, 82870, 83558, 84700, 84215, 50945, 81350].contains(&t)
                 || key.0 != old.0
@@ -93,7 +94,15 @@ impl Log {
             }
         }
         for e in s.events().iter().rev().take_while(|e| e.tick + 1 == t) {
-            if e.kind == EventKind::ColonistDied {
+            if matches!(e.kind, EventKind::RaidIncoming | EventKind::AnimalHunted) {
+                eprintln!("{label} {t} {:?} {}", e.kind, e.arg);
+            } else if matches!(
+                e.kind,
+                EventKind::ColonistDied
+                    | EventKind::ColonistDowned
+                    | EventKind::ColonistTended
+                    | EventKind::ColonistRescued
+            ) {
                 eprintln!(
                     "{label} {t} {:?} {} dernier repas {:?}",
                     e.kind,
@@ -136,77 +145,169 @@ fn desert_replay() {
     println!(
         "mode,tick,id,nom,x,y,tache,chemin,lieu,faim,repos,pv,sang,malade,repas,hostiles,feu,temperature,total,libres,accessibles"
     );
-    for (name, orders) in [("A", a), ("B", b)] {
-        let mut states = vec![Sim::new_in_biome(12, 64, 64, Biome::Desert); 5];
-        let mut logs = [Log::default(), Log::default()];
-        let labels = [format!("{name}0"), format!("{name}1")];
-        let mut first = [false; 6];
-        let mut batches = orders.clone();
-        batches[pose].push(spot.clone());
-        for tick in 0..orders.len() * 600 {
-            // Les témoins 3 et 4 reçoivent le flux de l'autre branche au début
-            // du pas. Les tirages au sein d'un même pas peuvent encore différer.
-            states[3].rng = states[0].rng.clone();
-            states[4].rng = states[1].rng.clone();
-            for (i, s) in states.iter_mut().enumerate() {
-                let cmds = if tick % 600 != 0 {
-                    &[][..]
-                } else if matches!(i, 0 | 4) {
-                    &orders[tick / 600]
-                } else {
-                    &batches[tick / 600]
-                };
-                if i == 2 && cmds.is_empty() {
-                    // Sim::step à vide, seule différence : réessayer les métiers.
-                    s.tick_traveler();
-                    s.update(crate::jobs::JobCheck::EveryTick);
-                    s.refresh_gathering();
-                    s.tick += 1;
-                } else {
-                    s.step(cmds);
-                }
-                if i < 2 {
-                    logs[i].sample(s, &labels[i]);
-                }
-            }
-            let a = &states[0];
-            let b = &states[1];
-            let c = &states[2];
-            let diff = |a: &Sim, b: &Sim| {
-                a.pawns()
-                    .iter()
-                    .filter(|p| p.is_colonist())
-                    .ne(b.pawns().iter().filter(|p| p.is_colonist()))
+    replay(12, "A", a, pose, &spot);
+    replay(12, "B", b, pose, &spot);
+}
+
+#[test]
+#[ignore = "diagnostic des déserts, imprimer avec --nocapture"]
+fn extension_replay() {
+    for (seed, bytes) in [
+        (
+            18,
+            &include_bytes!("../../tests/fixtures/desert-18.bin")[..],
+        ),
+        (
+            23,
+            &include_bytes!("../../tests/fixtures/desert-23.bin")[..],
+        ),
+        (
+            25,
+            &include_bytes!("../../tests/fixtures/desert-25.bin")[..],
+        ),
+    ] {
+        let mut orders: Tape = postcard::from_bytes(bytes).unwrap();
+        let pose = orders
+            .iter()
+            .position(|v| matches!(v.last(), Some(Command::SetGathering(_))))
+            .unwrap();
+        let spot = orders[pose].pop().unwrap();
+        eprintln!("{seed} {} {spot:?}", pose * 600);
+        replay(seed, &format!("{seed}-"), orders, pose, &spot);
+    }
+}
+fn replay(seed: u64, name: &str, orders: Tape, pose: usize, spot: &Command) {
+    let mut states = vec![Sim::new_in_biome(seed, 64, 64, Biome::Desert); 5];
+    let mut logs = [Log::default(), Log::default()];
+    let labels = [format!("{name}0"), format!("{name}1")];
+    let mut work = [0u64; 5];
+    let mut first = [false; 6];
+    let mut batches = orders.clone();
+    batches[pose].push(spot.clone());
+    for tick in 0..orders.len() * 600 {
+        // Les témoins 3 et 4 reçoivent le flux de l'autre branche au début
+        // du pas. Les tirages au sein d'un même pas peuvent encore différer.
+        states[3].rng = states[0].rng.clone();
+        states[4].rng = states[1].rng.clone();
+        for (i, s) in states.iter_mut().enumerate() {
+            let cmds = if tick % 600 != 0 {
+                &[][..]
+            } else if matches!(i, 0 | 4) {
+                &orders[tick / 600]
+            } else {
+                &batches[tick / 600]
             };
-            for (index, d) in [
-                a.rng != b.rng,
-                diff(a, b),
-                a.items() != b.items(),
-                a.events() != b.events(),
-                diff(b, c),
-                a.pawns()
-                    .iter()
-                    .zip(b.pawns())
-                    .any(|(x, y)| x.is_colonist() && x.hunger != y.hunger),
-            ]
-            .into_iter()
-            .enumerate()
-            {
-                if d && !first[index] {
-                    first[index] = true;
-                    eprintln!("{name} divergence {index} à {}", tick + 1);
-                }
+            if i == 2 && cmds.is_empty() {
+                // Sim::step à vide, seule différence : réessayer les métiers.
+                s.tick_traveler();
+                s.update(crate::jobs::JobCheck::EveryTick);
+                s.refresh_gathering();
+                s.tick += 1;
+            } else {
+                s.step(cmds);
+            }
+            work[i] += s
+                .pawns()
+                .iter()
+                .filter(|p| {
+                    p.is_colonist()
+                        && matches!(p.job.code(), 2..=5 | 8..=11 | 16..=18 | 20 | 21 | 23 | 24 | 26..=30)
+                })
+                .count() as u64;
+            if i < 2 {
+                logs[i].sample(s, &labels[i]);
             }
         }
-        for (i, s) in states.iter().enumerate() {
-            eprintln!(
-                "{name}{i} fin {} {:016x}",
-                s.pawns()
+        let a = &states[0];
+        let b = &states[1];
+        let c = &states[2];
+        let diff = |a: &Sim, b: &Sim| {
+            a.pawns()
+                .iter()
+                .filter(|p| p.is_colonist())
+                .ne(b.pawns().iter().filter(|p| p.is_colonist()))
+        };
+        for (index, d) in [
+            a.rng != b.rng,
+            diff(a, b),
+            a.items() != b.items(),
+            a.events() != b.events(),
+            diff(b, c),
+            a.pawns().iter().filter(|p| p.is_colonist()).any(|x| {
+                b.pawns()
                     .iter()
-                    .filter(|p| p.is_colonist() && p.is_alive())
-                    .count(),
-                s.state_hash()
-            );
+                    .any(|y| y.id == x.id && x.hunger != y.hunger)
+            }),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            if d && !first[index] {
+                first[index] = true;
+                if index == 1 {
+                    for x in a.pawns().iter().filter(|x| x.is_colonist()) {
+                        if let Some(y) = b.pawns().iter().find(|y| y.id == x.id && *y != x) {
+                            eprintln!(
+                                "{name} {} {:?} / {:?}, attente {} / {}",
+                                x.name, x.job, y.job, x.idle_ticks, y.idle_ticks
+                            );
+                        }
+                    }
+                }
+                eprintln!("{name} divergence {index} à {}", tick + 1);
+            }
         }
+    }
+    for (i, s) in states.iter().enumerate() {
+        eprintln!(
+            "{name}{i} travail {} fin {} {:016x}",
+            work[i],
+            s.pawns()
+                .iter()
+                .filter(|p| p.is_colonist() && p.is_alive())
+                .count(),
+            s.state_hash()
+        );
+    }
+}
+
+#[test]
+fn desert_intervention() {
+    let orders: Tape =
+        postcard::from_bytes(include_bytes!("../../tests/fixtures/desert-25.bin")).unwrap();
+    let mut s = Sim::new_in_biome(25, 64, 64, Biome::Desert);
+    for tick in 0..31200 {
+        s.step(if tick % 600 == 0 {
+            &orders[tick / 600]
+        } else {
+            &[]
+        });
+    }
+    let bytes = s.snapshot();
+    // Export facultatif pour reproduire les deux branches dans le navigateur.
+    if let Some(path) = std::env::var_os("RIMLIKE_SCENE_25") {
+        std::fs::write(path, &bytes).unwrap();
+    }
+    let (id, _, Some(animal)) = s.food_shortage().unwrap() else {
+        panic!("gibier attendu")
+    };
+    for hunt in [false, true] {
+        let mut game = Sim::restore(&bytes).unwrap();
+        let cmd = [Command::Hunt { animal, on: true }];
+        let mut meal = None;
+        for dt in 0..12000 {
+            game.step(if hunt && dt == 0 { &cmd } else { &[] });
+            if meal.is_none() && game.pawns().iter().any(|p| p.id == id && p.hunger > 0) {
+                meal = Some(game.tick());
+            }
+        }
+        let survivor = game.pawns().iter().find(|p| p.id == id);
+        eprintln!(
+            "chasse {hunt}, repas {meal:?}, PV {:?}, empreinte {:016x}",
+            survivor.map(|p| p.hp),
+            game.state_hash()
+        );
+        assert_eq!(meal.is_some(), hunt);
+        assert_eq!(survivor.is_some(), hunt);
     }
 }

@@ -244,6 +244,10 @@ class FakeSim implements RunnerSim {
   storyNotes() { return {}; }
   traveler() { return new Uint32Array(); }
   travelerName() { return ""; }
+  foodShortage(): Uint32Array {
+    return new Uint32Array();
+  }
+
   raidStatus(): Uint32Array {
     return this.raidStatusValue.slice();
   }

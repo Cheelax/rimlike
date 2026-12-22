@@ -670,6 +670,11 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-22 — **Pénurie de vivres.** Le sim vérifie le trajet avant de
+  lâcher une tâche pour manger. Une pile murée pouvait empêcher la cueillette.
+  Le HUD nomme un seul colon et distingue les piles réservées de l’absence
+  de nourriture au sol. Le clic montre le gibier ou le colon, sans ordre
+  automatique. [Déserts à ordres figés et intervention](benchmarks/recits/penurie.md).
 - 2026-12-22 — **Famine et mise à l’abri.** Le rejeu du désert 12 révèle
   deux problèmes indépendants du lieu. À satiété nulle, chercher un repas
   avant de partir au lit, puis réessayer au rythme des soins pendant le

@@ -215,7 +215,8 @@ describe("persistance tolérante des premiers pas", () => {
 
 describe("proposition de passer à ×2", () => {
   it("remplace ×2 par les actions alimentaires et distingue les plans du bâtiment", () => {
-    const panel = (emptyFood: boolean) => renderToStaticMarkup(createElement(FirstStepsPanel, {
+    const panel = (emptyFood: boolean, shortageShown = false) => renderToStaticMarkup(createElement(FirstStepsPanel, {
+      shortageShown,
       completed: FIRST_STEPS.slice(0, 6).map((s) => s.id), speed: 1, plans: true, emptyFood, hasCrops: true,
       onInspect: vi.fn(), onTool: vi.fn(), onSpeed: vi.fn(), onHide: vi.fn(), onCraft: vi.fn(),
     }));
@@ -226,6 +227,9 @@ describe("proposition de passer à ×2", () => {
     expect(empty).toContain("Récolter");
     expect(empty).toContain("Inspecter les cultures");
     expect(empty).not.toContain("×2");
+    expect(panel(true, true)).not.toContain("Réserves alimentaires vides");
+    expect(panel(true, true)).toContain("Récolter");
+    expect(panel(false, true)).not.toContain("×2");
     expect(panel(false)).not.toContain("Réserves alimentaires vides");
     expect(panel(false)).toContain("Vitesse ×2");
   });

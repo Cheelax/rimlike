@@ -428,6 +428,7 @@ interface Stats {
   traveler: Uint32Array;
   witnesses: string[];
   raidStatus: number[];
+  foodShortage: number[];
   /** Id du marchand présent (`frame.traderPresent`), −1 s'il n'y en a pas. */
   traderPresent: number;
   /** Ticks avant que le marchand ne reprenne la route (`frame.traderLeavesIn`), 0 si absent. */
@@ -520,6 +521,7 @@ const INITIAL: Stats = {
   traveler: new Uint32Array(),
   witnesses: [],
   raidStatus: [0, 0, 0, 0, 0, 0xffffffff],
+  foodShortage: [],
   traderPresent: -1,
   traderLeavesIn: 0,
   traderOffers: [],
@@ -2711,6 +2713,7 @@ export function App() {
         traveler: f.traveler,
         witnesses: f.witnesses,
         raidStatus: Array.from(f.raidStatus),
+        foodShortage: Array.from(f.foodShortage),
         traderPresent: f.traderPresent,
         traderLeavesIn: f.traderLeavesIn,
         traderOffers: Array.from(f.traderOffers),
@@ -2982,6 +2985,9 @@ export function App() {
   const seasonDays = Math.max(1, Math.floor(stats.yearDays / 4));
   const dayInSeason = (stats.dayOfYear % seasonDays) + 1;
   const raid = raidNotice(stats.raidStatus, stats.ticksPerDay);
+  const [hungryId, reserved, gameId] = stats.foodShortage;
+  const hungry = stats.colonistBadges.find((c) => c.id === hungryId);
+  const hasGame = gameId !== undefined && gameId !== 0xffffffff;
   const levels = new Map<number, number[]>();
   for (let i = 0; i + SKILL_STRIDE <= stats.workSkills.length; i += SKILL_STRIDE) {
     levels.set(stats.workSkills[i], WORK_LABELS.map((_, w) => stats.workSkills[i + 1 + 2 * w]));
@@ -3237,6 +3243,15 @@ export function App() {
               <strong>{raid.posture}</strong><span>{raid.label}</span>
             </button>}
             {stats.fireCount > 0 && <span className="danger">Incendie · {stats.fireCount} cases</span>}
+            {hungry && <button className="raid-status danger food-shortage" onClick={() => {
+              const target = hasGame ? gameId : hungry.id;
+              closePanel();
+              actionsRef.current?.selectPawn(target);
+              actionsRef.current?.focusPawn(target);
+            }}>
+              <strong>{hungry.name} a faim · {reserved ? "Tous les vivres au sol sont réservés" : "Aucun aliment au sol"}</strong>
+              <span>{hasGame ? "Repérer du gibier" : `Voir ${hungry.name}`} →</span>
+            </button>}
             {stats.traderPresent >= 0 && <button onClick={() => setShowTrade(true)}>Marchand · {formatTraderLeaves(stats.traderLeavesIn, stats.ticksPerDay)}</button>}
             {currentTechInfo && <button onClick={() => setShowResearch(true)}>{TECHS[currentTechInfo.tech]?.name} · {researchPercent(currentTechInfo.progress, currentTechInfo.cost)} %</button>}
           </div>
@@ -3244,6 +3259,7 @@ export function App() {
 
           {session?.mode === "solo" && worldSession === null && firstStepsVisible && (
             <FirstStepsPanel plans={stats.shelterPlans} emptyFood={emptyFoodStocks(stats.stored)}
+              shortageShown={!!hungry}
               hasCrops={stats.hasCrops} onInspect={() => actionsRef.current?.inspectCrops()}
               completed={firstStepsCompleted} onHide={hideFirstSteps} onTool={setTool} onCraft={() => setShowCraft(true)} speed={stats.speed} onSpeed={(value) => actionsRef.current?.changeSpeed(value)} />
           )}
