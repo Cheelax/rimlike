@@ -64,13 +64,15 @@ export function Kitchen({ data, names, focus, build, cancel, tool }: KitchenProp
   </section>;
 }
 
-export function Rations({ data, names, day, change }: {
+export function Rations({ advice, data, names, day, change }: {
+  advice: number[];
   data: number[];
   names: Record<number, string>;
   day: number;
   change(enabled: boolean): void;
 }) {
   const [status, remaining, ...people] = data;
+  const [reason, waiting, spare, mobile, urgent] = advice;
   const active = status === 1;
   const minutes = Math.ceil(1440 * remaining / day);
   const rows = [];
@@ -82,7 +84,18 @@ export function Rations({ data, names, day, change }: {
   return <section className="kitchen rations" aria-label="Rationnement">
     <strong>{active ? "Rations réduites" : "Régime normal"}</strong>
     {active && <div>Retour automatique dans {Math.floor(minutes / 60)} h {String(minutes % 60).padStart(2, "0")} de jeu</div>}
-    <div>En rationnant, chacun prend au plus deux aliments crus par repas pendant un jour. Il peut en rester pour les autres, mais la faim revient plus vite.</div>
+    {reason === 1 && <div>
+      {active ? "Garder les rations" : "Rationner maintenant"} · {waiting} {waiting === 1 ? "colon attend" : "colons attendent"} sans repas accessible.
+      La prise en cours pourrait laisser {spare} {spare === 1 ? "unité" : "unités"} à partager.
+    </div>}
+    {reason === 2 && <div>
+      {active ? "Lever les rations" : "Régime normal conseillé"} · portions libres accessibles à tous ({mobile}). Il y a au moins un plat ou cinq aliments crus par personne.
+    </div>}
+    {reason === 0 && <div>
+      {waiting > 0 && <>Sans repas accessible · {waiting}. </>}Aucun partage confirmé pour le moment.
+    </div>}
+    {urgent > 0 && <div>Urgences sous 10 % · {urgent}. Priorité au repas entier.</div>}
+    <div>Deux aliments crus maximum par prise pendant un jour. La faim peut revenir plus vite.</div>
     <small>Plats entiers, portions prioritaires et repas sous 10 % de satiété inchangés.</small>
     <div className="kitchen-actions"><button onClick={() => change(!active)}>
       {active ? "Annuler le rationnement" : "Rationner pendant un jour"}

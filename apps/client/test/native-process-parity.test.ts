@@ -36,6 +36,7 @@ describe("le vrai processus natif produit le même état que le WASM", () => {
         expect(Buffer.from(snapshot).equals(sim.snapshot())).toBe(true);
         const copy = wasm.WasmSim.restore(snapshot);
         try {
+          expect(copy.ration_advice()).toEqual(sim.ration_advice());
           expect(copy.rations()).toEqual(sim.rations());
           expect(copy.rations()[0]).toBe(i === 12 ? 3 : 1);
         } finally { copy.free(); }

@@ -670,6 +670,12 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-23 — **Quand partager.** Sur demande, les réserves indiquent
+  si une prise crue en cours pourrait laisser un reste accessible à
+  un autre colon qui a faim, ou si les portions libres suffisent à tous.
+  Le joueur décide avec la commande existante. En forêt 2, le décès
+  vient d’une hémorragie après combat. [Trois stratégies](benchmarks/recits/rations-choix.md).
+
 - 2026-12-23 — **Rationnement volontaire.** Une prise individuelle ordinaire
   laisse le surplus au-delà de deux aliments crus pendant un jour si le
   joueur le demande dans les réserves. Sous 10 %, sur portion confiée ou
