@@ -311,3 +311,10 @@ Le passage de Basile mobilise le colon 300 ticks physiques, soit 5 secondes
 observer, puis de 150 pour rentrer. La réponse doit laisser 5 secondes
 avant la bifurcation ou la clôture du contrat, au premier des deux termes.
 Le col demande six heures du globe. La traversée doit finir avant l’hiver.
+
+Le vent des brandons réserve un colon pour 300 ticks physiques, marche
+comprise. Le brandon a déjà brûlé 780 des 900 ticks locaux à l’impact,
+soit 120 ticks restants à la cadence de FIRE_INTERVAL. La fenêtre de
+décision dure une demi-heure du globe, avec un minimum de 45 secondes.
+Le délai entre deux alertes se compte en jours du globe (six changements
+de jour au minimum). Les camps hors ligne ne rattrapent aucun incendie.

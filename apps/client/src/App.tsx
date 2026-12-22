@@ -14,6 +14,7 @@ import { FactionsPanel } from "./FactionsPanel";
 import { HelpPanel } from "./HelpPanel";
 import { FirstStepsPanel } from "./FirstStepsPanel";
 import { restoredJournal } from "./travelerJournal";
+import { Prairie } from "./Prairie";
 import { AidPanel } from "./AidPanel";
 import { StoryPage } from "./StoryPage";
 import { contractChanged, contractClock } from "./contractClock";
@@ -938,6 +939,7 @@ export function App() {
   const book = worldNet?.aid;
   const ownCamp = roomTile !== null && book && worldNet.settlements.some(
     s => s.tile === roomTile && s.owner === worldNet.playerKey);
+  const front = book?.fronts?.find(f => f.up.tile === roomTile || f.down.tile === roomTile);
   const requests = book?.entries.filter(e => (e.camp === roomTile && e.path === "offered") ||
     e.donor === roomTile && e.state === "open" &&
     e.deadline > book.hours + (performance.now() - book.received) / book.hourMs).length;
@@ -3397,6 +3399,13 @@ export function App() {
             <button className="all-stock" aria-expanded={activePanel === "stock"} onClick={() => setPanel("stock", (v) => !v)}><Icon name="box" size={16} /><span>Toutes les réserves</span></button>
           </div>
           <div className="colony-status">
+            {ownCamp && front && worldNet && roomTile !== null &&
+              <Prairie key={roomTile + "-" + front.day} front={front} tile={roomTile} net={worldNet}
+                names={stats.names} herd={stats.livestockCount}
+                plan={async id => await bridgeRef.current?.rpc("prairiePlan",id,front.wind) as Uint32Array}
+                draw={points => rendererRef.current?.setAidRoute(points,points.length/2,true)}
+                send={o => worldRef.current?.orderAid(o)} focus={(x,y) => actionsRef.current?.focusTile(x,y)}
+                follow={id => actionsRef.current?.focusPawn(id)} />}
             {ownCamp && <button aria-expanded={bookOpen} onClick={() => openBook(!bookOpen)}>
               <strong>Entraide{requests ? " · " + requests + (requests === 1 ? " demande" : " demandes") : ""}</strong>
             </button>}
@@ -3419,7 +3428,7 @@ export function App() {
                 openTraveler((n) => n + 1);
               }}>{stats.story[1] ?? "Le foulard rouge"}</button>
             )}
-            <span>{stats.colonists} colons{stats.livestockCount > 0 ? ` · ${stats.livestockCount} animaux apprivoisés` : ""}</span>
+            <span>{stats.colonists} colons{stats.livestockCount === 1 ? " · 1 animal apprivoisé" : stats.livestockCount > 0 ? ` · ${stats.livestockCount} animaux apprivoisés` : ""}</span>
             {stats.blueprints > 0 && <span>{stats.blueprints} chantiers</span>}
             {raid && <button className="raid-status danger" title={raid.detail}
               aria-label={`Observer le raid : ${raid.label}. ${raid.posture}`}

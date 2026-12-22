@@ -6,6 +6,14 @@ import { AidEngine, type AidReference } from "./aid-reference.js";
 import type { NativeState } from "./native-sim.js";
 import type { WorldState } from "./world.js";
 
+import { Prairie, type Intervention } from "./prairie.js";
+
+interface FireTask extends Intervention {
+  bytes: Buffer;
+  tick: number;
+  timer: NodeJS.Timeout;
+}
+
 interface Pending {
   entry: AidEntry;
   propose?: boolean;
@@ -26,6 +34,57 @@ const touches = (e: AidEntry, tile: number) => e.camp === tile || e.donor === ti
 export class AidLedger {
   private pending = new Map<string, Pending>();
 
+  readonly prairie: Prairie;
+  private fires = new Map<string, FireTask>();
+
+  private launch(op: Intervention) {
+    const name = this.state.roomFor(op.side.tile);
+    const room = this.rooms.get(name)!;
+    const bytes = Buffer.alloc(15);
+    bytes[0] = MUTUAL_AID_COMMAND;
+    randomBytes(8).copy(bytes, 1);
+    bytes[1] = op.front.wind;
+    bytes[9] = op.action;
+    bytes[10] = op.count;
+    bytes.writeUInt32LE(op.pawn, 11);
+    // Une sortie enregistrée reprend au tick du reçu, sans réémettre la commande.
+    if (op.side.until) {
+      const base = this.state.snapshotFor(name);
+      if (base?.verifiedAid) bytes.set(base.data.subarray(-14, -6), 1);
+    }
+    const timer = setTimeout(() => this.endFire(name), 15000);
+    this.fires.set(name, { ...op, bytes, tick: op.side.until ?? Infinity, timer });
+    room.prepareAid();
+  }
+
+  private endFire(name: string, receipt?: Buffer) {
+    const op = this.fires.get(name);
+    if (!op) return;
+    clearTimeout(op.timer);
+    this.fires.delete(name);
+    const room = this.rooms.get(name);
+    room?.receivedAid();
+    if (!receipt && room && op.tick !== Infinity) {
+      room.stop();
+      room.aidBlocked = "room";
+    }
+    const s = op.side;
+    delete s.until;
+    const spot: [number, number] = receipt ? [receipt.readUInt16LE(10), receipt.readUInt16LE(12)] : [0,0];
+    if (op.action === 7) {
+      if (!receipt) s.absent = true;
+      else {
+        s.fires = receipt[9]!;
+        if (s.fires) s.origin = spot;
+      }
+    } else {
+      s.name = op.name;
+      s.work = receipt?.[9] ?? 0;
+      if (s.work) s.spot = spot;
+    }
+    void this.changed();
+  }
+
   private engine = new AidEngine();
   private notices = new Map<number, string>();
 
@@ -45,12 +104,15 @@ export class AidLedger {
 
   async close() {
     for (const p of this.pending.values()) clearTimeout(p.timer);
+    for (const p of this.fires.values()) clearTimeout(p.timer);
     this.pending.clear();
     await this.engine.close();
   }
 
   constructor(private state: WorldState, private globe: World, private rooms: Map<string, Room>,
-    private changed: () => Promise<boolean>, private refresh: () => void) {
+    private changed: () => Promise<boolean>, private refresh: () => void, present: (tile:number) => boolean) {
+    this.prairie = new Prairie(state, globe, rooms, name => this.pending.has(name) || this.fires.has(name),
+      op => this.launch(op), changed, present);
     for (const e of state.aid) this.interruptStock(e);
     // Le snapshot peut déjà contenir le colon en marche. Ne jamais le renvoyer.
     for (const e of state.aid) if (e.path === "scouting") {
@@ -93,6 +155,11 @@ export class AidLedger {
   }
 
   drop(name: string) {
+    const fire = this.fires.get(name);
+    if (fire?.side.until) {
+      clearTimeout(fire.timer);
+      this.fires.delete(name);
+    } else this.endFire(name);
     const p = this.pending.get(name);
     if (p) {
       clearTimeout(p.timer);
@@ -109,11 +176,14 @@ export class AidLedger {
   }
 
   canAbandon(tile: number) {
-    return ![...this.pending.values()].some(p => touches(p.entry, tile)) &&
+    return ![...this.fires.values()].some(p => p.front.up.tile === tile || p.front.down.tile === tile) &&
+      ![...this.pending.values()].some(p => touches(p.entry, tile)) &&
       !this.state.aid.some(e => touches(e, tile) && (e.state === "travelling" || e.state === "arrived"));
   }
 
   forget(tile: number) {
+    const fronts = this.state.fronts;
+    fronts.splice(0, fronts.length, ...fronts.filter(f => f.up.tile !== tile && f.down.tile !== tile));
     this.notices.delete(tile);
     const book = this.state.aid;
     book.splice(0, book.length, ...book.filter(e => !touches(e, tile)));
@@ -125,6 +195,7 @@ export class AidLedger {
 
   order(key: string, order: AidOrder, reject: Pending["reject"]) {
     const { camp, donor, serial, count, action } = order;
+    if (action === "break" || action === "herd" || action === "beat") return this.prairie.order(key, order, reject);
     const a = this.state.settlementAt(camp);
     const b = this.state.settlementAt(donor);
     if (!a || !b || a.owner === b.owner || key !== (action === "ask" || action === "safe" || action === "scout" ? a.owner : b.owner))
@@ -180,7 +251,8 @@ export class AidLedger {
 
   private schedule(name: string, entry: AidEntry, action: number, count: number, reject: Pending["reject"], order?: AidOrder) {
     const room = this.rooms.get(name);
-    if (!room?.readyForAid || this.pending.has(name))
+    const resuming = this.state.fronts.some(f => [f.up, f.down].some(s => s.tile === room?.tileId && s.until));
+    if (!room?.readyForAid || this.pending.has(name) || this.fires.has(name) || resuming)
       return reject("Camp indisponible ou envoi en cours.");
     if (room.aidBlocked) {
       if (action !== 2) this.notify(entry, "Validation suspendue. Rouvrez le camp " + name.slice(5) + ". Ressources conservées.");
@@ -239,7 +311,10 @@ export class AidLedger {
     if (!base?.verifiedAid) return;
     const entry = p?.entry ?? this.state.aid.find(e => touches(e, room.tileId!) &&
       (e.state === "travelling" || e.state === "arrived" || (e.camp === room.tileId && e.state !== "declined" && (e.payment === "due" || (!e.payment && this.state.hours < e.deadline)))));
-    if (!entry) return;
+    const fire = this.fires.get(name);
+    if (!entry && !fire) return;
+    // Le reçu et le bilan de l'impact sont validés ensemble dans checkpoint.
+    if (fire && tick > fire.tick) return;
     const replay = ref.at(tick);
     const protect = async () => {
       try {
@@ -252,8 +327,13 @@ export class AidLedger {
         if (room !== this.rooms.get(name)) return false;
         if (!this.state.saveSnapshot(name, { width, height, tick, data, verifiedAid: true }))
           throw Error("État déjà dépassé");
-        if (p?.action === 3) entry.savedTick = tick;
-        if (receipts.length) {
+        if (p?.action === 3 && entry) entry.savedTick = tick;
+        if (fire && fire.tick !== Infinity && fire.action !== 7) {
+          fire.side.until = fire.tick;
+          fire.side.name = fire.name;
+          if (receipts.length) fire.side.orders = [...fire.side.orders ?? [], ...receipts].slice(-64);
+        }
+        if (receipts.length && entry) {
           const field = entry.camp === room.tileId ? "campOrders" : "donorOrders";
           entry[field] = [...entry[field] ?? [], ...receipts].slice(-64);
         }
@@ -266,7 +346,7 @@ export class AidLedger {
           room.stop();
           room.aidBlocked = "room";
           this.drop(name);
-          this.notify(entry, "Échec de sauvegarde. Ordres en attente non confirmés. Rouvrez le camp.");
+          if (entry) this.notify(entry, "Échec de sauvegarde. Ordres en attente non confirmés. Rouvrez le camp.");
         }
         return false;
       }
@@ -279,11 +359,13 @@ export class AidLedger {
     if (!room || room.aidBlocked === "room" || ref.busy || report.tick > room.tick ||
         report.tick < (this.state.snapshotFor(name)?.tick ?? 0)) return false;
     const p = this.pending.get(name);
+    const fire = this.fires.get(name);
+    if (fire && fire.tick !== Infinity && report.tick <= fire.tick) return false;
     if (p && p.tick !== Infinity && report.tick <= p.tick) return false;
     const replay = ref.at(report.tick);
     // Hors transfert, garder le journal indépendamment du snapshot du joueur.
     // Les cartes ayant déjà participé ne reviennent jamais à un état non vérifié.
-    if (!p && !ref.verified && (!replay || report.tick - replay.from < 36_000))
+    if (!p && !fire && !ref.verified && (!replay || report.tick - replay.from < 36_000))
       return this.state.saveSnapshot(name, { ...report, replay });
     ref.busy = true;
     try {
@@ -291,22 +373,39 @@ export class AidLedger {
       let observation: NativeState | undefined;
       const data = await this.engine.reproduce(replay, report.tick, {
         seed: room.seed!, biome, dayScale: room.dayScale, width: report.width, height: report.height,
-      }, p || ref.verified ? state => {
+      }, p || fire || ref.verified ? state => {
         observation = state;
         if (p && p.tick === Infinity) p.roster = state.scouts ?? [];
       } : undefined);
-      if (this.rooms.get(name) !== room || (p && this.pending.get(name) !== p)) return false;
+      if (this.rooms.get(name) !== room || this.fires.get(name) !== fire || (p && this.pending.get(name) !== p)) return false;
       if (!Buffer.from(data).equals(report.data)) {
+        this.endFire(name);
         this.suspend(name, room, "Désaccord avec le moteur du serveur", true);
         return false;
       }
       if (report.tick < (this.state.snapshotFor(name)?.tick ?? 0)) return false;
       ref.compact(report.tick, data);
-      ref.verified ||= !!p;
+      ref.verified ||= !!p || !!fire;
       const verified = { ...report, data, verifiedAid: ref.verified };
       if (p && p.tick !== Infinity) return this.commit(name, verified, p, observation);
       if (!this.state.saveSnapshot(name, verified)) return false;
       if (this.reconcile(room.tileId!, observation)) void this.changed();
+      if (fire) {
+        if (fire.tick === Infinity) {
+          if (fire.action !== 7) {
+            const candidate = observation?.scouts?.find(s => s[0] === fire.pawn);
+            fire.name = candidate?.[1];
+            if (!candidate?.[3]) {
+              this.endFire(name);
+              return true;
+            }
+          }
+          fire.tick = room.submitAid(fire.bytes, fire.action === 7 ? 1 : 300);
+        } else {
+          const receipt = Buffer.from(data.subarray(-14));
+          this.endFire(name, receipt.subarray(0,9).equals(fire.bytes.subarray(1,10)) ? receipt : undefined);
+        }
+      }
       if (p) {
         if (p.action === 1 && this.state.hours >= p.entry.deadline) {
           this.suspend(name, room, "Demande expirée");
@@ -331,12 +430,12 @@ export class AidLedger {
       return true;
     } catch {
       if (this.rooms.get(name) !== room) return false;
-      if (!p && !ref.verified) return this.state.saveSnapshot(name, { ...report, replay });
+      if (!p && !fire && !ref.verified) return this.state.saveSnapshot(name, { ...report, replay });
       if (p && this.pending.get(name) === p) this.suspend(name, room, "Référence native indisponible");
       return false;
     } finally {
       ref.busy = false;
-      if (!p && this.pending.has(name) && this.rooms.get(name) === room) room.requestKeepSnapshot();
+      if (!p && !fire && (this.pending.has(name) || this.fires.has(name)) && this.rooms.get(name) === room) room.requestKeepSnapshot();
     }
   }
 

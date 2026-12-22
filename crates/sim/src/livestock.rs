@@ -242,7 +242,13 @@ impl Sim {
             return;
         }
         // Un pillard sur la carte, et la bête cesse de brouter pour rentrer.
-        if self.raider_alive() {
+        if self.raider_alive()
+            || (self.tail.receipt.is_some_and(|r| r[8] == 5)
+                && self
+                    .pawns
+                    .iter()
+                    .any(|p| matches!(p.job, Job::Prairie { action: 5, .. })))
+        {
             self.livestock_shelter(i);
             return;
         }

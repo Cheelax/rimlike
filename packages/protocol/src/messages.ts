@@ -36,7 +36,8 @@
 // Version 18 : le retour de Basile et les récits avancent indépendamment.
 // Version 19 : commande interne d’entraide et reçu de stock.
 // Version 20 : reconnaissance du passage de Basile.
-export const PROTOCOL_VERSION = 20;
+// Version 21 : sorties de prairie, reçus de travail et front régional.
+export const PROTOCOL_VERSION = 21;
 
 /** Ticks de simulation par seconde. Contrat partagé par tous les clients. */
 export const TICK_RATE = 60;
@@ -707,7 +708,7 @@ export interface GoodwillReportMessage {
 
 export interface AidOrder {
   type: "aid_order";
-  action: "ask" | "send" | "decline" | "propose" | "safe" | "scout";
+  action: "ask" | "send" | "decline" | "propose" | "safe" | "scout" | "break" | "herd" | "beat";
   pawn?: number;
   job?: number;
   camp: number;
@@ -744,7 +745,28 @@ export interface AidEntry {
   state: "open" | "declined" | "travelling" | "arrived" | "delivered" | "late";
 }
 
+export interface FireSide {
+  until?: number;
+  tile: number;
+  action?: "break" | "herd" | "beat";
+  name?: string;
+  work?: number;
+  spot?: [number, number];
+  fires?: number;
+  origin?: [number, number];
+  absent?: boolean;
+  orders?: string[];
+}
+export interface PrairieFront {
+  day: number;
+  wind: number;
+  deadline: number;
+  up: FireSide;
+  down: FireSide;
+}
+
 export interface AidBook {
+  fronts?: PrairieFront[];
   type: "aid_book";
   persistence?: "disk" | "memory" | "uncertain";
   entries: AidEntry[];

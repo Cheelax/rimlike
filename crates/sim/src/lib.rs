@@ -38,6 +38,7 @@ pub mod noise;
 pub mod path;
 pub mod pawn;
 mod portion;
+mod prairie;
 pub mod regions;
 mod relief;
 mod rescue;

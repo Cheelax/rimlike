@@ -670,6 +670,14 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-22 — **Le vent des brandons.** Deux propriétaires présents
+  sur des cases voisines partagent un front et son récit. Le vent régional
+  transporte les braises, puis la météo locale décide des départs de feu
+  et de la propagation. Seule la bande de terre achevée en amont protège
+  aussi l’aval. Le relais vérifie les sorties par rejeu natif comme pour
+  Basile. Les deux salles restent indépendantes et une absence à l’impact
+  épargne la carte. Voir [les mesures et les parties](benchmarks/recits/prairie.md).
+
 - 2026-12-22 — **Reprise de Basile.** Le carnet attend le renommage du monde
   et indique une écriture en échec ou un monde en mémoire. Le règlement
   est observé pendant le rejeu Rust et conservé avec le stock. Les ordres

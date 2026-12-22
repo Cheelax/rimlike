@@ -317,6 +317,7 @@ export interface StoredSettlement {
  * nom rencontré (`docs/protocol.md` §11.8).
  */
 export interface WorldStateJson {
+  readonly fronts?: import("@rimlike/protocol").PrairieFront[];
   readonly aid?: import("@rimlike/protocol").AidEntry[];
   readonly seed: number;
   readonly subdivisions: number;
@@ -383,6 +384,7 @@ export class WorldState {
   private readonly now: () => number;
   /** Horloge de jeu du globe (heures de jeu). */
   readonly clock: WorldClock;
+  readonly fronts: import("@rimlike/protocol").PrairieFront[] = [];
   readonly aid: import("@rimlike/protocol").AidEntry[] = [];
   /** Caravanes en voyage sur le globe. */
   readonly caravans: CaravanRegistry;
@@ -763,6 +765,7 @@ export class WorldState {
       seed: this.seed,
       subdivisions: this.subdivisions,
       clock: this.clock.toJSON(),
+      ...(this.fronts.length ? { fronts: structuredClone(this.fronts) } : {}),
       ...(this.aid.length ? { aid: this.aid.map(e => ({ ...e })) } : {}),
       caravans: this.caravans.toJSON(),
       merchants: this.merchants.toJSON(),
@@ -831,6 +834,7 @@ export class WorldState {
           : {}),
       });
     const state = new WorldState({ ...options, clock });
+    state.fronts.push(...structuredClone(json.fronts ?? []));
     for (const entry of json.aid ?? []) state.aid.push({ ...entry });
     if (json.seed !== state.seed || json.subdivisions !== state.subdivisions) {
       throw new Error(

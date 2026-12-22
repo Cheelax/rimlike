@@ -913,7 +913,12 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     if (!key || writingAid) return;
     const entries = uncertain ? [] : worldState.aid.filter(e => worldState.settlementAt(e.camp)?.owner === key ||
       worldState.settlementAt(e.donor)?.owner === key);
-    send(member.socket, encodeMessage({ type: "aid_book", entries, notice: uncertain ? undefined : aid.notice(key),
+    // Le récit commun n’expose ni le journal de commandes ni son tick de reprise.
+    const story = ({tile, action, name, work, spot, fires, origin, absent}: import("@rimlike/protocol").FireSide) =>
+      ({tile, action, name, work, spot, fires, origin, absent});
+    const fronts = uncertain ? [] : worldState.fronts.filter(f => [f.up, f.down].some(s =>
+      worldState.settlementAt(s.tile)?.owner === key)).map(f => ({...f, up: story(f.up), down: story(f.down)}));
+    send(member.socket, encodeMessage({ type: "aid_book", ...(fronts.length && {fronts}), entries, notice: uncertain ? undefined : aid.notice(key),
       persistence: !store ? "memory" : uncertain ? "uncertain" : "disk", hours: worldState.hours,
       hourMs: worldState.clock.hourMs, tickMs: caravanTickMs }));
   };
@@ -930,7 +935,14 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     return ok;
   };
   const aid = new AidLedger(worldState, globe, rooms, publishAid,
-    () => { for (const member of worldMembers) sendBook(member); });
+    () => { for (const member of worldMembers) sendBook(member); }, tile => {
+      const camp = worldState.settlementAt(tile);
+      if (!camp) return false;
+      for (const m of worldMembers) {
+        if (m.worldPlayerKey === camp.owner && m.worldName && isPresentInRoom(camp.room, camp.owner, m.worldName)) return true;
+      }
+      return false;
+    });
 
   const caravansChanged = (): void => {
     if (Date.now() - lastCaravanBroadcast >= caravanTickMs) {
@@ -1133,6 +1145,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     pruneRooms();
     if (uncertain && !writingAid) void publishAid();
     aid.expireOffers();
+    aid.prairie.tick();
     const { arrived, changed } = worldState.caravans.advance();
     for (const caravan of arrived) {
       if (aid.byCaravan(caravan.id)) aid.deliver(caravan.id);
@@ -1556,7 +1569,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         }
         return pending;
       },
-      hasReceipt: id => worldState.aid.some(e =>
+      hasReceipt: id => worldState.fronts.some(f => [f.up,f.down].some(s => s.tile === tileId && s.orders?.includes(id))) || worldState.aid.some(e =>
         (e.camp === tileId && e.campOrders?.includes(id)) || (e.donor === tileId && e.donorOrders?.includes(id))),
       onBundle: bundle => {
         reference.record(bundle);

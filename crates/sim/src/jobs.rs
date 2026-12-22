@@ -287,6 +287,12 @@ impl Sim {
         self.break_if_desperate(i);
         match self.pawns[i].job.clone() {
             Job::Idle => self.find_job(i, salvo, check),
+            Job::Prairie {
+                remaining,
+                action,
+                nonce,
+                post,
+            } => self.tick_prairie(i, remaining, action, nonce, post),
             Job::Scout {
                 remaining,
                 home,

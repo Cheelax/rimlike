@@ -13,7 +13,7 @@ impl Sim {
             && self.map.fire_at(x.into(), y.into()) == 0
     }
 
-    fn lookout(&self, p: &Pawn) -> Option<[Tile; 2]> {
+    pub(crate) fn lookout(&self, p: &Pawn) -> Option<[Tile; 2]> {
         if !p.is_alive()
             || !p.is_colonist()
             || p.carrying.is_some()
