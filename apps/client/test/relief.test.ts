@@ -10,16 +10,21 @@ import { initSync, WasmSim } from "../src/wasm/sim.js";
 const scene = readFileSync(new URL("../../../crates/sim/tests/fixtures/relief-25.bin", import.meta.url));
 initSync({ module: readFileSync(new URL("../src/wasm/sim_bg.wasm", import.meta.url)) });
 
-it("relit le désert 25 et garde la relève après une coupure de la seconde connexion", async () => {
+const prairie = readFileSync(new URL("../../../crates/sim/tests/fixtures/butcher-2.bin", import.meta.url));
+
+it.each([
+  ["relève", scene, 31200],
+  ["dépeçage", prairie, 102000],
+] as const)("garde la mission de %s après une coupure de la seconde connexion", async (mission, initial, offset) => {
   const server = await startServer({ port: 0, log: () => {} });
   const errors: string[] = [];
   const sims: WasmSim[] = [];
   const load = async (data: Uint8Array) => {
     const s = WasmSim.restore(data);
     sims.push(s);
-    // Le premier tick de la salle correspond au tick 31 200 de la scène.
+    // Le premier tick de la salle correspond au tick de la scène.
     return {
-      tick: () => s.tick() - 31200,
+      tick: () => s.tick() - offset,
       hash: () => s.hash(),
       snapshot: () => s.snapshot(),
       applyEncoded: (bytes: Uint8Array) => s.apply_encoded(bytes),
@@ -31,7 +36,7 @@ it("relit le désert 25 et garde la relève après une coupure de la seconde con
     factory: () => (raw = new WsTransport(server.url)), baseDelayMs: 20, maxDelayMs: 100,
   });
   const options = {
-    createSim: () => load(scene), restoreSim: load,
+    createSim: () => load(initial), restoreSim: load,
     onError: (e: { code: string }) => errors.push(e.code),
   };
   const a = new LockstepClient({ ...options, transport: new WsTransport(server.url) });
@@ -55,11 +60,21 @@ it("relit le désert 25 et garde la relève après une coupure de la seconde con
     await until(() => a.state.players.length === 2);
     a.startGame(25, 64, 64);
     await until(() => !!a.sim && !!b.sim);
-    expect(Buffer.from(sims[0].snapshot()).equals(scene)).toBe(true);
-    expect(Array.from(sims[0].relief_offer())).toEqual([1, 90, 0, 3, 0, 16, 21, 0]);
-    a.issue(WasmSim.encode_relieve(1, 3, 90, 0, true));
-    await until(() => a.tick >= 15 && b.tick >= 15);
-    expect(sims[0].story_notes().join(" ")).toContain("Lucas part chasser");
+    expect(Buffer.from(sims[0].snapshot()).equals(initial)).toBe(true);
+    if (mission === "dépeçage") {
+      const [, serial, item, pawn, x, y, job] = sims[0].butcher_offer();
+      const cmd = WasmSim.encode_assign_butcher(serial, item, pawn, x, y, job, false);
+      a.issue(cmd);
+      b.issue(cmd);
+      await until(() => a.tick >= 15 && b.tick >= 15);
+      expect(sims[0].butcher_offer()[0]).toBe(2);
+      expect(sims[0].story_notes().filter(t => t.includes("prend en charge"))).toHaveLength(1);
+    } else {
+      expect(Array.from(sims[0].relief_offer())).toEqual([1, 90, 0, 3, 0, 16, 21, 0]);
+      a.issue(WasmSim.encode_relieve(1, 3, 90, 0, true));
+      await until(() => a.tick >= 15 && b.tick >= 15);
+      expect(sims[0].story_notes().join(" ")).toContain("Lucas part chasser");
+    }
     raw.simulateDrop();
     await until(() => sims.length > 2 && b.state.phase === "running" && a.tick === b.tick && b.tick >= 45);
     expect(b.state.lastReconnectAt).not.toBeNull();

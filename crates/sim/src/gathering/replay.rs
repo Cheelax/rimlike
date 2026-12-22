@@ -353,5 +353,12 @@ fn desert_intervention() {
         );
         assert_eq!(meal.is_some(), hunt);
         assert_eq!(survivor.is_some(), hunt);
+        for until in [57600, 72000] {
+            while game.tick() < until {
+                game.step(&[]);
+            }
+            eprintln!("chasse {hunt} {until} {:016x}", game.state_hash());
+        }
+        assert!(!game.pawns().iter().any(|p| p.id == id));
     }
 }

@@ -33,7 +33,7 @@ Constantes partagées (`packages/protocol/src/messages.ts`) :
 
 | Constante | Valeur | Rôle |
 |---|---|---|
-| `PROTOCOL_VERSION` | 12 | Incrémentée à chaque changement incompatible (10 : dispute dans le carnet, commande 28 inchangée, fin 0x5249, 9 : coût de réparation sur ChooseStory, mêmes octets mais simulation incompatible, 8 : apprentissages et fin 0x5248, 7 : `ChooseStory`, commande 28, numéro de récit u32 et choix u8 entre 0 et 1, fin de snapshot 0x5247, 6 : commande 27 `HostTraveler`, id du colon, x et y en u32 avec contrôle des bornes de la carte, sans modification de snapshot, 5 : secours du voyageur, job et extension des snapshots, commande 26 `AidTraveler` avec action 0 à 2 puis id du colon u32, 4 : défense autonome et pillage, nouveaux jobs des snapshots ; 3 : échelle du jour, §3.2 ; 2 : identité par jeton, §11.2) |
+| `PROTOCOL_VERSION` | 13 | Incrémentée à chaque changement incompatible (10 : dispute dans le carnet, commande 28 inchangée, fin 0x5249, 9 : coût de réparation sur ChooseStory, mêmes octets mais simulation incompatible, 8 : apprentissages et fin 0x5248, 7 : `ChooseStory`, commande 28, numéro de récit u32 et choix u8 entre 0 et 1, fin de snapshot 0x5247, 6 : commande 27 `HostTraveler`, id du colon, x et y en u32 avec contrôle des bornes de la carte, sans modification de snapshot, 5 : secours du voyageur, job et extension des snapshots, commande 26 `AidTraveler` avec action 0 à 2 puis id du colon u32, 4 : défense autonome et pillage, nouveaux jobs des snapshots ; 3 : échelle du jour, §3.2 ; 2 : identité par jeton, §11.2) |
 | `TICK_RATE` | 60 | Ticks de sim par seconde |
 | `BUNDLE_TICKS` | 3 | Ticks par bundle, donc 20 bundles/s |
 | `BUNDLE_INTERVAL_MS` | 50 | Période d'émission d'un bundle |
@@ -2381,3 +2381,24 @@ Après décision, 0x524b porte échelle, rencontre, récits, historique,
 lien, lieu optionnel et relève (les trois identifiants, échéance u64,
 active et touche confirmée). Les anciennes fins restent lisibles.
 L’événement 54 reprend la note de la séquence dans le journal.
+
+## Dépeçage confié (version 13)
+
+Commande 31 AssignButcher. Cinq u32 pour série, pile, colon, x et y du
+poste, puis métier quitté u8 et booléen d’annulation. Le moteur revalide
+l’offre au tick de réception. La série augmente au départ. L’annulation
+vise la mission active de même série, pile et colon. La fin 0x524c ajoute
+à la fin de relève optionnelle une mission (série, colon, pile, tick de
+fin optionnel). Les anciennes fins restent identiques sans mission.
+L’événement 55 lit la note de sa séquence, y compris au rechargement.
+
+hasCarcass signale une prise au sol ou en cours de dépeçage. butcherOffer
+renvoie un tableau u32 à la demande. Vide sans cible, sinon le premier
+élément vaut 1 pour une offre, 2 pour une mission et 3 pour le métier
+automatique. Suivent série, pile, colon, x, y et code du travail.
+Une offre précise les nombres de pas aller et retour puis x, y et genre de
+la dépouille. En cours, les deux derniers champs sont la phase (0 aller,
+1 transport, 2 travail) et les pas restants. 4 indique une réservation
+(série, pile, colon). De 5 à 12 le code seul décrit le blocage, dans
+l’ordre danger, poste manquant, occupé, hors de portée, cuisine désactivée,
+travail incompatible, besoin urgent, prise hors de portée.

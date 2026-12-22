@@ -670,6 +670,13 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-22 — **De la chasse à la viande.** Le joueur peut confier une
+  dépouille libre à un cuisinier. Le moteur réserve les deux extrémités et
+  réutilise le travail ordinaire. Le journal distingue mission confiée,
+  interruption et production. Une priorité explicite à la fois par camp,
+  sans empêcher le travail autonome. Le désert 25 rappelle pourquoi il
+  faut séparer prise, consommation et survie. [Rejeux](benchmarks/recits/depecage.md).
+
 - 2026-12-22 — **Relève à la chasse.** Un camarade disponible peut reprendre
   la chasse d’un colon fatigué ou chercher du gibier pendant une pénurie.
   La simulation revérifie le duo, le travail interrompu et les trajets

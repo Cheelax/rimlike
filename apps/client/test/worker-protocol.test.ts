@@ -83,6 +83,7 @@ function frame(): FrameMessage {
     traveler: new Uint32Array([1, 2, 3]),
     witnesses: ["Lea"],
     raidStatus: new Uint32Array([2, 6, 600, 24, 120, 7]),
+    hasCarcass: false,
     foodShortage: new Uint32Array([3, 0, 7]),
     traderPresent: 9,
     traderLeavesIn: 3600,

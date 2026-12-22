@@ -270,3 +270,8 @@ export function encodeGathering(on: boolean, x: number, y: number): Uint8Array {
 export function encodeRelieve(pawn: number, helper: number, animal: number, job: number, accept: boolean): Uint8Array {
   return WasmSim.encode_relieve(pawn, helper, animal, job, accept);
 }
+
+export function encodeAssignButcher(offer: number[], cancel: boolean): Uint8Array {
+  const [, serial, item, pawn, x, y, job] = offer;
+  return WasmSim.encode_assign_butcher(serial, item, pawn, x, y, job, cancel);
+}
