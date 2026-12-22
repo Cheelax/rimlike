@@ -670,6 +670,13 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-22 — **Passer la piste.** Les sept pertes désertiques
+  viennent du plafond de marche franchi pendant une promenade ou une
+  crise. Recalcul au départ, sans abandon sur un détour temporaire.
+  Deux seconds témoins mangent à temps. Relais explicite et immédiat
+  seulement si libres, sans nouvelle issue ni prolongation. Protocole 39.
+  [Mesures et limites](benchmarks/recits/relais-piste.md).
+
 - 2026-12-22 — **Conserver la piste.** Sur 68 veilles achevées en
   gestion continue, 44 lendemains sans témoin assez nourri et sept
   interruptions avant réponse. Le joueur peut autoriser un départ

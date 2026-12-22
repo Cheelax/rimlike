@@ -1,3 +1,4 @@
+import { desertTrail } from "./desertTrail";
 import { readFileSync } from "node:fs";
 import { beforeAll, expect, it } from "vitest";
 import { initSync } from "../src/wasm/sim.js";
@@ -78,5 +79,50 @@ it.each([false, true])("piste du matin à ×10, retour à ×1 activé = %s", asy
     expect(sim.stars()[18]).toBe(enabled ? 0 : 7);
   } finally {
     runner.setSim(null);
+  }
+});
+
+it.each([false, true])("détection du relais à ×10, retour à ×1 activé = %s", async enabled => {
+  const waiting = desertTrail();
+  const bytes = waiting.snapshot();
+  waiting.free();
+  const runner = new SimRunner();
+  const sim = await SimHandle.restore(bytes);
+  try {
+    runner.setSim(sim);
+    runner.setStorySpeed(enabled);
+    runner.setSpeed(10);
+    runner.advance(0);
+    for (let i = 1; i <= 50; i++) runner.advance(i * 20);
+    expect(sim.stars()[38]).toBe(0);
+    expect(runner.speed).toBe(enabled ? 1 : 10);
+  } finally {
+    runner.setSim(null);
+  }
+});
+
+it.each([[5, 19510], [11, 18489]])("désert %i, le second témoin mange avant tout relais", async (seed, meal) => {
+  const waiting = desertTrail(BigInt(seed));
+  const bytes = waiting.snapshot();
+  waiting.free();
+  const sim = await SimHandle.restore(bytes);
+  const vegetables = () => {
+    const stacks = sim.items();
+    let count = 0;
+    for (let i = 0; i < stacks.length; i += 5)
+      if (stacks[i + 1] === 3) count += stacks[i + 2];
+    return count;
+  };
+  try {
+    sim.step(meal - sim.tick() - 1);
+    const stock = vegetables();
+    expect(sim.stars()[38]).toBe(2);
+    sim.step(1);
+    expect(vegetables()).toBe(stock - 5);
+    expect(sim.stars()[30]).toBe(0);
+    expect(Array.from(sim.stars().slice(38, 40))).toEqual([0, 2]);
+    expect(sim.stars()[44]).toBe(750000);
+  } finally {
+    sim.dispose();
   }
 });

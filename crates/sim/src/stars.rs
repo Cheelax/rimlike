@@ -589,6 +589,27 @@ impl Sim {
             self.tail.trail = Some(t);
         }
     }
+    // Le second témoin doit pouvoir partir maintenant. Aucune réservation.
+    fn relief(&self, t: &Trail) -> Result<Trail, u32> {
+        let night = self.tail.stars.as_ref().ok_or(4u32)?;
+        let p = self
+            .pawns
+            .iter()
+            .find(|p| p.id != t.id && night.ids.contains(&p.id))
+            .ok_or(4u32)?;
+        if self.tick >= t.until || self.emergency() || !self.fit_observer(p) || p.rest < 440_000 {
+            return Err(4);
+        }
+        let reason = Self::trail_wait(p);
+        if reason != 0 {
+            return Err(reason);
+        }
+        let mut next = t.clone();
+        next.id = p.id;
+        next.name = p.name.clone();
+        self.plan_trail(&mut next, p).ok_or(5u32)?;
+        Ok(next)
+    }
     pub(super) fn seek_stone(&mut self, choice: u8) {
         let Some(mut t) = self.tail.trail.take() else {
             return;
@@ -609,6 +630,13 @@ impl Sim {
                     self.finish_trail(&mut t, leg)
                 }
             }
+        } else if choice == 3
+            && t.leg == Leg::Waiting
+            && self.tick > t.started
+            && let Ok(mut next) = self.relief(&t)
+            && self.try_depart(&mut next).is_ok()
+        {
+            t = next;
         } else if choice == 2 && t.leg == Leg::Waiting && self.tick > t.started {
             self.finish_trail(&mut t, Leg::Cancelled)
         } else if choice == 2 && t.active() && t.leg != Leg::Offer && self.tick > t.started {
@@ -652,8 +680,11 @@ impl Sim {
             self.pawns[i].set_path(route);
             t.leg = Leg::Out;
             t.started = self.tick;
-        } else if self.tick % 30 == 0 {
-            self.plan_trail(t, p).ok_or(Leg::Blocked)?;
+        } else if self.tick % 30 == 0 && self.plan_trail(t, p).is_none() {
+            // Le témoin se déplace encore. Un détour provisoire ne clôt pas la piste.
+            t.route.clear();
+            t.walks = [0; 2];
+            t.home = p.tile();
         }
         Ok(())
     }
@@ -756,7 +787,36 @@ impl Sim {
             } else {
                 0
             });
-            for &(x, y) in &t.route {
+            let relief;
+            let route = if t.leg == Leg::Waiting {
+                out.push(u32::from(t.route.is_empty()));
+                match self.relief(t) {
+                    Err(reason) => {
+                        out.push(reason);
+                        return;
+                    }
+                    Ok(candidate) => relief = candidate,
+                }
+                let other = self.pawns.iter().find(|q| q.id == relief.id).unwrap();
+                let steps =
+                    (relief.walks[0] + relief.walks[1] + t.duration).div_ceil(self.day_scale());
+                out.extend([
+                    0,
+                    relief.id,
+                    relief.home.0,
+                    relief.home.1,
+                    relief.walks[0],
+                    relief.walks[1],
+                    other.hunger,
+                    other.rest,
+                    steps * Self::hunger_loss(other, false),
+                    steps * crate::pawn::REST_DECAY + EFFORT * (t.duration / 60),
+                ]);
+                &relief.route
+            } else {
+                &t.route
+            };
+            for &(x, y) in route {
                 out.extend([u32::from(x), u32::from(y)])
             }
         }
@@ -764,6 +824,14 @@ impl Sim {
     fn trail_notes(&self, out: &mut Vec<String>) {
         if let Some(t) = &self.tail.trail {
             out.extend(["seeker".into(), t.name.clone()]);
+            if t.leg == Leg::Waiting
+                && let Some(n) = &self.tail.stars
+            {
+                out.extend([
+                    "stoneOther".into(),
+                    n.names[usize::from(n.ids[0] == t.id)].clone(),
+                ]);
+            }
             if !t.active() {
                 out.extend(["stone".into(), t.result(), format!("p{}", t.id), t.result()])
             }

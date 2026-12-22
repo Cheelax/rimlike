@@ -3067,3 +3067,23 @@ En phases 0 à 3 et 10, stars[34] indique 0 libre, 1 sommeil, 2 faim
 pendant le choix les ticks restant avant la perte de la piste en cas
 d’accord (0 sinon). Le trajet commence en [37]. [24] décompte le délai
 de réponse puis celui de conservation. Aucune entrée d’album en attente.
+
+### Version 39 · Relais de la piste
+
+43/3 demande un départ immédiat du second témoin en phase 10 seulement,
+à partir du tick suivant l’accord et avant l’échéance. Le sim vérifie à
+nouveau l’état, l’activité, la sécurité et le trajet au tick de l’ordre.
+Un relais impossible laisse l’attente intacte, sans mise en file. Le
+premier ordre applicable l’emporte. Le lieu, la durée de fouille et le
+résultat restent les mêmes. Aucun ajout au snapshot 0x525b.
+
+Pendant l’offre ou l’attente, un détour temporaire vide le trajet et
+met les durées de marche à zéro au prochain contrôle (30 ticks).
+Un obstacle sur la cible reste éliminatoire. Au départ, trajet obligatoire.
+Hors attente, le trajet commence toujours en [37]. En phase 10 seulement,
+[37] vaut 1 si le trajet initial est indisponible. [38] indique le motif
+du second témoin (0 à 3 comme [34], 4 sécurité ou repos, 5 trajet).
+Si libre, [39..48[ donne id, x, y, aller, retour, satiété, repos et
+leurs deux coûts estimés. Les couples x,y commencent en [48].
+La note stoneOther contient son prénom. Après le relais, seeker et
+le souvenir final désignent la personne effectivement partie.

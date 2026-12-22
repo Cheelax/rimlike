@@ -1,3 +1,4 @@
+import { desertTrail } from "./desertTrail";
 /**
  * Preuve directe, sans hash recopié : le processus Rust piloté depuis Node
  * reçoit exactement les mêmes octets postcard que le WASM.
@@ -16,6 +17,25 @@ beforeAll(async () => {
 afterAll(async () => { await native?.close(); });
 
 describe("le vrai processus natif produit le même état que le WASM", () => {
+  it("passe la piste en désert après restauration de l’attente", async () => {
+    const sim = desertTrail();
+    const map = "relais-pierre";
+    try {
+      await native.restore(map, sim.snapshot());
+      for (const n of [610, 300, 500, 500]) {
+        const commands = sim.tick() === 18611 ? [3, 3, 2].map(c => wasm.WasmSim.encode_seek_stone(c)) : [];
+        for (const command of commands) sim.apply_encoded(command);
+        await native.step(map, sim.tick(), Array.from({ length: n }, (_, i) => i ? [] : commands));
+        sim.step(n);
+        expect(Buffer.from((await native.snapshot(map)).data).equals(sim.snapshot())).toBe(true);
+      }
+      expect(Array.from(sim.stars().slice(18, 20))).toEqual([5, 2]);
+    } finally {
+      sim.free();
+      await native.remove(map);
+    }
+  });
+
   it("reprend la piste de la pierre après deux ordres opposés", async () => {
     const bytes = readFileSync(new URL("../../../crates/sim/tests/fixtures/stone-v36.bin", import.meta.url));
     const browser = wasm.WasmSim.restore(bytes);

@@ -7,6 +7,6 @@ it("borne les décisions de la nuit sans accepter un octet en trop", () => {
 });
 
 it("borne les ordres du lendemain", () => {
-  for (const choice of [0, 1, 2]) expect(isWellFormedCommand(Uint8Array.of(43, choice))).toBe(true);
-  for (const data of [[43], [43, 3], [43, 255], [43, 1, 0]]) expect(isWellFormedCommand(Uint8Array.from(data))).toBe(false);
+  for (const choice of [0, 1, 2, 3]) expect(isWellFormedCommand(Uint8Array.of(43, choice))).toBe(true);
+  for (const data of [[43], [43, 4], [43, 255], [43, 1, 0]]) expect(isWellFormedCommand(Uint8Array.from(data))).toBe(false);
 });
