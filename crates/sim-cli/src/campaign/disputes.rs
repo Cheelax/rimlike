@@ -554,10 +554,12 @@ fn place(s: &Sim, enabled: bool, placed: &mut u64, batch: &mut Vec<Command>) {
 }
 
 #[cfg(not(feature = "job-metrics"))]
-fn gathering_trial(relief: bool, butcher: bool) {
+fn gathering_trial(relief: bool, butcher: bool, portion: bool) {
     println!(
         "biome,seed,foyer,lieu,pose,vivants,vivres10,premier,dialogues,travail,us1,us2,us3,hash{}",
-        if butcher {
+        if portion {
+            ",retraits"
+        } else if butcher {
             ",releves,missions"
         } else if relief {
             ",releves"
@@ -583,6 +585,40 @@ fn gathering_trial(relief: bool, butcher: bool) {
                     let mut missions = 0;
                     for _ in 0..LIMIT / PLAN_INTERVAL {
                         let mut batch = orders(&s, strategy, enclosure);
+                        if portion {
+                            let mut hungry: Vec<_> = s
+                                .pawns()
+                                .iter()
+                                .filter(|p| p.is_colonist() && p.is_alive() && p.is_hungry())
+                                .map(|p| (p.hunger, p.id))
+                                .collect();
+                            hungry.sort_unstable();
+                            for (_, id) in hungry {
+                                if let [1, serial, pawn, item, job, ..] = s.portion_offer(id)[..] {
+                                    if let Some(dir) = std::env::var_os("RIMLIKE_EXPORT") {
+                                        let path = std::path::PathBuf::from(dir).join(format!(
+                                            "{}-{seed}-{}-{enabled}-{}-{pawn}.bin",
+                                            biome as u8,
+                                            strategy == Strategy::Hearth,
+                                            s.tick()
+                                        ));
+                                        std::fs::write(path, s.snapshot()).unwrap();
+                                    }
+                                    batch.insert(
+                                        0,
+                                        Command::Portion {
+                                            serial,
+                                            pawn,
+                                            item,
+                                            job: job as u8,
+                                            cancel: false,
+                                        },
+                                    );
+                                    missions += 1;
+                                    break;
+                                }
+                            }
+                        }
                         place(&s, enabled, &mut placed, &mut batch);
                         // Décision avant les autres ordres du lot, sur l'état affiché.
                         if butcher {
@@ -664,7 +700,9 @@ fn gathering_trial(relief: bool, butcher: bool) {
                         times[1],
                         times[2],
                         s.state_hash(),
-                        if butcher {
+                        if portion {
+                            format!(",{missions}")
+                        } else if butcher {
                             format!(",{accepted},{missions}")
                         } else if relief {
                             format!(",{accepted}")
@@ -693,8 +731,17 @@ pub fn run(args: &[String]) -> u8 {
         }
 
         #[cfg(not(feature = "job-metrics"))]
-        [arg] if arg == "--lieu" || arg == "--releve" || arg == "--depecage" => {
-            gathering_trial(arg != "--lieu", arg == "--depecage");
+        [arg]
+            if arg == "--lieu"
+                || arg == "--releve"
+                || arg == "--depecage"
+                || arg == "--portion" =>
+        {
+            gathering_trial(
+                arg == "--releve" || arg == "--depecage",
+                arg == "--depecage",
+                arg == "--portion",
+            );
             return 0;
         }
         #[cfg(feature = "job-metrics")]
@@ -736,7 +783,7 @@ pub fn run(args: &[String]) -> u8 {
         }
         _ => {
             eprintln!(
-                "disputes [--foyer | --pause | --souple | --bilan | --perf | --lieu | --releve | --depecage | --extension | --prairies | --exemple FICHIER | --garde FICHIER]"
+                "disputes [--foyer | --pause | --souple | --bilan | --perf | --lieu | --releve | --depecage | --portion | --extension | --prairies | --exemple FICHIER | --garde FICHIER]"
             );
             return 2;
         }

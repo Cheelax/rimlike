@@ -16,6 +16,40 @@ beforeAll(async () => {
 afterAll(async () => { await native?.close(); });
 
 describe("le vrai processus natif produit le même état que le WASM", () => {
+  it.each([false, true])("recharge la portion de Gabriel, annulation %s", async cancel => {
+    const initial = readFileSync(new URL("../../../crates/sim/tests/fixtures/relief-25.bin", import.meta.url));
+    const browser = wasm.WasmSim.restore(initial);
+    const map = "portion";
+    try {
+      browser.hunt(90, true);
+      browser.step(36196 - 31200);
+      await native.restore(map, browser.snapshot());
+      for (const n of [100, 300]) {
+        const [, serial, pawn, item, job] = browser.portion_offer(1);
+        const frames: Uint8Array[][] = Array.from({ length: n }, () => []);
+        if (n === 100 || cancel) {
+          const cmd = wasm.WasmSim.encode_portion(serial, pawn, item, job, n === 300);
+          frames[0] = [cmd, cmd];
+          for (const order of frames[0]) browser.apply_encoded(order);
+        }
+        await native.step(map, browser.tick(), frames);
+        browser.step(n);
+        expect((await native.inspect(map)).hash).toBe(browser.hash());
+        if (n === 100) {
+          expect(browser.portion_offer(1)[0]).toBe(2);
+          await native.remove(map);
+          await native.restore(map, browser.snapshot());
+        }
+      }
+      const notes = browser.story_notes().join(" ");
+      expect(notes.includes("a mangé sa portion")).toBe(!cancel);
+      expect(notes.includes("retrait annulé")).toBe(cancel);
+    } finally {
+      browser.free();
+      await native.remove(map);
+    }
+  });
+
   it.each([false, true])("reprend le transport de la dépouille, annulation %s", async cancel => {
     const bytes = readFileSync(new URL("../../../crates/sim/tests/fixtures/butcher-2.bin", import.meta.url));
     const browser = wasm.WasmSim.restore(bytes);

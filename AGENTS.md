@@ -402,3 +402,8 @@ Contrats ajoutés le 2026-12-22 (dépeçage confié) :
 - Protocole 13, commande 31 AssignButcher, fin facultative 0x524c,
   événement 55 et texte dans story_notes. Le travail conserve le code 21.
 - frame.hasCarcass et lecture butcherOffer à la demande. Voir docs/protocol.md.
+
+Contrats ajoutés le 2026-12-22 (portion prioritaire) :
+- Protocole 14, commande 32 Portion, événement 56 (id du bénéficiaire),
+  lecture portionOffer(id) à la demande. Le travail de repas garde le code 6.
+  Fin facultative 0x524d. Voir docs/protocol.md.

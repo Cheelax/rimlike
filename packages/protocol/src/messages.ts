@@ -29,7 +29,8 @@
 // Version 10 : le temps consacré aux excuses modifie les travaux.
 // Version 11 : lieu de rassemblement et trajets facultatifs.
 // Version 12 : relève à la chasse. Version 13 : dépeçage confié.
-export const PROTOCOL_VERSION = 13;
+// Version 14 : retrait prioritaire d’une portion.
+export const PROTOCOL_VERSION = 14;
 
 /** Ticks de simulation par seconde. Contrat partagé par tous les clients. */
 export const TICK_RATE = 60;

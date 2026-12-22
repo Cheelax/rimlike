@@ -12,7 +12,14 @@ initSync({ module: readFileSync(new URL("../src/wasm/sim_bg.wasm", import.meta.u
 
 const prairie = readFileSync(new URL("../../../crates/sim/tests/fixtures/butcher-2.bin", import.meta.url));
 
+const hungry = WasmSim.restore(scene);
+hungry.hunt(90, true);
+hungry.step(36196 - 31200);
+const portion = Buffer.from(hungry.snapshot());
+hungry.free();
+
 it.each([
+  ["portion", portion, 36196],
   ["relève", scene, 31200],
   ["dépeçage", prairie, 102000],
 ] as const)("garde la mission de %s après une coupure de la seconde connexion", async (mission, initial, offset) => {
@@ -43,7 +50,7 @@ it.each([
   const b = new LockstepClient({ ...options, transport: guest });
   guest.onReconnect(() => b.reconnect());
   async function until(done: () => boolean) {
-    const deadline = Date.now() + 4000;
+    const deadline = Date.now() + (mission === "portion" ? 10000 : 4000);
     while (!done()) {
       if (Date.now() > deadline) throw Error("Délai dépassé " + errors.join(", "));
       if (a.sim && b.sim) {
@@ -61,7 +68,15 @@ it.each([
     a.startGame(25, 64, 64);
     await until(() => !!a.sim && !!b.sim);
     expect(Buffer.from(sims[0].snapshot()).equals(initial)).toBe(true);
-    if (mission === "dépeçage") {
+    if (mission === "portion") {
+      const [, serial, pawn, item, job] = sims[0].portion_offer(1);
+      const cmd = WasmSim.encode_portion(serial, pawn, item, job, false);
+      a.issue(cmd);
+      b.issue(cmd);
+      await until(() => a.tick >= 15 && b.tick >= 15);
+      expect(sims[0].portion_offer(1)[0]).toBe(2);
+      expect(sims[0].story_notes().filter(t => t.includes("portion réservée"))).toHaveLength(1);
+    } else if (mission === "dépeçage") {
       const [, serial, item, pawn, x, y, job] = sims[0].butcher_offer();
       const cmd = WasmSim.encode_assign_butcher(serial, item, pawn, x, y, job, false);
       a.issue(cmd);
@@ -79,6 +94,12 @@ it.each([
     await until(() => sims.length > 2 && b.state.phase === "running" && a.tick === b.tick && b.tick >= 45);
     expect(b.state.lastReconnectAt).not.toBeNull();
     expect(b.sim!.hash()).toBe(a.sim!.hash());
+    if (mission === "portion") {
+      expect(sims.at(-1)!.portion_offer(1)[0]).toBe(2);
+      await until(() => a.tick === b.tick && b.tick >= 390);
+      expect(b.sim!.hash()).toBe(a.sim!.hash());
+      expect(sims.at(-1)!.story_notes().filter(t => t.includes("a mangé sa portion"))).toHaveLength(1);
+    }
     expect(errors).toEqual([]);
   } finally {
     a.close();
@@ -86,4 +107,4 @@ it.each([
     await server.close();
     sims.forEach(s => s.free());
   }
-}, 15000);
+}, 25000);

@@ -526,6 +526,7 @@ impl Sim {
     /// Libère réservations et objets portés, remet le colon à l'arrêt.
     pub(crate) fn abandon_job(&mut self, i: usize) {
         self.interrupt_butchery(i);
+        self.interrupt_portion(i);
         let id = self.pawns[i].id;
         self.reservations.retain(|r| r.pawn != id);
         for s in &mut self.items {
@@ -2017,6 +2018,10 @@ impl Sim {
     }
 
     fn do_eat(&mut self, i: usize, item: u32) {
+        if self.stop_portion(i, item) {
+            self.abandon_job(i);
+            return;
+        }
         let Some(k) = self.items.iter().position(|s| s.id == item) else {
             self.abandon_job(i);
             return;
@@ -2029,6 +2034,9 @@ impl Sim {
             self.abandon_job(i);
             return;
         }
+        if self.receive_portion(i, item) {
+            return;
+        }
         let kind = self.items[k].kind;
         let Some(per_unit) = kind.nutrition() else {
             self.abandon_job(i);
@@ -2039,6 +2047,7 @@ impl Sim {
         let n = wanted.min(kind.max_per_meal()).min(self.items[k].count);
         self.pawns[i].hunger = (hunger + n * per_unit).min(NEED_MAX);
         self.pawns[i].last_meal_quality = kind.meal_quality();
+        self.finish_portion(i, item, n);
         self.items[k].count -= n;
         self.items[k].reserved_by = None;
         if self.items[k].count == 0 {
@@ -3597,11 +3606,16 @@ impl Sim {
         } else {
             u32::MAX
         };
-        if let Some(s) = self
-            .items
-            .iter_mut()
-            .find(|s| (s.x, s.y) == (x, y) && s.kind == kind && s.count + count <= STACK_MAX)
-        {
+        if let Some(s) = self.items.iter_mut().find(|s| {
+            (s.x, s.y) == (x, y)
+                && s.kind == kind
+                && s.count + count <= STACK_MAX
+                && !self
+                    .tail
+                    .portion
+                    .as_ref()
+                    .is_some_and(|o| o.ended.is_none() && o.item == s.id)
+        }) {
             s.count += count;
             // La pile fusionnée se gâte à la date la plus proche et prend la
             // fraîcheur la plus basse : mélanger du frais à du vieux ne

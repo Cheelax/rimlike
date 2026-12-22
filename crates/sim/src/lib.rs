@@ -37,6 +37,7 @@ pub mod names;
 pub mod noise;
 pub mod path;
 pub mod pawn;
+mod portion;
 pub mod regions;
 mod relief;
 pub mod research;
@@ -314,6 +315,7 @@ pub enum EventKind {
     StorySettled = 53,
     Relief = 54,
     Butchery = 55,
+    Portion = 56,
 }
 
 /// `arg` dépend du genre : nombre de pillards pour un raid, id du pawn sinon.
@@ -580,6 +582,13 @@ pub enum Command {
         pawn: u32,
         x: u32,
         y: u32,
+        job: u8,
+        cancel: bool,
+    },
+    Portion {
+        serial: u32,
+        pawn: u32,
+        item: u32,
         job: u8,
         cancel: bool,
     },
@@ -949,6 +958,7 @@ impl Sim {
             biome: biome.for_colony(),
             tail: traveler::Tail {
                 butchery: None,
+                portion: None,
                 relief: None,
                 gathering: None,
                 scale: day_scale,
@@ -1046,6 +1056,7 @@ impl Sim {
                     Command::Nop
                         | Command::SetGathering(_)
                         | Command::Relieve { .. }
+                        | Command::Portion { .. }
                         | Command::AssignButcher { .. }
                 )
             }) {
@@ -1057,12 +1068,20 @@ impl Sim {
         self.refresh_gathering();
         self.check_relief();
         self.check_butchery();
+        self.check_portion();
         self.tick += 1;
     }
 
     fn apply(&mut self, command: &Command) {
         match *command {
             Command::Nop => {}
+            Command::Portion {
+                serial,
+                pawn,
+                item,
+                job,
+                cancel,
+            } => self.order_portion(serial, pawn, item, job, cancel),
             Command::AssignButcher { .. } => self.assign_butcher(command),
             Command::Relieve {
                 pawn,

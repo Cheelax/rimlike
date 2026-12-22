@@ -275,3 +275,7 @@ export function encodeAssignButcher(offer: number[], cancel: boolean): Uint8Arra
   const [, serial, item, pawn, x, y, job] = offer;
   return WasmSim.encode_assign_butcher(serial, item, pawn, x, y, job, cancel);
 }
+
+export function encodePortion([, serial, pawn, item, job]: number[], cancel: boolean): Uint8Array {
+  return WasmSim.encode_portion(serial, pawn, item, job, cancel);
+}

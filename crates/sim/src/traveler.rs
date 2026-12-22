@@ -38,6 +38,7 @@ pub(super) struct Encounter {
 /// Le même décodage sert à postcard, au processus natif et au WASM.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Tail {
+    pub portion: Option<crate::portion::Order>,
     pub butchery: Option<crate::butchery::Order>,
     pub relief: Option<crate::relief::Relief>,
     pub gathering: Option<crate::gathering::Gathering>,
@@ -47,6 +48,7 @@ pub(super) struct Tail {
     pub bond: Option<crate::stories::Bond>,
     pub history: crate::stories::History,
 }
+const PORTION_MARKER: u32 = 0x524d;
 const BUTCHERY_MARKER: u32 = 0x524c;
 const RELIEF_MARKER: u32 = 0x524b;
 const GATHERING_MARKER: u32 = 0x524a;
@@ -56,6 +58,23 @@ const STORY_MARKER: u32 = 0x5247;
 const MARKER: u32 = 0x5246;
 impl Serialize for Tail {
     fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        if let Some(order) = &self.portion {
+            return (
+                PORTION_MARKER,
+                (
+                    self.scale.get(),
+                    &self.encounter,
+                    &self.stories,
+                    &self.history,
+                    &self.bond,
+                    &self.gathering,
+                    &self.relief,
+                    &self.butchery,
+                    order,
+                ),
+            )
+                .serialize(s);
+        }
         if let Some(order) = &self.butchery {
             return (
                 BUTCHERY_MARKER,
@@ -140,10 +159,22 @@ impl<'de> Deserialize<'de> for Tail {
             }
             fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Tail, A::Error> {
                 let tag = seq.next_element::<u32>().ok().flatten().unwrap_or(1);
-                if tag == GATHERING_MARKER || tag == RELIEF_MARKER || tag == BUTCHERY_MARKER {
+                if tag == GATHERING_MARKER
+                    || tag == RELIEF_MARKER
+                    || tag == BUTCHERY_MARKER
+                    || tag == PORTION_MARKER
+                {
+                    let mut portion = None;
                     let mut butchery = None;
                     let (k, encounter, stories, history, bond, gathering, relief) =
-                        if tag == BUTCHERY_MARKER {
+                        if tag == PORTION_MARKER {
+                            let (k, e, s, h, b, g, r, cut, order) = seq
+                                .next_element()?
+                                .ok_or_else(|| serde::de::Error::custom("portion absente"))?;
+                            butchery = cut;
+                            portion = Some(order);
+                            (k, e, s, h, b, g, r)
+                        } else if tag == BUTCHERY_MARKER {
                             let (k, e, s, h, b, g, r, order) = seq
                                 .next_element()?
                                 .ok_or_else(|| serde::de::Error::custom("dépeçage absent"))?;
@@ -180,6 +211,7 @@ impl<'de> Deserialize<'de> for Tail {
                         bond,
                         gathering,
                         butchery,
+                        portion,
                         relief,
                     });
                 }
@@ -198,6 +230,7 @@ impl<'de> Deserialize<'de> for Tail {
                     }
                     return Ok(Tail {
                         butchery: None,
+                        portion: None,
                         relief: None,
                         gathering: None,
                         scale: DayScale::new(k),
@@ -221,6 +254,7 @@ impl<'de> Deserialize<'de> for Tail {
                     }
                     return Ok(Tail {
                         butchery: None,
+                        portion: None,
                         relief: None,
                         gathering: None,
                         scale: DayScale::new(k),
@@ -239,6 +273,7 @@ impl<'de> Deserialize<'de> for Tail {
                     }
                     return Ok(Tail {
                         butchery: None,
+                        portion: None,
                         relief: None,
                         gathering: None,
                         scale: DayScale::new(k),
@@ -251,6 +286,7 @@ impl<'de> Deserialize<'de> for Tail {
                 if tag != MARKER {
                     return Ok(Tail {
                         butchery: None,
+                        portion: None,
                         relief: None,
                         gathering: None,
                         scale: DayScale::new(tag),
@@ -265,6 +301,7 @@ impl<'de> Deserialize<'de> for Tail {
                     .ok_or_else(|| serde::de::Error::custom("rencontre absente"))?;
                 Ok(Tail {
                     butchery: None,
+                    portion: None,
                     relief: None,
                     gathering: None,
                     scale: DayScale::new(k),
