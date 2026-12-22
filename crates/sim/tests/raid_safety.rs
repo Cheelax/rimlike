@@ -162,6 +162,26 @@ fn la_defense_automatique_ne_poursuit_pas_une_cible_sortie_du_seuil() {
 }
 
 #[test]
+fn le_stock_ne_bloque_pas_le_retour_du_colon_affame() {
+    for gathering in [false, true] {
+        let mut s = colony();
+        let id = pawn(&mut s, (19, 15), Faction::Colony, None);
+        s.pawn_mut(id).unwrap().hunger = 90000;
+        s.spawn_item(ItemKind::Meal, 2, 12, 9);
+        overwhelming_raid(&mut s);
+        if gathering {
+            s.step(&[Command::SetGathering(Some((19, 15)))]);
+        }
+        for _ in 0..500 {
+            s.step(&[]);
+        }
+        let p = s.pawns().iter().find(|p| p.id == id).unwrap();
+        assert_ne!(s.map().room(p.tile().0, p.tile().1), 0);
+        assert!(p.hunger > 100000);
+    }
+}
+
+#[test]
 fn la_veille_garde_les_colons_affames_au_stock_interieur() {
     let mut s = colony();
     let hungry = pawn(&mut s, (12, 11), Faction::Colony, None);

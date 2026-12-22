@@ -670,6 +670,12 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-22 — **Famine et mise à l’abri.** Le rejeu du désert 12 révèle
+  deux problèmes indépendants du lieu. À satiété nulle, chercher un repas
+  avant de partir au lit, puis réessayer au rythme des soins pendant le
+  sommeil. En alerte, conserver le retour imposé vers l’abri au lieu de
+  l’annuler pour manger à chaque pas. Ces deux changements concernent
+  aussi les colonies sans lieu. Voir le [diagnostic](benchmarks/recits/desert-12.md).
 - 2026-12-22 — **Urgences au rassemblement.** Avec un lieu, le voisin
   sollicité doit aussi avoir été libre. La conversation cède devant
   la faim, le sommeil, la maladie, le danger et le secours. Les ordres

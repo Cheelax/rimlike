@@ -294,3 +294,4 @@ Une dispute pendant une autre page attend au plus REST (3 600 ticks réels). La 
 
 Le rassemblement relève du déplacement sans échelle. Après 90 ticks libres comme la flânerie, une tentative par colon toutes les 120 unités de simulation, décalée par identifiant.
 Après ces 90 ticks, les métiers ordinaires et le choix social sont réessayés toutes les cinq unités au plus tard, sans échelle, ou dès réception d’un ordre. Les urgences restent examinées à chaque tick.
+À satiété nulle, la recherche de vivres pendant le sommeil suit la même cadence sans échelle que le secours nocturne (30 ticks).
