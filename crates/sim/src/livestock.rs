@@ -433,10 +433,11 @@ impl Sim {
         if self.outdoor_temperature() >= crate::climate::FREEZING
             && self.pasture_near(self.pawns[i].tile())
         {
+            self.record_pasture(i);
             self.pawns[i].hunger = NEED_MAX;
             return;
         }
-        if self.feed_from_stores(i) {
+        if self.consume_ration(i) || self.feed_from_stores(i) {
             self.pawns[i].hunger = NEED_MAX;
         }
         // Sinon la bête maigrit : `Sim::tick_health` fera le reste quand la
@@ -481,18 +482,22 @@ impl Sim {
     fn feed_from_stores(&mut self, i: usize) -> bool {
         let from = self.pawns[i].tile();
         // Test sans allocation d'abord : le cas courant est « pas de fourrage ».
-        if !self
-            .items
-            .iter()
-            .any(|s| is_fodder(s.kind) && self.map.zone(s.x, s.y) == Zone::Stockpile)
-        {
+        if !self.items.iter().any(|s| {
+            is_fodder(s.kind)
+                && s.reserved_by.is_none()
+                && self.map.zone(s.x, s.y) == Zone::Stockpile
+        }) {
             return false;
         }
         let mut candidates: Vec<(u32, u32, u32, u32, usize)> = self
             .items
             .iter()
             .enumerate()
-            .filter(|(_, s)| is_fodder(s.kind) && self.map.zone(s.x, s.y) == Zone::Stockpile)
+            .filter(|(_, s)| {
+                is_fodder(s.kind)
+                    && s.reserved_by.is_none()
+                    && self.map.zone(s.x, s.y) == Zone::Stockpile
+            })
             .map(|(k, s)| (chebyshev(from, (s.x, s.y)), s.x, s.y, s.id, k))
             .collect();
         candidates.sort_unstable();
@@ -515,6 +520,7 @@ impl Sim {
         }
         // Une ration entamée nourrit quand même : mieux vaut une bête à moitié
         // repue qu'un stock intact et une bête morte.
+        self.record_store_feed(i, LIVESTOCK_FEED - left);
         left < LIVESTOCK_FEED
     }
 

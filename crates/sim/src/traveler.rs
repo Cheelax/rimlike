@@ -54,6 +54,7 @@ pub(super) struct Tail {
     pub bond: Option<crate::stories::Bond>,
     pub history: crate::stories::History,
 }
+const FODDER_MARKER: u32 = 0x5256;
 const FROST_MARKER: u32 = 0x5255;
 const INCIDENT_MARKER: u32 = 0x5254;
 const CROSSING_MARKER: u32 = 0x5253;
@@ -91,8 +92,25 @@ impl Serialize for Tail {
                 &self.aid,
             );
             if let Some(n) = &self.frost {
+                // Un ancien checkpoint vérifie le hash avant même le premier pas.
+                if n.feed == Default::default() {
+                    return (
+                        FROST_MARKER,
+                        (
+                            data,
+                            &self.aid.follow,
+                            &self.contract,
+                            &self.beacon,
+                            &self.crossing,
+                            self.crossing.as_ref().and_then(|c| c.incident),
+                            n,
+                            &self.receipt,
+                        ),
+                    )
+                        .serialize(s);
+                }
                 return (
-                    FROST_MARKER,
+                    FODDER_MARKER,
                     (
                         data,
                         &self.aid.follow,
@@ -100,7 +118,7 @@ impl Serialize for Tail {
                         &self.beacon,
                         &self.crossing,
                         self.crossing.as_ref().and_then(|c| c.incident),
-                        n,
+                        (n, &n.feed),
                         &self.receipt,
                     ),
                 )
@@ -253,8 +271,10 @@ impl<'de> Deserialize<'de> for Tail {
             }
             fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Tail, A::Error> {
                 let tag = seq.next_element::<u32>().ok().flatten().unwrap_or(1);
-                if matches!(tag, CROSSING_MARKER | INCIDENT_MARKER | FROST_MARKER)
-                    || tag == BEACON_MARKER
+                if matches!(
+                    tag,
+                    CROSSING_MARKER | INCIDENT_MARKER | FROST_MARKER | FODDER_MARKER
+                ) || tag == BEACON_MARKER
                     || tag == GATHERING_MARKER
                     || tag == RELIEF_MARKER
                     || tag == BUTCHERY_MARKER
@@ -274,16 +294,36 @@ impl<'de> Deserialize<'de> for Tail {
                     let mut butchery = None;
                     let (k, encounter, stories, history, bond, gathering, relief) = if tag
                         == AID_MARKER
-                        || matches!(tag, CROSSING_MARKER | INCIDENT_MARKER | FROST_MARKER)
+                        || matches!(
+                            tag,
+                            CROSSING_MARKER | INCIDENT_MARKER | FROST_MARKER | FODDER_MARKER
+                        )
                         || tag == BEACON_MARKER
                         || tag == FOLLOW_MARKER
                         || tag == RECEIPT_MARKER
                         || tag == CONTRACT_MARKER
                     {
-                        let (data, follow) = if tag == FROST_MARKER {
-                            let (data, follow, debt, b, c, incident, n, result) = seq
-                                .next_element()?
-                                .ok_or_else(|| serde::de::Error::custom("gelée absente"))?;
+                        let (data, follow) = if matches!(tag, FROST_MARKER | FODDER_MARKER) {
+                            let fed = tag == FODDER_MARKER;
+                            let (data, follow, debt, b, c, incident, n, result) = if fed {
+                                let (data, follow, debt, b, c, incident, (mut n, feed), result): (
+                                    _,
+                                    _,
+                                    _,
+                                    _,
+                                    _,
+                                    _,
+                                    (crate::frost::Night, _),
+                                    _,
+                                ) = seq
+                                    .next_element()?
+                                    .ok_or_else(|| serde::de::Error::custom("ration absente"))?;
+                                n.feed = feed;
+                                (data, follow, debt, b, c, incident, n, result)
+                            } else {
+                                seq.next_element()?
+                                    .ok_or_else(|| serde::de::Error::custom("gelée absente"))?
+                            };
                             let mut c: Option<crate::beacon::Crossing> = c;
                             if let Some(x) = &mut c {
                                 x.incident = incident;

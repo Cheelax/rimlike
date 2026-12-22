@@ -306,7 +306,7 @@ impl Sim {
                 via,
                 nonce,
             } => self.tick_scout(i, remaining, home, via, nonce),
-            Job::Frost | Job::Beacon | Job::AidTraveler => {
+            Job::Fodder { .. } | Job::Frost | Job::Beacon | Job::AidTraveler => {
                 if self.pawns[i].path.last().is_some_and(|&(x, y)| {
                     !self.map.passable_for(x.into(), y.into(), Walker::COLONIST)
                         || self.map.fire_at(x.into(), y.into()) != 0
@@ -552,6 +552,12 @@ impl Sim {
 
     /// Libère réservations et objets portés, remet le colon à l'arrêt.
     pub(crate) fn abandon_job(&mut self, i: usize) {
+        if let Job::Fodder { load: Some(s) } = &self.pawns[i].job {
+            let mut stack = s.clone();
+            (stack.x, stack.y) = self.pawns[i].tile();
+            stack.reserved_by = None;
+            self.items.push(stack);
+        }
         self.interrupt_butchery(i);
         self.interrupt_portion(i);
         self.interrupt_aid(i);
@@ -3665,10 +3671,12 @@ impl Sim {
         } else {
             u32::MAX
         };
+        let ration = self.night_ration();
         if let Some(s) = self.items.iter_mut().find(|s| {
             (s.x, s.y) == (x, y)
                 && s.kind == kind
                 && s.count + count <= STACK_MAX
+                && ration != Some(s.id)
                 && !self
                     .tail
                     .portion

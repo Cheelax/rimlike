@@ -635,6 +635,12 @@ pub enum Command {
         pawn: u32,
         job: u8,
     },
+    BringFodder {
+        pawn: u32,
+        job: u8,
+        item: u32,
+        count: u32,
+    },
 }
 
 #[derive(Debug)]
@@ -1123,6 +1129,7 @@ impl Sim {
                     Command::Nop
                         | Command::SetGathering(_)
                         | Command::Frost { .. }
+                        | Command::BringFodder { .. }
                         | Command::Relieve { .. }
                         | Command::FirstAid { .. }
                         | Command::Portion { .. }
@@ -1147,6 +1154,12 @@ impl Sim {
     fn apply(&mut self, command: &Command) {
         match *command {
             Command::Nop => {}
+            Command::BringFodder {
+                pawn,
+                job,
+                item,
+                count,
+            } => self.order_fodder(pawn, job, item, count),
             Command::Frost { action, pawn, job } => self.order_frost(action, pawn, job),
             Command::Beacon {
                 phase,

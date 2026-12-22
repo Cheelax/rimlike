@@ -21,11 +21,12 @@ function wrap(sim: WasmSim, offset: number, places: number[]) {
   };
 }
 
-it.each([6_480, 0, 28_920, 57_721, 19_801, 13_201, 47_204, 100_800, 24_401, 7_600, 9_027, 10_799])("retrouve le même choix et le même hash après coupure au tick %i", async (offset) => {
+it.each([6_482, 6_480, 0, 28_920, 57_721, 19_801, 13_201, 47_204, 100_800, 24_401, 7_600, 9_027, 10_799])("retrouve le même choix et le même hash après coupure au tick %i", async (offset) => {
   initSync({ module: readFileSync(new URL("../src/wasm/sim_bg.wasm", import.meta.url)) });
   const returned = offset === 57_721;
   const merchant = offset === 28_920 || returned;
-  const frost = offset === 6_480;
+  const feed = offset === 6_482;
+  const frost = feed || offset === 6_480;
   const relay = offset === 10_799;
   const lise = offset === 9_027;
   const rain = offset === 7_600 || lise;
@@ -46,7 +47,7 @@ it.each([6_480, 0, 28_920, 57_721, 19_801, 13_201, 47_204, 100_800, 24_401, 7_60
     const client = new LockstepClient({
       transport,
       createSim: async (seed, width, height, biome, scale) => {
-        sim = frost ? WasmSim.restore(readFileSync(new URL("../../../crates/sim/tests/fixtures/frost-v27.bin", import.meta.url))) : relay ? WasmSim.restore(readFileSync(new URL("../../../crates/sim/tests/fixtures/lise-v26.bin", import.meta.url))) : quick
+        sim = frost ? WasmSim.restore(readFileSync(new URL(feed ? "../../../crates/sim/tests/fixtures/feed-v29.bin" : "../../../crates/sim/tests/fixtures/frost-v27.bin", import.meta.url))) : relay ? WasmSim.restore(readFileSync(new URL("../../../crates/sim/tests/fixtures/lise-v26.bin", import.meta.url))) : quick
           ? WasmSim.restore(readFileSync(new URL("../../../crates/sim/tests/fixtures/before-quarrel.bin", import.meta.url)))
           : WasmSim.new_scaled(BigInt(seed), width, height, biome ?? 4, scale ?? 1);
         sims.push(sim);
@@ -103,6 +104,22 @@ it.each([6_480, 0, 28_920, 57_721, 19_801, 13_201, 47_204, 100_800, 24_401, 7_60
     else if (rain) a.client.startGame(4, 128, 128);
     else a.client.startGame(relay ? 15 : beacon ? 38 : quick ? 1 : offset === 47_204 ? 7 : offset === 13_201 ? 5 : 42, 64, 64);
     await until(() => clients.every((c) => c.tick >= 3 && c.sim !== null));
+    if (feed) {
+      const row = a.sim().frost(true);
+      expect(row.length).toBeGreaterThan(27);
+      const cmd = WasmSim.encode_bring_fodder(row[27], row[28], row[29], row[30]);
+      a.client.issue(cmd);
+      b.client.issue(cmd);
+      await until(() => !!a.sim().frost(false)[24] && a.client.tick === b.client.tick);
+      expect(b.sim().hash()).toBe(a.sim().hash());
+      b.drop();
+      await until(() => b.restored() > 0 && b.client.state.phase === "running" &&
+        a.client.tick === b.client.tick && a.sim().frost(false)[24] === 4);
+      expect(Array.from(b.sim().frost(false).slice(18, 20))).toEqual([0, 5]);
+      expect(b.sim().hash()).toBe(a.sim().hash());
+      expect(errors).toEqual([]);
+      return;
+    }
     if (frost) {
       const row = a.sim().frost(true);
       expect(row[16]).toBe(1);

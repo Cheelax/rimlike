@@ -41,7 +41,8 @@
 // Version 24 : apport de repas.
 // Version 27 : relais au volet après interruption du guide.
 // Version 28 : première gelée, coupe et garde du troupeau.
-export const PROTOCOL_VERSION = 28;
+// Version 29 : apport de fourrage sous abri.
+export const PROTOCOL_VERSION = 29;
 
 /** Ticks de simulation par seconde. Contrat partagé par tous les clients. */
 export const TICK_RATE = 60;

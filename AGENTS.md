@@ -477,3 +477,8 @@ Contrats ajoutés le 2026-12-22 (La première gelée) :
 - Protocole 28, commande 37 Frost, job 40, événement 59.
 - Fin 0x5255 seulement avec une nuit. Trame frost et lecture frost(true)
   à la demande dans le Worker. Voir docs/protocol.md.
+
+Contrats ajoutés le 2026-12-22 (fourrage sous abri) :
+- Protocole 29, commande 38 BringFodder, job 41, fin de nuit 0x5256.
+- frost(false) étend les 16 valeurs par le suivi alimentaire. frost(true)
+  donne les trajets après le choix de garde. Voir docs/protocol.md.

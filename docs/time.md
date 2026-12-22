@@ -350,3 +350,11 @@ de DAY_CURVE sans tirer la météo suivante. Décision avant minuit, bilan
 à 6 h. Ces trois heures dépendent de ticks_per_day. Une coupe prend
 HARVEST_TICKS × K, les pas du colon et des bêtes restent physiques.
 Le risque de mort des plants par tick sous −5 °C reste inchangé.
+
+### Fourrage sous abri
+
+La projection de faim compte les pas de besoin jusqu’au dernier contrôle
+FEED_INTERVAL strictement avant 6 h. La marche utilise la vitesse réelle
+du colon. Ramassage et dépôt sont des transitions d’un tick physique.
+Le bilan additionne les ticks réellement occupés, sans multiplier la marche
+par l’échelle du jour.
