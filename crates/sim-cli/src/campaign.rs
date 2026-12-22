@@ -4012,3 +4012,94 @@ fn frost_campaign() {
         }
     }
 }
+
+#[test]
+#[ignore = "deux hivers depuis la fondation"]
+fn missed_campaign() {
+    for k in [1, 30] {
+        for seed in 1..=2 {
+            for (biome, base, amp) in [
+                (Biome::Tundra, -50, 180),
+                (Biome::TemperateForest, 120, 150),
+            ] {
+                let mut s =
+                    Sim::new_scaled_with_climate(seed, 48, 48, biome, Climate::new(base, amp), k);
+                let enclosure = starting_center(&s).and_then(|at| choose_enclosure(&s, at));
+                let day = u64::from(s.ticks_per_day());
+                let mut seen = false;
+                let mut herd = 0;
+                let mut covered = 0;
+                for t in 0..86 * day {
+                    let mut orders = vec![];
+                    if t == 0 {
+                        orders.extend([
+                            Command::SetDifficulty {
+                                level: Difficulty::Peaceful,
+                            },
+                            Command::SetCalendar { day_of_year: 34 },
+                        ]);
+                    }
+                    if t % PLAN_INTERVAL == 0 {
+                        orders.extend(plan(&s, enclosure));
+                    }
+                    s.step(&orders);
+                    if t % day == day * 3 / 4 && s.day_of_year() >= 45 {
+                        herd +=
+                            u32::from(s.pawns().iter().any(|p| p.is_livestock() && p.is_alive()));
+                        covered += u32::from(s.pawns().iter().any(|p| {
+                            p.is_livestock()
+                                && p.is_alive()
+                                && s.map().room(p.tile().0, p.tile().1) != 0
+                        }));
+                    }
+                    if !seen && t % 300 == 0 {
+                        let r = s.missed_meal();
+                        if !r.is_empty() {
+                            seen = true;
+                            println!(
+                                "incident {k} {seed} {biome:?} {} {t} {r:?}",
+                                s.day_of_year()
+                            );
+                            for act in [false, true] {
+                                let mut a = s.clone();
+                                let mut sent = false;
+                                for j in 1..=day {
+                                    let mut cmds = vec![];
+                                    if (t + j) % PLAN_INTERVAL == 0 {
+                                        cmds.extend(plan(&a, enclosure));
+                                    }
+                                    if act && !sent && j % 300 == 1 {
+                                        let m = a.missed_meal();
+                                        if m.len() == 14 && m[11] == 0 {
+                                            cmds.push(Command::SetZone {
+                                                zone: Zone::Stockpile,
+                                                x0: m[12] as i32,
+                                                x1: m[12] as i32,
+                                                y0: m[13] as i32,
+                                                y1: m[13] as i32,
+                                            });
+                                            sent = true;
+                                        }
+                                    }
+                                    a.step(&cmds);
+                                    if j % 300 == 0 && a.missed_meal()[7] != 0 {
+                                        break;
+                                    }
+                                }
+                                println!("branch {act} {sent} {:?}", a.missed_meal());
+                            }
+                        }
+                    }
+                    if t + 1 == 26 * day || t + 1 == 86 * day {
+                        println!(
+                            "winter {k} {seed} {biome:?} {herd} {covered} {:?}",
+                            s.missed_meal()
+                        );
+                        herd = 0;
+                        covered = 0;
+                    }
+                }
+            }
+        }
+    }
+}

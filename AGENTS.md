@@ -482,3 +482,8 @@ Contrats ajoutés le 2026-12-22 (fourrage sous abri) :
 - Protocole 29, commande 38 BringFodder, job 41, fin de nuit 0x5256.
 - frost(false) étend les 16 valeurs par le suivi alimentaire. frost(true)
   donne les trajets après le choix de garde. Voir docs/protocol.md.
+
+Contrats ajoutés le 2026-12-22 (repas manqué sous le toit) :
+- Protocole 30, fin 0x5257 après le premier échec sous toit seulement.
+- frame.missedMeal décrit la tentative et le premier repas de la même
+  bête. Lecture seule, rangement par SetZone. Voir docs/protocol.md.

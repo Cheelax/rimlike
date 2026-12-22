@@ -151,7 +151,86 @@ pub fn tame_chance(species: Species, farm_level: u8) -> u32 {
     (base + TAME_SKILL_PER_LEVEL * u32::from(farm_level)).min(TAME_BASE_DEN)
 }
 
+/// Une seule première tentative manquée par colonie, même après reprise.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub(crate) struct MissedMeal {
+    animal: u32,
+    species: u8,
+    at: (u32, u32),
+    tick: u64,
+    frozen: bool,
+    supplies: [u32; 3],
+    source: u32,
+    eaten: u64,
+}
+
 impl Sim {
+    // Réservé, libre hors stock et libre en stock. Une zone agricole
+    // n'est jamais proposée pour le rangement sur place.
+    fn supplies(&self, at: (u32, u32)) -> ([u32; 3], Option<(u32, u32)>) {
+        let mut totals = [0; 3];
+        let mut best = None;
+        for s in self.items.iter().filter(|s| is_fodder(s.kind)) {
+            let zone = self.map.zone(s.x, s.y);
+            let slot = if s.reserved_by.is_some() {
+                0
+            } else if zone == Zone::Stockpile {
+                2
+            } else {
+                1
+            };
+            totals[slot] += s.count;
+            if slot == 1 && zone == Zone::None && self.map.passable(s.x, s.y) {
+                let key = (chebyshev(at, (s.x, s.y)), s.x, s.y, s.id);
+                if best.is_none_or(|b| key < b) {
+                    best = Some(key);
+                }
+            }
+        }
+        (totals, best.map(|(_, x, y, _)| (x, y)))
+    }
+
+    pub fn missed_meal(&self) -> Vec<u32> {
+        let Some(m) = &self.tail.missed else {
+            return vec![];
+        };
+        let pawn = self.pawns.iter().find(|p| p.id == m.animal && p.is_alive());
+        let at = pawn.map_or(m.at, |p| p.tile());
+        let mut row = vec![
+            m.animal,
+            m.species.into(),
+            at.0,
+            at.1,
+            m.frozen.into(),
+            m.supplies[0],
+            m.supplies[1],
+            if m.source > 0 {
+                m.source
+            } else if pawn.is_none() {
+                4
+            } else {
+                0
+            },
+            (m.eaten.saturating_sub(m.tick)) as u32,
+        ];
+        if row[7] == 0 {
+            let (now, best) = self.supplies(at);
+            row.extend(now);
+            if let Some((x, y)) = best {
+                row.extend([x, y]);
+            } else if now[0] != 0
+                && let Some(s) = self
+                    .items
+                    .iter()
+                    .filter(|s| is_fodder(s.kind) && s.reserved_by.is_some())
+                    .min_by_key(|s| (chebyshev(at, (s.x, s.y)), s.x, s.y, s.id))
+            {
+                row.extend([s.x, s.y, s.reserved_by.unwrap()]);
+            }
+        }
+        row
+    }
+
     // ------------------------------------------------------------------
     // Marquage
     // ------------------------------------------------------------------
@@ -430,14 +509,41 @@ impl Sim {
         }
         // L'herbe et les buissons d'abord — mais rien ne pousse sous le gel :
         // c'est là que l'hiver oblige l'éleveur à puiser dans ses réserves.
-        if self.outdoor_temperature() >= crate::climate::FREEZING
+        let source = if self.outdoor_temperature() >= crate::climate::FREEZING
             && self.pasture_near(self.pawns[i].tile())
         {
             self.record_pasture(i);
-            self.pawns[i].hunger = NEED_MAX;
-            return;
-        }
-        if self.consume_ration(i) || self.feed_from_stores(i) {
+            1
+        } else if self.consume_ration(i) {
+            2
+        } else if self.feed_from_stores(i) {
+            3
+        } else {
+            0
+        };
+        let p = &self.pawns[i];
+        if source == 0 {
+            let at = p.tile();
+            if self.tail.missed.is_none() && self.map.room(at.0, at.1) != 0 {
+                self.tail.missed = Some(MissedMeal {
+                    animal: p.id,
+                    species: p.species.unwrap() as u8,
+                    at,
+                    tick: self.tick,
+                    frozen: self.outdoor_temperature() < crate::climate::FREEZING,
+                    supplies: self.supplies(at).0,
+                    source: 0,
+                    eaten: 0,
+                });
+            }
+        } else {
+            if let Some(m) = &mut self.tail.missed
+                && m.animal == p.id
+                && m.source == 0
+            {
+                m.source = source;
+                m.eaten = self.tick;
+            }
             self.pawns[i].hunger = NEED_MAX;
         }
         // Sinon la bête maigrit : `Sim::tick_health` fera le reste quand la

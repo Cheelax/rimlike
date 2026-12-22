@@ -178,3 +178,9 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
 .frost-page section button { display: block; width: 100%; margin-top: 4px; text-align: left; }
 .frost-page section button.beacon-go { background: #254c52; text-align: center; }
 .first-steps.frost-return { top: 113px; max-height: 60px; padding: 5px 10px; }
+
+.first-steps.meal-page { border-color: #9c411d; overflow-y: auto; }
+.first-steps.meal-page[data-fed="true"] { border-color: #39705c; }
+.meal-page .meal-now { padding: 8px; background: #e2e8dd; color: #233f35; }
+.meal-page .meal-now button { display: block; width: 100%; margin-top: 6px; }
+.meal-return { position: absolute; top: 148px; left: 16px; pointer-events: auto; z-index: 6; }

@@ -21,11 +21,12 @@ function wrap(sim: WasmSim, offset: number, places: number[]) {
   };
 }
 
-it.each([6_482, 6_480, 0, 28_920, 57_721, 19_801, 13_201, 47_204, 100_800, 24_401, 7_600, 9_027, 10_799])("retrouve le même choix et le même hash après coupure au tick %i", async (offset) => {
+it.each([6_483, 6_482, 6_480, 0, 28_920, 57_721, 19_801, 13_201, 47_204, 100_800, 24_401, 7_600, 9_027, 10_799])("retrouve le même choix et le même hash après coupure au tick %i", async (offset) => {
   initSync({ module: readFileSync(new URL("../src/wasm/sim_bg.wasm", import.meta.url)) });
   const returned = offset === 57_721;
   const merchant = offset === 28_920 || returned;
-  const feed = offset === 6_482;
+  const missed = offset === 6_483;
+  const feed = missed || offset === 6_482;
   const frost = feed || offset === 6_480;
   const relay = offset === 10_799;
   const lise = offset === 9_027;
@@ -51,6 +52,10 @@ it.each([6_482, 6_480, 0, 28_920, 57_721, 19_801, 13_201, 47_204, 100_800, 24_40
           ? WasmSim.restore(readFileSync(new URL("../../../crates/sim/tests/fixtures/before-quarrel.bin", import.meta.url)))
           : WasmSim.new_scaled(BigInt(seed), width, height, biome ?? 4, scale ?? 1);
         sims.push(sim);
+        if (missed) {
+          sim.apply_encoded(WasmSim.encode_set_zone(0, 24, 30, 24, 30));
+          sim.step(1);
+        }
         if (merchant) {
           sim.set_zone(1, 12, 16, 20, 20);
           sim.set_zone(2, 12, 11, 20, 15);
@@ -104,6 +109,23 @@ it.each([6_482, 6_480, 0, 28_920, 57_721, 19_801, 13_201, 47_204, 100_800, 24_40
     else if (rain) a.client.startGame(4, 128, 128);
     else a.client.startGame(relay ? 15 : beacon ? 38 : quick ? 1 : offset === 47_204 ? 7 : offset === 13_201 ? 5 : 42, 64, 64);
     await until(() => clients.every((c) => c.tick >= 3 && c.sim !== null));
+    if (missed) {
+      await until(() => a.sim().missed_meal().length === 14 && a.client.tick === b.client.tick);
+      expect(b.sim().hash()).toBe(a.sim().hash());
+      const [, , , , , , , , , , , , x, y] = a.sim().missed_meal();
+      const cmd = WasmSim.encode_set_zone(1, x, y, x, y);
+      a.client.issue(cmd);
+      b.client.issue(cmd);
+      await until(() => a.sim().missed_meal()[11] === 5);
+      b.drop();
+      await until(() => b.restored() > 0 && b.client.state.phase === "running" &&
+        a.client.tick === b.client.tick && a.sim().missed_meal()[7] === 3);
+      expect(Array.from(b.sim().missed_meal().slice(7))).toEqual([3, 300]);
+      expect(b.sim().frost(false)[18]).toBe(5);
+      expect(b.sim().hash()).toBe(a.sim().hash());
+      expect(errors).toEqual([]);
+      return;
+    }
     if (feed) {
       const row = a.sim().frost(true);
       expect(row.length).toBeGreaterThan(27);
