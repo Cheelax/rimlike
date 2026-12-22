@@ -10,7 +10,7 @@ import { encodeAssignBuild, encodeTeachBuild, encodeHarvestMeal, encodeBringFodd
 import { MealRoutes } from "./MealRoutes";
 import { CommandDock } from "./ui/CommandDock";
 import { Icon } from "./ui/Icon";
-import { StockPanel } from "./ui/StockPanel";
+import { Kitchen, StockPanel } from "./ui/StockPanel";
 import { isTextEntry, nextPanel, type DockAction, type PanelId } from "./ui/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_BIOME, DEFAULT_DAY_SCALE, TICKS_PER_DAY, type SettledMessage } from "@rimlike/protocol";
@@ -3234,6 +3234,23 @@ export function App() {
   const [, , , helper, previousJob, approach, butcher, opinion] = offer;
   const [phase, , , cook, sx, sy, task, outward, back, cx, cy, corpse] = cut;
   const plan = stats.spotPlan;
+  const [kitchen, setKitchen] = useState<number[]>([]);
+  useEffect(() => {
+    if (activePanel !== "stock" || !session) {
+      setKitchen([]);
+      return;
+    }
+    let disposed = false;
+    let timer: number;
+    const inspect = async () => {
+      const result = await bridgeRef.current?.rpc("kitchen").catch(() => undefined) as Uint32Array | undefined;
+      if (disposed) return;
+      setKitchen(Array.from(result ?? []));
+      timer = window.setTimeout(inspect, 400);
+    };
+    void inspect();
+    return () => { disposed = true; window.clearTimeout(timer); };
+  }, [activePanel, session]);
   const lastCut = butcherOpen ? eventLogRef.current.slice().reverse().find(e => e.kind === 55) : undefined;
   useEffect(() => {
     if (!butcherOpen || !session || activePanel !== null || reliefOpen) {
@@ -3661,6 +3678,7 @@ export function App() {
                   <button onClick={() => { setButcherOpen(false); setTool("chop"); }}>Désigner du bois</button>}
               </div>
             </>}
+            <div><button onClick={() => { setButcherOpen(false); setPanel("stock", true); }}>Feu et cuisson · Réserves</button></div>
             {lastCut && <p role="status"><b>Journal · {lastCut.tick}</b><br />{lastCut.text}</p>}
           </section>}
           {reliefOpen && offer[0] === helped && offer[1] === prey && offer.length > 0 && (
@@ -3681,7 +3699,13 @@ export function App() {
               </div>
             </section>
           )}
-          {activePanel === "stock" && <StockPanel stored={stats.stored} freshness={stats.foodFreshness} onClose={closePanel} />}
+          {activePanel === "stock" && <StockPanel stored={stats.stored} freshness={stats.foodFreshness} onClose={closePanel}>
+            {kitchen.length > 0 && <Kitchen data={kitchen} names={stats.names}
+              focus={(x, y) => actionsRef.current?.focusTile(x, y)}
+              tool={t => { closePanel(); setTool(t); }}
+              build={(x, y) => bridgeRef.current?.issue(encodeBuild(BUILD_KIND.Campfire, MATERIAL.Wood, x, y, x, y))}
+              cancel={(x, y) => bridgeRef.current?.issue(encodeCancelBuild(x, y, x, y))} />}
+          </StockPanel>}
 
           {session?.mode === "solo" && worldSession === null && firstStepsVisible && (
             <FirstStepsPanel plans={stats.shelterPlans} emptyFood={emptyFoodStocks(stats.stored)}

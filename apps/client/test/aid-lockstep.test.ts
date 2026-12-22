@@ -139,6 +139,20 @@ it.each([2_148, 18_001, 16_081, 8_281, 500, 22_166, 100_603, 655_561, 6_483, 6_4
       expect(a.sim().blueprints_len()).toBe(0);
       expect(a.sim().stored_totals()[12]).toBeGreaterThan(0);
       expect(b.sim().snapshot()).toEqual(a.sim().snapshot());
+      const [phase, x, y] = a.sim().kitchen();
+      expect(phase).toBe(1);
+      const fire = WasmSim.encode_build(4, 0, x, y, x, y);
+      a.client.issue(fire);
+      b.client.issue(fire);
+      await until(() => a.sim().blueprints_len() === 8);
+      expect(a.sim().kitchen().slice(1, 3)).toEqual(new Uint32Array([x, y]));
+      const restores = b.restored();
+      b.drop();
+      await until(() => b.restored() > restores && b.client.state.phase === "running" &&
+        a.client.tick === b.client.tick && a.sim().blueprints_len() === 0 && a.sim().kitchen()[0] >= 4 && a.sim().tick() >= 8300);
+      expect(b.sim().kitchen()).toEqual(a.sim().kitchen());
+      expect(a.sim().kitchen().slice(12).some((v, i) => i % 2 === 1 && v !== 1)).toBe(true);
+      expect(b.sim().snapshot()).toEqual(a.sim().snapshot());
       expect(errors).toEqual([]);
       return;
     }

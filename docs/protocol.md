@@ -3087,3 +3087,30 @@ Si libre, [39..48[ donne id, x, y, aller, retour, satiété, repos et
 leurs deux coûts estimés. Les couples x,y commencent en [48].
 La note stoneOther contient son prénom. Après le relais, seeker et
 le souvenir final désignent la personne effectivement partie.
+
+### Réserves et feu de camp · lecture locale
+
+Protocole 39 inchangé. Le Worker interroge `kitchen()` à la demande
+quand les réserves sont ouvertes. Aucune commande nouvelle. Confirmer
+utilise Build, annuler utilise CancelBuild sur une case. La proposition
+ne réserve rien et peut devenir caduque avant le retour du bundle.
+
+Douze u32, puis couples (id, qualité + 1) des colons vivants. Phase,
+x, y, bois livré, coût, intervenant (0 absent), pourcentage, plats au
+sol, bois libre au sol, plus grande pile crue libre, bois restant pour
+les postes, taille de la recette. Qualité 0 viande ou légumes crus,
+1 indéterminé (baies ou aucune prise), 2 repas cuit, selon le dernier
+appel à nourish. Aucun historique déduit des variations du stock.
+
+Phases 0 sans proposition, 1 case proposée, 2 plan, 3 plan sans
+bâtisseur accessible, 4 collecte, 5 transport ou cuisson, 6 objectif
+atteint, 7 feu réservé, 8 pile insuffisante, 9 sans cuisinier valide,
+10 faim ou fatigue, 11 occupé, 12 trajet non confirmé, 13 en attente.
+Chantier 14 case occupée, 15 livraison en cours, 16 aucun bois libre,
+17 aucun livreur valide, 18 trajet du bois non confirmé.
+Le diagnostic privilégie une cuisson active, puis un feu libre par x,y,
+sinon un chantier. Pour la proposition, tester au plus douze cases par
+centre dans un rayon de six autour de la première pile stockée ou du
+centre, puis de trois colons au plus. Une case libre sans zone, pile,
+chantier, occupant, réservation ni incendie doit avoir une voisine
+accessible à un bâtisseur. L’accès futur aux ingrédients n’est pas garanti.

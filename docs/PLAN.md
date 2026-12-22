@@ -670,6 +670,12 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-22 — **Le feu du premier repas.** Les ordres sur rocher ou eau
+  expliquent 18 feux absents en désert. Depuis Dépouille ou Réserves,
+  une lecture du moteur propose une case et suit le feu, la cuisine et
+  la dernière prise. Placement et annulation ordinaires, aucune attente
+  imposée. [Rejeu à commandes identiques](benchmarks/recits/feu-repas.md).
+
 - 2026-12-22 — **Du gibier au premier repas.** Le banc de chasse oubliait
   le poste de fabrication. La fiche Dépouille propose le placement manuel
   ou le suivi du chantier, même si la prise est réservée. Sans nouveau

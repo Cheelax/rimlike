@@ -19,6 +19,44 @@ beforeAll(async () => {
 afterAll(async () => { await native?.close(); });
 
 describe("le vrai processus natif produit le même état que le WASM", () => {
+  it("reprend le feu après deux placements simultanés et compare la consommation", async () => {
+    const sim = desertMeal(memory);
+    const map = "feu";
+    try {
+      sim.build(5, 0, 20, 24, 20, 24);
+      sim.step(1452);
+      const [phase, x, y] = sim.kitchen();
+      expect(phase).toBe(1);
+      const fire = wasm.WasmSim.encode_build(4, 0, x, y, x, y);
+      await native.restore(map, sim.snapshot());
+      for (let i = 0; i < 10; i++) {
+        const commands = i ? [] : [fire, wasm.WasmSim.encode_cancel_build(x, y, x, y), fire, fire];
+        for (const command of commands) sim.apply_encoded(command);
+        const n = i ? 600 : 20;
+        await native.step(map, sim.tick(), Array.from({ length: n }, (_, j) => j ? [] : commands));
+        sim.step(n);
+        const snapshot = (await native.snapshot(map)).data;
+        expect(Buffer.from(snapshot).equals(sim.snapshot())).toBe(true);
+        const restored = wasm.WasmSim.restore(snapshot);
+        try {
+          expect(restored.kitchen()).toEqual(sim.kitchen());
+        } finally { restored.free(); }
+        if (!i) {
+          expect([2, 14, 15, 16, 17, 18]).toContain(sim.kitchen()[0]);
+          expect(sim.blueprints_len()).toBe(8);
+          await native.remove(map);
+          await native.restore(map, sim.snapshot());
+        }
+      }
+      expect(sim.blueprints_len()).toBe(0);
+      expect(sim.kitchen()[0]).toBeGreaterThanOrEqual(4);
+      expect(sim.kitchen().slice(12).some((v, i) => i % 2 === 1 && v !== 1)).toBe(true);
+    } finally {
+      sim.free();
+      await native.remove(map);
+    }
+  });
+
   it("reprend le chantier du poste et suit les trois premières prises crues", async () => {
     const sim = desertMeal(memory);
     const map = "repas";
