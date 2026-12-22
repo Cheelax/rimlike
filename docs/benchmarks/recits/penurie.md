@@ -46,7 +46,8 @@ cumulés sans / avec. Les heures de décès correspondent au pas achevé.
 | 23 | 2 400 (26,32) | 26 193 | 26 103 | 27 204 | 27 484 | 0 / 4 | 75 996 / 98 852 |
 | 25 | 2 400 (26,32) | 30 478 | 30 511 | 32 201 | 32 201 | 3 / 0 | 166 452 / 76 356 |
 
-- **18.** Thomas flâne sans lieu. Un lapin tombe à 32 173 de ce côté.
+- **18.** Thomas flâne sans lieu et reste libre avec lieu (92 ticks
+  d’attente). Un lapin tombe à 32 173 sans lieu.
   À 32 475, charge sans lieu, siège avec. Avec lieu les trois réserves de
   satiété s’épuisent entre 32 604 et 34 032. Anna, en crise à 34 800,
   tombe à 34 901 loin du camp. À 35 100, 27 PV et 83 de sang, un ennemi,
@@ -55,6 +56,8 @@ cumulés sans / avec. Les heures de décès correspondent au pas achevé.
   à 41 833 (20 pas restants), Maxime endormi à 58 773 (repos 537 774).
   Sans lieu Thomas meurt aussi, en crise à 98 393.
 - **23.** Sarah et Leo commencent à bavarder au même endroit à 26 103.
+  Leo a encore 89 ticks de conversation sans lieu contre 90 avec lieu.
+  Le compteur d’attente de Sarah vaut respectivement 46 et 47.
   Sarah mange à 27 260 avec lieu contre 28 245 sans. Cerf abattu à 29 201
   avec lieu, dépeçage commencé à 29 203, douze unités toutes réservées
   à 30 913, sept libres et accessibles à Sarah à 31 064. Jules mange à
@@ -64,7 +67,8 @@ cumulés sans / avec. Les heures de décès correspondent au pas achevé.
   à terre à 42 225. Sarah et Leo meurent en crise à 56 449 et 64 989.
   Avec lieu, Sarah est pansée à 34 788, le raid finit à 35 002.
 - **25.** Gabriel est déjà à zéro à 26 558, Emma à 31 588. Lucas flâne
-  sans lieu. Cerf abattu à 32 201 de ce côté. Raid d’archers à 32 348.
+  sans lieu et reste libre avec lieu (123 ticks d’attente). Cerf abattu
+  à 32 201 sans lieu. Raid d’archers à 32 348.
   Avec lieu, Emma part soigner à 34 104. À 34 200 elle a encore 18 pas,
   Gabriel 21 PV. Il tombe à 34 701 et meurt à 34 777 avant la fin du soin.
   Cerf abattu à 41 201. Emma puis Lucas commencent le dépeçage à 42 658
@@ -78,6 +82,11 @@ Les blessures ont aussi réduit les PV. Pour les onze, au pas précédent,
 zéro aliment au sol, donc zéro libre ou accessible, aucun feu. Aucune mort
 en route vers le rassemblement. Le travail total dépend aussi du nombre
 de colons et du temps de survie.
+
+À identifiant commun, la première différence de satiété apparaît à
+50 157, 27 260 et 32 113 respectivement. Dans le 18, Anna est déjà morte
+avec lieu. Comparer les colons par indice aurait confondu cette disparition
+avec un changement de satiété à 35 101.
 
 Rechercher les métiers à chaque tick libre avec lieu donne 0 / 4 / 0
 survivants pour 18 / 23 / 25. Recopier au début de chaque pas le générateur
@@ -114,7 +123,7 @@ sur le préfixe commun sans / avec lieu vaut 29,16 / 27,89 ms pour le 18,
 
 ## Contrôles en jeu
 
-La scène native chargée en WASM donne `509485697f78fa9c`, puis
+La scène native chargée en WASM donne `509485697f78fa9c`, puis en natif et en WASM
 `37c622ea5ce8a5e5` sans ordre et `c66fe21d9e8a5bf9` avec chasse.
 Sur une salle locale distincte (graine 25, 64 × 64, K = 1), coupure
 de la connexion invitée après le tick 90 puis reconnexion automatique.
