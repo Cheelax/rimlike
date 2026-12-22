@@ -256,6 +256,35 @@ describe("le vrai processus natif produit le même état que le WASM", () => {
     }
   });
 
+  it.each([8, 9])("suit Lise après la pluie, décision %i", async phase => {
+    const sim = wasm.WasmSim.new_scaled(4n, 128, 128, 4, 1);
+    const map = "miroir";
+    try {
+      sim.step(7600);
+      sim.apply_encoded(wasm.WasmSim.encode_beacon(0, 2, 0, false));
+      sim.step(398);
+      sim.apply_encoded(wasm.WasmSim.encode_beacon(2, 3, 1, false));
+      sim.step(1029);
+      const row = sim.beacon(true);
+      expect(row[6]).toBe(1);
+      expect(row[10]).toBe(0);
+      expect(row.length).toBeGreaterThan(12);
+      await native.restore(map, sim.snapshot());
+      const choice = wasm.WasmSim.encode_beacon(phase, row[12], row[13], false);
+      for (const n of [1, 1000, 1000, 1000, 1000, 1000]) {
+        if (n === 1) sim.apply_encoded(choice);
+        await native.step(map, sim.tick(), Array.from({ length: n }, () => n === 1 ? [choice] : []));
+        sim.step(n);
+        expect((await native.inspect(map)).hash).toBe(sim.hash());
+      }
+      expect(sim.beacon(false)[6]).toBe(phase - 2);
+      expect(sim.story_notes().join(" ")).toContain("la lampe sous la pluie");
+    } finally {
+      sim.free();
+      await native.remove(map);
+    }
+  });
+
   it("prépare la lanterne avant le premier orage naturel", async () => {
     const sim = wasm.WasmSim.new_scaled(4n, 128, 128, 4, 1);
     const map = "pluie";
