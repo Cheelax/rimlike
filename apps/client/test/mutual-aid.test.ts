@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -38,7 +38,7 @@ it("rejoue depuis la graine malgré un snapshot intermédiaire falsifié et une 
   }
 });
 
-it.each(["normal", "avant", "débit", "réception", "indisponible"])(
+it.each(["normal", "coupure", "avant", "débit", "réception", "indisponible"])(
   "vérifie le don malgré concurrence, coupure et redémarrages · %s", async scenario => {
   initSync({ module: readFileSync(new URL("../src/wasm/sim_bg.wasm", import.meta.url)) });
   const dir = mkdtempSync(join(tmpdir(), "rimlike-aid-"));
@@ -63,7 +63,11 @@ it.each(["normal", "avant", "débit", "réception", "indisponible"])(
         const sim = WasmSim.restore(bytes);
         sims.push(sim);
         return { tick: () => sim.tick(), hash: () => sim.hash(), step: n => sim.step(n),
-          applyEncoded: b => sim.apply_encoded(b), snapshot: () => {
+          applyEncoded: b => {
+            sim.apply_encoded(b);
+            // Le débit existe en mémoire chez le client, le reçu ne part pas.
+            if (scenario === "coupure" && !recovered && tile === 5 && b[0] === 34) transport.simulateDrop();
+          }, snapshot: () => {
             const data = sim.snapshot();
             // Même reçu, autre état de carte après la commande interne.
             if (scenario === "avant" && tile === 5 && !recovered) data[0] ^= 1;
@@ -100,6 +104,20 @@ it.each(["normal", "avant", "débit", "réception", "indisponible"])(
     clients.length = 0;
     server = await start();
   };
+  // Vérifier le fichier renommé avant que close() force une dernière écriture.
+  async function persisted(state: string, tile: number, expected: number) {
+    const file = join(dir, "world.json");
+    await until(() => {
+      if (!existsSync(file)) return false;
+      const world = JSON.parse(readFileSync(file, "utf8")).state;
+      if (world.aid?.[0]?.state !== state) return false;
+      const saved = world.snapshots.find((s: { room: string }) => s.room === "tile-" + tile);
+      expect(saved.verifiedAid).toBe(true);
+      const sim = WasmSim.restore(Buffer.from(saved.data, "base64"));
+      try { expect(sim.aid_status()[0]).toBe(expected); } finally { sim.free(); }
+      return true;
+    });
+  }
   function stock(tile: number) {
     const sim = WasmSim.restore(server.world.snapshotFor("tile-" + tile)!.data);
     try { return sim.aid_status()[0]; } finally { sim.free(); }
@@ -143,6 +161,15 @@ it.each(["normal", "avant", "débit", "réception", "indisponible"])(
     await until(() => !server.room("tile-4"));
     bob.send(send);
     bob.send(send);
+    if (scenario === "coupure") {
+      await until(() => !server.room("tile-5"));
+      expect(stock(5)).toBe(14);
+      expect(server.world.caravans.count).toBe(0);
+      recovered = true;
+      room(5);
+      await until(() => !!clients.at(-1)?.sim);
+      bob.send(send);
+    }
     if (scenario === "avant" || scenario === "débit" || scenario === "indisponible") {
       await until(() => [a, b].every(player => notices.get(player.name)?.includes("Aucun débit")));
       expect(stock(5)).toBe(14);
@@ -160,6 +187,7 @@ it.each(["normal", "avant", "débit", "réception", "indisponible"])(
     await until(() => server.world.aid[0]?.state === "travelling" && errors.length === 4);
     expect(stock(5)).toBe(11);
     expect(server.world.caravans.count).toBe(1);
+    await persisted("travelling", 5, 11);
     await restart();
     now += 500_000;
     await until(() => server.world.caravans.pendingArrivals(4).length === 1);
@@ -178,6 +206,7 @@ it.each(["normal", "avant", "débit", "réception", "indisponible"])(
     }
     await until(() => server.world.aid[0]?.state === "delivered");
     expect(stock(4)).toBe(3);
+    await persisted("delivered", 4, 3);
     await restart();
     room(4);
     await until(() => clients[0]!.sim !== null);
