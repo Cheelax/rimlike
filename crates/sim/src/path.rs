@@ -86,6 +86,17 @@ pub fn find_path_for(
     to: (u32, u32),
     walker: Walker,
 ) -> Option<Vec<Tile>> {
+    find_path_bounded(map, from, to, walker, usize::MAX)
+}
+
+/// Même ordre de visite, mais le détour facultatif peut renoncer tôt.
+pub(crate) fn find_path_bounded(
+    map: &Map,
+    from: (u32, u32),
+    to: (u32, u32),
+    walker: Walker,
+    mut budget: usize,
+) -> Option<Vec<Tile>> {
     // Sans piège armé sur la carte, le marcheur averti est un marcheur comme
     // un autre : on s'épargne la lecture d'élément par case. Le feu, lui,
     // n'est l'apanage de personne : dès qu'une case brûle, tout le monde la
@@ -138,6 +149,7 @@ pub fn find_path_for(
         if closed[cur] {
             continue;
         }
+        budget = budget.checked_sub(1)?;
         closed[cur] = true;
         if cur == goal {
             return Some(reconstruct(&came_from, start, goal, w));

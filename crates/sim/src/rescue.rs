@@ -79,6 +79,98 @@ impl Sim {
             })
             .count()
     }
+    // Un rendez-vous encore valable reste prioritaire. Sur une cible mobile,
+    // couper au contact sans la poursuivre. Une fois au sol, bifurquer au
+    // premier pas suivant le débit sanguin.
+    fn stale_triage(&self, p: &Pawn, patient: &Pawn) -> bool {
+        matches!(p.job,Job::Tend{target,progress:0} if target==patient.id)
+            && patient.is_bleeding()
+            && !self.tail.aid.assigned(p.id)
+            && p.path
+                .first()
+                .is_some_and(|&(x, y)| chebyshev((x.into(), y.into()), patient.tile()) > 1)
+    }
+
+    pub(super) fn redirect_triage(&mut self, i: usize, k: usize) {
+        let p = &self.pawns[i];
+        let patient = &self.pawns[k];
+        if !self.stale_triage(p, patient) {
+            return;
+        }
+        let (x, y) = p.tile();
+        let to = patient.tile();
+        if chebyshev((x, y), to) <= 1 {
+            self.pawns[i].path.clear();
+            return;
+        }
+        // Un contrôle après chaque débit, seulement en fin de trajet.
+        if !patient.is_downed()
+            || p.path.len() > 12
+            || chebyshev((x, y), to) > 12
+            || self.tick % BLEED_INTERVAL != 1
+            || self.map.fire_at(x, y) != 0
+            || p.path
+                .iter()
+                .any(|&(a, b)| chebyshev((a.into(), b.into()), to) <= 1)
+        {
+            return;
+        }
+        self.count_job_path(1);
+        let Some(mut route) =
+            path::find_path_bounded(&self.map, (x, y), to, path::Walker::FIREFIGHTER, 128)
+        else {
+            return;
+        };
+        if route.len() > 12 {
+            return;
+        }
+        // S'arrêter au premier voisin. Refuser toute exposition nouvelle.
+        let Some(end) = route
+            .iter()
+            .position(|&(a, b)| chebyshev((a.into(), b.into()), to) <= 1)
+        else {
+            return;
+        };
+        route.truncate(end + 1);
+        let points: Vec<_> = std::iter::once((x, y))
+            .chain(route.iter().map(|&(a, b)| (a.into(), b.into())))
+            .collect();
+        if self.safe_turn(&points) {
+            self.pawns[i].set_path(route);
+        }
+    }
+
+    // Aucune entrée dans un rayon de tir. Si le départ est déjà couvert
+    // par un seul ennemi, permettre de s'en éloigner sans s'en rapprocher.
+    fn safe_turn(&self, points: &[(u32, u32)]) -> bool {
+        let mut exposed = false;
+        for e in self
+            .pawns
+            .iter()
+            .filter(|e| e.is_raider_like() && e.is_alive() && !e.is_downed())
+        {
+            let range = if e.weapon == Some(ItemKind::Bow) {
+                crate::combat::BOW_RANGE
+            } else {
+                1
+            };
+            let start = chebyshev(e.tile(), points[0]);
+            if start <= range {
+                if exposed {
+                    return false;
+                }
+                exposed = true;
+            }
+            if points
+                .iter()
+                .any(|&t| chebyshev(e.tile(), t) < start.min(range + 1))
+            {
+                return false;
+            }
+        }
+        true
+    }
+
     fn aid_candidate(&self, p: &Pawn) -> bool {
         p.is_alive()
             && p.is_colonist()
@@ -225,13 +317,9 @@ impl Sim {
         progress: u32,
     ) -> Option<Estimate> {
         let step = research::tend_step(TEND_STEP, self.research.is_done(Tech::Medicine));
-        let contact = self
-            .tail
-            .aid
-            .follow
-            .iter()
-            .any(|r| r.0 == p.id)
-            .then(|| patient.tile());
+        let stale = self.stale_triage(p, patient);
+        let contact =
+            (stale || self.tail.aid.follow.iter().any(|r| r.0 == p.id)).then(|| patient.tile());
         let mut arrival = p.clone();
         let walk = self.walk_until(&mut arrival, route, contact)?;
         let finish = walk
@@ -249,9 +337,18 @@ impl Sim {
         } else {
             finish
         };
-        let points: Vec<_> = std::iter::once(p.tile())
+        // Le trajet affiché s’arrête au contact prévu, comme le délai.
+        let route = if stale && !arrival.path.is_empty() {
+            &route[..route.len() - arrival.path.len()]
+        } else {
+            route
+        };
+        let mut points: Vec<_> = std::iter::once(p.tile())
             .chain(route.iter().map(|&(x, y)| (x.into(), y.into())))
             .collect();
+        if stale && points.last() != Some(&arrival.tile()) {
+            points.push(arrival.tile());
+        }
         let danger = self.route_danger(&points);
         Some(Estimate {
             danger: danger as u32,
@@ -551,6 +648,103 @@ mod tests {
     }
 
     #[test]
+    fn moving_patient_crosses_a_stale_route() {
+        let mut s = camp();
+        let i = s.pawns.iter().position(|p| p.id == 1).unwrap();
+        let k = s.pawns.iter().position(|p| p.id == 3).unwrap();
+        // Déplacer Tom sur la case du soignant. Aucun détour ni recherche.
+        s.pawns[k].x = s.pawns[i].x;
+        s.pawns[k].y = s.pawns[i].y;
+        let row = s.first_aid(3);
+        assert_eq!((row[9], row[10], row[12]), (0, 60, 1));
+        s.redirect_triage(i, k);
+        assert!(s.pawns[i].path.is_empty());
+        assert_eq!(s.medic(3).unwrap().id, 1);
+        assert_eq!(s.job_paths(), 0);
+    }
+
+    #[test]
+    fn valid_or_already_intersecting_route_keeps_priority() {
+        let mut s = fallen();
+        for path in [vec![(15, 27)], vec![(15, 27), (16, 28)]] {
+            s.pawns[2].set_path(path);
+            let before = s.snapshot();
+            s.redirect_triage(2, 0);
+            assert_eq!(before, s.snapshot());
+        }
+    }
+
+    #[test]
+    fn redirect_after_fall() {
+        let mut s = fallen();
+        assert_eq!(s.first_aid(1)[10], u32::MAX);
+        s.step(&[]);
+        let row = s.first_aid(1);
+        assert_eq!((row[4], row[10]), (3, 161));
+        assert_eq!(
+            &row[12 + 2 * row[12] as usize..14 + 2 * row[12] as usize],
+            &[15, 27]
+        );
+        let mut restored = Sim::restore(&s.snapshot()).unwrap();
+        // La marche réelle prend ici deux ticks de plus que la projection.
+        for _ in 0..163 {
+            assert!(s.patient(1).unwrap().is_bleeding());
+            assert_eq!(s.medic(1).unwrap().id, 3);
+            s.step(&[]);
+            restored.step(&[]);
+        }
+        assert!(!s.patient(1).unwrap().is_bleeding());
+        assert_eq!(s.snapshot(), restored.snapshot());
+        println!("compression {:016x}", s.state_hash());
+    }
+
+    fn fallen() -> Sim {
+        let mut s = Sim::new_in_biome(4, 64, 64, crate::Biome::TemperateForest);
+        s.step(&[Command::TriggerRaid]);
+        while s.tick() < 1185 {
+            s.step(&[]);
+        }
+        let r = s.first_aid(1);
+        let k = 14 + 2 * r[12] as usize;
+        let c = Command::ReplaceMedic {
+            serial: r[0],
+            seen: r[1],
+            patient: 1,
+            owner: 3,
+            helper: 2,
+            job: r[k + 1] as u8,
+            delay: r[k + 6],
+            danger: r[k + 4],
+        };
+        s.step(&[c.clone(), c]);
+        while s.tick() < 1801 {
+            s.step(&[]);
+        }
+        assert!(s.patient(1).unwrap().is_downed());
+        s
+    }
+
+    #[test]
+    fn unsafe_or_unreachable_turn_keeps_the_reservation() {
+        let base = fallen();
+        for obstacle in 0..3 {
+            let mut s = base.clone();
+            match obstacle {
+                0 => s.map.set_feature(14, 26, crate::map::Feature::WallStone),
+                1 => s.map.set_fire(14, 26, 2),
+                _ => {
+                    let enemy = s.pawns.iter_mut().find(|p| p.id == 8).unwrap();
+                    enemy.x = crate::fixed::from_int(17);
+                    enemy.y = crate::fixed::from_int(28);
+                }
+            }
+            let before = s.snapshot();
+            s.redirect_triage(2, 0);
+            assert_eq!(before, s.snapshot());
+        }
+    }
+
+    #[test]
     fn concurrent_replacements_and_mobile_patient() {
         let mut s = camp();
         let row = s.first_aid(3);
@@ -705,3 +899,6 @@ mod tests {
         refused(&mut s, c);
     }
 }
+
+#[cfg(test)]
+mod paired;

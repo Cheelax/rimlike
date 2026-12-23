@@ -1080,6 +1080,7 @@ impl Sim {
             self.abandon_job(i);
             return;
         }
+        self.redirect_triage(i, k);
         let distance = chebyshev(self.pawns[i].tile(), self.pawns[k].tile());
         if self.pawns[i].is_moving() {
             if distance <= 1 && self.tail.aid.follow.iter().any(|r| r.0 == self.pawns[i].id) {

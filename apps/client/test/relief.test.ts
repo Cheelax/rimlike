@@ -26,7 +26,22 @@ hungry.step(36196 - 31200);
 const portion = Buffer.from(hungry.snapshot());
 hungry.free();
 
+// Même raid que rescue::tests::redirect_after_fall. La coupure doit
+// transmettre le nouveau chemin avant la compression.
+const forest = WasmSim.new_in_biome(4n, 64, 64, 4);
+forest.trigger_raid();
+forest.step(1185);
+const row = forest.first_aid(1);
+const k = 14 + 2 * row[12];
+const transfer = WasmSim.encode_replace_medic(row[0], row[1], 1, 3, 2, row[k + 1], row[k + 6], row[k + 4]);
+forest.apply_encoded(transfer);
+forest.apply_encoded(transfer);
+forest.step(616);
+const fallen = Buffer.from(forest.snapshot());
+forest.free();
+
 it.each([
+  ["triage", fallen, 1801],
   ["remplacement", readFileSync(new URL("../../../crates/sim/tests/fixtures/medic-v40.bin", import.meta.url)), 28971],
   ["secours", wounded, 900],
   ["suivi", pursuit, 1250],
@@ -80,7 +95,11 @@ it.each([
     a.startGame(25, 64, 64);
     await until(() => !!a.sim && !!b.sim);
     expect(Buffer.from(sims[0].snapshot()).equals(initial)).toBe(true);
-    if (mission === "suivi") {
+    if (mission === "triage") {
+      await until(() => a.tick >= 3 && b.tick >= 3);
+      expect(sims[0].first_aid(1)[4]).toBe(3);
+      expect(sims[0].first_aid(1)[10]).toBeLessThan(164);
+    } else if (mission === "suivi") {
       await until(() => a.tick >= 21 && b.tick >= 21);
       expect(sims[0].story_notes().join(" ")).toContain("trajet recalculé");
     } else if (mission === "remplacement") {
@@ -135,6 +154,12 @@ it.each([
       await until(() => a.tick === b.tick && b.tick >= 90);
       expect(b.sim!.hash()).toBe(a.sim!.hash());
       expect(sims.at(-1)!.story_notes().filter(t => t.includes("trajet recalculé"))).toHaveLength(2);
+    }
+    if (mission === "triage") {
+      expect(sims.at(-1)!.first_aid(1)).toEqual(sims[0].first_aid(1));
+      await until(() => a.tick === b.tick && b.tick >= 165);
+      expect(b.sim!.hash()).toBe(a.sim!.hash());
+      expect(sims[0].first_aid(1)[3]).toBe(0xffffffff);
     }
     if (mission === "remplacement") {
       const restored = sims.at(-1)!;
