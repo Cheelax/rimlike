@@ -11,6 +11,26 @@ const FX_ONE = 256;
  */
 export const START_ZOOM = 3;
 
+/** Élévation de la caméra au-dessus du sol, en radians. */
+export const CAMERA_ELEVATION = (55 * Math.PI) / 180;
+
+/** Haut et bas, en pixels CSS, de la bande de carte qu'aucun feuillet ne couvre. */
+export type ClearBand = readonly [number, number];
+
+/** De combien de cases viser plus haut à l'écran pour qu'un point tombe au milieu de la bande. */
+export function bandShift(band: ClearBand | null, height: number, pxPerTile: number): number {
+  return band ? (band[0] + band[1] - height) / 2 / (pxPerTile * Math.sin(CAMERA_ELEVATION)) : 0;
+}
+
+/** Zoom qui garde un tracé (couples x, y) autour de sa cible dans `view` cases (vue au zoom 1), sans dépasser `max`. */
+export function zoomAround(x: number, z: number, points: ArrayLike<number>, view: number, max: number): number {
+  let radius = 0;
+  for (let i = 0; i + 1 < points.length; i += 2) {
+    radius = Math.max(radius, Math.hypot(points[i] + 0.5 - x, points[i + 1] + 0.5 - z));
+  }
+  return Math.min(max, view / (2 * radius + 2));
+}
+
 /**
  * Centre (en cases) des colons d'une colonie, bétail exclu (`faction` 0 mais
  * présent dans `animals`) ; `null` sans colon, la caméra reste où elle est.

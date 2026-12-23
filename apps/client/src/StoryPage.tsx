@@ -1,7 +1,9 @@
-import { useState } from "react";
-
-export function StoryPage({ data, returning, choose, focus, tool, contract, back, other, aid, requested }: {
+export function StoryPage({ data, folded, fold, compact, returning, choose, focus, tool, contract, back, other, aid, requested }: {
   data: string[];
+  folded: boolean;
+  fold: (folded: boolean) => void;
+  /** Petit écran : « Voir » reste dans l'en-tête et les choix passent avant le détail. */
+  compact?: boolean;
   returning?: boolean;
   aid?: () => void;
   requested?: boolean;
@@ -12,22 +14,30 @@ export function StoryPage({ data, returning, choose, focus, tool, contract, back
   choose: (serial: number, choice: number) => void;
   focus: (x: number, y: number) => void;
 }) {
-  const [folded, fold] = useState(false);
   const [serial, title, line, left, right, ticks, selected, x, y] = data;
   const person = data[13];
   const deadline = data[14];
   const alternative = data[15];
   const seconds = Math.ceil(Number(ticks) / 60);
-  return <aside className="first-steps traveler" data-shade={title === "Une place à l’ombre" || undefined} data-open={!folded} aria-label={contract ? "Contrats" : "Récit"}>
+  const shade = title === "Une place à l’ombre";
+  // Seul le détail par colon peut attendre sous les choix, jamais un avertissement.
+  const later = (text: string) => !!compact && shade && !selected && /^(Bleu|Or) · /.test(text);
+  const lines = line.split("\n");
+  const below = lines.filter(later).join("\n");
+  const quote = shade && !selected && <p>« Le sable me brûle les pieds. On souffle un peu ? »</p>;
+  const see = <button className={compact ? undefined : "route"} onClick={() => focus(Number(x), Number(y))}>{person ?? "Voir le lieu du dépôt"}</button>;
+  return <aside className="first-steps traveler" data-shade={shade || undefined} data-open={!folded} aria-label={contract ? "Contrats" : "Récit"}>
     <div className="first-steps-heading">
-      <strong>{contract ? "Contrats" : "Carnet"} · {title}</strong>
-      {contract || returning ? <button onClick={back}>Fermer</button> :
-        <button onClick={() => fold(!folded)}>{folded ? "Ouvrir" : "Replier"}</button>}
+      <strong>{contract ? "Contrats" : "Carnet"} · {title}{folded && !selected && seconds > 0 && ` · ${seconds} s à ×1`}</strong>
+      {compact && !folded && see}
+      {folded ? <button onClick={() => fold(false)}>Ouvrir</button> :
+        contract || returning ? <button onClick={back}>Fermer</button> :
+        <button onClick={() => fold(true)}>Replier</button>}
     </div>
-    {(contract || returning) && other && <button className="route" onClick={back}>Récit en cours · {other}</button>}
+    {!folded && (contract || returning) && other && <button className="route" onClick={back}>Récit en cours · {other}</button>}
     {!folded && <>
-      {title === "Une place à l’ombre" && !selected && <p>« Le sable me brûle les pieds. On souffle un peu ? »</p>}
-      <p className="leaf">{line}</p>
+      {!below && quote}
+      <p className="leaf">{lines.filter((text) => !later(text)).join("\n")}</p>
       {contract && aid && <button className="route" onClick={aid}>{requested ? "Suivre l’entraide" : "Demander des légumes · Entraide"}</button>}
       {selected ? <p><b>{selected}</b><br />{deadline ?? `Dépôt dans ${seconds} s à ×1.`}</p> : <>
         <span>{deadline ?? (person
@@ -55,7 +65,8 @@ export function StoryPage({ data, returning, choose, focus, tool, contract, back
         {alternative && <button className="route" onClick={() => choose(Number(serial), returning ? 5 : 2)}>{alternative}</button>}
         <button className="route" onClick={contract || returning ? back : () => fold(true)}>{returning || title === "Les pieds au sec" ? "Replier · le délai continue" : deadline ? "Décider plus tard" : "Laisser passer · replier"}</button>
       </>}
-      <button className="route" onClick={() => focus(Number(x), Number(y))}>{person ?? "Voir le lieu du dépôt"}</button>
+      {below && <>{quote}<p className="leaf">{below}</p></>}
+      {!compact && see}
     </>}
   </aside>;
 }

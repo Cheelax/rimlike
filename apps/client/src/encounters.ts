@@ -1,0 +1,59 @@
+/**
+ * Quel feuillet passe devant quand plusieurs rencontres se croisent. Lit les
+ * tampons déjà reçus, ne décide rien du jeu.
+ */
+export type SheetId = "reunion" | "stars" | "lesson" | "meal" | "frost" | "basket" | "beacon" | "story";
+
+/** Page terminée, rencontre en cours, choix ouvert. */
+export const ENDED = 0, RUNNING = 1, CHOICE = 2;
+
+export interface Sheet {
+  readonly id: SheetId;
+  readonly rank: number;
+  /** Ni replié par le joueur, ni caché par un panneau. */
+  readonly open: boolean;
+}
+
+type Row = ArrayLike<number>;
+const phased = (phase: number) => phase === 0 ? CHOICE : phase < 3 ? RUNNING : ENDED;
+
+const RANKS = {
+  reunion: (d: Row) => phased(d[0]),
+  // Au-delà de 18 valeurs, la nuit est finie : c'est la piste de la pierre qui compte.
+  stars: (d: Row) => d.length <= 18 ? phased(d[0])
+    : d[18] === 0 || (d[18] === 10 && d[38] === 0) ? CHOICE : d[18] < 4 || d[18] === 10 ? RUNNING : ENDED,
+  lesson: (d: Row) => d[0] === 0 ? CHOICE : d[0] < 4 ? RUNNING : ENDED,
+  meal: (d: Row) => d[7] ? ENDED : CHOICE,
+  // 13 : garde encore en poste ; 24 : ration déjà en route.
+  frost: (d: Row) => d[14] || d[0] > 2 ? ENDED : !d[0] || (d[0] === 2 && d[13] && !d[24]) ? CHOICE : RUNNING,
+  basket: (d: Row) => d[0] === 0 ? CHOICE : d[0] < 3 || d[0] === 8 ? RUNNING : ENDED,
+  beacon: (d: Row) => d[6] ? (d[6] === 1 || d[6] === 11 ? CHOICE : d[6] < 6 ? RUNNING : ENDED)
+    : d[0] === 0 || d[0] === 2 ? CHOICE : d[0] < 4 ? RUNNING : ENDED,
+  traveler: (d: Row) => d[0] === 0 ? CHOICE : d[0] < 4 ? RUNNING : ENDED,
+};
+
+export function rankOf(kind: keyof typeof RANKS, data: Row): number {
+  return data.length ? RANKS[kind](data) : ENDED;
+}
+
+/** `story()`, `contract()` et le dallage reporté : l'indice 6 porte le choix déjà fait. */
+export function storyRank(page: readonly string[]): number {
+  return !page.length ? ENDED : page[6] ? RUNNING : CHOICE;
+}
+
+/**
+ * Feuillet à déplier : le premier de la liste, sauf une page terminée, qui
+ * attend la fin des choix ouverts. `asked` est la demande du joueur (`"map"` :
+ * aucun feuillet, il regarde la carte). `alone` : petit écran, un choix passe
+ * aussi devant une rencontre en cours et, replié, garde la carte libre.
+ */
+export function frontSheet(sheets: readonly Sheet[], asked?: SheetId | "map", alone = false): SheetId | undefined {
+  if (alone && asked === "map") return undefined;
+  const open = sheets.filter((s) => s.open);
+  const wanted = open.find((s) => s.id === asked);
+  if (wanted) return wanted.id;
+  const choice = open.find((s) => s.rank === CHOICE);
+  if (choice && (alone || open[0].rank === ENDED)) return choice.id;
+  if (alone && sheets.some((s) => s.rank === CHOICE)) return undefined;
+  return open[0]?.id;
+}

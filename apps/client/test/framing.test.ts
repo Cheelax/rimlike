@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { colonyCenter, START_ZOOM } from "../src/framing";
+import { bandShift, CAMERA_ELEVATION, colonyCenter, START_ZOOM, zoomAround } from "../src/framing";
 import { FACTION } from "../src/render/terrain";
 import { PAWN_STRIDE } from "../src/render/Renderer";
 
@@ -30,5 +30,30 @@ describe("cadrage de départ", () => {
   it("ouvre au-delà du seuil d'affichage des noms", () => {
     // `NAME_LABEL_MIN_ZOOM` de `Renderer.ts` : les noms doivent être lisibles d'emblée.
     expect(START_ZOOM).toBeGreaterThanOrEqual(1.6);
+  });
+});
+
+describe("cadrage sous un feuillet", () => {
+  it("place la cible au milieu de la bande libre", () => {
+    const pxPerTile = 28;
+    for (const [height, band] of [[844, [301, 704]], [667, [301, 527]], [844, [556, 704]]] as const) {
+      // Viser plus haut fait descendre la cible d'autant, à l'inclinaison de la caméra près.
+      const y = height / 2 + bandShift(band, height, pxPerTile) * pxPerTile * Math.sin(CAMERA_ELEVATION);
+      expect(y).toBeCloseTo((band[0] + band[1]) / 2);
+    }
+  });
+
+  it("ne décale rien sans feuillet", () => {
+    expect(bandShift(null, 900, 30)).toBe(0);
+  });
+
+  it("garde le zoom demandé si le trajet tient, recule sinon", () => {
+    const route = [15, 15, 18, 15, 20, 15];
+    expect(zoomAround(20.5, 15.5, route, 40, 1.6)).toBe(1.6);
+    const zoom = zoomAround(20.5, 15.5, route, 10, 1.6);
+    expect(zoom).toBeLessThan(1.6);
+    // Le point le plus éloigné, à cinq cases, reste dans la vue centrée sur la cible.
+    expect(5 * zoom).toBeLessThanOrEqual(10 / 2);
+    expect(zoomAround(20.5, 15.5, [], 40, 1.6)).toBe(1.6);
   });
 });

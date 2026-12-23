@@ -670,6 +670,14 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-23 — **Un seul feuillet ouvert sur petit écran.** À 390 px, une page
+  terminée réduisait le carnet à 60 px et cachait un choix dont le délai
+  courait. Une page terminée attend désormais la fin des choix ouverts, sur
+  tous les écrans. Sous 760 px, un seul feuillet se déplie, les autres
+  restent dans la languette du carnet ou les étiquettes du bas. « Voir »
+  replie le carnet et cadre la cible avec son trajet dans la carte libre.
+  Aucune règle, commande ni sauvegarde ne change.
+
 - 2026-12-23 — **Décaler le départ vers l’ombre.** En désert, le premier
   arrivé peut patienter dans une pièce plus chaude que dehors. Sur la case
   de départ plus fraîche, attendre l’écart estimé réduit cette exposition

@@ -115,10 +115,6 @@ body:has(.traveler[data-open="true"]) .minimap { visibility: hidden; }
 @media (min-width: 761px) {
   body:has(.traveler[data-open="true"]) .toasts { right: 342px; top: 147px; }
 }
-@media (max-width: 760px) {
-  .first-steps.traveler[data-open="true"] { z-index: 8; }
-  body:has(.traveler[data-open="true"]) .first-steps:not(.traveler) { visibility: hidden; }
-}
 .stone-note {
   position: absolute;
   top: 0;
@@ -186,11 +182,6 @@ body:has(.traveler[data-open="true"]) .minimap { visibility: hidden; }
   font-size: 13px;
 }
 body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: hidden; }
-@media (max-width: 760px) {
-  body:has(.traveler[data-open="true"]) .first-steps.beacon-page { visibility: visible; }
-  body:has(.beacon-page[data-open="true"]) .first-steps.traveler { top: 116px; max-height: 60px; }
-  body:has(.beacon-page[data-open="false"]) .first-steps.traveler { top: 247px; max-height: calc(100dvh - 350px); }
-}
 
 .beacon-page .beacon-risk { display: block; color: #892c17; }
 .beacon-page button[aria-pressed="true"] { border-color: #88491d; }
@@ -220,3 +211,31 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
 .lesson-page progress { width: 100%; accent-color: #415426; }
 .lesson-pair { display: flex; gap: 5px; margin-top: 8px; }
 .lesson-pair button { flex: 1; }
+
+/* Petit écran : App n'ouvre qu'un feuillet à la fois. Il s'arrête à mi-hauteur
+   pour laisser la carte, les étiquettes et les messages en dessous. */
+@media (max-width: 760px) {
+  body .first-steps:is(.traveler, .beacon-page) { max-height: 45dvh; padding: 0 12px 10px; z-index: 5; overscroll-behavior: contain; }
+  body .first-steps:is(.traveler, .beacon-page) .first-steps-heading { position: sticky; top: 0; z-index: 1; margin: 0 -12px; padding: 6px 12px; background: #fbf0d7fc; }
+  body .first-steps:is(.traveler, .beacon-page) .first-steps-heading strong { flex: 1; min-width: 0; }
+  body .first-steps:is(.traveler, .beacon-page) .first-steps-heading button { flex: none; max-width: 42%; }
+  body .first-steps:is(.traveler, .beacon-page) button { min-height: 44px; }
+  body .first-steps.traveler .leaf { font-size: 14px; line-height: 1.4; }
+  body .first-steps:is(.traveler, .beacon-page)::-webkit-scrollbar { width: 7px; }
+  body .first-steps:is(.traveler, .beacon-page)::-webkit-scrollbar-thumb { background: #97612e; border-radius: 5px; }
+  /* Languette du carnet, au-dessus de la page ouverte. */
+  body .first-steps.traveler[data-open="false"] { max-height: 60px; padding-bottom: 0; overflow: hidden; }
+  body:has(.beacon-page) .first-steps.traveler { top: 116px; }
+  body:has(.traveler) .first-steps:not(.traveler, .beacon-page, .aid-panel) { visibility: hidden; }
+  body:has(.traveler, .beacon-page) .toasts { top: auto; bottom: 148px; }
+  .colony-status > button { min-height: 44px; }
+}
+@media (max-width: 560px) {
+  body .first-steps:is(.traveler, .beacon-page) { inset: 176px 8px auto; width: auto; }
+  body .first-steps.traveler[data-open="false"] { top: 243px; }
+  body:has(.beacon-page) .first-steps.traveler { top: 110px; }
+}
+@media (max-width: 560px) and (max-height: 760px) {
+  body .first-steps:is(.traveler, .beacon-page) { top: 110px; }
+  body:has(.traveler) .first-steps.beacon-page { top: 176px; }
+}

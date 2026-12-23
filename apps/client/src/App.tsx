@@ -18,6 +18,7 @@ import { Icon } from "./ui/Icon";
 import { Kitchen, StockPanel, Rations } from "./ui/StockPanel";
 import { isTextEntry, nextPanel, type DockAction, type PanelId } from "./ui/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { DEFAULT_BIOME, DEFAULT_DAY_SCALE, TICKS_PER_DAY, type SettledMessage } from "@rimlike/protocol";
 import { BIOME_NAMES, findRoute, type World } from "@rimlike/world";
 import { CaravanPanel, type CaravanColonist, type CaravanDestination } from "./CaravanPanel";
@@ -32,6 +33,8 @@ import { restoredJournal, storyEntry } from "./travelerJournal";
 import { Prairie } from "./Prairie";
 import { AidPanel } from "./AidPanel";
 import { StoryPage } from "./StoryPage";
+import { CHOICE, frontSheet, rankOf, storyRank, type Sheet, type SheetId } from "./encounters";
+import { clearBand, useCompact } from "./ui/compact";
 import { contractChanged, contractClock } from "./contractClock";
 import { TravelerPage } from "./TravelerPage";
 import { aidComparison, aidTime, aidRows, medicReasons } from "./aidTiming";
@@ -762,6 +765,11 @@ export function App() {
   const page = inContracts ? stats.contract : returning ? deferred : stats.story;
   const paving = returning ? deferred : stats.story;
   const [travelerVisit, openTraveler] = useState(0);
+  const compact = useCompact();
+  /** Feuillet demandé par le joueur, ou la carte seule après « Voir » sur petit écran. */
+  const [asked, ask] = useState<SheetId | "map">();
+  const [foldedStory, foldStory] = useState("");
+  const storyKey = page.length ? page[1] + page[0] : "visite " + travelerVisit;
   const [butcherOpen, setButcherOpen] = useState(false);
   const [cut, setCut] = useState<number[]>([]);
   const [reliefOpen, setReliefOpen] = useState(false);
@@ -1037,11 +1045,44 @@ export function App() {
   const reunion = stats.reunion;
   const reunionKey = reunion[0] < 3 ? 0 : reunion[0];
   useEffect(() => { if (!reunion.length) foldReunion(-1); }, [reunion.length]);
-  const showReunion = reunion.length > 0 && foldedReunion !== reunionKey && pageVisible && !bookOpen && !showJournal;
-  const showStars = !showReunion && stars.length > 0 && foldedStars !== starKey && pageVisible && !bookOpen && !showJournal;
-  const showLesson = !showReunion && !showStars && lesson.length > 0 && foldedLesson !== lessonKey && pageVisible && !bookOpen;
-  const showBasket = !showReunion && !showStars && !showLesson && basket.length > 0 && foldedBasket !== basketKey
-    && pageVisible && !bookOpen && !mealOpen && (!nightOpen || !!stats.frost[14]);
+  const free = activePanel === null && !stats.inspect && !bookOpen;
+  const clear = pageVisible && !bookOpen;
+  const sheets: Sheet[] = [
+    { id: "reunion", rank: rankOf("reunion", reunion), open: reunion.length > 0 && foldedReunion !== reunionKey && clear },
+    { id: "stars", rank: rankOf("stars", stars), open: stars.length > 0 && foldedStars !== starKey && clear },
+    { id: "lesson", rank: rankOf("lesson", lesson), open: lesson.length > 0 && foldedLesson !== lessonKey && clear },
+    { id: "meal", rank: rankOf("meal", meal), open: mealOpen && free },
+    { id: "frost", rank: rankOf("frost", stats.frost), open: nightOpen && free },
+    { id: "basket", rank: rankOf("basket", basket), open: basket.length > 0 && foldedBasket !== basketKey && clear },
+    { id: "beacon", rank: rankOf("beacon", stats.beacon), open: stats.beacon.length > 0 && showBeacon && free },
+  ];
+  const storySheet: Sheet = {
+    id: "story", rank: page.length ? storyRank(page) : rankOf("traveler", stats.traveler),
+    open: page.length + stats.traveler.length > 0 && foldedStory !== storyKey && pageVisible,
+  };
+  // Grand écran : le carnet garde sa colonne à droite. Petit écran : un seul feuillet ouvert.
+  const leaf = frontSheet(compact ? [...sheets.slice(0, 3), storySheet, ...sheets.slice(3)] : sheets, asked, compact);
+  const storyFolded = foldedStory === storyKey || (compact && leaf !== "story");
+  const storyBeside = compact || storySheet.rank === CHOICE;
+  const waiting = (id: SheetId) => leaf !== id && sheets.some((s) => s.id === id && s.open);
+  /** Rouvre un feuillet depuis les étiquettes du bas. */
+  const bring = (id: SheetId) => {
+    ask(id);
+    closePanel();
+    actionsRef.current?.clearSelection();
+    openBook(false);
+  };
+  const foldStoryPage = (folded: boolean) => {
+    foldStory(folded ? storyKey : "");
+    if (!folded) ask("story");
+  };
+  // Un nouveau choix, ou un nouveau récit, reprend la main sur la demande précédente.
+  const news = [...sheets.filter((s) => s.rank === CHOICE).map((s) => s.id), "récit " + (stats.story[0] ?? stats.traveler.length)];
+  const seenNews = useRef(news);
+  useEffect(() => {
+    if (news.some((n) => !seenNews.current.includes(n))) ask(undefined);
+    seenNews.current = news;
+  }, [news.join()]);
   const multi = session?.mode === "multi";
   /** Case du globe jouée en ce moment, `null` en solo ou en salle nommée. */
   const roomTile = session?.mode === "multi" ? tileOfRoom(session.room) : null;
@@ -1316,6 +1357,7 @@ export function App() {
     // on l'emprunte, on ne le crée pas — et on le rend en fin d'effet.
     const gl = acquireGl();
     const renderer = new Renderer(gl, host);
+    renderer.clearBand = clearBand;
     rendererRef.current = renderer;
     glRef.current = gl;
     // Réglages graphiques mémorisés, appliqués dès le lancement de la partie
@@ -1508,6 +1550,7 @@ export function App() {
         applySelection([]);
         closePanel();
         openTraveler((n) => n + 1);
+        ask("story");
         return;
       }
       const layers = { ...map, zones: firstStepsOverlays?.zones ?? null, designations: firstStepsOverlays?.designations ?? null, indoor: lastIndoor, fire: lastFire };
@@ -1898,6 +1941,7 @@ export function App() {
         loadingSeed = null;
         showContract(undefined);
         showReturn(undefined);
+        ask(undefined);
         freshSim = true;
         applySelection([]);
         setToasts([]);
@@ -2011,6 +2055,7 @@ export function App() {
           closePanel();
           applySelection([]);
           openTraveler((n) => n + 1);
+          ask("story");
         }
         return;
       }
@@ -3678,38 +3723,47 @@ export function App() {
                 draw={points => rendererRef.current?.setAidRoute(points,points.length/2,true)}
                 send={o => worldRef.current?.orderAid(o)} focus={(x,y) => actionsRef.current?.focusTile(x,y)}
                 follow={id => actionsRef.current?.focusPawn(id)} />}
-            {reunion.length > 0 && !showReunion && <button onClick={() => { foldReunion(-1); closePanel(); actionsRef.current?.clearSelection(); openBook(false); setShowJournal(false); }}>Après le combat</button>}
-            {stars.length > 0 && !showStars && <button onClick={() => { foldReunion(reunionKey); foldStars(-1); closePanel(); actionsRef.current?.clearSelection(); openBook(false); setShowJournal(false); }}>{stars.length > 18 ? "◆ La pierre du matin" : "✦ Nuit des étoiles"}</button>}
-            {lesson.length > 0 && !showLesson && lesson[0] <= 4 &&
-              <button onClick={() => { foldReunion(reunionKey); foldLesson(-1); closePanel(); actionsRef.current?.clearSelection(); openBook(false); }}>
+            {reunion.length > 0 && leaf !== "reunion" && <button onClick={() => { foldReunion(-1); bring("reunion"); }}>Après le combat</button>}
+            {stars.length > 0 && leaf !== "stars" && <button onClick={() => { foldStars(-1); bring("stars"); }}>{stars.length > 18 ? "◆ La pierre du matin" : "✦ Nuit des étoiles"}</button>}
+            {lesson.length > 0 && leaf !== "lesson" && (lesson[0] <= 4 || waiting("lesson")) &&
+              <button onClick={() => { foldLesson(-1); bring("lesson"); }}>
                 {lesson[0] === 4 ? "Carnet · Premier chantier" : "Premier chantier à deux"}
               </button>}
-            {basket.length > 0 && !showBasket && (basket[0] <= 3 || [7, 8].includes(basket[0])) &&
-              <button onClick={() => { foldMeal(meal[7]); hideNight(nightKey); foldLesson(lessonKey); foldBasket(-1); closePanel(); actionsRef.current?.clearSelection(); openBook(false); }}>
+            {basket.length > 0 && leaf !== "basket" && (basket[0] <= 3 || [7, 8].includes(basket[0]) || waiting("basket")) &&
+              <button onClick={() => { foldBasket(-1); bring("basket"); }}>
                 {basket[0] === 7 ? "Panier reporté" : basket[10] ? "Retour du panier" : basket[0] === 3 ? "Carnet · Premier panier" : "Premier panier"}
               </button>}
+            {meal.length > 0 && leaf !== "meal" && (waiting("meal") || (compact && !meal[7])) &&
+              <button onClick={() => { foldMeal(-1); bring("meal"); }}>{meal[7] ? "Le troupeau" : "Repas manqué"}</button>}
+            {stats.frost.length > 0 && leaf !== "frost" && (waiting("frost") || (compact && !stats.frost[14])) &&
+              <button onClick={() => { hideNight(""); bring("frost"); }}>La première gelée</button>}
+            {waiting("beacon") && <button onClick={() => bring("beacon")}>{passage ? "Le miroir de Lise" : "La lanterne du col"}</button>}
             {ownCamp && <button aria-expanded={bookOpen} onClick={() => openBook(!bookOpen)}>
               <strong>Entraide{requests ? " · " + requests + (requests === 1 ? " demande" : " demandes") : ""}</strong>
             </button>}
-            {deferred.length > 0 && <button className="contract-clock" aria-expanded={returning && pageVisible}
+            {deferred.length > 0 && <button className="contract-clock" aria-expanded={returning && pageVisible && !storyFolded}
               onClick={() => {
                 actionsRef.current?.clearSelection();
                 closePanel();
                 openBook(false);
                 showContract(undefined);
-                showReturn(returning && pageVisible ? undefined : deferred[0]);
+                foldStory("");
+                ask("story");
+                showReturn(returning && pageVisible && !storyFolded ? undefined : deferred[0]);
               }}>
               <strong>Seuil · {deferred[6] ? "Pose en cours" : deferred[12] || "Prêt à daller"}</strong>
               <span>{returning ? stats.story[1] || "Fermer" : "Reprendre"} · {Math.ceil(Number(deferred[5]) / 60)} s à ×1</span>
             </button>}
-            {stats.contract.length > 0 && <button aria-expanded={inContracts && pageVisible}
+            {stats.contract.length > 0 && <button aria-expanded={inContracts && pageVisible && !storyFolded}
               className={stats.contract[3] ? "contract-clock contract-return" : "contract-clock"}
               onClick={() => {
                 actionsRef.current?.clearSelection();
                 closePanel();
                 openBook(false);
                 showReturn(undefined);
-                showContract(inContracts && pageVisible ? undefined : stats.contract[0]);
+                foldStory("");
+                ask("story");
+                showContract(inContracts && pageVisible && !storyFolded ? undefined : stats.contract[0]);
               }}>
               <strong aria-live="polite">Contrats · {stats.contract[3] ? "Basile est de retour" : "Basile"}</strong>
               <span>{contractClock(stats.contract, stats.speed, stats.paused)}</span>
@@ -3721,6 +3775,8 @@ export function App() {
                 showContract(undefined);
                 showReturn(undefined);
                 openTraveler((n) => n + 1);
+                foldStory("");
+                ask("story");
               }}>{stats.story[1] ?? "Le foulard rouge"}</button>
             )}
             <span>{stats.colonists} colons{stats.livestockCount === 1 ? " · 1 animal apprivoisé" : stats.livestockCount > 0 ? ` · ${stats.livestockCount} animaux apprivoisés` : ""}</span>
@@ -3873,42 +3929,42 @@ export function App() {
           {ownCamp && bookOpen && globe && worldNet && roomTile !== null &&
             <AidPanel session={net} compare={compare} key={"aid-" + roomTile} tile={roomTile} net={worldNet} globe={globe} contract={stats.contract}
               status={stats.aidStatus} send={o => worldRef.current?.orderAid(o)} close={() => openBook(false)} />}
-          {showReunion && <ReunionPage data={reunion} notes={stats.storyNotes} renderer={rendererRef}
+          {leaf === "reunion" && <ReunionPage data={reunion} notes={stats.storyNotes} renderer={rendererRef}
             order={choice => bridgeRef.current?.issue(encodeReunion(reunion[1], reunion[2], choice))}
             fold={() => foldReunion(reunionKey)} album={openAlbum} />}
-          {showStars && stars.length > 18 && <StonePage data={stars} notes={stats.storyNotes}
+          {leaf === "stars" && stars.length > 18 && <StonePage data={stars} notes={stats.storyNotes}
             renderer={rendererRef} order={choice => bridgeRef.current?.issue(encodeStone(choice))}
             fold={() => foldStars(starKey)} album={openAlbum} />}
-          {showStars && stars.length === 18 && <StarPage data={stars} names={stats.storyNotes.stars?.[0]} result={stats.storyNotes.starsResult?.[0]}
+          {leaf === "stars" && stars.length === 18 && <StarPage data={stars} names={stats.storyNotes.stars?.[0]} result={stats.storyNotes.starsResult?.[0]}
             renderer={rendererRef} order={choice => bridgeRef.current?.issue(encodeStars(choice))}
             fold={() => foldStars(starKey)} album={openAlbum} />}
-          {showLesson && <LessonPage openAlbum={openAlbum} levels={levels} data={lesson} names={stats.names} memory={stats.storyNotes.lesson?.[0]}
+          {leaf === "lesson" && <LessonPage openAlbum={openAlbum} levels={levels} data={lesson} names={stats.names} memory={stats.storyNotes.lesson?.[0]}
             result={stats.storyNotes.soloBuild?.[0]}
             assign={site => bridgeRef.current?.issue(encodeAssignBuild(site))}
             focus={(x, y) => rendererRef.current?.frameOn(x + .5, y + .5, 1.6)}
             select={id => { actionsRef.current?.selectPawn(id); actionsRef.current?.focusPawn(id); }}
             answer={teach => bridgeRef.current?.issue(encodeTeachBuild(teach))}
             fold={() => foldLesson(lessonKey)} />}
-          {showBasket &&
+          {leaf === "basket" &&
             <HarvestPage openAlbum={openAlbum} data={basket} speed={stats.speed} names={stats.names} memory={stats.storyNotes.basket?.[0]}
               focus={(x,y) => rendererRef.current?.frameOn(x + .5, y + .5, 1.6)}
               answer={share => bridgeRef.current?.issue(encodeHarvestMeal(share))}
               fold={() => foldBasket(basketKey)} />}
-          {!showReunion && !showStars && !showLesson && !showBasket && meal.length > 0 && activePanel === null && !stats.inspect && !bookOpen &&
-            (mealOpen ? <MissedMeal data={meal} close={() => foldMeal(meal[7])}
+          {leaf === "meal" && <MissedMeal data={meal} close={() => foldMeal(meal[7])}
               focus={(x,y) => rendererRef.current?.frameOn(x + .5, y + .5, 1.6)}
               tool={name => { foldMeal(0); setTool(name); }}
-              store={(x,y) => bridgeRef.current?.issue(encodeSetZone(ZONE.Stockpile,x,y,x,y))} /> :
-              !meal[7] && <button className="meal-return" onClick={() => foldMeal(-1)}>Repas manqué</button>)}
-          {!showReunion && !showStars && !showLesson && !showBasket && !mealOpen && stats.frost.length > 0 && activePanel === null && !stats.inspect && !bookOpen &&
-            (nightOpen ? <FrostPage data={stats.frost} names={stats.names}
+              store={(x,y) => bridgeRef.current?.issue(encodeSetZone(ZONE.Stockpile,x,y,x,y))} />}
+          {!compact && (!leaf || leaf === "frost" || leaf === "beacon") && free && meal.length > 0 && !mealOpen && !meal[7] &&
+            <button className="meal-return" onClick={() => foldMeal(-1)}>Repas manqué</button>}
+          {leaf === "frost" && <FrostPage data={stats.frost} names={stats.names}
               read={async () => await bridgeRef.current?.rpc("frost", true) as number[]}
               focus={(x, y) => rendererRef.current?.frameOn(x + .5, y + .5, 1.6)}
               supply={(id, job, item, count) => bridgeRef.current?.issue(encodeBringFodder(id, job, item, count))}
               order={(action, id, job) => bridgeRef.current?.issue(encodeFrost(action, id, job))}
-              close={() => hideNight(nightKey)} /> :
-              !stats.frost[14] && <aside className="first-steps beacon-page frost-return"><button onClick={() => hideNight("")}>La première gelée</button></aside>)}
-          {!showReunion && !showStars && !showLesson && !showBasket && !mealOpen && !nightOpen && stats.beacon.length > 0 && showBeacon && activePanel === null && !stats.inspect && !bookOpen &&
+              close={() => hideNight(nightKey)} />}
+          {!compact && (!leaf || leaf === "beacon") && free && stats.frost.length > 0 && !nightOpen && !stats.frost[14] &&
+            <aside className="first-steps beacon-page frost-return"><button onClick={() => hideNight("")}>La première gelée</button></aside>}
+          {leaf === "beacon" &&
             <BeaconPage key={passage ? "lise" : "balise"} data={stats.beacon} weather={stats.weather} names={stats.names}
               overview={() => rendererRef.current?.frameBeaconRoute()}
               close={() => passage ? closeCrossing(true) : closeBeacon(true)}
@@ -3919,18 +3975,25 @@ export function App() {
                 ? rendererRef.current?.frameOn(stats.beacon[7] + .5, stats.beacon[8] + .5, 3)
                 : actionsRef.current?.focusTile(stats.beacon[1], stats.beacon[2])}
               order={(id, job, stop, phase = stats.beacon[0]) => bridgeRef.current?.issue(encodeBeacon(phase, id, job, stop))} />}
-          {!showReunion && !showStars && page.length > 0 && pageVisible && !(ownCamp && bookOpen) &&
-            <StoryPage returning={returning} key={page[1] + page[0]} data={page} tool={setTool}
+          {(storyBeside || (leaf !== "reunion" && leaf !== "stars")) && page.length > 0 && pageVisible && !(ownCamp && bookOpen) &&
+            <StoryPage folded={storyFolded} fold={foldStoryPage} compact={compact} returning={returning} key={page[1] + page[0]} data={page} tool={setTool}
             requested={requested}
             aid={ownCamp ? () => openBook(true) : undefined}
-            contract={inContracts} back={() => { showContract(undefined); showReturn(undefined); }} other={stats.story[1]}
-            focus={(x,y) => page[15] || page[1] === "Une place à l’ombre" ? rendererRef.current?.frameOn(x + .5, y + .5, 1.6) : rendererRef.current?.focusOn(x + 0.5, y + 0.5)}
+            contract={inContracts} back={() => { showContract(undefined); showReturn(undefined); foldStory(""); }} other={stats.story[1]}
+            focus={(x,y) => {
+              // Petit écran : le carnet laisse la carte et attend dans sa languette. Le cadrage en tient compte.
+              if (compact) flushSync(() => { foldStoryPage(true); ask("map"); });
+              if (page[1] === "Une place à l’ombre") rendererRef.current?.frameSite(x + .5, y + .5, 1.6, page.slice(20).map(Number));
+              else if (page[15]) rendererRef.current?.frameOn(x + .5, y + .5, 1.6);
+              else rendererRef.current?.focusOn(x + 0.5, y + 0.5);
+            }}
             choose={(serial, choice) => {
+              ask("story");
               if (choice === 3) showReturn(String(serial));
               bridgeRef.current?.issue(encodeChooseStory(serial, choice));
             }} />}
-          {!showReunion && page.length === 0 && stats.traveler.length > 0 && (
-            <TravelerPage key={travelerVisit} hidden={activePanel !== null || !!stats.inspect || stats.selection.length > 0}
+          {(storyBeside || leaf !== "reunion") && page.length === 0 && stats.traveler.length > 0 && (
+            <TravelerPage key={travelerVisit} folded={storyFolded} fold={foldStoryPage} hidden={activePanel !== null || !!stats.inspect || stats.selection.length > 0}
               resume={() => actionsRef.current?.togglePause()} data={stats.traveler} witnesses={stats.witnesses} colonists={stats.colonistBadges}
               biome={BIOME_NAMES[stats.biome as keyof typeof BIOME_NAMES]} paused={stats.paused}
               focus={(x, y) => rendererRef.current?.focusOn(x + 0.5, y + 0.5)}

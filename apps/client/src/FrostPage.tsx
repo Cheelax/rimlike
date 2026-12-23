@@ -45,7 +45,7 @@ export function FrostPage({ data, names, read, focus, order, supply, close }: Pr
   }, [choice, busy, phase]);
   const name = names[pawn] ?? "Le colon";
   const seconds = (ticks: number) => Math.ceil(ticks / 60) + " s";
-  return <aside className="first-steps beacon-page frost-page" aria-label="La première gelée">
+  return <aside className="first-steps beacon-page frost-page" data-open="true" aria-label="La première gelée">
     <div className="first-steps-heading"><strong>La première gelée</strong>
       <button onClick={close}>{done ? "Fermer" : "Replier"}</button></div>
     <h2>{done ? "Au petit matin" : choice ? seconds(dawn) + " à ×1 avant l’aube" : seconds(left) + " à ×1 avant minuit"}</h2>

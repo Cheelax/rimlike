@@ -1,0 +1,79 @@
+import { describe, expect, it } from "vitest";
+import { CHOICE, ENDED, frontSheet, rankOf, RUNNING, storyRank, type Sheet, type SheetId } from "../src/encounters";
+
+const sheet = (id: SheetId, rank: number, open = true): Sheet => ({ id, rank, open });
+/** Tampon de `n` zéros avec quelques valeurs posées. */
+function row(n: number, values: Record<number, number>): number[] {
+  const data = Array<number>(n).fill(0);
+  for (const [i, value] of Object.entries(values)) data[Number(i)] = value;
+  return data;
+}
+const story = (chosen: string) => ["7", "Une place à l’ombre", "", "", "", "4200", chosen];
+
+describe("rang d’une rencontre", () => {
+  it("reconnaît un choix ouvert, une rencontre en cours et une page terminée", () => {
+    expect([0, 1, 2, 3, 4].map((p) => rankOf("reunion", [p]))).toEqual([CHOICE, RUNNING, RUNNING, ENDED, ENDED]);
+    expect([0, 3, 4, 6, 7].map((p) => rankOf("lesson", [p]))).toEqual([CHOICE, RUNNING, ENDED, ENDED, ENDED]);
+    expect([0, 1, 3, 7, 8, 9].map((p) => rankOf("basket", [p]))).toEqual([CHOICE, RUNNING, ENDED, ENDED, RUNNING, ENDED]);
+    expect([0, 1, 4].map((p) => rankOf("traveler", Uint32Array.of(p)))).toEqual([CHOICE, RUNNING, ENDED]);
+    expect([rankOf("meal", row(8, {})), rankOf("meal", row(8, { 7: 3 }))]).toEqual([CHOICE, ENDED]);
+    expect([storyRank(story("")), storyRank(story("5 s engagées")), storyRank([])]).toEqual([CHOICE, RUNNING, ENDED]);
+  });
+
+  it("suit la piste de la pierre après la nuit, relais compris", () => {
+    expect(rankOf("stars", row(18, { 0: 3 }))).toBe(ENDED);
+    expect(rankOf("stars", row(37, { 0: 3 }))).toBe(CHOICE);
+    expect(rankOf("stars", row(37, { 0: 3, 18: 2 }))).toBe(RUNNING);
+    expect(rankOf("stars", row(37, { 0: 3, 18: 12 }))).toBe(ENDED);
+    expect(rankOf("stars", row(48, { 0: 3, 18: 10 }))).toBe(CHOICE);
+    expect(rankOf("stars", row(48, { 0: 3, 18: 10, 38: 5 }))).toBe(RUNNING);
+  });
+
+  it("suit la nuit de gel et les deux temps du col", () => {
+    expect(rankOf("frost", row(28, {}))).toBe(CHOICE);
+    expect(rankOf("frost", row(28, { 0: 1, 13: 1 }))).toBe(RUNNING);
+    expect(rankOf("frost", row(28, { 0: 2, 13: 1 }))).toBe(CHOICE); // ration à apporter
+    expect(rankOf("frost", row(28, { 0: 2, 13: 1, 24: 1 }))).toBe(RUNNING);
+    expect([row(28, { 0: 3 }), row(28, { 14: 1 })].map((d) => rankOf("frost", d))).toEqual([ENDED, ENDED]);
+    expect([0, 1, 2, 4].map((p) => rankOf("beacon", row(6, { 0: p })))).toEqual([CHOICE, RUNNING, CHOICE, ENDED]);
+    expect([1, 3, 6, 11].map((p) => rankOf("beacon", row(15, { 0: 4, 6: p })))).toEqual([CHOICE, RUNNING, ENDED, CHOICE]);
+  });
+
+  it("ne voit aucun choix dans un tampon vide", () => {
+    for (const kind of ["reunion", "stars", "lesson", "meal", "frost", "basket", "beacon", "traveler"] as const) {
+      expect(rankOf(kind, [])).toBe(ENDED);
+    }
+  });
+});
+
+describe("feuillet déplié", () => {
+  it("ne laisse aucune page terminée masquer l’offre d’ombre sur petit écran", () => {
+    // Deux pages closes puis une « Occasion passée » : les scènes où l’offre disparaissait.
+    const ended = [sheet("reunion", ENDED), sheet("stars", ENDED), sheet("lesson", ENDED)];
+    expect(frontSheet([...ended, sheet("story", CHOICE)], undefined, true)).toBe("story");
+  });
+
+  it("garde la carte libre quand le choix est replié, puis rend leur tour aux autres pages", () => {
+    const lesson = sheet("lesson", ENDED);
+    expect(frontSheet([lesson, sheet("story", CHOICE, false)], undefined, true)).toBeUndefined();
+    expect(frontSheet([lesson, sheet("story", RUNNING, false)], undefined, true)).toBe("lesson");
+  });
+
+  it("obéit au joueur : page demandée, ou carte seule après « Voir »", () => {
+    const sheets = [sheet("reunion", ENDED), sheet("story", CHOICE)];
+    expect(frontSheet(sheets, "reunion", true)).toBe("reunion");
+    expect(frontSheet(sheets, "map", true)).toBeUndefined();
+    expect(frontSheet(sheets, "map")).toBe("story"); // écran agrandi entre-temps
+    // Une page demandée puis fermée ne retient plus la place.
+    expect(frontSheet([sheet("reunion", ENDED, false), sheet("story", CHOICE)], "reunion", true)).toBe("story");
+  });
+
+  it("garde l’ordre du bureau, sauf devant une page terminée", () => {
+    expect(frontSheet([sheet("stars", RUNNING), sheet("meal", CHOICE)])).toBe("stars");
+    expect(frontSheet([sheet("reunion", ENDED), sheet("frost", RUNNING)])).toBe("reunion");
+    expect(frontSheet([sheet("reunion", ENDED), sheet("stars", CHOICE)])).toBe("stars");
+    expect(frontSheet([sheet("reunion", CHOICE), sheet("stars", CHOICE)])).toBe("reunion");
+    expect(frontSheet([sheet("reunion", ENDED), sheet("stars", CHOICE, false)])).toBe("reunion");
+    expect(frontSheet([])).toBeUndefined();
+  });
+});

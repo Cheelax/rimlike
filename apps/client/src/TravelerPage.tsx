@@ -10,6 +10,8 @@ interface Props {
   biome: string;
   colonists: ColonistBadge[];
   hidden: boolean;
+  folded: boolean;
+  fold(folded: boolean): void;
   resume(): void;
   paused: boolean;
   focus(x: number, y: number): void;
@@ -33,9 +35,8 @@ export function leaf(stage: number, biome: string, [scout, healer, partner]: str
 }
 
 export function TravelerPage(props: Props) {
-  const { data, witnesses, biome, paused, hidden, resume, focus } = props;
+  const { data, witnesses, biome, paused, hidden, folded, fold, resume, focus } = props;
   const [stage, x, y, ticks, work, total, helping, cx, cy] = data;
-  const [folded, fold] = useState(false);
   const [copy, setCopy] = useState("");
   const page = leaf(stage, biome, witnesses);
   if (hidden) return null;

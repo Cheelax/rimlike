@@ -225,6 +225,9 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
 ## Conventions côté client
 
 - `Renderer.ts` ne connaît que des tampons plats et ne décide rien.
+- `encounters.ts` choisit seul le feuillet de rencontre à déplier : une page terminée ne
+  masque jamais un choix ouvert, un seul feuillet ouvert sous 760 px. Une nouvelle page
+  s'ajoute à sa liste et à `sheets` dans `App.tsx`, sans condition d'affichage à part.
 - `App.tsx` possède la boucle à pas fixe (60 ticks/s, rattrapage borné), les entrées et
   le HUD. L'état de jeu affiché est relu depuis les tampons, pas dupliqué en React.
 - Toute action du joueur devient des octets postcard via `apps/client/src/sim/commands.ts`

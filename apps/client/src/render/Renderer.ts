@@ -5,6 +5,7 @@ import { stackPlates } from "./stacks";
 import groveUrl from "./grove.webp";
 import soilUrl from "./soil.webp";
 import { Portraits, portraitIndex, Structures } from "./illustrations";
+import { bandShift, CAMERA_ELEVATION, zoomAround, type ClearBand } from "../framing";
 import { hatch, NOTE_HEIGHT, NOTE_WIDTH, paintNote, placeNote, type Side } from "./annotations";
 import { Ground } from "./ground";
 import * as THREE from "three";
@@ -906,7 +907,7 @@ export class Renderer {
     }
     const center = bounds.getCenter(new THREE.Vector3());
     // Garder les deux feuillets latéraux et les barres hors du tracé.
-    const space = Math.max(0.35, Math.min(0.65, (this.viewportWidth - 690) / this.viewportHeight));
+    const space = this.bandSpace() ?? Math.max(0.35, Math.min(0.65, (this.viewportWidth - 690) / this.viewportHeight));
     const diameter = bounds.getSize(new THREE.Vector3()).length() + 3;
     this.frameOn(center.x, center.z, Math.min(3, VIEW_HEIGHT * space / diameter));
   }
@@ -1140,7 +1141,7 @@ export class Renderer {
   }
 
   private applyCameraOrbit(): void {
-    const elevation = THREE.MathUtils.degToRad(55);
+    const elevation = CAMERA_ELEVATION;
     const dist = 400;
     const t = this.controls.target;
     this.camera.position.set(
@@ -1186,11 +1187,29 @@ export class Renderer {
    * Centre la caméra sur une position du monde (en cases), sans changer le
    * zoom : seul `controls.target` bouge, `applyCameraOrbit` replace la caméra
    * à la même distance et la même orbite. Sert la barre des colons (double
-   * clic sur une pastille, `App.tsx`).
+   * clic sur une pastille, `App.tsx`). Sous un feuillet de petit écran, la
+   * position tombe au milieu de la bande de carte restée libre.
    */
   focusOn(x: number, z: number): void {
-    this.controls.target.set(x, 0, z);
+    const pxPerTile = (this.camera.zoom * this.viewportHeight) / VIEW_HEIGHT;
+    const shift = bandShift(this.clearBand(), this.viewportHeight, pxPerTile);
+    this.controls.target.set(x - Math.sin(this.targetAzimuth) * shift, 0, z - Math.cos(this.targetAzimuth) * shift);
     this.applyCameraOrbit();
+  }
+
+  /** Bande de carte libre, fournie par l'interface ; null : tout l'écran. */
+  clearBand: () => ClearBand | null = () => null;
+
+  /** Part de la hauteur d'écran offerte à un tracé par la bande libre. */
+  private bandSpace(): number | null {
+    const band = this.clearBand();
+    return band && Math.min(band[1] - band[0], this.viewportWidth) / this.viewportHeight;
+  }
+
+  /** Comme `frameOn`, en reculant si le trajet vers la cible ne tient pas dans la vue. */
+  frameSite(x: number, z: number, zoom: number, points: ArrayLike<number>): void {
+    const space = this.bandSpace() ?? Math.min(1, this.viewportWidth / this.viewportHeight);
+    this.frameOn(x, z, zoomAround(x, z, points, space * VIEW_HEIGHT, zoom));
   }
 
   /** Comme `focusOn`, en imposant le zoom : cadrage à l'ouverture d'une partie. */
@@ -1797,7 +1816,8 @@ export class Renderer {
     const box = new THREE.Box3().setFromObject(this.beaconRoute);
     const centre = box.getCenter(new THREE.Vector3());
     const size = box.getSize(new THREE.Vector3()).length();
-    this.frameOn(centre.x, centre.z, VIEW_HEIGHT / (size + 16));
+    const space = this.bandSpace();
+    this.frameOn(centre.x, centre.z, space ? VIEW_HEIGHT * space / (size + 3) : VIEW_HEIGHT / (size + 16));
   }
 
   setBeaconRoute(points: Uint32Array): void {
