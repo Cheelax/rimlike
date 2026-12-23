@@ -1,0 +1,208 @@
+[
+  {
+    "name": "x1-1800",
+    "elapsed": 1924,
+    "clicked": true,
+    "first": {
+      "tick": 94043,
+      "speed": 1,
+      "paused": false,
+      "leo": [
+        15,
+        21,
+        9
+      ],
+      "risk": [
+        1,
+        240,
+        16,
+        21,
+        3,
+        1
+      ]
+    },
+    "before": {
+      "tick": 94151,
+      "speed": 1,
+      "paused": false,
+      "leo": [
+        15,
+        21,
+        9
+      ],
+      "risk": [
+        1,
+        240,
+        16,
+        21,
+        3,
+        1
+      ]
+    },
+    "after": {
+      "tick": 94161,
+      "speed": 1,
+      "paused": false,
+      "leo": [
+        15,
+        21,
+        9
+      ],
+      "risk": [
+        1,
+        240,
+        16,
+        21,
+        3,
+        1
+      ]
+    },
+    "final": {
+      "tick": 94470,
+      "speed": 1,
+      "paused": false,
+      "leo": [
+        16,
+        20,
+        0
+      ],
+      "risk": [
+        0
+      ]
+    }
+  },
+  {
+    "name": "x10-1500",
+    "elapsed": 1521,
+    "clicked": false,
+    "first": {
+      "tick": 94222,
+      "speed": 10,
+      "paused": false,
+      "leo": [
+        15,
+        21,
+        9
+      ],
+      "risk": [
+        1,
+        240,
+        16,
+        21,
+        3,
+        1
+      ]
+    },
+    "before": {
+      "tick": 95124,
+      "speed": 10,
+      "paused": false,
+      "leo": [
+        15,
+        21,
+        0
+      ],
+      "risk": [
+        0
+      ]
+    },
+    "after": {
+      "tick": 95134,
+      "speed": 10,
+      "paused": false,
+      "leo": [
+        15,
+        21,
+        0
+      ],
+      "risk": [
+        0
+      ]
+    },
+    "final": {
+      "tick": 95162,
+      "speed": 10,
+      "paused": false,
+      "leo": [
+        15,
+        21,
+        0
+      ],
+      "risk": [
+        0
+      ]
+    }
+  },
+  {
+    "name": "x10-350",
+    "elapsed": 364,
+    "clicked": true,
+    "first": {
+      "tick": 94183,
+      "speed": 10,
+      "paused": false,
+      "leo": [
+        15,
+        21,
+        9
+      ],
+      "risk": [
+        1,
+        240,
+        16,
+        21,
+        3,
+        1
+      ]
+    },
+    "before": {
+      "tick": 94394,
+      "speed": 10,
+      "paused": false,
+      "leo": [
+        15,
+        21,
+        9
+      ],
+      "risk": [
+        1,
+        240,
+        16,
+        21,
+        3,
+        1
+      ]
+    },
+    "after": {
+      "tick": 94394,
+      "speed": 10,
+      "paused": false,
+      "leo": [
+        15,
+        21,
+        9
+      ],
+      "risk": [
+        1,
+        240,
+        16,
+        21,
+        3,
+        1
+      ]
+    },
+    "final": {
+      "tick": 94471,
+      "speed": 10,
+      "paused": false,
+      "leo": [
+        15,
+        21,
+        0
+      ],
+      "risk": [
+        0
+      ]
+    }
+  }
+]

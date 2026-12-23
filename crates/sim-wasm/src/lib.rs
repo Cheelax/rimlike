@@ -1044,6 +1044,16 @@ impl WasmSim {
         self.inner.food_access(pawn)
     }
 
+    pub fn build_post(&self, plan: u32, pawn: u32) -> Vec<u32> {
+        self.inner.build_post(plan, pawn)
+    }
+    pub fn encode_secure_build(plan: u32, pawn: u32, x: u32, y: u32, cancel: bool) -> Vec<u8> {
+        encode(&sim::Command::SecureBuild {
+            plan,
+            pawn,
+            post: (!cancel).then_some((x, y)),
+        })
+    }
     pub fn passage_risks(&self) -> Vec<u32> {
         self.inner.passage_risks()
     }

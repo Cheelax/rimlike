@@ -210,6 +210,7 @@ impl Sim {
                     | Job::Attack { .. }
                     | Job::Work { .. }
                     | Job::Build { .. }
+                    | Job::Outside { .. }
                     | Job::Research { .. }
                     | Job::Hunt { .. }
                     | Job::Farm { .. }

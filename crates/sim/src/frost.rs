@@ -181,6 +181,7 @@ impl Sim {
                     | Job::Work { .. }
                     | Job::Farm { .. }
                     | Job::Build { .. }
+                    | Job::Outside { .. }
             )
             && !self.frost_emergency()
     }

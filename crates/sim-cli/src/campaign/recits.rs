@@ -277,6 +277,14 @@ pub fn director() -> u8 {
                     (0, 0, 0, 0, 0);
                 let (mut raids, mut fires, mut down, mut deaths, mut crises) = (0, 0, 0, 0, 0);
                 let mut audit = std::env::var_os("PASSAGES").map(|_| passage::Audit::default());
+                let measure = std::env::var_os("POST_AUDIT").is_some();
+                let redirect = std::env::var_os("POST_MOVE").is_some();
+                let (start, site, builder) = if biome == Biome::Desert {
+                    (94020, 240, 3)
+                } else {
+                    (10420, 43, 1)
+                };
+                let mut metrics = passage::Work::default();
                 let cancel = std::env::var_os("CANCEL_BENCH").is_some()
                     && trace.as_deref() == Some("Desert-1-28");
                 let mut prev = String::new();
@@ -297,6 +305,9 @@ pub fn director() -> u8 {
                         if audit.is_some() {
                             passage::trace(&s, tick, &mut prev);
                         }
+                    }
+                    if measure && tick >= start {
+                        metrics.sample(&s, tick, site, builder);
                     }
                     if tick % PLAN_INTERVAL == 0 {
                         if consult {
@@ -369,12 +380,20 @@ pub fn director() -> u8 {
                             }
                         }
                         s.step(&commands);
+                    } else if redirect && tick == start + 121 {
+                        let data = s.build_post(site, builder);
+                        eprintln!("poste {tick} {data:?}");
+                        assert_eq!(data[0], 0);
+                        s.step(&[Command::SecureBuild {
+                            plan: site,
+                            pawn: builder,
+                            post: Some((data[1], data[2])),
+                        }]);
                     } else if cancel && tick == 94020 {
-                        s.step(&[Command::CancelBuild {
-                            x0: 16,
-                            y0: 21,
-                            x1: 16,
-                            y1: 21,
+                        s.step(&[Command::SecureBuild {
+                            plan: site,
+                            pawn: builder,
+                            post: None,
                         }]);
                     } else {
                         s.step(&[]);

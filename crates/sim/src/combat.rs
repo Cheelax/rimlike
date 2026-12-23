@@ -904,6 +904,7 @@ impl Sim {
                 | Job::Haul { .. }
                 | Job::Deliver { .. }
                 | Job::Build { .. }
+                | Job::Outside { .. }
                 | Job::Farm { .. }
                 | Job::Cook { .. }
                 | Job::Craft { .. }

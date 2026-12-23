@@ -347,6 +347,13 @@ impl Sim {
                 picked,
             } => self.do_deliver(i, blueprint, item, picked),
             Job::Build { blueprint } => self.do_build(i, blueprint),
+            Job::Outside { blueprint, post } => {
+                if self.post_valid(i, blueprint, post) {
+                    self.do_build(i, blueprint);
+                } else {
+                    self.abandon_job(i);
+                }
+            }
             Job::Farm {
                 sow,
                 x,
@@ -2238,11 +2245,24 @@ impl Sim {
             return;
         };
         let step = self.pawns[worker].work_step(WorkType::Build);
+        // Vérifier la séparation au dernier coup seulement. Le trajet et
+        // la case sont contrôlés à chaque pas, même en cas de replanification.
+        let total = self.scaled(kind.work_ticks_with(material, masonry)) * 100;
+        if self.blueprints[k].progress + step >= total {
+            if let Job::Outside { post, .. } = self.pawns[i].job {
+                if !self
+                    .free_posts(i, target)
+                    .is_ok_and(|posts| posts.contains(&post))
+                {
+                    self.abandon_job(i);
+                    return;
+                }
+            }
+        }
         self.track_build(worker, k, step);
         self.blueprints[k].progress += step;
         self.gain_xp(worker, WorkType::Build);
-        if self.blueprints[k].progress < self.scaled(kind.work_ticks_with(material, masonry)) * 100
-        {
+        if self.blueprints[k].progress < total {
             return;
         }
         self.finish_first_build(k, worker);

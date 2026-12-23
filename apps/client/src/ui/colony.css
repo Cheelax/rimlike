@@ -49,6 +49,7 @@ button { -webkit-tap-highlight-color: transparent; }
 .colony-status button { color: var(--ui-accent); }
 .colony-status .danger { background: #542c28ef; color: #ffb09b; border-color: #b8644755; }
 .colony-status .passage-risk { display: flex; flex-wrap: wrap; gap: 5px; max-width: 310px; padding: 9px; background: #422923f5; border: 1px solid #ff8863; border-radius: 9px; white-space: normal; }
+.passage-risk small { width: 100%; color: #fff1d2; line-height: 1.4; }
 .passage-risk strong { width: 100%; color: #ffe4d9; font-size: 13px; }
 .colony-status .passage-risk button { font-size: 12px; padding: 6px; background: #fff1d2; color: #522814; border: 1px solid #ffbb8b; border-radius: 4px; }
 .colony-status .passage-risk button:hover { background: #ffd498; }

@@ -135,3 +135,65 @@ pub(super) fn trace(s: &Sim, tick: u64, prev: &mut String) {
         *prev = state;
     }
 }
+
+#[derive(Default)]
+pub(super) struct Work {
+    research: u32,
+    first: bool,
+    last: [Option<bool>; 3],
+    jobs: [[u32; 32]; 3],
+    walking: [u32; 3],
+}
+impl Work {
+    pub(super) fn sample(&mut self, s: &Sim, tick: u64, site: u32, builder: u32) {
+        let progress = s.research().progress.iter().sum::<u32>();
+        if matches!(tick, 94020 | 10420) && self.last.iter().all(Option::is_none) {
+            eprintln!("début {tick} {} {progress}", s.state_hash());
+            self.research = progress;
+        }
+        let b = s.blueprints().iter().find(|b| b.id == site);
+        if tick % 600 == 0 || matches!(tick, 94020 | 94141 | 94181 | 10420 | 10541 | 115199) {
+            eprintln!(
+                "suivi {tick} {} {progress} {:?}",
+                s.state_hash(),
+                b.map(|v| (v.progress, v.delivered, v.reserved_by))
+            );
+        }
+        for p in s.pawns().iter().filter(|p| p.is_colonist()) {
+            if progress > self.research && !self.first && p.job.code() == 24 && !p.is_moving() {
+                eprintln!(
+                    "recherche {tick} {} {:?} {:?} {progress}",
+                    p.id,
+                    p.job,
+                    p.tile()
+                );
+                self.first = true;
+            }
+            if !(1..=3).contains(&p.id) {
+                continue;
+            }
+            let i = p.id as usize - 1;
+            let job = p.job.code() as usize;
+            self.jobs[i][job.min(31)] += 1;
+            self.walking[i] += u32::from(p.is_moving());
+
+            if tick % 100 == 0 || tick == 115199 || tick == 94020 || tick == 10420 {
+                let access = s
+                    .food_access(p.id)
+                    .chunks_exact(9)
+                    .any(|r| r[8] == 1 && r[7] > 0);
+                if self.last[i] != Some(access) || tick == 115199 {
+                    eprintln!("accès {tick} {} {:?} {access} {}", p.id, p.tile(), p.hunger);
+                    self.last[i] = Some(access);
+                }
+            }
+            if tick == 115199 {
+                eprintln!("travail {} {} {:?}", p.id, self.walking[i], self.jobs[i]);
+            }
+            if p.id == builder && tick == 94141 {
+                eprintln!("offre {:?}", s.build_post(site, builder));
+            }
+        }
+        self.research = progress;
+    }
+}

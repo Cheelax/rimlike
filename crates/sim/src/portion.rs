@@ -151,6 +151,7 @@ impl Sim {
                     | Job::Research { .. }
                     | Job::Farm { .. }
                     | Job::Build { .. }
+                    | Job::Outside { .. }
                     | Job::Move { manual: false }
                     | Job::Sleep { .. }
                     | Job::Hunt { .. }
@@ -621,6 +622,7 @@ impl Sim {
                             | Job::Work { .. }
                             | Job::Farm { .. }
                             | Job::Build { .. }
+                            | Job::Outside { .. }
                             | Job::Chat { .. }
                     )
             })

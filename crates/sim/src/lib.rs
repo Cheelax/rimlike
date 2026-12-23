@@ -684,6 +684,11 @@ pub enum Command {
         medic: u32,
         choice: u8,
     },
+    SecureBuild {
+        plan: u32,
+        pawn: u32,
+        post: Option<(u32, u32)>,
+    },
 }
 
 #[derive(Debug)]
@@ -1204,6 +1209,7 @@ impl Sim {
                 !matches!(
                     c,
                     Command::Nop
+                        | Command::SecureBuild { .. }
                         | Command::Reunion { .. }
                         | Command::Ration { .. }
                         | Command::SetGathering(_)
@@ -1240,6 +1246,7 @@ impl Sim {
     fn apply(&mut self, command: &Command) {
         match *command {
             Command::Nop => {}
+            Command::SecureBuild { plan, pawn, post } => self.secure_build(plan, pawn, post),
             Command::Reunion {
                 patient,
                 medic,
