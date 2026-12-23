@@ -337,6 +337,9 @@ pub enum Job {
         blueprint: u32,
         post: (u32, u32),
     },
+    Pave {
+        remaining: u32,
+    },
 }
 
 impl Job {
@@ -378,6 +381,7 @@ impl Job {
             Job::Stargaze => 44,
             Job::SeekStone => 45,
             Job::Salvage { .. } => 48,
+            Job::Pave { .. } => 49,
             Job::MeetMedic { .. } => 46,
             Job::Reunion => 47,
             Job::Flee => 13,

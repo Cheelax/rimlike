@@ -670,6 +670,14 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-23 — **Les pieds au sec.** À l’éclaircie, conserver un seuil
+  extérieur nu pendant un jour. L’essai sur la réserve elle-même donnait
+  zéro ouverture en 72 parties. Le directeur tire cette page après ses
+  priorités, avec les mêmes exclusions et le même bonus de découverte.
+  Un constructeur rejoint la case. Au terme du travail, le débit et la
+  pose forment une seule opération. Le dallage résiste au feu, le plancher
+  coûte moins de temps. [Campagnes et rejeux](benchmarks/recits/seuil/README.md).
+
 - 2026-12-23 — **Retour perdu après application.** Les essais à deux
   montrent que la seule reconnexion perd aussi les refus. La salle
   fournit sur clé privée une tranche bornée de son historique existant.

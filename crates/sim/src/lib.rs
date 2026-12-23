@@ -1080,6 +1080,7 @@ impl Sim {
                 portion: None,
                 aid: Default::default(),
                 relief: None,
+                runoff: None,
                 past_pages: 0,
                 reunion: Default::default(),
                 ration: None,
@@ -1533,7 +1534,11 @@ impl Sim {
         // depuis le dernier tick, et il ne coûte alors qu'un passage sur la
         // carte — là où un seul A\* raté en coûte autant.
         self.map.refresh_regions();
+        let wet = self.weather.is_wet();
         self.tick_weather();
+        if wet && !self.weather.is_wet() {
+            self.record_runoff();
+        }
         // La température extérieure est la même pour toute la carte : une
         // seule lecture par tick, partagée par le calendrier, les plants, les
         // buissons et les pawns.

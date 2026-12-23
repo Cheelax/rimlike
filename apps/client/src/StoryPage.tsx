@@ -33,6 +33,7 @@ export function StoryPage({ data, choose, focus, contract, back, other, aid, req
         {[left, right].map((label, index) =>
           <button key={index} className="route" disabled={!!data[11 + index]} onClick={() => choose(Number(serial), index)}>
             <b>{label}</b><br />{data[9 + index]}
+            {data[11 + index] && <><br />{data[11 + index]}</>}
           </button>)}
         {refusal && <button className="route" onClick={() => choose(Number(serial), 2)}>{refusal}</button>}
         <button className="route" onClick={contract ? back : () => fold(true)}>{deadline ? "Décider plus tard" : "Laisser passer · replier"}</button>
