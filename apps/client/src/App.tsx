@@ -192,6 +192,7 @@ const FACTION_TRADER = 3;
 const HP_MAX = 1000;
 /** Durée d'affichage d'une notification. */
 const TOAST_MS = 6000;
+const WAY_BACK = "Pour entrer dans le monde : « Monde », puis « Retour au monde ».";
 /** Le conseil donné quand le stockage échoue tient en trois phrases : le temps de les lire. */
 const STORAGE_NOTICE_MS = 12_000;
 /** Durée du rappel « Appuyez sur ? pour l'aide » (première partie solo, `shortcuts.ts`). */
@@ -1507,6 +1508,8 @@ export function App() {
     let netState: LockstepState | null = null;
     let netReady = false;
     let netError: LockstepError | null = null;
+    /** Le joueur sait déjà que sa case est ouverte hors du monde. */
+    let outsideWorld = false;
     let lastEventSeq = -1;
     /** Dernier `frozenTicks` déjà annoncé par toast, pour ne le dire qu'une fois. */
     let lastFrozenTicksNotified = 0;
@@ -1937,12 +1940,21 @@ export function App() {
         isHostRef.current = state.isHost;
         setNet(state);
         // Un sim restauré depuis le snapshot du host repart de zéro côté rendu.
-        if (state.ready && !netReady) freshSim = true;
+        if (state.ready && !netReady) {
+          freshSim = true;
+          // Dit dès l'ouverture : le refus du serveur n'arrive qu'au premier
+          // rapport de réputation, une minute plus tard.
+          if (state.isHost && worldSession === null && roomTileRef.current !== null) {
+            outsideWorld = true;
+            pushToast(`Case ouverte sans passer par le globe : la réputation gagnée ici peut ne pas être enregistrée. ${WAY_BACK}`);
+          }
+        }
         netReady = state.ready;
         if (state.lastError !== null && state.lastError !== netError) {
           netError = state.lastError;
-          const wayBack = state.lastError.code === "not_in_world" ? ". Pour y entrer : « Monde », puis « Retour au monde »" : "";
-          pushToast(`Serveur : ${state.lastError.message}${wayBack}`);
+          const outside = state.lastError.code === "not_in_world";
+          if (!outside) pushToast(`Serveur : ${state.lastError.message}`);
+          else if (!outsideWorld) pushToast(`Serveur : ${state.lastError.message}. ${WAY_BACK}`);
           // Un refus muet, pas une resynchronisation en cours (§7) : on peut
           // reproposer le bouton tout de suite plutôt que d'attendre en vain.
           if (state.lastError.code === "host_cannot_resync" || state.lastError.code === "resync_cooldown") {
@@ -3677,7 +3689,10 @@ export function App() {
    * même nom, et la case se rouvre depuis le globe, comme pour tout le monde.
    */
   const backToWorld = () => {
-    if (worldSession === null && session?.mode === "multi") setWorldSession({ server: session.server, name: session.name });
+    if (worldSession === null && session?.mode === "multi") {
+      setWorldSession({ server: session.server, name: session.name });
+      setInitialWorldTile(roomTile);
+    }
     setImposedSeed(null);
     setNet(null);
     setStats(INITIAL);
@@ -5169,7 +5184,7 @@ function Lobby({
     return (
       <div className="overlay">
         <div className="card">
-          <div className="card-title">{abandoned ? "Serveur injoignable" : "Connexion perdue"}</div>
+          <div className="card-title">{abandoned ? "Serveur injoignable" : net.playerId === null ? "Salle inaccessible" : "Connexion perdue"}</div>
           <div className="help">
             {net.lastError ? net.lastError.message : "Le serveur a fermé la connexion."}
             {abandoned ? ` Après ${net.attempts} tentative${net.attempts > 1 ? "s" : ""} de reconnexion.` : ""}

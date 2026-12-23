@@ -426,8 +426,8 @@ lecture : il borne `frozenTicks` à `maxFrozenTicks(dayScale)`, soit 864 000
 sans lui et 25 920 000 à l'échelle 30. Au-delà, la trame est refusée.
 
 Un `snapshot` **relayé par l'hôte** à un rejoignant en cours de partie (§8) ne
-porte ni l'un ni l'autre : le client garde alors ce que son `start` lui avait
-dit.
+porte ni l'un ni l'autre : le client lit alors l'échelle dans la carte restaurée,
+comme le biome dans la première frame.
 
 ```json
 { "type": "snapshot", "tick": 1806, "data": "8QIAAAcAAAA=" }
@@ -939,7 +939,9 @@ GET /world
 - La salle d'une case s'appelle **`tile-<id>`**, avec l'identifiant écrit sans
   zéro devant (`tile-0`, `tile-2561`). Ce préfixe est **réservé** : un `join`
   sur `tile-<id>` d'une case non colonisée est refusé par
-  `error not_settled`, on ne squatte pas le nom d'une future colonie.
+  `error not_settled`, on ne squatte pas le nom d'une future colonie. Le client
+  tient toute `error` reçue avant `welcome` pour un refus : il ferme la connexion
+  et affiche la raison, sauf `room_full` au retour d'une coupure, qu'il réessaie.
 - La **graine de carte d'une case est imposée par le serveur** :
   `mix(WORLD_SEED, tileId)` sur 32 bits, déterministe. Deux visites de la même
   case donnent la même carte, et le serveur n'a rien à stocker pour la
@@ -2361,8 +2363,9 @@ limite ne produit aucune erreur. Un `error { code: "not_host" }` ou un
 `world_error { code: "not_in_world" }` en réponse signale un bug de câblage
 côté client — un rapport envoyé par un invité, ou depuis la connexion monde.
 Seule exception : une salle `tile-<id>` ouverte par son adresse, sans passer
-par le globe. Le rapport y est refusé pareillement, et le client dit au joueur
-comment entrer dans le monde (« Retour au monde »).
+par le globe. Le rapport peut y être refusé pareillement. Le client prévient le
+joueur dès l'ouverture, sans attendre ce premier rapport, et lui dit comment
+entrer dans le monde (« Retour au monde »).
 
 ## Lieu de rassemblement (version 11)
 

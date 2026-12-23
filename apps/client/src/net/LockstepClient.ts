@@ -119,9 +119,9 @@ export interface LockstepState {
   readonly biome: number | null;
   /**
    * Échelle du jour imposée par le serveur à la salle, reçue par
-   * `start.dayScale` ou `snapshot.dayScale` (`docs/protocol.md` §3.2).
-   * `DEFAULT_DAY_SCALE` (1) tant qu'aucun `start` n'a été reçu, et pour un
-   * serveur qui ne connaît pas le champ.
+   * `start.dayScale` ou `snapshot.dayScale` (`docs/protocol.md` §3.2), puis
+   * relue sur le sim dès son adoption : le `snapshot` relayé par l'hôte à un
+   * rejoignant ne la porte pas. `DEFAULT_DAY_SCALE` (1) avant tout sim.
    *
    * Comme `biome`, elle **ne se consomme pas** : ce n'est pas une consigne à
    * émettre mais une valeur déjà appliquée — passée au constructeur du sim
@@ -832,8 +832,8 @@ export class LockstepClient {
         this.biomeValue = message.biome ?? null;
         // Échelle du jour, informative comme le biome sur ce chemin : le sim
         // restauré la porte déjà (elle est dans le snapshot, `docs/time.md`).
-        // Un `snapshot` relayé par l'hôte à un rejoignant n'en porte pas : on
-        // garde alors la valeur reçue au `start`, qui n'a pas changé.
+        // Un `snapshot` relayé par l'hôte à un rejoignant n'en porte pas :
+        // `adopt` la relit sur le sim.
         if (message.dayScale !== undefined) this.dayScaleValue = message.dayScale;
         this.adopt(this.restoreSim(message.data));
         this.emit();
@@ -894,6 +894,15 @@ export class LockstepClient {
         this.fail(message.code, message.message);
         return;
       case "error":
+        // Avant `welcome`, le serveur refuse le `join` : rien d'autre ne viendra
+        // sur cette connexion. Une salle pleine au retour d'une coupure peut se
+        // libérer (notre ancienne place), le transport réessaie.
+        if (this.phase === "connecting" && !(this.reconnectingFlag && message.code === "room_full")) {
+          this.forgetSite();
+          this.phase = "closed";
+          this.reconnectingFlag = false;
+          this.transport.close();
+        }
         this.fail(message.code, message.message);
         return;
       case "ping":
@@ -977,6 +986,7 @@ export class LockstepClient {
           return;
         }
         this.simInstance = sim;
+        this.dayScaleValue = sim.dayScale?.() ?? this.dayScaleValue;
         this.siteReady = true;
         this.onSim?.(sim);
         for (const player of this.snapshotRequests.splice(0)) {

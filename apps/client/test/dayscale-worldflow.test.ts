@@ -301,6 +301,8 @@ describe("échelle du jour de bout en bout, contre le vrai serveur", () => {
       () => guest.sim() !== null && guest.client.tick > 0 && host.client.tick === guest.client.tick,
     );
     expect(guest.client.state.frozenTicks).toBe(0);
+    // Le snapshot relayé par l'hôte ne porte pas l'échelle : elle vient de la carte.
+    expect(guest.client.state.dayScale).toBe(30);
     expect(guest.sim()!.hash()).toBe(host.sim()!.hash());
     expect(host.errors).toEqual([]);
     expect(guest.errors).toEqual([]);

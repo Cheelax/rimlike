@@ -194,12 +194,14 @@ export function WorldScreen({
   const compact = useCompact();
   const touch = useTouch();
   const [unfolded, setUnfolded] = useState(false);
-  const [selected, setSelected] = useState<number | null>(initialTile);
+  // Le numéro peut venir d'une adresse saisie à la main : case inconnue, aucune sélection.
+  const firstTile = initialTile !== null && world.tiles[initialTile] ? initialTile : null;
+  const [selected, setSelected] = useState<number | null>(firstTile);
   const [hovered, setHovered] = useState<number | null>(null);
   const [hoveredCaravan, setHoveredCaravan] = useState<string | null>(null);
   const [hoveredMerchant, setHoveredMerchant] = useState<string | null>(null);
   /** Miroir synchrone de la sélection : le crochet de dev le lit sans passer par React. */
-  const selectedRef = useRef<number | null>(initialTile);
+  const selectedRef = useRef<number | null>(firstTile);
   /**
    * Le mode sélection lu par les écouteurs souris, montés une fois pour
    * toutes : un `useEffect` par changement de mode recréerait le globe.

@@ -1006,6 +1006,57 @@ describe("trader_arrival (docs/protocol.md §13.3)", () => {
   });
 });
 
+describe("join refusé (docs/protocol.md §4)", () => {
+  it("sort de la connexion avec la raison du serveur sur une case libre", async () => {
+    const alice = await join("tile-12", "alice");
+    await waitFor("refus", () => alice.client.state.phase === "closed");
+    expect(alice.client.state.lastError?.code).toBe("not_settled");
+    expect(alice.client.state.lastError?.message).toContain("la case 12 n'est pas colonisée");
+    expect(alice.client.state.playerId).toBeNull();
+    expect(alice.client.state.reconnecting).toBe(false);
+    expect(server.roomCount).toBe(0);
+  });
+
+  const refusal = (code: "room_full" | "server_full"): ServerMessage => ({ type: "error", code, message: "refus" });
+  const client = (transport: FakeTransport): LockstepClient => {
+    const made = new LockstepClient({
+      transport,
+      createSim: (seed) => Promise.resolve(FakeSim.fresh(seed)),
+      restoreSim: (data) => Promise.resolve(FakeSim.fromSnapshot(data)),
+    });
+    made.join("demo", "alice");
+    return made;
+  };
+
+  it("n'insiste qu'auprès d'une salle pleine au retour d'une coupure", () => {
+    const first = new FakeTransport();
+    const alice = client(first);
+    first.deliver(refusal("room_full"));
+    expect(alice.state.phase).toBe("closed");
+
+    const second = new FakeTransport();
+    const bob = client(second);
+    bob.reconnect();
+    second.deliver(refusal("room_full"));
+    expect(bob.state.phase).toBe("connecting");
+    expect(bob.state.reconnecting).toBe(true);
+    second.deliver(refusal("server_full"));
+    expect(bob.state.phase).toBe("closed");
+    expect(bob.state.reconnecting).toBe(false);
+  });
+
+  it("ne ferme pas une salle ouverte pour une erreur ordinaire", () => {
+    const transport = new FakeTransport();
+    const alice = client(transport);
+    transport.deliver({
+      type: "welcome", protocol: 1, playerId: 1, isHost: true,
+      players: [{ id: 1, name: "alice" }], state: "lobby", tick: 0,
+    });
+    transport.deliver({ type: "error", code: "rate_limited", message: "doucement" });
+    expect(alice.state.phase).toBe("lobby");
+  });
+});
+
 describe("reconnexion (docs/protocol.md §4, §8)", () => {
   async function ready(): Promise<{ transport: FakeTransport; client: LockstepClient; errors: LockstepError[] }> {
     const transport = new FakeTransport();

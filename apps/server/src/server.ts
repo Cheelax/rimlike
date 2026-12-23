@@ -1708,7 +1708,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
           }
           const created = createRoom(message.room);
           if (created === null) {
-            fail(socket, "not_settled", `la salle ${message.room} n'est pas une case colonisée`);
+            fail(socket, "not_settled", `la case ${tileFromRoomName(message.room)} n'est pas colonisée. Choisissez-la sur le globe pour vous y installer`);
             return;
           }
           room = created;
