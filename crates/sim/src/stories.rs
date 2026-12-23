@@ -74,6 +74,30 @@ const BOOK:[Page;20]=[
     page!("Les dents du peigne","Ce grand peigne servait à trier les pierres de la piste.",Craft,"Trier les éclats",Ore,3,"Redresser les dents",Spear,1),
 ];
 
+// 20 est la dispute, 21 à 27 appartiennent au contrat de Basile.
+const LOCAL: u8 = 28;
+#[rustfmt::skip]
+const CAMP: [Page;3] = [
+ page!("Le coffre à double fond","En déplaçant un coffre de la réserve, j’ai entendu rouler des billes. Le fond est chevillé. On sauve le bois ou ce qui tinte dedans ?",Craft,"Chasser les chevilles",Wood,5,"Briser le fond pour trier les billes",Ore,2),
+ page!("La rigole oubliée","Une rigole traverse notre parcelle. Un panier de carriers est coincé sous la dalle. On garde le panier ou les pierres ?",Food,"Récupérer les sangles du panier",Leather,2,"Démonter le canal",Stone,6),
+ page!("La doublure du lit","Quelqu’un a cousu une carte dans la paillasse. Le dessin continue sur les lanières. Si je les découpe, la piste est perdue.",Shelter,"Suivre la carte jusqu’au fagot",Wood,6,"Découdre les lanières",Leather,3),
+];
+
+fn catalog(id: u8) -> Option<&'static Page> {
+    BOOK.get(id as usize)
+        .or_else(|| CAMP.get(id.checked_sub(LOCAL)? as usize))
+}
+
+// Une leçon par décision, sans réserver une deuxième ouverture du carnet.
+fn lesson_key(page: u8, choice: u8) -> Option<u8> {
+    let offer = catalog(page)?.3.get(choice as usize)?;
+    if page >= LOCAL {
+        Some(LOCAL + 2 * (page - LOCAL) + choice)
+    } else {
+        offer.3
+    }
+}
+
 const FIRST: u64 = 13200;
 const WINDOW: u64 = 4200;
 const DELIVERY: u64 = 1200;
@@ -99,7 +123,7 @@ pub(super) struct Stories {
 impl Stories {
     pub(super) fn valid(&self) -> bool {
         self.scene.as_ref().is_none_or(|s| {
-            (usize::from(s.page) < BOOK.len() && s.choice.is_none_or(|c| c < 2))
+            (catalog(s.page).is_some() && s.choice.is_none_or(|c| c < 2))
                 || (merchant::valid(s.page) && s.choice.is_none())
         }) && self.recent.len() <= 5
             && self
@@ -183,7 +207,7 @@ impl Sim {
         book.scene.as_mut().unwrap().choice = Some(choice);
         book.due = self.tick + DELIVERY;
         let arg = u32::from(page) + 256 * (1 + u32::from(choice));
-        let next = BOOK[page as usize].3[choice as usize].3;
+        let next = lesson_key(page, choice);
         if let Some(next) = next {
             let line = self.learn_story(next);
             self.tail.history.note(self.next_event_seq, line);
@@ -209,7 +233,7 @@ impl Sim {
         } else if let Some(scene) = book.scene.take() {
             let mut arg = u32::from(scene.page);
             if let Some(c) = scene.choice {
-                let offer = &BOOK[scene.page as usize].3[c as usize];
+                let offer = &catalog(scene.page).unwrap().3[c as usize];
                 let (x, y) = scene.site;
                 if let Some((x, y)) = self.map.nearest_passable(x, y) {
                     self.spawn_item(offer.1, offer.2, x, y);
@@ -217,6 +241,12 @@ impl Sim {
                         let gain = self.milo_gain();
                         self.add_goodwill(2, gain);
                         arg += (gain as u32) << 16;
+                    }
+                    if scene.page >= LOCAL {
+                        let line = self.tail.history.recall(lesson_key(scene.page, c).unwrap());
+                        self.tail
+                            .history
+                            .note(self.next_event_seq, format!("{line} Dépôt en ({x}, {y})."));
                     }
                     book.sequel = offer.3;
                     arg += 256 * (1 + u32::from(c));
@@ -257,6 +287,31 @@ impl Sim {
             })
     }
 
+    // Un lieu déjà aménagé près du témoin. Rejeter le candidat le plus
+    // proche s’il impose un grand détour, sans enchaîner des recherches.
+    fn local_site(&self, page: u8, from: (u32, u32)) -> Option<(u32, u32)> {
+        use crate::{
+            Feature, Zone,
+            path::{Walker, find_path_bounded},
+        };
+        let (x, y) = from;
+        let site = (x.saturating_sub(10)..=(x + 10).min(self.map.width() - 1))
+            .flat_map(|i| {
+                (y.saturating_sub(10)..=(y + 10).min(self.map.height() - 1)).map(move |j| (i, j))
+            })
+            .filter(|&(i, j)| {
+                self.map.passable(i, j)
+                    && match page {
+                        28 => self.map.zone(i, j) == Zone::Stockpile,
+                        29 => self.map.zone(i, j) == Zone::Growing,
+                        30 => self.map.feature(i, j) == Feature::Bed,
+                        _ => false,
+                    }
+            })
+            .min_by_key(|&tile| (crate::map::chebyshev(from, tile), tile))?;
+        find_path_bounded(&self.map, from, site, Walker::COLONIST, 512).map(|_| site)
+    }
+
     fn open_story(&mut self, b: &mut Stories) {
         b.due = self.tick + 600;
         // Réserver la rencontre et les soins, y compris si le trajet se prolonge.
@@ -289,7 +344,7 @@ impl Sim {
         let index = b.serial as usize % available.clone().count();
         let speaker = available.nth(index).unwrap_or(p);
         let witness = speaker.name.clone();
-        let site = speaker.tile();
+        let mut site = speaker.tile();
         let page = if let Some(n) = b.sequel.take() {
             n
         } else if !b.milo && fate.is_some() {
@@ -307,7 +362,7 @@ impl Sim {
             let scarce =
                 stock[Meal as usize] + stock[Vegetables as usize] + stock[Berries as usize] < 6;
             let harsh = matches!(self.biome(), Biome::Desert | Biome::Tundra | Biome::Ice);
-            let mut weights = [0; BOOK.len()];
+            let mut weights = [0; LOCAL as usize + CAMP.len()];
             for (i, page) in BOOK.iter().enumerate() {
                 if b.recent.contains(&(i as u8)) {
                     continue;
@@ -321,9 +376,33 @@ impl Sim {
                     _ => 1,
                 };
             }
+            let mut sites = [None; CAMP.len()];
+            if !self
+                .pawns
+                .iter()
+                .any(|q| q.is_colonist() && q.is_alive() && (q.is_downed() || q.is_starving()))
+            {
+                let candidates = [
+                    (
+                        self.map.stockpile_count(),
+                        if stock[Wood as usize] < 20 { 5 } else { 2 },
+                    ),
+                    (self.map.growing_count(), if harsh { 6 } else { 3 }),
+                    (self.map.bed_count(), if uneasy || harsh { 5 } else { 2 }),
+                ];
+                for (i, (count, weight)) in candidates.into_iter().enumerate() {
+                    let id = LOCAL + i as u8;
+                    if count > 0 && !b.recent.contains(&id) {
+                        sites[i] = self.local_site(id, site);
+                        if sites[i].is_some() {
+                            weights[id as usize] = weight;
+                        }
+                    }
+                }
+            }
             // Lire le flux sans déplacer les tirages du climat, des raids et des secours.
             let mut roll = self.rng.clone().below(weights.iter().sum());
-            weights
+            let id = weights
                 .iter()
                 .position(|&w| {
                     if roll < w {
@@ -333,7 +412,11 @@ impl Sim {
                         false
                     }
                 })
-                .unwrap() as u8
+                .unwrap() as u8;
+            if id >= LOCAL {
+                site = sites[(id - LOCAL) as usize].unwrap();
+            }
+            id
         };
         b.serial = b.serial.wrapping_add(1);
         b.recent.push(page);
@@ -345,7 +428,13 @@ impl Sim {
                 self.next_event_seq,
                 format!("Basile propose à {witness} deux repas contre six légumes."),
             );
-        } else if BOOK[page as usize].3[0].3.is_some() {
+        } else if lesson_key(page, 0).is_some() {
+            if page >= LOCAL {
+                self.tail.history.note(
+                    self.next_event_seq,
+                    format!("{witness} en ({}, {}).", site.0, site.1),
+                );
+            }
             self.tail.history.meet(speaker.id, witness.clone());
         } else if BOOK[page as usize].2 == Sequel {
             let line = self.tail.history.recall(page);
@@ -371,7 +460,7 @@ impl Sim {
 
     /// Lecture du catalogue pour mesurer les gains bruts des campagnes.
     pub fn story_offer(page: u8, choice: u8) -> Option<(ItemKind, u32, Option<u8>)> {
-        let offer = BOOK.get(page as usize)?.3.get(choice as usize)?;
+        let offer = catalog(page)?.3.get(choice as usize)?;
         Some((offer.1, offer.2, offer.3))
     }
 
@@ -382,7 +471,7 @@ impl Sim {
         if arg == bond::PAGE {
             return bond::TITLE.into();
         }
-        let Some(page) = BOOK.get((arg & 255) as usize) else {
+        let Some(page) = catalog(arg as u8) else {
             return String::new();
         };
         let action = match (kind, (arg >> 8) & 255) {
@@ -414,8 +503,12 @@ impl Sim {
                 vec![]
             };
         }
-        let p = &BOOK[s.page as usize];
-        let recall = self.tail.history.recall(s.page);
+        let p = catalog(s.page).unwrap();
+        let recall = if s.page >= LOCAL {
+            format!("Case ({}, {})", s.site.0, s.site.1)
+        } else {
+            self.tail.history.recall(s.page)
+        };
         let lead = if s.page == 0 {
             match self.traveler().first() {
                 Some(4) => {
@@ -526,6 +619,75 @@ mod tests {
         }
         for (i, p) in BOOK.iter().enumerate() {
             assert_eq!(incoming[i], usize::from(p.2 == Sequel));
+        }
+    }
+
+    #[test]
+    fn camp_choices_are_local_exclusive_and_persistent() {
+        use crate::{Feature, Zone};
+        for id in 28..=30 {
+            let source = (1..=200)
+                .find_map(|seed| {
+                    let mut s = Sim::new_in_biome(seed, 32, 32, Biome::Desert);
+                    let (x, y) = s.pawns[0].tile();
+                    assert_eq!(s.local_site(id, (x, y)), None);
+                    match id {
+                        28 => s.map.set_zone(x, y, Zone::Stockpile),
+                        29 => s.map.set_zone(x, y, Zone::Growing),
+                        _ => s.map.set_feature(x, y, Feature::Bed),
+                    }
+                    s.tick = FIRST;
+                    s.tick_stories();
+                    (s.tail.stories.as_ref()?.scene.as_ref()?.page == id).then_some(s)
+                })
+                .expect("rencontre en désert sans vivres");
+            let (x, y) = source.pawns[0].tile();
+            let site = (x, y);
+            assert_eq!(
+                source
+                    .tail
+                    .stories
+                    .as_ref()
+                    .unwrap()
+                    .scene
+                    .as_ref()
+                    .unwrap()
+                    .site,
+                site
+            );
+            for c in 0..2 {
+                let mut s = Sim::restore(&source.snapshot()).unwrap();
+                let (kind, n, _) = Sim::story_offer(id, c).unwrap();
+                let count = |s: &Sim| {
+                    s.items()
+                        .iter()
+                        .filter(|a| a.kind == kind && (a.x, a.y) == site)
+                        .map(|a| a.count)
+                        .sum::<u32>()
+                };
+                let before = count(&s);
+                assert!(s.story()[3 + c as usize].contains("250 XP"));
+                s.choose_story(1, c);
+                let bytes = s.snapshot();
+                s.choose_story(1, 1 - c);
+                assert_eq!(s.snapshot(), bytes);
+                let mut restored = Sim::restore(&bytes).unwrap();
+                for state in [&mut s, &mut restored] {
+                    state.tick += DELIVERY;
+                    state.tick_stories();
+                    state.tick_stories();
+                    assert_eq!(count(state), before + n);
+                    let notes = state.story_notes().join(" ");
+                    assert_eq!(notes.matches("250 XP").count(), 1);
+                    assert!(notes.contains("Dépôt en"));
+                }
+                assert_eq!(s.snapshot(), restored.snapshot());
+            }
+            let mut expired = source;
+            expired.tick += WINDOW;
+            expired.tick_stories();
+            expired.choose_story(1, 0);
+            assert!(!expired.story_notes().join(" ").contains("250 XP"));
         }
     }
 

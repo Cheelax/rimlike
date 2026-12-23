@@ -68,7 +68,7 @@ fn play(seed: u64, biome: Biome, policy: &str) {
     let (mut wood, mut leather) = (0u32, 0u32);
     let mut last = None;
     let mut pages = Vec::new();
-    let mut hits = [0; 20];
+    let mut hits = [0; 31];
     let (mut repeats, mut replies, mut delivered, mut deaths, mut population) = (0, 0, 0, 0, 0u64);
     let mut gifts = [0; ItemKind::COUNT];
     let mut opened = None;
@@ -113,7 +113,7 @@ fn play(seed: u64, biome: Biome, policy: &str) {
         for e in s.events().iter().rev().take_while(|e| e.tick == tick) {
             let id = (e.arg & 255) as u8;
             // La dispute et le contrat ne sont pas des livraisons du catalogue.
-            if usize::from(id) >= hits.len()
+            if Sim::story_offer(id, 0).is_none()
                 && matches!(
                     e.kind,
                     EventKind::StoryOpened | EventKind::StoryChosen | EventKind::StorySettled
@@ -228,4 +228,104 @@ fn same_bow_different_priorities() {
     s.spawn_item(ItemKind::Leather, 20, 33, 19);
     assert_eq!(decide(&s, 10, count, "select"), None);
     assert_eq!(decide(&s, 10, count, "all"), Some(0));
+}
+
+// Toutes les ouvertures du directeur, y compris les disputes et Basile.
+// Alterner les côtés par numéro de page, sans optimiser selon le gain.
+pub fn director() -> u8 {
+    println!(
+        "biome,k,days,seed,ms,opened,distinct,repeats5,left,right,delivered,alive,food10,wood,stone,value,pages,hash"
+    );
+    let output = std::env::var_os("CARNET_DIR").map(std::path::PathBuf::from);
+    let mut exported = std::collections::BTreeSet::new();
+    for (k, days, seeds) in [(1, 8, 32), (30, 3, 3)] {
+        for biome in [Biome::Desert, Biome::TemperateForest] {
+            for seed in 1..=seeds {
+                let mut s = Sim::new_scaled(seed, 48, 48, biome, k);
+                let enclosure = starting_center(&s).and_then(|at| choose_enclosure(&s, at));
+                let mut pages = Vec::new();
+                let mut seen = std::collections::BTreeSet::new();
+                let mut replies = [0; 2];
+                let mut repeats = 0;
+                let mut delivered = 0;
+                let mut last = None;
+                let mut handled = None;
+                let now = Instant::now();
+                for tick in 0..u64::from(s.ticks_per_day()) * days {
+                    if tick % PLAN_INTERVAL == 0 {
+                        let mut commands = plan(&s, enclosure);
+                        let story = s.story();
+                        if let Some(serial) = story.first().and_then(|v| v.parse::<u32>().ok()) {
+                            if handled != Some(serial) && story[6].is_empty() {
+                                handled = Some(serial);
+                                let mut choice = ((seed + u64::from(serial)) % 2) as u8;
+                                if story
+                                    .get(11 + choice as usize)
+                                    .is_some_and(|v| !v.is_empty())
+                                {
+                                    choice = 1 - choice;
+                                }
+                                commands.push(Command::ChooseStory { serial, choice });
+                            }
+                        }
+                        s.step(&commands);
+                    } else {
+                        s.step(&[]);
+                    }
+                    if last == s.events().last().map(|e| e.seq) {
+                        continue;
+                    }
+                    for e in s.events().iter().filter(|e| e.tick == tick) {
+                        let page = (e.arg & 255) as u8;
+                        let branch = (e.arg >> 8) & 255;
+                        match e.kind {
+                            EventKind::StoryOpened => {
+                                if pages.iter().rev().take(5).any(|p| *p == page) {
+                                    repeats += 1;
+                                }
+                                if let Some(dir) = &output {
+                                    if page >= 28 && exported.insert(page) {
+                                        std::fs::write(
+                                            dir.join(format!("camp-{page}.bin")),
+                                            s.snapshot(),
+                                        )
+                                        .expect("export du carnet");
+                                    }
+                                }
+                                pages.push(page);
+                                seen.insert(page);
+                            }
+                            EventKind::StoryChosen if (1..=2).contains(&branch) => {
+                                replies[branch as usize - 1] += 1
+                            }
+                            EventKind::StorySettled if branch > 0 => delivered += 1,
+                            _ => {}
+                        }
+                    }
+                    last = s.events().last().map(|e| e.seq);
+                }
+                let stock = s.stored_totals();
+                println!(
+                    "{biome:?},{k},{days},{seed},{},{},{},{repeats},{},{},{delivered},{},{},{},{},{},{},{:016x}",
+                    now.elapsed().as_millis(),
+                    pages.len(),
+                    seen.len(),
+                    replies[0],
+                    replies[1],
+                    colonist_ids(&s).len(),
+                    food_days_tenths(&stock, 1),
+                    stock[0],
+                    stock[1],
+                    value(&stock),
+                    pages
+                        .iter()
+                        .map(u8::to_string)
+                        .collect::<Vec<_>>()
+                        .join("-"),
+                    s.state_hash()
+                );
+            }
+        }
+    }
+    0
 }

@@ -24,8 +24,9 @@ function wrap(sim: WasmSim, offset: number, places: number[]) {
   };
 }
 
-it.each([5_641, 2_148, 18_001, 16_081, 8_281, 500, 22_166, 100_603, 655_561, 6_483, 6_482, 6_480, 0, 28_920, 57_721, 19_801, 13_201, 47_204, 100_800, 24_401, 7_600, 9_027, 10_799])("retrouve le même choix et le même hash après coupure au tick %i", async (offset) => {
+it.each([13_202, 5_641, 2_148, 18_001, 16_081, 8_281, 500, 22_166, 100_603, 655_561, 6_483, 6_482, 6_480, 0, 28_920, 57_721, 19_801, 13_201, 47_204, 100_800, 24_401, 7_600, 9_027, 10_799])("retrouve le même choix et le même hash après coupure au tick %i", async (offset) => {
   const { memory } = initSync({ module: readFileSync(new URL("../src/wasm/sim_bg.wasm", import.meta.url)) });
+  const camp = offset === 13_202;
   const reunion = offset === 5_641;
   const meal = offset === 2_148;
   const relief = offset === 18_001;
@@ -45,7 +46,7 @@ it.each([5_641, 2_148, 18_001, 16_081, 8_281, 500, 22_166, 100_603, 655_561, 6_4
   const rain = offset === 7_600 || lise;
   const beacon = rain || offset === 24_401;
   const quick = offset === 100_800;
-  const server = await startServer({ port: 0, worldDayScale: reunion || meal || relief || stone || stars || lesson || early || secondBasket || frost || merchant || quick || relay || beacon || offset === 13_201 ? 1 : 30, log: () => {}, roomOptions: { tickRate: 1200, bundleTicks: 18 } });
+  const server = await startServer({ port: 0, worldDayScale: camp || reunion || meal || relief || stone || stars || lesson || early || secondBasket || frost || merchant || quick || relay || beacon || offset === 13_201 ? 1 : 30, log: () => {}, roomOptions: { tickRate: 1200, bundleTicks: 18 } });
   const clients: LockstepClient[] = [];
   const sims: WasmSim[] = [];
   const errors: string[] = [];
@@ -69,6 +70,10 @@ it.each([5_641, 2_148, 18_001, 16_081, 8_281, 500, 22_166, 100_603, 655_561, 6_4
         if (missed) {
           sim.apply_encoded(WasmSim.encode_set_zone(0, 24, 30, 24, 30));
           sim.step(1);
+        }
+        if (camp) {
+          sim.set_zone(1, 24, 24, 40, 40);
+          sim.designate(3, 0, 0, 63, 63);
         }
         if (merchant) {
           sim.set_zone(1, 12, 16, 20, 20);
@@ -128,7 +133,7 @@ it.each([5_641, 2_148, 18_001, 16_081, 8_281, 500, 22_166, 100_603, 655_561, 6_4
     else if (lesson || basket) a.client.startGame(secondBasket ? 3 : 1, 48, 48);
     else if (merchant) a.client.startGame(2, 32, 32);
     else if (rain) a.client.startGame(4, 128, 128);
-    else a.client.startGame(relay ? 15 : beacon ? 38 : quick ? 1 : offset === 47_204 ? 7 : offset === 13_201 ? 5 : 42, 64, 64);
+    else a.client.startGame(relay || camp ? 15 : beacon ? 38 : quick ? 1 : offset === 47_204 ? 7 : offset === 13_201 ? 5 : 42, 64, 64);
     await until(() => clients.every((c) => c.tick >= 3 && c.sim !== null));
     if (reunion) {
       expect(Array.from(a.sim().reunion().slice(0, 3))).toEqual([0, 1, 3]);
@@ -377,13 +382,13 @@ it.each([5_641, 2_148, 18_001, 16_081, 8_281, 500, 22_166, 100_603, 655_561, 6_4
       await until(() => b.restored() > 0 && b.client.state.phase === "running" && a.client.tick === b.client.tick);
       expect(b.sim().contract()).toEqual(a.sim().contract());
       expect(b.sim().contract()[3]).toContain("Honorer");
-      expect(b.sim().story()[1]).toBe("Le repas des absents");
+      expect(b.sim().story()[1]).toBe("Le coffre à double fond");
       const pay = WasmSim.encode_choose_story(Number(b.sim().contract()[0]), 0);
       a.client.issue(pay);
       b.client.issue(WasmSim.encode_choose_story(Number(b.sim().story()[0]), 1));
       b.client.issue(pay);
       await until(() => !a.sim().contract().length && !!a.sim().story()[6] && a.client.tick === b.client.tick);
-      expect(b.sim().story()[6]).toContain("Sculpter");
+      expect(b.sim().story()[6]).toContain("Briser le fond");
       expect(b.sim().story_notes().filter(t => t.includes("Promesse tenue"))).toHaveLength(1);
       expect(b.sim().hash()).toBe(a.sim().hash());
       expect(errors).toEqual([]);
@@ -461,7 +466,8 @@ it.each([5_641, 2_148, 18_001, 16_081, 8_281, 500, 22_166, 100_603, 655_561, 6_4
       expect(errors).toEqual([]);
       return;
     }
-    if (offset === 13_201) {
+    if (camp || offset === 13_201) {
+      if (camp) expect(a.sim().story()[1]).toBe("Le coffre à double fond");
       expect(a.sim().story()[0]).toBe("1");
       b.drop();
       await until(() => b.restored() > 0 && b.client.state.phase === "running");
@@ -476,6 +482,10 @@ it.each([5_641, 2_148, 18_001, 16_081, 8_281, 500, 22_166, 100_603, 655_561, 6_4
       await until(() => b.restored() > restores && b.client.state.phase === "running");
       expect(b.sim().story_notes()).toEqual(a.sim().story_notes());
       await until(() => !a.sim().story().length && a.client.tick === b.client.tick);
+      if (camp) {
+        expect(b.sim().story_notes().filter(t => t.includes("Dépôt en"))).toHaveLength(1);
+        expect(b.sim().snapshot()).toEqual(a.sim().snapshot());
+      }
       expect(b.sim().hash()).toBe(a.sim().hash());
       expect(errors).toEqual([]);
       return;
