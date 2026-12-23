@@ -114,9 +114,6 @@
   font-size: 13px;
 }
 body:has(.traveler[data-open="true"]) .minimap { visibility: hidden; }
-@media (min-width: 761px) {
-  body:has(.traveler[data-open="true"]) .toasts { right: 342px; top: 147px; }
-}
 .stone-note {
   position: absolute;
   top: 0;
@@ -147,7 +144,6 @@ body:has(.traveler[data-open="true"]) .minimap { visibility: hidden; }
 .traveler[data-shade] .leaf { font-size: 15px; line-height: 1.35; }
 @media (min-width: 1050px) {
   .first-steps.traveler[data-shade] { width: 360px; }
-  body:has(.traveler[data-shade][data-open="true"]) .toasts { right: 390px; }
 }
 /* À côté des retrouvailles ou des étoiles, le carnet monte sous la boussole et laisse la minicarte. */
 @media (min-width: 1100px) and (min-height: 761px) {
@@ -222,37 +218,78 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
 .lesson-pair button { flex: 1; }
 
 /* Grand écran : la rangée du bas passe à la ligne quand une urgence s'y ajoute. Ce qui partage sa largeur
-   s'arrête 8 px au-dessus d'elle, à 96 px du bord ; `ui/compact.ts::fitHud` mesure sa hauteur.
-   shortcut: 96 px au moins par page, à revoir si la rangée dépasse cinq lignes sur une fenêtre de 600 px. */
+   s'arrête 8 px au-dessus d'elle, à 96 px du bord ; `ui/compact.ts::fitHud` mesure sa hauteur, replie
+   portraits puis ressources (`data-fold`) et dit si le carnet de droite passe sous les portraits (`data-story`).
+   shortcut: 96 px au moins par feuillet, à revoir si la rangée dépasse cinq lignes sur une fenêtre de 600 px. */
 @media (min-width: 761px) and (min-height: 501px) {
   :root { --page-top: 200px; }
   :root[data-fold~="portraits"] { --page-top: 135px; }
   :root[data-fold~="resources"] { --page-top: 88px; }
+  :root[data-fold~="portraits"] body { --panel-top: 135px; }
+  :root[data-fold~="resources"] body { --panel-top: 88px; }
   :root[data-fold~="portraits"] .colonist-bar, :root[data-fold~="resources"] .resource-strip { visibility: hidden; }
   .first-steps { max-height: max(96px, calc(100dvh - 309px - var(--status-height, 47px))); }
   .first-steps.beacon-page:not(.frost-return) { top: var(--page-top); max-height: max(96px, calc(100dvh - var(--page-top) - max(185px, 104px + var(--status-height, 47px)))); }
   .first-steps.aid-panel { max-height: max(96px, calc(100dvh - max(370px, 306px + var(--status-height, 47px)))); }
   .relief-panel { bottom: max(155px, calc(104px + var(--status-height, 47px))); max-height: calc(100dvh - 30px - max(155px, 104px + var(--status-height, 47px))); }
+  :root[data-story="low"] .first-steps.traveler { top: var(--page-top); max-height: max(96px, calc(100dvh - var(--page-top) - 119px)); }
+  :root[data-fold~="resources"] body:has(.traveler, .has-panel) .field-compass { visibility: hidden; }
+  .toasts { top: 92px; }
+  /* Messages : dans la colonne libre entre la page de gauche et le carnet, sous les portraits. */
+  body:has(.traveler[data-open="true"]) .toasts { top: 196px; right: 342px; width: min(340px, calc(100% - 732px)); }
+}
+@media (min-width: 1050px) and (min-height: 501px) {
+  body:has(.traveler[data-shade][data-open="true"]) .toasts { right: 390px; width: min(340px, calc(100% - 780px)); }
 }
 @media (min-width: 761px) and (min-height: 501px) and (max-height: 580px) {
   .first-steps { max-height: max(96px, calc(100dvh - 274px - var(--status-height, 47px))); }
 }
-/* Fenêtre moins large : la rangée passe aussi sous le carnet de droite. */
-@media (min-width: 761px) and (max-width: 920px) and (min-height: 501px) {
-  .first-steps.traveler { max-height: max(96px, calc(100dvh - 196px - max(119px, 104px + var(--status-height, 47px)))); }
-}
-@media (min-width: 761px) and (max-width: 920px) and (min-height: 501px) and (max-height: 760px) {
-  .first-steps.traveler { max-height: max(96px, calc(100dvh - 140px - max(115px, 104px + var(--status-height, 47px)))); }
-}
 @media (min-width: 761px) and (max-width: 839px) and (min-height: 501px) {
   .first-steps.aid-panel { max-height: max(96px, calc(100dvh - max(290px, 284px + var(--status-height, 47px)))); }
 }
-/* Un panneau large, ou tout panneau sur une fenêtre étroite, laisse aussi lire l'urgence. */
+/* Fenêtre moins large : la boussole est sous l'en-tête. Entière au-dessus des feuillets, ou cachée quand ils montent. */
+@media (min-width: 761px) and (max-width: 999px) and (min-height: 501px) {
+  :root[data-fold~="portraits"] body:has(.traveler, .has-panel) .field-compass { visibility: hidden; }
+}
+@media (min-width: 761px) and (max-width: 999px) and (min-height: 501px) and (max-height: 580px) {
+  .field-compass { top: 80px; }
+}
+@media (min-width: 761px) and (max-width: 800px) and (min-height: 501px) and (max-height: 580px) {
+  .field-compass { top: 110px; }
+}
+/* La rangée passe aussi sous le carnet de droite et sous les panneaux. */
+@media (min-width: 761px) and (max-width: 951px) and (min-height: 501px) {
+  .first-steps.traveler { max-height: max(96px, calc(100dvh - 196px - max(119px, 104px + var(--status-height, 47px)))); }
+  :root[data-story="low"] .first-steps.traveler { max-height: max(96px, calc(100dvh - var(--page-top) - max(119px, 104px + var(--status-height, 47px)))); }
+}
 @media (min-width: 761px) and (max-width: 1284px) and (min-height: 501px) {
-  body:has(.vital) :is(.work-panel, .trade-panel, .help-panel) { max-height: max(160px, calc(100dvh - 104px - var(--panel-top) - var(--status-height, 47px))); }
+  :is(.work-panel, .trade-panel, .help-panel) { max-height: max(96px, calc(100dvh - var(--panel-top) - 104px - var(--status-height, 47px))); }
 }
 @media (min-width: 761px) and (max-width: 984px) and (min-height: 501px) {
-  body:has(.vital) :is(.panel, .craft-panel, .research-panel, .factions-panel, .journal-panel, .options-panel, .caravan-panel, .stock-panel) { max-height: max(160px, calc(100dvh - 104px - var(--panel-top) - var(--status-height, 47px))); }
+  :is(.panel, .craft-panel, .research-panel, .factions-panel, .journal-panel, .options-panel, .caravan-panel, .stock-panel) { max-height: max(96px, calc(100dvh - var(--panel-top) - 104px - var(--status-height, 47px))); }
+}
+/* Messages, fenêtre moins large : au-dessus de la rangée, entre le feuillet de gauche et ce qui est à droite,
+   le plus récent en bas. Le haut de l'écran n'a pas la place à côté des ressources et des portraits. */
+@media (min-width: 761px) and (max-width: 1431px) and (min-height: 501px) {
+  body { --toast-left: 324px; --toast-right: 230px; }
+  body:has(.beacon-page, .aid-panel) { --toast-left: 390px; }
+  body:has(.has-panel) { --toast-right: 404px; }
+  body:has(.work-panel, .trade-panel, .help-panel) { --toast-right: 704px; }
+  body:has(.has-panel) .toasts { inset: auto auto max(104px + var(--status-height, 47px), 125px + var(--hint, 0px)) var(--toast-left); width: min(340px, calc(100% - var(--toast-left) - var(--toast-right))); flex-direction: column-reverse; }
+}
+@media (min-width: 761px) and (max-width: 1199px) and (min-height: 501px) {
+  body:has(.status-stack):not(:has(.traveler[data-open="true"], .has-panel)) .toasts { inset: auto auto max(104px + var(--status-height, 47px), 125px + var(--hint, 0px)) var(--toast-left); width: min(340px, calc(100% - var(--toast-left) - var(--toast-right))); flex-direction: column-reverse; }
+  .toasts .toast { padding: 5px 10px; font-size: 12px; line-height: 1.3; }
+}
+/* Aucune colonne libre : à droite de la rangée, sous le carnet ou le panneau. */
+@media (min-width: 761px) and (max-width: 951px) and (min-height: 501px) {
+  body:has(.traveler[data-open="true"]) .toasts { inset: auto 16px 84px auto; width: min(340px, calc(100% - 44px - min(560px, 100% - 248px))); flex-direction: column-reverse; }
+}
+@media (min-width: 761px) and (max-width: 983px) and (min-height: 501px) {
+  body:has(.has-panel) .toasts { inset: auto 16px 84px auto; width: min(340px, calc(100% - 44px - min(560px, 100% - 248px))); flex-direction: column-reverse; }
+}
+@media (min-width: 761px) and (max-width: 1283px) and (min-height: 501px) {
+  body:has(.work-panel, .trade-panel, .help-panel) .toasts { inset: auto 16px 84px auto; width: min(340px, calc(100% - 44px - min(560px, 100% - 248px))); flex-direction: column-reverse; }
 }
 
 /* Petit écran : App n'ouvre qu'un feuillet à la fois. Il s'arrête à mi-hauteur

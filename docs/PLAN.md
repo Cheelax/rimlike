@@ -759,6 +759,12 @@ est un joueur de plus, présent partout.
   les ressources cèdent leur place à la page, dont les choix restent
   atteignables. La hauteur réservée ne redescend pas pendant l'urgence, dont
   le texte change chaque seconde.
+  Les panneaux suivent la même règle, urgence ou non. Le carnet de droite
+  descend sous les portraits quand il couperait « Priorités » ou la boussole.
+  Fenêtre de moins de 1200 px de large, les messages quittent le haut de
+  l'écran pour une place libre entre les feuillets ou à droite des étiquettes.
+  Un message qui déborderait sur un feuillet attend caché : l'étiquette de raid
+  reste visible et le Journal garde tout.
 
 - 2026-12-23 — **Case ouverte par son adresse.** Une salle `tile-N` reste
   accessible sans passer par le globe, mais sans identité de monde la

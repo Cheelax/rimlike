@@ -30,13 +30,25 @@ describe("interface évitée par les étiquettes de la carte", () => {
     expect(hudRects().map((r) => r.x)).toEqual([872, 285, 1336]);
   });
 
-  it("cache un message sous un feuillet, seulement sur petit écran et sans panneau ouvert", () => {
+  it("cache un message sous un feuillet, sauf à côté d'un panneau sur petit écran", () => {
     const over = { "first-steps": [8, 155, 374, 300], toast: [10, 430, 218, 60] } as const;
-    for (const [compact, panel, expected] of [[true, false, "hidden"], [false, false, ""], [true, true, ""]] as const) {
+    for (const [compact, panel, expected] of [[true, false, "hidden"], [false, false, "hidden"], [true, true, ""]] as const) {
       const toast = hud(compact, over, panel)[1];
       toast.style.visibility = "hidden"; // reste d'une lecture précédente
       hudRects();
       expect(toast.style.visibility).toBe(expected);
+    }
+  });
+});
+
+describe("grand écran : un message ne prend ni texte ni appui", () => {
+  it("cède à « Replier », à un panneau, aux étiquettes et, fenêtre étroite, à « Priorités »", () => {
+    for (const [name, width, expected] of [["first-steps", 1440, "hidden"], ["journal-panel", 1440, "hidden"],
+      ["colony-status > *", 1440, "hidden"], ["colonist-bar > *", 1000, "hidden"], ["colonist-bar > *", 1440, ""], ["minimap", 1000, ""]] as const) {
+      const toast = hud(false, { [name]: [300, 180, 200, 60], toast: [390, 196, 240, 36] })[1];
+      Object.assign(window, { innerWidth: width });
+      hudRects();
+      expect(toast.style.visibility, name + width).toBe(expected);
     }
   });
 });
@@ -239,21 +251,172 @@ describe("grand écran : feuillets et rangée du bas", () => {
     for (const top of [205, 170]) {
       expect(desk).toContain(` .first-steps { max-height: max(96px, calc(100dvh - ${top + 104}px - var(--status-height, 47px))); }`);
     }
-    for (const [rule, top, least] of [["inset: 196px 18px", 196, 119], ["top: 140px", 140, 115]] as const) {
-      expect(css).toContain(rule);
-      expect(desk).toContain(`.first-steps.traveler { max-height: max(96px, calc(100dvh - ${top}px - max(${least}px, 104px + var(--status-height, 47px)))); }`);
-    }
     for (const [top, before] of [[202, 370], [180, 290]]) {
       expect(colony).toContain(`top: ${top}px; max-height: calc(100dvh - ${before}px)`);
       expect(desk).toContain(`.first-steps.aid-panel { max-height: max(96px, calc(100dvh - max(${before}px, ${top + 104}px + var(--status-height, 47px)))); }`);
     }
-    // La fenêtre où le carnet de droite, large de 312 px, commence avant la fin de la rangée.
-    expect(920 - 18 - 312).toBeGreaterThanOrEqual(20 + 560 + 8);
   });
 
   it("l'urgence posée sur l'en-tête a un fond opaque, survolée ou non", () => {
     expect(colony).toMatch(/body:has\(\.command-drawer\) \.colony-status > \.vital \{ background: #[0-9a-f]{6}; \}/);
     expect(colony).toMatch(/body:has\(\.command-drawer\) \.colony-status > \.vital:hover \{ background: #[0-9a-f]{6}; \}/);
+  });
+});
+
+describe("grand écran : aucun élément n'en couvre un autre, aux limites des dispositions", () => {
+  const css = ["colony", "fieldbook"].map((file) => readFileSync(new URL(`../src/ui/${file}.css`, import.meta.url), "utf8")).join("\n").replace(/\/\*[^]*?\*\//g, "");
+  /** Coupe au séparateur, hors des parenthèses. */
+  function parts(text: string, separator: string): string[] {
+    const found = [""];
+    let depth = 0;
+    for (const c of text) {
+      if (c === "(") depth++;
+      if (c === ")") depth--;
+      if (c === separator && depth === 0) found.push("");
+      else found[found.length - 1] += c;
+    }
+    return found.map((part) => part.trim()).filter(Boolean);
+  }
+  /** Déclarations en vigueur à cette taille, par sélecteur ; la dernière écrite l'emporte. */
+  const sheets = new Map<string, Map<string, Record<string, string>>>();
+  function sheet(width: number, height: number) {
+    const key = width + " " + height, known = sheets.get(key);
+    if (known) return known;
+    const rules = new Map<string, Record<string, string>>();
+    sheets.set(key, rules);
+    const add = (selectors: string, body: string) => {
+      for (const selector of parts(selectors, ",")) {
+        const rule = rules.get(selector) ?? {};
+        rules.set(selector, rule);
+        for (const line of parts(body, ";")) {
+          const name = line.slice(0, line.indexOf(":")).trim(), value = line.slice(line.indexOf(":") + 1).trim();
+          if (name !== "inset") rule[name] = value;
+          else {
+            const [top, right = top, bottom = top, left = right] = parts(value, " ");
+            Object.assign(rule, { top, right, bottom, left });
+          }
+        }
+      }
+    };
+    const applies = (media: string) => media.split(",").some((query) => {
+      const limits = [...query.matchAll(/\((min|max)-(width|height): (\d+)px\)/g)];
+      return limits.length > 0 && limits.every(([, edge, side, px]) => {
+        const size = side === "width" ? width : height;
+        return edge === "min" ? size >= Number(px) : size <= Number(px);
+      });
+    });
+    for (const [, media, body, selectors, own] of css.matchAll(/@media ([^{]+)\{((?:[^{}]*\{[^{}]*\})*)\s*\}|([^{}@]+)\{([^{}]*)\}/g)) {
+      if (selectors !== undefined) add(selectors, own);
+      else if (applies(media)) for (const [, inner, rule] of body.matchAll(/([^{}]+)\{([^{}]*)\}/g)) add(inner, rule);
+    }
+    return rules;
+  }
+
+  type Open = { page?: boolean; story?: boolean; panel?: "work-panel" | "panel" };
+  type Box = readonly [left: number, top: number, right: number, bottom: number];
+  /** Applique `fitHud`, puis place chaque élément comme le ferait la feuille de style, à sa hauteur la plus grande. */
+  function layout(width: number, height: number, row: number, { page, story, panel }: Open, badges = 490) {
+    const dataset: Record<string, string> = {};
+    const at = (left: number, right = left) => ({ getBoundingClientRect: () => ({ left, right }) });
+    const panelWidth = panel === "work-panel" ? 680 : 380;
+    vi.stubGlobal("window", { innerWidth: width, innerHeight: height, matchMedia: () => ({ matches: false }) });
+    vi.stubGlobal("document", {
+      documentElement: { dataset, style: { setProperty: () => {} } }, querySelectorAll: () => [],
+      querySelector: (s: string) => s === ".status-stack > .colony-status"
+        ? { scrollHeight: row, offsetHeight: 0, clientHeight: 0, childElementCount: 3, querySelector: () => null }
+        : s === ".beacon-page:not(.frost-return)" ? (page ? { getAttribute: () => "page " + row } : null)
+          : s === ".traveler" ? (story ? { ...at(width - 330), getAttribute: (name: string) => name === "data-open" ? "true" : "carnet " + row } : null)
+            : s.startsWith(".panel, ") ? (panel ? { ...at(width - 16 - panelWidth), className: panel + row, matches: () => panel === "panel" } : null)
+              : s === ".colonist-bar" ? { ...at(16, width - 200), lastElementChild: at(badges - 100, badges) } : null,
+    });
+    fitHud();
+    const folds = parts(dataset.fold, " "), rules = sheet(width, height);
+    const states = folds.map((name) => `:root[data-fold~="${name}"]`);
+    /** Du moins au plus prioritaire. */
+    const pick = (name: string, ...selectors: string[]) => selectors.reduce<string | undefined>((value, s) => rules.get(s)?.[name] ?? value, undefined);
+    const wide = ":is(.work-panel, .trade-panel, .help-panel)", other = ":is(.panel, .craft-panel, .research-panel, .factions-panel, .journal-panel, .options-panel, .caravan-panel, .stock-panel)";
+    const hasWide = "body:has(.work-panel, .trade-panel, .help-panel)";
+    const bodies = ["body", ...(page ? ["body:has(.beacon-page, .aid-panel)"] : []), ...(panel ? ["body:has(.has-panel)"] : []), ...(panel === "work-panel" ? [hasWide] : [])];
+    const vars: Record<string, string | undefined> = {
+      "--status-height": row + "px", "--hint": "0px", "--panel-alerts": "0px",
+      "--page-top": pick("--page-top", ":root", ...states),
+      "--panel-top": pick("--panel-top", "body", ...states.map((s) => s + " body")),
+      "--toast-left": pick("--toast-left", ...bodies), "--toast-right": pick("--toast-right", ...bodies),
+    };
+    const px = (text?: string): number | undefined => {
+      if (text === undefined || text === "auto") return undefined;
+      const plain = text.replace(/var\((--[\w-]+)(?:, [^()]*)?\)/g, (_, name: string) => `(${vars[name]})`)
+        .replace(/100dvh/g, String(height)).replace(/100(%|vw)/g, String(width)).replace(/px/g, "")
+        .replace(/calc\(/g, "(").replace(/\b(min|max)\(/g, "Math.$1(");
+      return Number(new Function("return " + plain)());
+    };
+    /** `tall` : hauteur connue ; sinon la hauteur maximale. */
+    const box = (selectors: string[], tall?: number): Box => {
+      const get = (name: string) => px(pick(name, ...selectors));
+      const w = get("width")!, h = tall ?? get("max-height")!;
+      const left = get("left") ?? width - get("right")! - w, top = get("top") ?? height - get("bottom")! - h;
+      return [left, top, left + w, top + h];
+    };
+    const boxes: Record<string, Box> = {
+      rangée: [20, height - 96 - row, 20 + px(pick("max-width", ".colony-status"))!, height - 96],
+      commandes: [16, height - 76, width - 16, height - 14],
+      messages: box([".toasts", ...(panel ? ["body:has(.has-panel) .toasts"] : []), ...(panel === "work-panel" ? [hasWide + " .toasts"] : []),
+        ...(story ? ['body:has(.traveler[data-open="true"]) .toasts'] : panel ? [] : ['body:has(.status-stack):not(:has(.traveler[data-open="true"], .has-panel)) .toasts'])], 59),
+    };
+    if (!folds.includes("portraits")) {
+      const top = px(pick("top", ".colonist-bar"))!;
+      boxes.portraits = [16, top, badges, top + (height <= 580 ? 40 : 55)];
+    }
+    if (!folds.includes("resources")) boxes.ressources = [16, 88, width > 800 ? 679 : 549, 122];
+    if (page) boxes.page = box([".first-steps", ".first-steps.beacon-page", ".first-steps.beacon-page:not(.frost-return)"]);
+    else if (panel !== "work-panel") boxes.guide = box([".first-steps"]);
+    if (story) boxes.carnet = box([".first-steps", ".first-steps.traveler", ...(dataset.story === "low" ? [':root[data-story="low"] .first-steps.traveler'] : [])]);
+    if (panel) boxes.panneau = box(["." + panel, panel === "panel" ? other : wide]);
+    if (!story && !panel) boxes.minicarte = [width - 224, height - 96 - 233, width - 16, height - 96];
+    const compass = (story || panel) && pick("visibility", ...states.map((s) => s + " body:has(.traveler, .has-panel) .field-compass")) === "hidden";
+    // Le cadre de la carte et sa bordure décalent la boussole de 9 px.
+    const size = px(pick("width", ".field-compass"))!, top = px(pick("top", ".field-compass"))! + 9, right = width - 9 - px(pick("right", ".field-compass"))!;
+    if (!compass) boxes.boussole = [right - size, top, right, top + size];
+    return { boxes, folds };
+  }
+
+  const WIDTHS = [761, 800, 801, 839, 840, 951, 952, 983, 984, 985, 999, 1000, 1024, 1199, 1200, 1280, 1283, 1284, 1285, 1431, 1432, 1440];
+  const HEIGHTS = [501, 580, 581, 600, 720, 760, 761, 768, 900];
+  const OPEN: Open[] = [{}, { page: true }, { story: true }, { page: true, story: true }, { panel: "panel" }, { panel: "work-panel" }];
+
+  for (const open of OPEN) it(`feuillets et panneau : ${JSON.stringify(open)}`, () => {
+    for (const width of WIDTHS) for (const height of HEIGHTS) for (const row of height < 580 ? [48, 101] : [48, 101, 154]) {
+      const names = Object.entries(layout(width, height, row, open).boxes);
+      for (const [i, [a, p]] of names.entries()) {
+        expect(p.every(Number.isFinite), `${width}×${height} ${row} ${a}`).toBe(true);
+        for (const [b, q] of names.slice(i + 1)) {
+          // Au bureau, les messages commencent au niveau du bas de la boussole.
+          if (a === "messages" && b === "boussole") continue;
+          const hit = p[0] < q[2] && q[0] < p[2] && p[1] < q[3] && q[1] < p[3];
+          expect(hit, `${width}×${height}, rangée ${row} : ${a} [${p}] et ${b} [${q}]`).toBe(false);
+        }
+      }
+    }
+  });
+
+  it("« Travail » garde la place de défiler et les messages celle d'être lus", () => {
+    for (const width of WIDTHS) for (const height of HEIGHTS) for (const row of [48, 101, 154]) for (const open of OPEN) {
+      const { panneau, messages } = layout(width, height, row, open).boxes;
+      if (open.panel === "work-panel") expect(panneau[3] - panneau[1], `${width}×${height} ${row}`).toBeGreaterThanOrEqual(150);
+      expect(messages[2] - messages[0], `${width}×${height}`).toBeGreaterThanOrEqual(140);
+    }
+  });
+
+  it("une fiche ouverte depuis un portrait ne le retire pas sous le double-clic", () => {
+    for (const height of HEIGHTS) for (const row of [48, 101]) expect(layout(800, height, row, { panel: "panel" }).folds).toEqual([]);
+    expect(layout(800, 501, 101, { panel: "work-panel" }).folds).toEqual(["portraits", "resources"]);
+  });
+
+  it("le carnet ne descend au bureau que si les portraits arrivent jusqu'à lui", () => {
+    expect(layout(1280, 720, 48, { story: true }).boxes.carnet[1]).toBe(140);
+    const { boxes } = layout(1280, 720, 48, { story: true }, 990);
+    expect(boxes.carnet[1]).toBe(200);
+    expect(boxes.portraits[3]).toBeLessThanOrEqual(200);
   });
 });
 

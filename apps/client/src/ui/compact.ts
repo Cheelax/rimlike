@@ -80,16 +80,19 @@ export function foldsFor(h: Heights, sideways: boolean, beside: boolean, narrow:
   return { folds, room };
 }
 
+/** Panneaux de droite, un seul à la fois. */
+const PANELS = ".panel, .work-panel, .craft-panel, .research-panel, .factions-panel, .journal-panel, .trade-panel, .options-panel, .help-panel, .caravan-panel, .stock-panel";
+
 /**
- * Grand écran : ce qui cède sa place à la page de gauche quand la rangée du bas, à
- * 96 px du bord, passe sur plusieurs lignes. La page garde 200 px, ou ce qu'elle
- * avait au-dessus d'une seule ligne si la fenêtre est plus basse.
+ * Grand écran : ce qui cède sa place à un feuillet ou à un panneau quand la rangée du
+ * bas, à 96 px du bord, passe sur plusieurs lignes. Commencé à `top` et arrêté à
+ * `least` px du bas au moins, il garde `enough` px, ou ce qu'il avait au-dessus d'une
+ * seule ligne si la fenêtre est plus basse.
  */
-export function deskFoldsFor(window: number, row: number): Fold[] {
-  const folds: Fold[] = [], wanted = Math.min(200, window - 385);
-  let top = 200;
+export function deskFoldsFor(window: number, row: number, top = 200, least = 185, enough = 200): Fold[] {
+  const folds: Fold[] = [], wanted = Math.min(enough, window - top - least);
   for (const [name, freed] of [["portraits", 135], ["resources", 88]] as const) {
-    if (window - top - Math.max(185, 104 + row) >= wanted) break;
+    if (window - top - Math.max(least, 104 + row) >= wanted) break;
     folds.push(name);
     top = freed;
   }
@@ -98,6 +101,22 @@ export function deskFoldsFor(window: number, row: number): Fold[] {
 
 /** Dernière mesure : tant que la scène ne change pas, un texte qui bouge chaque seconde ne fait rien clignoter. */
 let last = { scene: "", row: 0 };
+
+/** Grand écran : feuillets et panneaux qui partagent la largeur de la rangée, et place du carnet de droite. */
+function deskHud() {
+  const { innerWidth: width, innerHeight: height } = window;
+  const story = document.querySelector(".traveler"), panel = document.querySelector(PANELS), bar = document.querySelector(".colonist-bar");
+  const left = (e: Element) => e.getBoundingClientRect().left;
+  const badges = bar?.lastElementChild ? Math.min(bar.getBoundingClientRect().right, bar.lastElementChild.getBoundingClientRect().right) : 0;
+  // La rangée finit à 580 px au plus, la page de gauche à 382 px.
+  const wide = width < 952 && story?.getAttribute("data-open") === "true" ? story : null;
+  return {
+    sheet: document.querySelector(".beacon-page:not(.frost-return)") ?? wide,
+    panel: panel && left(panel) <= 588 ? panel : null,
+    /** Fenêtre basse : à 140 px du haut, le carnet couperait « Priorités » ou la boussole. */
+    low: story !== null && height <= 760 && (width < 1000 || badges + 8 > left(story)),
+  };
+}
 
 /** Mesure le HUD, applique les replis aux feuilles de style et dit si « Premiers pas » se réduit à son titre. */
 export function fitHud(): boolean {
@@ -112,19 +131,23 @@ export function fitHud(): boolean {
     // Sa hauteur naturelle, même quand elle est bornée et défile.
     row: row ? row.scrollHeight + row.offsetHeight - row.clientHeight : 0,
   };
-  const page = document.querySelector(".beacon-page:not(.frost-return)");
+  const desk = compact ? null : deskHud();
   // Petit écran, « Premiers pas » masqué ou rendu : les replis se recalculent sans leur marge.
-  // Grand écran, la hauteur réservée ne redescend qu'avec une étiquette, l'urgence, la page ou la fenêtre.
-  const scene = compact ? `petit ${heights.guide}` : [window.innerWidth, window.innerHeight, page?.getAttribute("aria-label"),
+  // Grand écran, la hauteur réservée ne redescend qu'avec une étiquette, l'urgence, le feuillet, le panneau ou la fenêtre.
+  const scene = compact ? `petit ${heights.guide}` : [window.innerWidth, window.innerHeight, desk?.sheet?.getAttribute("aria-label"), desk?.panel?.className,
     row?.querySelector(".vital") ? "urgence" : row?.childElementCount].join(" ");
   const same = scene === last.scene;
   last = { scene, row: same ? Math.max(last.row, heights.row) : heights.row };
-  const { folds, room }: ReturnType<typeof foldsFor> = compact
+  const { folds, room }: ReturnType<typeof foldsFor> = !desk
     ? foldsFor(heights, window.matchMedia(SIDEWAYS).matches,
       document.querySelector(".traveler, .beacon-page, .aid-panel, .has-panel") !== null, window.innerWidth <= 560, same ? root.dataset.fold : "")
     // Un rappel posé sous l'en-tête garde sa place : la page ne monte pas dessous.
-    : { folds: page && !document.querySelector(".meal-return, .frost-return") ? deskFoldsFor(heights.window, last.row) : [], room: Infinity };
+    : { room: Infinity, folds: document.querySelector(".meal-return, .frost-return") ? []
+      // Une fiche s'ouvre depuis les portraits : ils restent sous un double-clic tant qu'elle garde 120 px.
+      : desk.panel ? deskFoldsFor(heights.window, last.row, heights.window <= 580 ? 170 : 205, 152, desk.panel.matches(".panel") ? 120 : 200)
+        : desk.sheet ? deskFoldsFor(heights.window, last.row) : [] };
   root.dataset.fold = folds.join(" ");
+  root.dataset.story = desk?.low ? "low" : "";
   const set = (name: string, px: number) => root.style.setProperty(name, `${px}px`);
   set("--alert-height", heights.alerts);
   set("--hint", folds.includes("hint") ? 0 : heights.hint);
@@ -162,11 +185,13 @@ export function hudRects(): Rect[] {
   const rects = (selector: string) => all(selector)
     .filter((e) => getComputedStyle(e).visibility !== "hidden").map((e) => e.getBoundingClientRect());
   const sheets = rects(".first-steps, .relief-panel");
-  // Grand écran ou panneau ouvert : les messages gardent leur place, hors du panneau sur petit écran.
+  // Grand écran : les feuilles de style leur donnent une place libre. S'ils en débordent, ils attendent aussi,
+  // l'étiquette de raid reste dans la rangée et le Journal garde tout.
+  const desk = compact ? [] : [...sheets, ...rects(PANELS + ", .colony-status > *" + (window.innerWidth < 1200 ? ", .colonist-bar > *" : ""))];
   // Téléphone couché, la hauteur manque : un message n'y monte pas non plus sur les colons, les ressources ou l'en-tête.
   const above = window.matchMedia(SIDEWAYS).matches ? rects(".colony-header, .resource-strip, .colonist-bar") : [];
   // À côté d'un panneau, un message cède seulement devant l'urgence, l'annonce et le titre du panneau.
-  const covers = !compact ? [] : document.querySelector(".has-panel") ? rects(".status-alarm, .panel-title") : [...sheets, ...above];
+  const covers = !compact ? desk : document.querySelector(".has-panel") ? rects(".status-alarm, .panel-title") : [...sheets, ...above];
   for (const toast of all(".toast")) {
     const box = toast.getBoundingClientRect();
     toast.style.visibility = covers.some((s) => overlaps(s, box)) ? "hidden" : "";
