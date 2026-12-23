@@ -150,7 +150,10 @@ impl Sim {
             .filter(|e| e.is_raider_like() && e.is_alive() && !e.is_downed())
         {
             let range = if e.weapon == Some(ItemKind::Bow) {
-                crate::combat::BOW_RANGE
+                research::bow_range(
+                    crate::combat::BOW_RANGE,
+                    self.research.is_done(Tech::Archery),
+                )
             } else {
                 1
             };
@@ -160,6 +163,17 @@ impl Sim {
                     return false;
                 }
                 exposed = true;
+                // Le rayon seul ne distingue pas un abri d’une ligne de tir.
+                // Ne pas quitter un couvert face au seul archer déjà à portée.
+                let visible = |t| crate::combat::line_of_sight(&self.map, e.tile(), t);
+                if range > 1
+                    && !visible(points[0])
+                    && points[1..]
+                        .iter()
+                        .any(|&t| chebyshev(e.tile(), t) <= range && visible(t))
+                {
+                    return false;
+                }
             }
             if points
                 .iter()
@@ -722,6 +736,31 @@ mod tests {
         }
         assert!(s.patient(1).unwrap().is_downed());
         s
+    }
+
+    #[test]
+    fn crossing_from_cover_to_an_open_shot_is_not_a_safe_turn() {
+        let mut s = fallen();
+        // L'archer est à six cases des deux points, derrière le mur au départ.
+        for x in 20..=23 {
+            for y in 29..=33 {
+                s.map.set_feature(x, y, crate::map::Feature::None);
+                s.map.set_terrain(x, y, crate::map::Terrain::Grass);
+            }
+        }
+        s.map.set_feature(22, 30, crate::map::Feature::WallStone);
+        s.pawns[2].set_path(vec![(22, 28)]);
+        let from = (23, 34);
+        let start = (21, 28);
+        let end = (20, 28);
+        assert!(!crate::combat::line_of_sight(&s.map, from, start));
+        assert!(crate::combat::line_of_sight(&s.map, from, end));
+        assert!(!crate::combat::line_of_sight(&s.map, from, (22, 28)));
+        assert_eq!(s.aid_path(start, (14, 26)).unwrap()[0], (20, 28));
+        assert!(!s.safe_turn(&[start, end]));
+        let before = s.snapshot();
+        s.redirect_triage(2, 0);
+        assert_eq!(before, s.snapshot());
     }
 
     #[test]

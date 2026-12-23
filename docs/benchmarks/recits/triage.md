@@ -22,6 +22,95 @@ passer par (22,32) à d711, elle bifurque dès d617 vers (15,27).
 À d716 il reste 146 de sang. À d780, le débit devient nul, 36 pas avant
 la perte fatale de la référence. Tous trois vivent à d1800.
 
+## D’où viennent les 29 et les 145 pas supplémentaires ?
+
+En forêt 4 à +60 avec ordre, **Zoe est à portée pendant exactement les
+mêmes 233 pas jusqu’à d816**. Les 29 pas supplémentaires arrivent après.
+Un statut de soin plus long augmente aussi le nombre de pas classés
+« exposés en soin » sans nécessairement changer l’exposition individuelle.
+
+[Intervalles inclusifs](triage-intervalles.csv) et [coups réellement portés
+ou tentés](triage-coups.csv). Les colonnes vont de v41 à v42. Le rayon
+se mesure à chaque fin de pas sans tester la vue. Les tirs sont comptés
+dans shoot, ratés compris. Les contacts viennent de melee_strike.
+Les dégâts sont ceux de la blessure après protections. La cicatrisation
+fait que leur somme ne donne pas la perte nette de PV.
+
+| Pas | Zoe à portée | Secouriste exposé pendant le soin de Victor | Victor à portée | Tirs sur Zoe (touches) | Contacts sur Zoe | Dégâts reçus par Zoe |
+|---|---:|---:|---:|---:|---:|---:|
+| 1–616 | 33 | 225 | 447 | 0 | 0 | 0 |
+| 617–780 | 164 | 163 → 164 | 151 | 1 (1) → 2 (1) | 1 → 0 | 102 → 52 |
+| 781–816 | 36 | 35 → 36 | 35 → 36 | 1 (0) → 0 | 0 | 0 |
+| 817–1800 | 906 → 935 | 0 → 143 | mort → 984 | 9 (2) → 9 (3) | 1 → 0 | 211 → 182 |
+
+- Thomas compte pour 192 pas exposés en soin, d145 à d336, dans les deux
+  versions. Zoe prend le reste. Le trou à d711 disparaît quand elle évite
+  l’ancien rendez-vous. À d816 elle soigne encore le survivant. Puis
+  d817 à d959 inclus donnent 143 pas supplémentaires avant la fin à d960.
+  Total **+1 + 1 + 143 = +145**, de 423 à 568. Cette colonne du CSV est
+  commune aux deux personnages, à compter une seule fois.
+- Toutes activités confondues, Zoe passe de d584–1722 à d584–1187 puis
+  d1202–1765. Elle gagne 14 pas hors portée à d1188–1201 mais en perd
+  43 à d1723–1765, soit **+29**. À d1723 elle est en (18,35) au lieu de
+  (27,39). Aucun tir dans ces 43 pas. Les positions et combats ont divergé.
+- L’archer 7 touchait Zoe à d631 puis la frappait de près à d721.
+  Il la touche désormais à d673 et rate à d763. Il la touche encore à
+  d943 pendant le pansement. À d959 ses PV sont alors **899 contre 907**.
+  Un coût réel est donc visible à cet instant. À d1800 elle vit dans
+  les deux versions avec 812 contre 753 PV. Elle saigne encore dans les
+  deux cas. Un avantage durable n’est pas établi.
+
+| Fin de pas | Zoe, PV / sang / plaies | Victor, PV / sang / plaies |
+|---|---|---|
+| 616 | 1000 / 1000 / 0 | 471 / 292 / 8 |
+| 780 | 901 / 987 / 2 → 950 / 987 / 1 | 487 / 146 / 8, débit 146 → 0 |
+| 816 | 903 / 962 / 2 → 951 / 974 / 1 | mort → 495 / 147 / 8 |
+| 1800 | 753 / 444 / 5 → 812 / 627 / 4 | mort → 735 / 171 / 8, encore à terre |
+
+Victor subit cinq tirs dont trois touches et quatre contacts, soit 527
+dégâts avant d617 dans les deux versions. Aucun coup sur lui ensuite.
+Les pas supplémentaires à portée de Victor découlent de sa survie.
+Après décès, les zéros du CSV codent son absence.
+
+### Ce qui était visible à d616
+
+Départ (21,28), archer prêt en (23,34), massue en (9,19). Rejouer la
+marche seule à santé constante avec les ennemis fixes. L’ancien trajet
+passe par (21,29) jusqu’à (21,32) puis (22,32). Les 94 pas de marche
+sont à portée, dont 67 avec ligne de vue, et n’amènent pas au patient.
+Le nouveau passe par (20,28) jusqu’à (16,28) puis (15,27).
+Les 102 pas sont à portée, **aucun avec ligne de vue**. À horizon
+commun des 94 premiers pas, cela donne donc 67 contre zéro. La massue
+ne couvre ni l’un ni l’autre. Les huit pas de marche de plus n’annonçaient
+pas un tir supplémentaire. L’archer se déplace ensuite et tire à quatre
+cases. Les positions figées n’anticipent pas cette poursuite.
+
+Contre-exemple construit à la même distance de six cases. Dégager le
+terrain et placer un mur en (22,30). Le départ et l’ancien pas vers
+(22,28) restent masqués. Le pas vers (20,28) ouvre le tir. Le contrôle
+de distance seul l’autorisait. La garde vérifie désormais la portée
+de combat, archerie comprise, puis le couvert si un unique archer est
+déjà à portée et n’a pas de ligne de vue. Au plus un test de vue au
+départ puis un par point du détour. Le test crossing_from_cover vérifie
+que la réservation et le trajet sont inchangés en cas de refus. Aucun
+effet sur les 100 lignes, ni sur les coups observés, par rapport à
+1cfe700. Une route passant brièvement à découvert peut donc être refusée
+même si le détour restant sera dangereux lui aussi. Un départ déjà à
+découvert ne bénéficie pas de cette garantie. Les ennemis mobiles, les
+changements de terrain et les durées futures restent imprévisibles.
+
+### Les autres hausses
+
+Sur les 99 autres paires, aucun titulaire ni candidat n’augmente son
+temps total à portée. Le temps exposé en soins monte d’un pas dans cinq
+branches automatiques. F16 à +30, +60, +300 a quatre nouveaux pas classés
+en soin pour trois sortants. D4 à +30, +60 en a cinq pour quatre sortants.
+Aucun tir ou contact sur les titulaires concernés, tous deux à 1000 PV et
+sans plaie à la fin. Les séquences de coups reçus par les colons
+(tick, attaquant, cible, mode, dégâts et distance) sont identiques dans
+ces 99 paires. Le comptage géométrique historique conserve le rayon de
+base de huit cases pour les arcs. La garde utilise la portée effective.
+
 ## Ce que le moteur accepte
 
 Seul un Tend automatique en marche sans progrès, vers une ancienne
@@ -105,13 +194,22 @@ Conserver les mêmes fichiers entre les versions.
 
 Recherches cumule job_paths pour tous les travaux, avec les tentatives
 de correction. L'initialisation des tableaux A* reste proportionnelle
-à la carte même avec la limite de visites. Six paires Windows GNU release,
-ordre alterné, exécutables de test déjà construits et sortie redirigée,
-processus et chargement des scènes compris. Durées en ms, 320, 182, 191,
-198, 186, 211 avant et 330, 235, 230, 190, 198, 199 après, médianes
-194,5 et 214,7 ms. La suite de tests debug tournait aussi. La dispersion
-ne permet pas d'isoler le coût de la correction. Sur les 100 branches,
-les recherches de tous les travaux passent de 537 à 525.
+à la carte même avec la limite de visites. Mesure Windows GNU release,
+sans test ni compilation en parallèle. Même banc instrumenté des deux
+côtés, AID_TRACE absent, sortie redirigée, exécutables déjà construits.
+Écarter une paire de chauffe, puis dix paires en alternant l’ordre.
+Médianes **171,63 → 172,06 ms** pour tout le processus, chargement des
+scènes et combats inclus. Plages 170,41–180,04 et 170,71–172,90 ms.
+L’écart de 0,44 ms ne permet pas d’isoler le coût de la garde. Les
+recherches de tous les travaux passent de 537 à 525.
+
+Pour les traces, appliquer aussi sur la référence les seuls ajouts de
+test de combat.rs, puis définir AID_TRACE=1 et relancer paired_triage.
+Les lignes scene délimitent les branches jusqu’à pair. Les lignes coup
+portent le tick absolu de fin de pas, soustraire 1185 pour le délai
+de F4 à +60. Les lignes etat donnent d, id, x, y, PV, sang, débit,
+plaies, activité, ennemis à portée, id du secouriste ou zéro et présence
+d’un secouriste exposé. Les lignes trajet donnent les deux projections.
 
 ## Chromium 159, Windows GNU 1.88
 

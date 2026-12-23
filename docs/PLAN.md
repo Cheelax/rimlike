@@ -676,7 +676,9 @@ est un joueur de plus, présent partout.
   continue d'un combattant ferait alterner les destinations. La limiter
   au contact conserve les deux reprises des ordres explicites. Une seule
   survie supplémentaire sur [100 branches](benchmarks/recits/triage.md),
-  avec une exposition plus longue de Zoe dans ce cas. Protocole 42.
+  avec une exposition plus longue de Zoe après le décès évité. À distance
+  égale un mur peut masquer un seul des deux chemins. Refuser de perdre
+  le couvert initial face à un archer déjà à portée. Protocole 42.
 
 - 2026-12-23 — **Temps de lecture du secours.** À ×10, les 365 ms
   du camp 2 ne permettent pas trois secondes de lecture. En solo,
