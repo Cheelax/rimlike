@@ -423,8 +423,18 @@ function handle(message: MainToWorker): void {
       if (message.site !== undefined) {
         const sim = runner?.sim;
         const tick = sim?.tick() ?? 0;
-        if (lockstep) lockstep.issue(message.bytes);
-        const result = !lockstep && sim ? queueSiteOrder(sim, message.bytes, message.site) : "unknown";
+        if (lockstep) {
+          const plan = message.site;
+          const client = lockstep;
+          post({ type: "siteResult", plan, tick, result: "pending" });
+          const timeout = setTimeout(() => client.forgetSite(), 10000);
+          client.issueSite(message.bytes, plan, result => {
+            clearTimeout(timeout);
+            post({ type: "siteResult", plan, tick: sim?.tick() ?? tick, result });
+          });
+          return;
+        }
+        const result = sim ? queueSiteOrder(sim, message.bytes, message.site) : "unknown";
         post({ type: "siteResult", plan: message.site, tick, result });
       } else if (lockstep) lockstep.issue(message.bytes);
       else runner?.sim?.applyEncoded(message.bytes);

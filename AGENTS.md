@@ -598,3 +598,9 @@ Contrats ajoutés le 2026-12-23 (accès aux vivres) :
 - Poste de montage, protocole 49. Commande 47 SecureBuild, plan, colon
   et poste optionnel (absence pour annuler depuis l’alerte). Job Outside
   en fin d’enum, activité 9. Lecture Worker buildPost, voir docs/protocol.md.
+
+- Retour de dernière issue en coopération. Le reçu existant de la commande
+  47 sert aussi en salle nommée. Après identification du joueur et des
+  octets, pending_len donne le rang avant insertion. step_with_site(rang,
+  plan) avance exactement un tick et renvoie 0 inconnu, 1 refus, 2 poste
+  affecté ou 3 annulation. Aucun changement de sauvegarde ni de protocole.

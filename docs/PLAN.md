@@ -670,6 +670,14 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-23 — **Dernière issue en coopération.** Une seule demande
+  de chantier à la fois par interface. Le reçu existant, le joueur et les
+  octets identifient la commande. Rust observe son résultat au rang exact
+  dans le pas commun, sans rien écrire dans la sauvegarde. Une coupure,
+  une restauration ou dix secondes sans preuve rendent le résultat incertain,
+  sans rejeu. L’affectation du poste ne garantit pas la fin du chantier.
+  [Essais à deux](benchmarks/recits/penurie/acces/sortie/passage/poste/rythme/duo/README.md).
+
 - 2026-12-23 — **Du temps pour la dernière issue.** En solo, l’option
   de retour à ×1 couvre aussi le premier risque de chaque plan encore
   actif, y compris au chargement, avant le premier pas. Une reprise ou

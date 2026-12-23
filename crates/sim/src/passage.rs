@@ -145,7 +145,7 @@ impl Sim {
         }
     }
 
-    pub(super) fn secure_build(&mut self, plan: u32, pawn: u32, post: Option<Point>) {
+    pub(super) fn secure_build(&mut self, plan: u32, pawn: u32, post: Option<Point>) -> bool {
         if let Some(post) = post {
             if let Ok((i, actual, path)) = self.offer(plan, pawn) {
                 if actual == post {
@@ -154,6 +154,7 @@ impl Sim {
                         blueprint: plan,
                         post,
                     };
+                    return true;
                 }
             }
         } else if self.at_risk(plan, pawn) {
@@ -165,8 +166,10 @@ impl Sim {
                     x1: x,
                     y1: y,
                 });
+                return !self.blueprints.iter().any(|b| b.id == plan);
             }
         }
+        false
     }
 
     pub(super) fn post_valid(&self, i: usize, plan: u32, post: Point) -> bool {
@@ -323,6 +326,26 @@ mod tests {
         pawn: 3,
         post: None,
     };
+    #[test]
+    fn site_result_follows_command_order() {
+        for orders in [[MOVE, MOVE, CANCEL], [CANCEL, CANCEL, MOVE]] {
+            let mut reference = fixture();
+            for _ in 0..180 {
+                reference.step(&[]);
+            }
+            let start = reference.snapshot();
+            reference.step(&orders);
+            for rank in 0..4 {
+                let mut s = Sim::restore(&start).unwrap();
+                assert_eq!(
+                    s.step_with_site(&orders, rank),
+                    (rank < 3).then_some(rank == 0)
+                );
+                assert_eq!(s.snapshot(), reference.snapshot());
+            }
+        }
+    }
+
     #[test]
     fn directed_build() {
         let mut s = fixture();

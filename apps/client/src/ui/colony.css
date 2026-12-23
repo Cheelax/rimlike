@@ -53,6 +53,11 @@ button { -webkit-tap-highlight-color: transparent; }
 .passage-risk strong { width: 100%; color: #ffe4d9; font-size: 13px; }
 .colony-status .passage-risk button { font-size: 12px; padding: 6px; background: #fff1d2; color: #522814; border: 1px solid #ffbb8b; border-radius: 4px; }
 .colony-status .passage-risk button:hover { background: #ffd498; }
+.colony-status .passage-risk button:disabled { opacity: .65; cursor: wait; }
+.colony-status .passage-risk[data-result="pending"],
+.colony-status .passage-risk[data-result="unknown"] { background: #39311af5; border-color: #e4bc70; }
+.colony-status .passage-risk:is([data-result="moved"], [data-result="cancelled"]) { background: #203d32f5; border-color: #79ca95; }
+.passage-risk[data-result] strong { color: #fff6e3; }
 .colony-status .raid-status { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; white-space: normal; }
 .colony-status .raid-status strong { color: #ffe4d9; font-size: 12px; }
 .colony-status .raid-status:hover { border-color: #ffb09b; background: #66342eef; }

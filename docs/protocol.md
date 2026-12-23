@@ -3298,3 +3298,14 @@ colon menacé (4) ou aucun trajet sûr trouvé (5).
 Outside conserve le code de travail 9, le numéro du plan et le poste.
 Le trajet ordinaire du colon est sérialisé. Aucun champ supplémentaire
 hors de cette variante en fin d’enum. Les snapshots 48 restent lisibles.
+
+### Retour de dernière issue en coopération
+
+Le client associe un reçu à SecureBuild en salle nommée comme en salle
+de case. À l’exécution du bundle, il vérifie joueur, reçu et octets.
+Le rang dans la file WASM juste avant insertion désigne la commande à
+observer. Le pas commun produit localement le résultat pour ce plan,
+sans état durable ni message réseau supplémentaire. Le refus vient
+du moteur. Un ordre sans preuve après dix secondes, une coupure ou un
+nouveau snapshot reste incertain et ne repart pas automatiquement.
+Une affectation réussie ne préjuge pas de la pose finale.

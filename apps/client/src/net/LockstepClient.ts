@@ -26,7 +26,7 @@ import {
   type ServerMessage,
   type StartClimate, NO_PLAYER } from "@rimlike/protocol";
 
-import type { CreateSim, RestoreSim, SimLike } from "./SimLike";
+import type { CreateSim, RestoreSim, SimLike, SiteEffect } from "./SimLike";
 import type { Transport } from "./Transport";
 
 /**
@@ -342,6 +342,40 @@ export class LockstepClient {
   /** Voir `LockstepState.lastReconnectLostCommands`. */
   private lastReconnectLostCommandsValue = 0;
   private unconfirmed = 0;
+  private siteReady = false;
+  private site?: {
+    receipt: string;
+    player: PlayerId;
+    bytes: Uint8Array;
+    plan: number;
+    done: (result: SiteEffect) => void;
+  };
+
+  forgetSite(): void {
+    const pending = this.site;
+    this.site = undefined;
+    pending?.done("unknown");
+  }
+
+  issueSite(bytes: Uint8Array, plan: number, done: (result: SiteEffect) => void): void {
+    if (this.site || !this.siteReady || this.phase !== "running" || this.playerId === null ||
+        this.reconnectingFlag || this.transport.reconnecting) {
+      done("unknown");
+      return;
+    }
+    const receipt = this.newReceipt();
+    this.site = { receipt, player: this.playerId, bytes: bytes.slice(), plan, done };
+    try {
+      this.sendCommand(bytes, receipt);
+    } catch {
+      this.forgetSite();
+    }
+  }
+
+  private newReceipt(): string {
+    return Array.from(crypto.getRandomValues(new Uint8Array(16)),
+      byte => byte.toString(16).padStart(2, "0")).join("");
+  }
   private outstanding = new Set<string>();
   private missingReceipts: string[] = [];
   private lastReconnectUnconfirmed = 0;
@@ -361,7 +395,12 @@ export class LockstepClient {
     // sait se reconnaître tout seul (`ReconnectingTransport`), c'est
     // `reconnect()` qui nous prévient d'un nouvel essai, pas cet appel — qui ne
     // revient ici qu'à l'abandon définitif (§8, doc de `ReconnectingTransport`).
+    this.transport.onInterrupted?.(() => {
+      this.siteReady = false;
+      this.forgetSite();
+    });
     this.transport.onClose(() => {
+      this.forgetSite();
       this.phase = "closed";
       this.emit();
     });
@@ -416,6 +455,8 @@ export class LockstepClient {
   reconnect(): void {
     if (this.roomName === "" || this.playerName === "") return;
     this.phase = "connecting";
+    this.siteReady = false;
+    this.forgetSite();
     this.reconnectingFlag = true;
     this.attemptsValue += 1;
     this.send({ type: "join", room: this.roomName, name: this.playerName, protocol: PROTOCOL_VERSION });
@@ -448,17 +489,20 @@ export class LockstepClient {
    * `LockstepState.lastReconnectLostCommands`).
    */
   issue(bytes: Uint8Array): void {
+    this.sendCommand(bytes);
+  }
+
+  private sendCommand(bytes: Uint8Array, tracked?: string): void {
     if (this.reconnectingFlag) {
       this.lostCommandsValue += 1;
       return;
     }
     this.unconfirmed++;
     if (!this.roomName.startsWith("tile-")) {
-      this.send({ type: "command", payload: bytes });
+      this.send({ type: "command", payload: bytes, ...(tracked && { receipt: tracked }) });
       return;
     }
-    const receipt = Array.from(crypto.getRandomValues(new Uint8Array(16)),
-      byte => byte.toString(16).padStart(2, "0")).join("");
+    const receipt = tracked ?? this.newReceipt();
     this.outstanding.add(receipt);
     if (this.outstanding.size > 64) this.outstanding.delete(this.outstanding.values().next().value!);
     this.send({ type: "command", payload: bytes, receipt });
@@ -618,16 +662,30 @@ export class LockstepClient {
         break;
       }
       while (this.nextTick <= bundle.to && executed < maxTicks) {
+        // Le reçu identifie l’envoi, pas son effet. Le rang est celui de
+        // la file décodée, même après une commande illisible dans le bundle.
+        const pending = this.site;
+        let rank: number | undefined;
         for (const command of commandsAt(bundle, this.nextTick)) {
           // Tous les clients reçoivent les mêmes octets et les ignorent tous :
           // le lockstep reste cohérent, le Worker ne s'arrête pas.
           try {
+            const own = pending && command.player === pending.player && command.receipt === pending.receipt &&
+              command.payload.length === pending.bytes.length && command.payload.every((b, i) => b === pending.bytes[i]);
+            const index = own ? sim.pendingLen?.() : undefined;
             sim.applyEncoded(command.payload);
+            if (own) rank = index;
           } catch (e) {
             this.fail("bad_command", `commande illisible ignorée au tick ${this.nextTick} : ${String(e)}`);
           }
         }
-        sim.step(1);
+        if (pending && rank !== undefined && sim.stepWithSite) {
+          const result = sim.stepWithSite(rank, pending.plan);
+          this.site = undefined;
+          pending.done(this.state.roomDesynced ? "unknown" : result);
+        } else {
+          sim.step(1);
+        }
         this.nextTick += 1;
         executed += 1;
         // Hash de l'état **avant** d'exécuter ce tick, donc juste après le
@@ -864,6 +922,8 @@ export class LockstepClient {
 
   /** Repart d'un tick connu : nouvelle partie ou snapshot reçu. */
   private resetTo(tick: number): void {
+    this.siteReady = false;
+    this.forgetSite();
     this.nextTick = tick;
     this.queue.length = 0;
     this.expectFrom = null;
@@ -884,6 +944,7 @@ export class LockstepClient {
           return;
         }
         this.simInstance = sim;
+        this.siteReady = true;
         this.onSim?.(sim);
         for (const player of this.snapshotRequests.splice(0)) {
           this.serveSnapshot(player);

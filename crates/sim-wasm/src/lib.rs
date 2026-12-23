@@ -180,6 +180,27 @@ impl WasmSim {
         self.refresh_buffers();
     }
 
+    /// Un pas. 0 inconnu, 1 refus, 2 poste affecté, 3 plan annulé.
+    pub fn step_with_site(&mut self, rank: usize, expected: u32) -> u8 {
+        let commands = core::mem::take(&mut self.pending);
+        let result = self.inner.step_with_site(&commands, rank);
+        self.refresh_buffers();
+        match (commands.get(rank), result) {
+            (Some(sim::Command::SecureBuild { plan, post, .. }), Some(applied))
+                if *plan == expected =>
+            {
+                if !applied {
+                    1
+                } else if post.is_some() {
+                    2
+                } else {
+                    3
+                }
+            }
+            _ => 0,
+        }
+    }
+
     /// Rejoue le **scénario de référence** du sim sur `n` tours de boucle :
     /// pour chaque `t` de 0 à `n`, `sim::scenario::demo_commands(&sim, t)`
     /// puis un pas — l'ordre exact de la boucle native

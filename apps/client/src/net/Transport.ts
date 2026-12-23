@@ -17,6 +17,8 @@ export interface Transport {
    * (un appelant peut toujours ignorer des arguments qu'on lui offre).
    */
   onClose(cb: (code?: number, reason?: string) => void): void;
+  onInterrupted?(cb: () => void): void;
+  readonly reconnecting?: boolean;
   close(): void;
 }
 
@@ -202,8 +204,15 @@ export class ReconnectingTransport implements Transport {
     transport.onClose((code, reason) => this.handleClose(code, reason));
   }
 
+  private interrupted?: () => void;
+
+  onInterrupted(cb: () => void): void {
+    this.interrupted = cb;
+  }
+
   private handleClose(code?: number, reason?: string): void {
     if (this.explicitlyClosed) return;
+    this.interrupted?.();
     this.consecutiveFailures += 1;
     if (this.consecutiveFailures >= this.maxAttempts) {
       this.closed?.(code, reason);

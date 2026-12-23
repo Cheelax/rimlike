@@ -9,7 +9,8 @@ const refusals = [
   "Aucun poste libre accessible dans la zone examinée.",
 ];
 
-export function BuildPost({ renderer, bridge, plan, pawn, speed }: {
+export function BuildPost({ renderer, bridge, plan, pawn, speed, pending }: {
+  pending?: boolean;
   renderer: Renderer | null;
   bridge: SimBridge | null;
   plan: number;
@@ -43,8 +44,8 @@ export function BuildPost({ renderer, bridge, plan, pawn, speed }: {
   return <>
     {offer?.[0] === 0 ? <>
       <small>Marche · {route} · {offer[3]} ticks (≈ {(offer[3] / (60 * speed)).toLocaleString("fr", { maximumFractionDigits: 2 })} s à ×{speed})</small>
-      <button onClick={() => bridge?.issue(encodeSecureBuild(plan, pawn, offer), plan, scene)}>Finir depuis ({offer[1]}, {offer[2]})</button>
+      <button disabled={pending} onClick={() => bridge?.issue(encodeSecureBuild(plan, pawn, offer), plan, scene, `Poste (${offer[1]}, ${offer[2]})`)}>Finir depuis ({offer[1]}, {offer[2]})</button>
     </> : <small>{offer ? refusals[offer[0]] ?? "Lecture indisponible" : "Recherche du côté libre…"}</small>}
-    <button onClick={() => bridge?.issue(encodeSecureBuild(plan, pawn), plan, scene)}>Annuler ce chantier</button>
+    <button disabled={pending} onClick={() => bridge?.issue(encodeSecureBuild(plan, pawn), plan, scene, "Annulation")}>Annuler ce chantier</button>
   </>;
 }

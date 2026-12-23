@@ -15,6 +15,7 @@
  * `ArrayBuffer` sont transférés, jamais clonés.
  */
 
+import type { SiteEffect } from "../net/SimLike";
 import type { LockstepState } from "../net/LockstepClient";
 
 /** Un `frame` sur `HASH_EVERY_FRAMES` porte le hash : il coûte une sérialisation complète. */
@@ -52,7 +53,7 @@ export type InitMessage =
       readonly name: string;
     };
 
-export type SiteResult = "late" | "queued" | "unknown";
+export type SiteResult = "late" | "queued" | "pending" | SiteEffect;
 
 export type MainToWorker =
   | InitMessage

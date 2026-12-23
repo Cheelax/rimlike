@@ -95,6 +95,11 @@ export class SimHandle implements SimLike {
     return this.inner.height();
   }
 
+  stepWithSite(rank: number, plan: number) {
+    const code = this.inner.step_with_site(rank, plan);
+    return (["unknown", "refused", "moved", "cancelled"] as const)[code] ?? "unknown";
+  }
+
   step(n: number): void {
     this.inner.step(n);
   }
