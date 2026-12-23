@@ -3177,3 +3177,13 @@ activité, comprimer strictement plus tôt que le titulaire et respecter
 les deux plafonds observés. Un seul ennemi à portée est toléré, comme
 pour une reprise de trajet. Aucun abandon avant validation. Un succès
 avance la série et crée le même Tend sur ordre que la commande 33.
+
+## Trajet du triage automatique · v42
+
+La v41 ne simule pas les corrections et ne peut plus rejoindre la salle.
+Les checkpoints v8 à v41 restent lisibles. Aucun changement de commande,
+d'IPC, de sauvegarde ou de format de firstAid. En état 3, le trajet et
+les délais tiennent compte du contact sur la route périmée. Le motif 3
+reste possible avant une bifurcation ou en cas de refus. Le nouveau
+trajet est celui de Tend, visible dès la lecture suivant la décision.
+La commande 45 reprend le même calcul pour comparer le titulaire.

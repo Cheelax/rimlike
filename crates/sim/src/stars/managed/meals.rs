@@ -960,11 +960,7 @@ fn forest_four() {
             let mut stop = None;
             let resume = if reaction == 30 { 258 } else { 337 };
             for d in 0..=1800 {
-                let Some(v) = s.pawns().iter().find(|p| p.id == 1) else {
-                    assert_eq!((reaction, orders.len(), d), (60, 1, 816));
-                    println!("mort +{reaction}/{} à {d}", orders.len());
-                    break;
-                };
+                let v = s.pawns().iter().find(|p| p.id == 1).expect("Victor vivant");
                 let helpers = s
                     .pawns()
                     .iter()
@@ -986,8 +982,8 @@ fn forest_four() {
                     } else if d == resume {
                         assert_eq!(medic, Some(3));
                     }
-                    if reaction == 60 && d == 815 {
-                        assert_eq!((s.tick(), v.blood, v.bleed_rate()), (2000, 146, 146));
+                    if reaction == 60 && d == 780 {
+                        assert_eq!((s.tick(), v.blood, v.bleed_rate()), (1965, 146, 0));
                         assert_eq!(medic, Some(3));
                     }
                 }
@@ -1000,7 +996,7 @@ fn forest_four() {
                     medic,
                     row.get(2).copied(),
                 );
-                if last != Some(state) || d == 1 || d == 815 {
+                if last != Some(state) || matches!(d, 1 | 617 | 780) {
                     let actors = s
                         .pawns()
                         .iter()
@@ -1019,6 +1015,16 @@ fn forest_four() {
                 }
                 s.step(if d == 0 { orders } else { &[] });
             }
+            assert_eq!(
+                stop,
+                Some(match (reaction, orders.is_empty()) {
+                    (30, true) => 838,
+                    (30, false) => 836,
+                    (60, true) => 808,
+                    (60, false) => 780,
+                    _ => unreachable!(),
+                })
+            );
             println!(
                 "bilan +{reaction}/{} {stop:?} {:?}",
                 orders.len(),

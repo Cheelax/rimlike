@@ -3937,9 +3937,9 @@ export function App() {
                   {aidState === 2 && <div>Le secouriste peut corriger son trajet deux fois. Annulez pour rendre la main au triage.</div>}
                   {aidState === 1 && <div>Sans ordre, le triage continue. Sur ordre, le secouriste cesse de se défendre.{!helpers.length && " Personne de disponible avec un trajet praticable."}</div>}
                   {aidState && bleed !== 0xffffffff && <div>Au débit actuel, hémorragie fatale dans ≈ {aidTime(bleed, stats.speed)} ({bleed} ticks à ×{stats.speed}{stats.paused && ", en pause"}). Estimations si le blessé reste sur place, sans nouvelle plaie ni interruption.</div>}
-                  {aidState === 3 && <div>Le triage continue. {helpers.length === 1 && helpers[0].reason === 0
-                    ? "Aucun autre secouriste disponible avec un trajet praticable."
-                    : "Le remplaçant cesse de se défendre. Le premier trajet est abandonné. Après deux détours, le secours peut échouer."}</div>}
+                  {aidState === 3 && <div>{helpers[0]?.walk > 0 && "Le secouriste peut s’arrêter près du blessé ou changer de trajet si celui-ci tombe. "}
+                    {helpers.length === 1 && helpers[0].reason === 0 && "Aucun autre secouriste disponible avec un trajet praticable."}
+                    {helpers.length > 1 && "Le remplaçant cesse de se défendre. Le premier trajet est abandonné. Après deux détours, le secours peut échouer."}</div>}
                   {helpers.map(h => (
                     <div className="portion-event" key={h.id}>
                       <b>{stats.names[h.id]}</b> · {(aidState === 1 || (aidState === 3 && h !== helpers[0])) && h.job !== 0 ? "interrompt son activité" : "activité"} · {JOB_LABELS[h.job]}

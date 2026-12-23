@@ -546,3 +546,7 @@ Contrats ajoutés le 2026-12-23 (remplacement en marche) :
 - Protocole 41, commande 45 ReplaceMedic. En état 3 de firstAid, titulaire
   en premier et motif supplémentaire avant les coordonnées de chaque
   trajet. Voir docs/protocol.md. Même format de sauvegarde.
+
+Contrats ajoutés le 2026-12-23 (trajet du triage) :
+- Protocole 42. Même commande 45, même snapshot. firstAid en état 3
+  décrit le trajet corrigé, avec arrêt au contact sur un rendez-vous périmé.
