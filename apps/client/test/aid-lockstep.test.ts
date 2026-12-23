@@ -196,8 +196,8 @@ it.each([2, 46_202, 46_201, 102_147, 59_822, 70_000, 13_202, 5_641, 2_148, 18_00
       return;
     }
     if (shade) {
-      expect(a.sim().story()[1]).toBe("Une place à l’ombre");
-      a.client.issue(WasmSim.encode_choose_story(1, 0));
+      expect(a.sim().story()[15]).toContain("Décaler");
+      a.client.issue(WasmSim.encode_choose_story(1, 2));
       b.client.issue(WasmSim.encode_choose_story(0, 1));
       await until(() => !!a.sim().story()[6]);
       b.drop();

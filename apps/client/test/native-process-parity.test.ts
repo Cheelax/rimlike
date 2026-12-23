@@ -166,7 +166,7 @@ describe("le vrai processus natif produit le même état que le WASM", () => {
     try {
       await native.restore(map, bytes);
       for (const n of [1, 45, 180, 400]) {
-        const commands = [0, 1].map(choice => wasm.WasmSim.encode_choose_story(1, choice));
+        const commands = [2, 0, 1].map(choice => wasm.WasmSim.encode_choose_story(1, choice));
         for (const command of commands) browser.apply_encoded(command);
         await native.step(map, browser.tick(), Array.from({ length: n }, (_, i) => i ? [] : commands));
         browser.step(n);

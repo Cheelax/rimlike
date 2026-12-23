@@ -16,7 +16,7 @@ export function StoryPage({ data, returning, choose, focus, tool, contract, back
   const [serial, title, line, left, right, ticks, selected, x, y] = data;
   const person = data[13];
   const deadline = data[14];
-  const refusal = data[15];
+  const alternative = data[15];
   const seconds = Math.ceil(Number(ticks) / 60);
   return <aside className="first-steps traveler" data-shade={title === "Une place à l’ombre" || undefined} data-open={!folded} aria-label={contract ? "Contrats" : "Récit"}>
     <div className="first-steps-heading">
@@ -52,7 +52,7 @@ export function StoryPage({ data, returning, choose, focus, tool, contract, back
         {title === "Les pieds au sec" && <button className="route" onClick={() => choose(Number(serial), 3)}>
           Reporter le dallage · 5 min à ×1<br />Sans réservation · reprise manuelle
         </button>}
-        {refusal && <button className="route" onClick={() => choose(Number(serial), returning ? 5 : 2)}>{refusal}</button>}
+        {alternative && <button className="route" onClick={() => choose(Number(serial), returning ? 5 : 2)}>{alternative}</button>}
         <button className="route" onClick={contract || returning ? back : () => fold(true)}>{returning || title === "Les pieds au sec" ? "Replier · le délai continue" : deadline ? "Décider plus tard" : "Laisser passer · replier"}</button>
       </>}
       <button className="route" onClick={() => focus(Number(x), Number(y))}>{person ?? "Voir le lieu du dépôt"}</button>

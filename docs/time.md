@@ -413,3 +413,5 @@ validée ouvre les 1 200 ticks habituels pour marcher et poser.
 Une place à l’ombre. Fenêtre de 4 200 ticks, marche, attente et pause
 commune de 360 ticks dans une limite de 1 800 ticks après accord. Durées
 physiques indépendantes de K. Les besoins gardent leur cadence à K.
+
+Le décalage facultatif du départ pour l’ombre suit la différence des marches en ticks réels, sans facteur K.

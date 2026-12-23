@@ -341,6 +341,9 @@ pub enum Job {
         remaining: u32,
     },
     Shade,
+    ShadeWait {
+        until: u64,
+    },
 }
 
 impl Job {
@@ -383,7 +386,7 @@ impl Job {
             Job::SeekStone => 45,
             Job::Salvage { .. } => 48,
             Job::Pave { .. } => 49,
-            Job::Shade => 50,
+            Job::Shade | Job::ShadeWait { .. } => 50,
             Job::MeetMedic { .. } => 46,
             Job::Reunion => 47,
             Job::Flee => 13,

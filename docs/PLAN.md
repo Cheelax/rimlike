@@ -670,6 +670,13 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-23 — **Décaler le départ vers l’ombre.** En désert, le premier
+  arrivé peut patienter dans une pièce plus chaude que dehors. Sur la case
+  de départ plus fraîche, attendre l’écart estimé réduit cette exposition
+  sans rendre de temps de travail. Choix facultatif, mêmes urgences,
+  besoins et refus. Protocole 53, activité 50, marche inchangée.
+  [Calendrier et mesures par colon](benchmarks/recits/ombre/calendrier.md).
+
 - 2026-12-23 — **Une place à l’ombre.** Au-dessus de 32 °C dans le désert,
   une pièce sans foyer offre deux places voisines. Le repos commun change
   seulement le ressenti du duo. La marche et l’attente dans la pièce chaude

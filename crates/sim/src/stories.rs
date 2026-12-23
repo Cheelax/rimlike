@@ -197,7 +197,8 @@ impl Sim {
         }
         if choice > 1
             && !(choice == 3 && self.paving_open())
-            && !(choice == 2 && (self.cache_open() || self.paving_open()))
+            && !(choice == 2
+                && (self.cache_open() || self.paving_open() || self.tail.shade.active.is_some()))
         {
             return;
         }
@@ -484,6 +485,8 @@ impl Sim {
             let shade = (!b.recent.contains(&SHADE))
                 .then(|| self.shade_candidate())
                 .flatten();
+            #[cfg(test)]
+            shade::observe(self, b, shade.as_ref());
             if shade.is_some() {
                 weights[SHADE as usize] = 6;
             }
