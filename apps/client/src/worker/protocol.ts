@@ -239,6 +239,8 @@ export interface FrameMessage {
   readonly difficulty: number;
   /** Richesse de la colonie (`sim-wasm::wealth`), pour le HUD stock. */
   readonly wealth: number;
+  /** Incomplet puis groupes plan, x, y, colon, surface. */
+  readonly passageRisks: Uint32Array;
   /** [posture (0 libre, 1 tenir, 2 veille), hostiles, préavis, forces, id]. */
   readonly raidStatus: Uint32Array;
   /** Pénurie [colon, piles réservées, gibier] ou MAX × 3, puis éventuellement [colon, cible, fatigue]. Vide sans alerte. */
@@ -355,6 +357,7 @@ export function transferablesOf(message: WorkerToMain): ArrayBuffer[] {
       return [message.fire.buffer as ArrayBuffer];
     case "frame":
       return [
+        message.passageRisks.buffer as ArrayBuffer,
         message.raidStatus.buffer as ArrayBuffer,
         message.foodShortage.buffer as ArrayBuffer,
         message.traveler.buffer as ArrayBuffer,

@@ -590,3 +590,7 @@ Contrats ajoutés le 2026-12-23 (accès aux vivres) :
   en ticks, désignation en cours, id du mineur (MAX si absent), travail
   réalisé en ticks et id de la pile visée. Sinon le septième entier vaut
   1 en confinement, si présent. Aucun ordre supplémentaire.
+
+- Dernière issue, lecture `passage_risks` → `frame.passageRisks`.
+  Un entier d’examen incomplet puis plan, x, y, colon, surface par risque.
+  Annulation manuelle via CancelBuild. Sauvegardes et protocole inchangés.

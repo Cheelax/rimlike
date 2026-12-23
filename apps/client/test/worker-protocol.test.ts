@@ -88,6 +88,7 @@ function frame(): FrameMessage {
     storyNotes: {},
     traveler: new Uint32Array([1, 2, 3]),
     witnesses: ["Lea"],
+    passageRisks: new Uint32Array([0, 240, 16, 21, 3, 1]),
     raidStatus: new Uint32Array([2, 6, 600, 24, 120, 7]),
     hasCarcass: false,
     foodShortage: new Uint32Array([3, 0, 7]),
@@ -262,8 +263,8 @@ describe("protocole du Worker de simulation", () => {
     const original = frame();
     const transfer = transferablesOf(original);
     // Un tampon transféré deux fois lèverait.
-    expect(transfer.length).toBe(21);
-    expect(new Set(transfer).size).toBe(21);
+    expect(transfer.length).toBe(22);
+    expect(new Set(transfer).size).toBe(22);
 
     const clone = structuredClone(original, { transfer });
     expect(Array.from(clone.stored)).toEqual([9, 8, 7, 6, 5, 4, 0, 0, 0]);
@@ -272,6 +273,8 @@ describe("protocole du Worker de simulation", () => {
     expect(Array.from(clone.foodShortage)).toEqual([3, 0, 7]);
     expect(Array.from(clone.traveler)).toEqual([1, 2, 3]);
     expect(clone.witnesses).toEqual(["Lea"]);
+    expect(Array.from(clone.passageRisks)).toEqual([0, 240, 16, 21, 3, 1]);
+    expect(original.passageRisks.byteLength).toBe(0);
     expect(original.raidStatus.byteLength).toBe(0);
     // Détachés côté émetteur : c'est le prix du transfert, et il est sans
     // conséquence puisque le Worker rebâtit ses tampons à chaque frame.
