@@ -1,4 +1,4 @@
-export type SiteEffect = "moved" | "cancelled" | "refused" | "unknown";
+export type SiteEffect = "moved" | "cancelled" | "refused" | "unknown" | "received";
 
 /**
  * Ce que la couche réseau attend d'un sim : le strict nécessaire au lockstep.
@@ -11,6 +11,7 @@ export interface SimLike {
   tick(): number;
   /** Avance de `n` ticks. En lockstep, toujours `step(1)` par tick. */
   step(n: number): void;
+  dispose?(): void;
   pendingLen?(): number;
   stepWithSite?(rank: number, plan: number): SiteEffect;
   /** Met en attente une commande encodée ; appliquée au prochain `step`. */

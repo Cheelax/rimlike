@@ -749,3 +749,54 @@ describe("départs", () => {
     expect(commandOrder(alice)).toEqual([[1, 10]]);
   });
 });
+
+describe("reprise privée d’un ordre de chantier", () => {
+  const key = "a".repeat(32);
+  const receipt = "b".repeat(32);
+  const payload = bytes(47, 5, 1, 0);
+
+  function submit() {
+    const host = new Recorder();
+    room.join("Alice", host.send);
+    const bob = room.join("Bob", new Recorder().send)!;
+    room.handle(1, { type: "start", seed: 1, width: 32, height: 32 });
+    for (let i = 0; i < 2; i++) {
+      room.handle(bob, { type: "command", payload, receipt, siteKey: key });
+    }
+    clock.tick();
+    expect(commandOrder(host)).toEqual([[bob, 5]]);
+    expect(JSON.stringify(host.received)).not.toContain(key);
+    room.leave(bob);
+  }
+
+  function resume(secret: string) {
+    const target = new Recorder();
+    const id = room.join("Bob", target.send, { key: secret, from: 0 })!;
+    room.handle(1, { type: "snapshot", tick: 3, data: bytes(1), forPlayer: id });
+    room.leave(id);
+    return target.ofType("snapshot")[0]!.siteHistory;
+  }
+
+  it("ignore le nom et le reçu public, ne sert la clé qu’une fois", () => {
+    submit();
+    expect(resume(receipt)).toBeUndefined();
+    expect(resume(key)?.ticks[0]?.commands).toEqual([{ player: 2, payload, receipt }]);
+    expect(resume(key)).toBeUndefined();
+  });
+
+  it("expire après dix secondes", () => {
+    submit();
+    now += 10001;
+    expect(resume(key)).toBeUndefined();
+  });
+
+  it("oublie la preuve en rouvrant la sauvegarde dans une nouvelle salle", () => {
+    submit();
+    room.stop();
+    room = new Room({ name: "test", startClock: clock.starter, log: () => {},
+      restore: { seed: 1, width: 32, height: 32, tick: 3, data: bytes(1) } });
+    room.join("Alice", new Recorder().send);
+    expect(resume(key)).toBeUndefined();
+    room.stop();
+  });
+});

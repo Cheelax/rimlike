@@ -32,6 +32,7 @@ import {
   PROTOCOL_VERSION,
   RESYNC_COOLDOWN_TICKS,
   SNAPSHOT_EVERY_TICKS,
+  SITE_HISTORY_TICKS,
   Scheduler,
   TICK_RATE,
   encodeMessage,
@@ -39,6 +40,7 @@ import {
   isWellFormedCommand,
   type Bundle,
   type ClientMessage,
+  type JoinMessage,
   type ErrorCode,
   type PlayerId,
   type PlayerInfo,
@@ -203,6 +205,7 @@ interface RoomPlayer {
   readonly send: Sender;
   /** Faux tant que le joueur attend son snapshot de rattrapage. */
   synced: boolean;
+  resume?: JoinMessage["siteResume"];
 }
 
 const defaultClock: ClockStarter = (onBundle, intervalMs) => {
@@ -222,6 +225,9 @@ export class Room {
   private readonly tile: TileRoom | null;
   /** Échelle du jour de la salle (voir `RoomOptions.dayScale`). */
   private readonly dayScaleValue: number;
+  // Capacité privée à usage unique, jamais transmise au planificateur.
+  private readonly siteKeys = new Map<string, { player: PlayerId; receipt: string; at: number }>();
+
   private readonly recentOrders = new Set<string>();
   private readonly hasReceipt: RoomOptions["hasReceipt"];
   private readonly onBundle: RoomOptions["onBundle"];
@@ -386,7 +392,7 @@ export class Room {
    * partie déclenche une demande de snapshot au host et ne reçoit aucun bundle
    * avant de l'avoir reçu.
    */
-  join(name: string, send: Sender): PlayerId | null {
+  join(name: string, send: Sender, resume?: JoinMessage["siteResume"]): PlayerId | null {
     if (this.isFull) {
       return null;
     }
@@ -394,6 +400,7 @@ export class Room {
       id: this.nextPlayerId++,
       name,
       send,
+      resume: resume && this.siteKeys.has(resume.key) ? resume : undefined,
       synced: this.roomState === "lobby",
     };
     this.players.push(player);
@@ -531,6 +538,12 @@ export class Room {
         if (message.receipt) {
           const id = message.receipt;
           if (this.recentOrders.has(id) || this.hasReceipt?.(id)) return;
+          if (message.siteKey) {
+            const key = message.siteKey;
+            if (this.siteKeys.has(key)) return;
+            this.siteKeys.set(key, { player: player.id, receipt: id, at: this.now() });
+            if (this.siteKeys.size > 64) this.siteKeys.delete(this.siteKeys.keys().next().value!);
+          }
           this.recentOrders.add(id);
           if (this.recentOrders.size > 256) this.recentOrders.delete(this.recentOrders.values().next().value!);
         }
@@ -588,6 +601,7 @@ export class Room {
 
   /** Arrête l'horloge. À appeler quand la salle est détruite. */
   stop(): void {
+    this.siteKeys.clear();
     if (this.stopClock !== null) {
       this.stopClock();
       this.stopClock = null;
@@ -723,6 +737,13 @@ export class Room {
     if (this.thawing && bundle.ticks.some(t => t.commands.some(c => c.payload[0] === 12))) {
       this.thawing = false;
     }
+    if (this.siteKeys.size) {
+      const now = this.now();
+      for (const [key, order] of this.siteKeys) {
+        if (now - order.at <= 10000) break;
+        this.siteKeys.delete(key);
+      }
+    }
     this.history.push(bundle);
     const message: ServerMessage = { type: "bundle", ...bundle };
     const text = encodeMessage(message);
@@ -765,6 +786,7 @@ export class Room {
       ? hashes[this.hostId] : undefined;
     if (reference !== undefined) this.lastPairTick = tick;
     if (report !== null) {
+      this.siteKeys.clear();
       this.roomState = "desynced";
       const outliers = reference === undefined ? this.ledger.outliers(report.tick)
         : this.players.filter(p => hashes[p.id] !== reference).map(p => p.id);
@@ -804,6 +826,7 @@ export class Room {
       const player = Number(key) as PlayerId;
       if (hashes[player] !== majority) {
         this.deviating.add(player);
+        this.siteKeys.clear();
         this.roomState = "desynced";
         if (player !== this.hostId) {
           this.tryAutoResync(player, tick);
@@ -925,7 +948,8 @@ export class Room {
         this.log(`[${this.name}] snapshot du tick ${tick} hors historique pour le joueur ${target.id}`);
         continue;
       }
-      target.send(snapshot);
+      const siteHistory = this.siteHistory(target, tick);
+      target.send(siteHistory ? encodeMessage({ type: "snapshot", tick, data, siteHistory }) : snapshot);
       const replay = this.history.since(tick);
       for (const bundle of replay) {
         target.send(encodeMessage({ type: "bundle", ...bundle }));
@@ -935,6 +959,40 @@ export class Room {
         `[${this.name}] joueur ${target.id} rattrapé depuis le tick ${tick} (${data.length} octets, ${replay.length} bundle(s) rejoué(s))`,
       );
     }
+  }
+
+  private siteHistory(target: RoomPlayer, tick: number): Bundle | undefined {
+    const resume = target.resume;
+    target.resume = undefined;
+    if (!resume || this.roomState !== "running") return;
+    const { key, from } = resume;
+    const order = this.siteKeys.get(key);
+    this.siteKeys.delete(key);
+    if (!order || this.now() - order.at > 10000 || tick <= from || tick - from > SITE_HISTORY_TICKS) return;
+    let next = from;
+    let matches = 0;
+    let budget = 16384;
+    const ticks: Bundle["ticks"][number][] = [];
+    for (const bundle of this.history.since(from)) {
+      if (bundle.from > next || bundle.to < next) return;
+      for (const row of bundle.ticks) {
+        if (row.tick < from || row.tick >= tick) continue;
+        for (const c of row.commands) {
+          budget -= c.payload.length + 96;
+          if (budget < 0 || c.payload[0] === 12) return;
+          if (c.receipt === order.receipt && c.player === order.player) matches++;
+        }
+        // Les autres reçus ne sont pas nécessaires au calcul.
+        if (row.commands.length) ticks.push({
+          tick: row.tick,
+          commands: row.commands.map(c => c.player === order.player && c.receipt === order.receipt
+            ? c : { player: c.player, payload: c.payload }),
+        });
+      }
+      next = bundle.to + 1;
+      if (next >= tick) break;
+    }
+    if (next >= tick && matches === 1) return { from, to: tick - 1, ticks };
   }
 
   private playerList(): PlayerInfo[] {

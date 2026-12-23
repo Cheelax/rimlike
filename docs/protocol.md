@@ -3306,6 +3306,35 @@ de case. À l’exécution du bundle, il vérifie joueur, reçu et octets.
 Le rang dans la file WASM juste avant insertion désigne la commande à
 observer. Le pas commun produit localement le résultat pour ce plan,
 sans état durable ni message réseau supplémentaire. Le refus vient
-du moteur. Un ordre sans preuve après dix secondes, une coupure ou un
-nouveau snapshot reste incertain et ne repart pas automatiquement.
-Une affectation réussie ne préjuge pas de la pose finale.
+du moteur. Une affectation réussie ne préjuge pas de la pose finale.
+
+#### Reprise du dernier ordre
+
+Extensions facultatives du protocole 49. Le Worker garde une seule
+demande pendant dix secondes, sans renvoi. Il tire deux valeurs aléatoires
+indépendantes de 128 bits. Le reçu circule comme avant dans les bundles.
+La clé privée `command.siteKey` voyage uniquement vers le relais, puis
+dans `join.siteResume` (key, from) à la reconnexion. Utiliser WSS hors
+développement. Ni nom ni reçu public ne permettent de réclamer la preuve.
+
+La salle lie cette clé au numéro de connexion initial et au reçu accepté.
+La table en mémoire contient au plus 64 entrées, utilisables dix secondes
+et consommées à la demande du snapshot. Elle disparaît si la salle s’arrête
+ou se désynchronise. Le serveur ne copie ni clé ni résultat dans le monde,
+les sauvegardes ou les journaux. Les reçus publics existants du monde
+gardent leur propre cycle de vie.
+
+Le relais seul peut joindre au snapshot ciblé un `siteHistory` au format
+Bundle, du prochain tick de l’ancienne simulation jusqu’au tick précédent
+la reprise. Historique continu, rangs préservés, autres reçus retirés,
+480 ticks maximum, budget de 16 384 unités (96 + taille brute par commande),
+sans FastForward. Le décodeur des snapshots fournis par les clients ignore
+ce champ. Le serveur ne calcule aucun effet.
+
+Une occurrence unique du joueur initial, du reçu et des octets établit
+la réception. Une copie WASM isolée rejoue cet intervalle avec observation
+du rang exact. Seule l’égalité octet par octet du snapshot final avec celui
+de reprise autorise un effet ou refus. En cas de divergence, le joueur lit
+« Ordre reçu · effet incertain ». Sans correspondance unique, après
+expiration, redémarrage, ancien relais ou historique incomplet, il lit
+« Ordre non confirmé ». Le chargement ordinaire reste indépendant.

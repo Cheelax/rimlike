@@ -605,7 +605,24 @@ describe("file de bundles", () => {
     expect(sim.tick()).toBe(3);
   });
 
-  it("perd la preuve lors de la coupure sans réémettre", async () => {
+  it("ne choisit pas entre deux occurrences identiques du même reçu", async () => {
+    const { transport, client } = await ready();
+    const results: string[] = [];
+    const payload = bytes(47, 5);
+    client.sim!.pendingLen = () => 0;
+    client.sim!.stepWithSite = () => { client.sim!.step(1); return "moved"; };
+    client.issueSite(payload, 5, result => results.push(result));
+    const { receipt } = JSON.parse(transport.sent.at(-1)!);
+    const command = { player: 1, receipt, payload };
+    transport.deliver({ type: "bundle", from: 0, to: 2, ticks: [
+      { tick: 0, commands: [command, command] },
+    ] });
+    client.pump(3);
+    expect(results).toEqual(["unknown"]);
+    expect(client.sim!.tick()).toBe(3);
+  });
+
+  it("expire sans réémettre pendant la reconnexion", async () => {
     const { transport, client } = await ready();
     const results: string[] = [];
     client.issueSite(bytes(47), 5, result => results.push(result));

@@ -670,6 +670,14 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-23 — **Retour perdu après application.** Les essais à deux
+  montrent que la seule reconnexion perd aussi les refus. La salle
+  fournit sur clé privée une tranche bornée de son historique existant.
+  Le Worker confronte une simulation isolée à la sauvegarde reçue, sans
+  réémission ni journal durable. Au-delà de dix secondes ou après
+  redémarrage sans preuve, l’incertitude demeure.
+  [Mesures](benchmarks/recits/penurie/acces/sortie/passage/poste/rythme/duo/reprise/README.md).
+
 - 2026-12-23 — **Dernière issue en coopération.** Une seule demande
   de chantier à la fois par interface. Le reçu existant, le joueur et les
   octets identifient la commande. Rust observe son résultat au rang exact
