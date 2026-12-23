@@ -2359,8 +2359,10 @@ socket.send(encodeMessage({ type: "goodwill_report", values: [g0, g1, g2] }));
 Rien à attendre en retour : pas d'accusé, et un rapport ignoré pour cause de
 limite ne produit aucune erreur. Un `error { code: "not_host" }` ou un
 `world_error { code: "not_in_world" }` en réponse signale un bug de câblage
-côté client — un rapport envoyé par un invité, ou depuis la connexion monde —
-et se traite comme tel, pas comme un message à afficher au joueur.
+côté client — un rapport envoyé par un invité, ou depuis la connexion monde.
+Seule exception : une salle `tile-<id>` ouverte par son adresse, sans passer
+par le globe. Le rapport y est refusé pareillement, et le client dit au joueur
+comment entrer dans le monde (« Retour au monde »).
 
 ## Lieu de rassemblement (version 11)
 

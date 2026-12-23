@@ -213,7 +213,7 @@ body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-hei
   .world-panel button, .pick-banner button { min-height: 44px; }
   body:has(.world-panel) .hud { max-width: calc(100% - 48px); }
 }
-@media (pointer: coarse) { .active-tool-label span { display: none; } }
+@media (pointer: coarse) { .active-tool-label span, .first-steps-actions kbd { display: none; } }
 /* Réserves au doigt, sur une seule ligne : icône et quantité, le nom dessous. */
 @media (max-width: 560px), (max-height: 500px) {
   .resource-strip { max-width: none; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }

@@ -46,6 +46,14 @@ describe("file des notifications", () => {
     expect(withoutPage(list, "Les pieds au sec").map((t) => t.id)).toEqual([1, 2]);
   });
 
+  it("tait le partage déjà lu dans la page du panier, pas les autres repas", () => {
+    let list = push([], 1, "Repas · Première récolte · Louis et Marie ont partagé deux légumes.", 0);
+    list = push(list, 2, "Repas · Marie · repas livré par Louis", 1);
+    list = push(list, 3, "Première récolte", 2);
+    expect(withoutPage(list, "Repas · Première récolte").map((t) => t.id)).toEqual([2, 3]);
+    expect(withoutPage(list, "Repas · Panier reporté")).toHaveLength(3);
+  });
+
   it("rend la même liste quand rien n'est échu", () => {
     const list = push([], 1, "a", 0);
     expect(pruneToasts(list, 10)).toBe(list);

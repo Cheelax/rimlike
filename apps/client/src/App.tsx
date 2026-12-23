@@ -33,7 +33,7 @@ import { restoredJournal, storyEntry } from "./travelerJournal";
 import { Prairie } from "./Prairie";
 import { AidPanel } from "./AidPanel";
 import { StoryPage } from "./StoryPage";
-import { CHOICE, choiceWaits, contractDue, ENDED, frontSheet, newsOf, rankOf, storyRank, type Sheet, type SheetId } from "./encounters";
+import { CHOICE, choiceWaits, contractDue, ENDED, frontSheet, heldSheet, newsOf, rankOf, storyRank, type Sheet, type SheetId } from "./encounters";
 import { clearBand, hudRects, useCompact, useTouch } from "./ui/compact";
 import { StatusBar } from "./ui/StatusBar";
 import { contractChanged, contractClock } from "./contractClock";
@@ -773,6 +773,8 @@ export function App() {
   const touch = useTouch();
   /** Feuillet demandé par le joueur, ou la carte seule après « Voir » sur petit écran. */
   const [asked, ask] = useState<SheetId | "map">();
+  /** Un doigt est posé sur la carte : aucun nouveau feuillet ne s'ouvre sous lui. */
+  const [tracing, setTracing] = useState(false);
   /** Petit écran : le joueur a rouvert la page du voyageur, un récit en cours attend dans son étiquette. */
   const recalled = compact && asked === "traveler" && stats.traveler.length > 0 && !inContracts && !returning;
   const page = inContracts ? stats.contract : returning ? deferred : recalled ? [] : stats.story;
@@ -1073,7 +1075,10 @@ export function App() {
   /** Petit écran : le retour du marchand s'ouvre seul, devant les autres choix, qui gardent leur étiquette. */
   const due = compact ? contractDue(stats.contract) : undefined;
   const before = due !== undefined && inContracts ? 0 : 3;
-  const leaf = frontSheet(compact ? [...sheets.slice(0, before), storySheet, ...sheets.slice(before)] : sheets, asked, compact);
+  const order = compact ? [...sheets.slice(0, before), storySheet, ...sheets.slice(before)] : sheets;
+  const shownLeaf = useRef<SheetId>(undefined);
+  const leaf = heldSheet(frontSheet(order, asked, compact), shownLeaf.current, order, compact && tracing);
+  shownLeaf.current = leaf;
   const storyFolded = foldedStory === storyKey || (compact && leaf !== storySheet.id);
   const storyBeside = compact || storySheet.rank === CHOICE;
   /** Petit écran : sans choix à faire, le récit attend dans une étiquette du bas, pas dans une languette de plus. */
@@ -1130,7 +1135,11 @@ export function App() {
     s => s.tile === roomTile && s.owner === worldNet.playerKey);
   const storyShown = (storyBeside || (leaf !== "reunion" && leaf !== "stars")) && !storyTucked && page.length > 0 && pageVisible && !(ownCamp && bookOpen);
   // Un message ne répète pas la page ouverte. Petit écran : ni sa languette et l'étiquette de carte.
-  const toastView = visibleToasts((compact ? pageVisible : storyShown && !storyFolded) ? withoutPage(toasts, page[1]) : toasts);
+  const toastView = visibleToasts(withoutPage(
+    (compact ? pageVisible : storyShown && !storyFolded) ? withoutPage(toasts, page[1]) : toasts,
+    // Le repas partagé se lit déjà dans la page du panier.
+    leaf === "basket" && basket[0] === 3 ? (basket[10] ? "Repas · Panier reporté" : "Repas · Première récolte") : undefined,
+  ));
   const front = book?.fronts?.find(f => f.up.tile === roomTile || f.down.tile === roomTile);
   const requests = book?.entries.filter(e => (e.camp === roomTile && e.path === "offered") ||
     e.donor === roomTile && e.state === "open" &&
@@ -1932,7 +1941,8 @@ export function App() {
         netReady = state.ready;
         if (state.lastError !== null && state.lastError !== netError) {
           netError = state.lastError;
-          pushToast(`Serveur : ${state.lastError.message}`);
+          const wayBack = state.lastError.code === "not_in_world" ? ". Pour y entrer : « Monde », puis « Retour au monde »" : "";
+          pushToast(`Serveur : ${state.lastError.message}${wayBack}`);
           // Un refus muet, pas une resynchronisation en cours (§7) : on peut
           // reproposer le bouton tout de suite plutôt que d'attendre en vain.
           if (state.lastError.code === "host_cannot_resync" || state.lastError.code === "resync_cooldown") {
@@ -2467,6 +2477,7 @@ export function App() {
     const dropGesture = () => {
       if (down?.rectSelect) renderer.setPanSuspended(false);
       down = null;
+      setTracing(false);
       renderer.setDragRect(null);
     };
     // En capture sur la fenêtre : la décision précède les boutons et la minicarte.
@@ -2502,6 +2513,8 @@ export function App() {
       // de déplacer la caméra comme avant (`setLeftDragPans` seul décide).
       const rectSelect = toolRef.current === "select" && e.button === 0 && e.shiftKey;
       down = { x: e.clientX, y: e.clientY, button: e.button, tile, rectSelect };
+      // La souris peut se relever hors de la carte ; le doigt, lui, y reste rattaché.
+      setTracing(e.pointerType !== "mouse");
       if (rectSelect) renderer.setPanSuspended(true);
       if (tile && e.button === 0 && (rectSelect || toolRef.current !== "select")) {
         renderer.setDragRect({ x0: tile.x, y0: tile.y, x1: tile.x, y1: tile.y }, rectSelect ? SELECT_RECT_COLOR : toolColor());
@@ -2522,6 +2535,7 @@ export function App() {
       if (!down) return;
       const start = down;
       down = null;
+      setTracing(false);
       renderer.setDragRect(null);
       if (start.rectSelect) renderer.setPanSuspended(false);
       if (!live()) return;
@@ -3642,6 +3656,7 @@ export function App() {
   // celui de l'accueil ou du monde, qui ont leur propre interface.
   const running = session !== null && (!multi || (net !== null && net.phase === "running" && net.ready));
   const inWorld = worldSession !== null;
+  const canReturn = inWorld || roomTile !== null;
   /**
    * La mini-carte se monte en même temps que le HUD (`running`), mais peut
    * apparaître après le `map` déjà reçu par le Worker (un rejoignant multi :
@@ -3657,9 +3672,12 @@ export function App() {
   /**
    * Quitte la salle et revient au globe, sans retélécharger quoi que ce soit :
    * le Worker (et donc sa connexion) est fermé par le nettoyage de l'effet,
-   * mais la connexion monde et le globe restent en place.
+   * mais la connexion monde et le globe restent en place. Une salle de case
+   * ouverte par son adresse n'en a pas : on entre alors dans le monde sous le
+   * même nom, et la case se rouvre depuis le globe, comme pour tout le monde.
    */
   const backToWorld = () => {
+    if (worldSession === null && session?.mode === "multi") setWorldSession({ server: session.server, name: session.name });
     setImposedSeed(null);
     setNet(null);
     setStats(INITIAL);
@@ -3721,7 +3739,7 @@ export function App() {
     { id: "caravan", group: "world", label: "Caravane", key: KEY.caravan, hint: "Envoyer colons et marchandises", disabledReason: roomTile === null ? "Disponible dans le monde partagé" : undefined, active: caravanOpen, run: () => { setCaravanOpen((v) => !v); setCaravanPicking(false); } },
     { id: "trade", group: "world", label: "Troc", hint: "Échanger avec le marchand présent", disabledReason: stats.traderPresent < 0 ? "En attente du passage d'un marchand" : undefined, active: showTrade, run: () => setShowTrade((v) => !v) },
     { id: "factions", group: "world", label: "Factions", hint: "Réputation, relations et tributs", active: showFactions, run: () => setShowFactions((v) => !v) },
-    ...(inWorld ? [{ id: "back", group: "world" as const, label: "Retour au monde", hint: "Retrouver le globe partagé", run: backToWorld }] : []),
+    ...(canReturn ? [{ id: "back", group: "world" as const, label: "Retour au monde", hint: "Retrouver le globe partagé", run: backToWorld }] : []),
     { id: "save", group: "game", label: "Sauvegarder", hint: "Enregistrer la partie dans ce navigateur", disabledReason: multi ? "Sauvegarde gérée par le serveur" : undefined, run: () => actionsRef.current?.save() },
     { id: "load", group: "game", label: "Charger", hint: "Reprendre la sauvegarde locale", disabledReason: multi ? "Chargement géré par le serveur" : undefined, run: () => actionsRef.current?.load() },
     { id: "options", group: "game", label: "Options", hint: "Son, difficulté, graphismes et performances", active: showOptions, run: () => setShowOptions((v) => !v) },
@@ -3915,7 +3933,7 @@ export function App() {
             imposedSeed={imposedSeed}
             difficulty={multiDifficulty}
             onDifficulty={setMultiDifficulty}
-            onBackToWorld={inWorld ? backToWorld : null}
+            onBackToWorld={canReturn ? backToWorld : null}
             onRetry={retryConnection}
             onGoHome={quitWorld}
             // Le serveur n'accepte qu'un entier positif comme graine.
@@ -4006,8 +4024,8 @@ export function App() {
             {stats.story.length > 0 && (storyAway || recalled) && <button onClick={() => bringStory("story")}>{stats.story[1]}</button>}
             {stats.traveler.length > 0 && (compact && page.length > 0 || storyAway && !stats.story.length) &&
               <button onClick={() => bringStory("traveler")}>Le foulard rouge</button>}
-            <span>{stats.colonists} colons{stats.livestockCount === 1 ? " · 1 animal apprivoisé" : stats.livestockCount > 0 ? ` · ${stats.livestockCount} animaux apprivoisés` : ""}</span>
-            {stats.blueprints > 0 && <span>{stats.blueprints} chantiers</span>}
+            <span>{stats.colonists} {stats.colonists === 1 ? "colon" : "colons"}{stats.livestockCount === 1 ? " · 1 animal apprivoisé" : stats.livestockCount > 0 ? ` · ${stats.livestockCount} animaux apprivoisés` : ""}</span>
+            {stats.blueprints > 0 && <span>{stats.blueprints} {stats.blueprints === 1 ? "chantier" : "chantiers"}</span>}
             {!compact && alarm}
             {!compact && alerts}
             {stats.hasCarcass && <button className="raid-status relief-alert" aria-expanded={butcherOpen} onClick={() => {

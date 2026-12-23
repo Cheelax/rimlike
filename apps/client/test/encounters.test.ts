@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHOICE, choiceWaits, contractDue, ENDED, frontSheet, newsOf, rankOf, RUNNING, storyRank, type Sheet, type SheetId } from "../src/encounters";
+import { CHOICE, choiceWaits, contractDue, ENDED, frontSheet, heldSheet, newsOf, rankOf, RUNNING, storyRank, type Sheet, type SheetId } from "../src/encounters";
 
 const sheet = (id: SheetId, rank: number, open = true): Sheet => ({ id, rank, open });
 /** Tampon de `n` zéros avec quelques valeurs posées. */
@@ -136,6 +136,22 @@ describe("feuillet déplié", () => {
     expect(frontSheet([sheet("reunion", CHOICE), sheet("stars", CHOICE)])).toBe("reunion");
     expect(frontSheet([sheet("reunion", ENDED), sheet("stars", CHOICE, false)])).toBe("reunion");
     expect(frontSheet([])).toBeUndefined();
+  });
+});
+
+describe("doigt posé sur la carte", () => {
+  const list = [sheet("lesson", CHOICE), sheet("basket", RUNNING), sheet("meal", CHOICE, false)];
+
+  it("n’ouvre pas un nouveau feuillet avant que le doigt se lève", () => {
+    expect(heldSheet("lesson", undefined, list, true)).toBeUndefined();
+    expect(heldSheet("lesson", "basket", list, true)).toBe("basket");
+    expect(heldSheet("lesson", "basket", list, false)).toBe("lesson");
+  });
+
+  it("garde la page affichée, sauf si elle s’est fermée", () => {
+    expect(heldSheet("lesson", "lesson", list, true)).toBe("lesson");
+    expect(heldSheet(undefined, "meal", list, true)).toBeUndefined();
+    expect(heldSheet("lesson", "reunion", list, true)).toBeUndefined();
   });
 });
 

@@ -221,8 +221,11 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
 .lesson-pair button { flex: 1; }
 
 /* Petit écran : App n'ouvre qu'un feuillet à la fois. Il s'arrête à mi-hauteur
-   pour laisser la carte, les étiquettes et les messages en dessous. */
+   pour laisser la carte, les étiquettes et les messages en dessous.
+   À peine ouvert, il laisse passer vers la carte l'appui déjà parti. */
+@keyframes sheet-lands { from { pointer-events: none; } }
 @media (max-width: 760px), (max-height: 500px) {
+  body .first-steps:is(.traveler, .beacon-page)[data-open="true"] { animation: sheet-lands .35s step-end; }
   body .first-steps:is(.traveler, .beacon-page) { max-height: 47dvh; padding: 0 12px 10px; z-index: 5; overscroll-behavior: contain; }
   body .first-steps:is(.traveler, .beacon-page) .first-steps-heading { position: sticky; top: 0; z-index: 1; margin: 0 -12px; padding: 6px 12px; background: #fbf0d7fc; }
   body .first-steps:is(.traveler, .beacon-page) .first-steps-heading strong { flex: 1; min-width: 0; }

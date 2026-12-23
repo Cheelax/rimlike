@@ -51,6 +51,15 @@ export function choiceWaits(sheets: readonly Sheet[], leaf?: SheetId): boolean {
   return sheets.some((s) => s.open && s.rank === CHOICE && s.id !== leaf);
 }
 
+/**
+ * Feuillet affiché pendant qu'un doigt trace sur la carte (`busy`) : celui qui
+ * l'était déjà (`shown`), s'il est encore ouvert. Un nouveau attend le doigt levé.
+ */
+export function heldSheet(front: SheetId | undefined, shown: SheetId | undefined, sheets: readonly Sheet[], busy: boolean): SheetId | undefined {
+  if (!busy) return front;
+  return sheets.some((s) => s.id === shown && s.open) ? shown : undefined;
+}
+
 /** Ce qui reprend la main sur la demande du joueur : un choix, un nouveau récit, un voyageur présent, un contrat à honorer. Jamais une fin. */
 export function newsOf(sheets: readonly Sheet[], story: string | undefined, traveler: number, due?: string): string[] {
   const news: string[] = sheets.filter((s) => s.rank === CHOICE).map((s) => s.id);

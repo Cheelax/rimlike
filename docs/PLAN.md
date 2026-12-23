@@ -712,6 +712,15 @@ est un joueur de plus, présent partout.
   second doigt le bouton touché pendant un tracé. Téléphone couché, la
   minicarte s’arrête sous la barre des colons et le globe se cadre entier à
   gauche de son panneau.
+  Un nouveau feuillet attend que le doigt posé sur la carte se lève, et
+  laisse passer les appuis pendant 350 ms : poser des lits à la suite ne
+  répond plus à sa place.
+
+- 2026-12-23 — **Case ouverte par son adresse.** Une salle `tile-N` reste
+  accessible sans passer par le globe, mais sans identité de monde la
+  réputation n’y est pas enregistrée. Le message le dit en clair et « Retour
+  au monde » y est proposé : il ouvre le globe sous le même nom, puis la case
+  se rouvre par les règles ordinaires.
 
 - 2026-12-23 — **Copie de secours du solo.** Recharger ou revenir en
   arrière perdait la partie sans avertissement. Le navigateur demande
