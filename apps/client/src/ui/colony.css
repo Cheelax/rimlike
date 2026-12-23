@@ -79,10 +79,7 @@ button { -webkit-tap-highlight-color: transparent; }
 .dock-bar button.open { color: #24291e; background: var(--ui-accent); }
 .dock-bar button.active, .dock-bar button.tool-active:not(.open) { border-color: #ddbb7544; color: var(--ui-accent); background: #ddbb7512; }
 .dock-bar .dock-select { border-right: 1px solid #6e775644; }
-.active-tool-label { position: absolute; left: 12px; bottom: calc(100% + 7px); display: flex; gap: 12px; align-items: center; padding: 7px 11px; color: var(--ui-accent); border: 1px solid #ddbb7544; border-radius: 6px; background: var(--ui-panel); font-size: 12px; pointer-events: none; }
-.active-tool-label span { color: var(--ui-muted); font-size: 10px; }
 .command-drawer { position: absolute; bottom: calc(100% + 10px); left: 0; right: 0; max-height: min(58dvh, 490px); padding: 18px; display: flex; flex-direction: column; gap: 14px; border: 1px solid #717a60; border-radius: 12px; background: var(--ui-panel); box-shadow: var(--ui-shadow); }
-.command-drawer ~ .active-tool-label { display: none; }
 .command-heading { display: flex; justify-content: space-between; align-items: center; flex: none; }
 .command-heading h2 { margin: 4px 0 0; font-size: 20px; letter-spacing: -.025em; font-weight: 550; }
 .command-search { display: flex; align-items: center; gap: 9px; color: var(--ui-muted); background: #11180f66; border: 1px solid #747b5844; border-radius: 7px; padding: 8px 11px; flex: none; }
@@ -131,6 +128,10 @@ body { --panel-top: 205px; }
 .work-panel .help { min-width: 270px; }
 .work-panel .work-cell.p1 { background: #74905e; }
 .work-panel .work-cell.p2 { background: #40553c; }
+.journal-own { flex: none; padding: 8px 12px; border-left: 3px solid #b86447; background: #542c2855; }
+.journal-own small { display: block; color: var(--ui-muted); }
+.journal-own p { margin: 6px 0; }
+.journal-panel .journal-own button { min-height: 44px; padding: 6px 12px; background: #ffffff0f; border: 1px solid var(--ui-line); }
 .craft-list, .research-list, .faction-list, .caravan-list, .journal-list { margin-top: 4px; }
 .craft-row, .research-row, .faction-row { background: #ffffff05; border: 1px solid #6e775633; border-radius: 7px; padding: 10px; }
 .craft-name { font-size: 14px; }
@@ -167,7 +168,17 @@ body { --panel-top: 205px; }
 /* Posée sur l'en-tête, elle n'en laisse rien transparaître. */
 body:has(.command-drawer) .colony-status > .vital { background: #542c28; }
 body:has(.command-drawer) .colony-status > .vital:hover { background: #66342e; }
-body:has(.command-drawer) .tool-hint, body:has(.has-panel) .tool-hint { display: none; }
+/* Grand écran : la consigne de l'outil est une étiquette de la rangée. Tout ce qui s'arrête au-dessus de l'urgence
+   s'arrête donc aussi au-dessus d'elle. Elle garde le nom de l'outil et la sortie quand la hauteur sert ailleurs. */
+@media (min-width: 761px) and (min-height: 501px) {
+  .colony-status { pointer-events: none; }
+  .colony-status > :not(.tool-hint) { pointer-events: auto; }
+  .colony-status > .tool-hint { position: static; transform: none; max-width: 100%; padding: 6px 9px; font: inherit; line-height: 1.4; text-align: left; }
+  body:has(.has-panel) .tool-how { display: none; }
+}
+@media (min-width: 761px) and (min-height: 501px) and (max-height: 700px) {
+  .colony-status:has(> .danger) .tool-how { display: none; }
+}
 .heat-legend { bottom: 100px; max-width: calc(100% - 36px); background: var(--ui-panel); border: 1px solid var(--ui-line); z-index: 2; }
 .minimap { right: 16px; bottom: 96px; z-index: 1; padding: 6px; background: #202721bb; border: 1px solid #71795a55; border-radius: 9px; }
 body:has(.has-panel) .minimap { visibility: hidden; }
@@ -179,8 +190,9 @@ body:has(.has-panel) .minimap { visibility: hidden; }
 .toast { max-width: 100%; background: #4c302bef; border-color: #bb765944; line-height: 1.5; text-align: right; }
 .toast-folded { padding: 3px 10px; background: #202721cc; border-color: #64705255; color: var(--ui-muted); font-size: 11px; }
 .banner { bottom: 88px; z-index: 12; }
-/* Sous le centre : la caméra s'ouvre centrée sur les colons, le rappel ne doit pas les couvrir. */
-.notice { top: 68%; z-index: 14; width: max-content; max-width: min(460px, calc(100% - 32px)); line-height: 1.4; background: var(--ui-panel); color: var(--ui-accent); }
+/* Sous le centre : la caméra s'ouvre centrée sur les colons, le rappel ne doit pas les couvrir. Jamais sur les
+   étiquettes ni l'urgence, dont `fitHud` mesure la hauteur. */
+.notice { top: auto; bottom: max(32% - 20px, 104px + var(--status-height, 47px) + var(--hint, 0px)); transform: translateX(-50%); z-index: 14; width: max-content; max-width: min(460px, calc(100% - 32px)); line-height: 1.4; background: var(--ui-panel); color: var(--ui-accent); }
 /* Accueil et monde : même famille visuelle, formulaires toujours défilables. */
 .overlay { overflow-y: auto; padding: 24px 16px; background: radial-gradient(ellipse at 30% 20%, #3e4a31, #17231f 55%, #111a19); }
 .card { width: min(440px, 100%); margin: auto; padding: 26px; gap: 12px; background: #202a22f5; border: 1px solid var(--ui-line); border-radius: 16px; box-shadow: var(--ui-shadow); }
@@ -222,14 +234,13 @@ body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-hei
   .minimap .minimap-toggle, .first-steps-heading button { min-height: 44px; }
   .panel-close { width: 44px; height: 44px; }
   .command-drawer { padding: 13px; gap: 10px; }
-  /* La consigne de l'outil le nomme déjà. */
-  .active-tool-label { display: none; }
+  body:has(.command-drawer) .tool-hint, body:has(.has-panel) .tool-hint { display: none; }
   /* Globe : le panneau reste en bas, replié sur la case choisie et son bouton. */
   .world-panel { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 46dvh; padding: 6px 12px 12px; }
   .world-panel button, .pick-banner button { min-height: 44px; }
   body:has(.world-panel) .hud { max-width: calc(100% - 48px); }
 }
-@media (pointer: coarse) { .active-tool-label span, .first-steps-actions kbd { display: none; } }
+@media (pointer: coarse) { .first-steps-actions kbd { display: none; } }
 /* Réserves au doigt, sur une seule ligne : icône et quantité, le nom dessous. */
 @media (max-width: 560px), (max-height: 500px) {
   .resource-strip { max-width: none; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }

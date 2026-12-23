@@ -670,6 +670,20 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-23 — **Un ordre sans réponse ne s'annonce plus par un message.** Au
+  retour d'une coupure, « 1 ordre sans réponse » passait dans la file des
+  messages : caché par un autre pendant un raid, il expirait sans trace. Il
+  devient une étiquette, détaillée en tête du Journal, qui dure jusqu'à la
+  preuve du traitement ou « C'est noté ». Le compte se cumule d'une coupure à
+  l'autre et survit à l'abandon suivi de « Réessayer ». Il est attaché au
+  serveur, à la salle et au nom, dans l'onglet : rien n'en part vers la salle
+  ni vers les souvenirs. Il ne conclut pas à un échec et ne renvoie rien. Une
+  salle nommée ne joint pas de reçu à ses commandes, seul l'accord du joueur
+  l'y efface. Le stockage refusé suit la même règle : son message couvrait
+  l'hémorragie pendant douze secondes. Sur grand écran, la consigne de
+  l'outil entre dans la rangée du bas et remplace l'étiquette « Lit ».
+  Protocole et sauvegardes inchangés.
+
 - 2026-12-23 — **Un mort ne parle plus dans le carnet.** Une page ouverte
   avant le dernier décès restait affichée jusqu'à son délai, citation et
   choix compris. `story()` et `contract()` sont désormais vides sans colon

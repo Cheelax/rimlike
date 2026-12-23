@@ -26,6 +26,8 @@ export interface JournalEntry {
 export type JournalFilter = "all" | EventCategory;
 
 export interface JournalPanelProps {
+  /** Avertissement propre à ce joueur : il ne vient pas du sim et ne part jamais vers les autres. */
+  readonly own?: { readonly title: string; readonly text: string; readonly onSeen: () => void };
   readonly openAlbum: () => void;
   /** Du plus ancien au plus récent (comme reçu) ; le panneau affiche l'inverse. */
   readonly entries: readonly JournalEntry[];
@@ -52,7 +54,7 @@ const FILTERS: { id: JournalFilter; label: string }[] = [
 ];
 
 export function JournalPanel({
-  openAlbum, entries,
+  own, openAlbum, entries,
   ticksPerDay,
   clockOffsetTicks,
   filter,
@@ -67,6 +69,12 @@ export function JournalPanel({
   return (
     <div className="journal-panel" onContextMenu={(e) => e.preventDefault()}>
       <div className="panel-title">Journal<button className="panel-close" aria-label="Fermer : Journal" onClick={onClose}><Icon name="close" size={18} /></button></div>
+      {own && <section className="journal-own">
+        <strong>{own.title}</strong>
+        <small>Pour vous seul, sur cet appareil</small>
+        <p>{own.text}</p>
+        <button onClick={own.onSeen}>C’est noté</button>
+      </section>}
       <button className="wide" onClick={openAlbum}>Album local · Créer une page illustrée</button>
       <div className="journal-filters">
         {FILTERS.map((f) => (

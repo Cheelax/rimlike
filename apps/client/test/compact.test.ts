@@ -151,6 +151,28 @@ describe("partage de la hauteur sur petit écran", () => {
     }
   });
 
+  it("l'avertissement du joueur garde sa ligne sans que le feuillet couvre l'urgence", () => {
+    // Même calcul que la feuille de style : page à 155 px du haut, pile à 82 px du bas.
+    const [, least, gap] = /max-height: clamp\((\d+)px, calc\(100dvh - (\d+)px - var\(--status-height, 47px\)\), 47dvh\); \}\n  :root\[data-fold~="portraits"\]/.exec(css)!.map(Number);
+    const free = (window: number, stack: number) => window - 82 - stack - (155 + Math.max(least, window - gap - stack));
+    for (let window = 568; window <= 900; window++) for (const stack of [HELD + BASILE, ALARM + BASILE]) {
+      expect(free(window, stack), `${window} ${stack}`).toBeGreaterThanOrEqual(0);
+    }
+    // Les deux lignes ensemble ne tiennent pas avec un feuillet : devant l'urgence, il passe dans la rangée.
+    expect(free(568, ALARM + HELD + BASILE)).toBeLessThan(0);
+    const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
+    expect(app).toContain("const pinned = heldTag || ((!alarm || !pageVisible) && ownTag);");
+    expect(app).toContain("{compact && pinned !== ownTag && ownTag}");
+    expect(app).toContain("{!compact && ownTag}");
+  });
+
+  it("un message bref s'affiche au-dessus des étiquettes et de l'urgence", () => {
+    // Pile à 96 px du bas, 82 debout, 60 couché.
+    const above = /\.notice \{ top: auto; bottom: max\(32% - 20px, (\d+)px \+ var\(--status-height, 47px\) \+ var\(--hint, 0px\)\)/.exec(colony);
+    expect(Number(above?.[1])).toBeGreaterThanOrEqual(96 + 8);
+    expect(sideways).toContain(".notice { left: 8px; bottom: calc(65px + var(--status-height, 47px) + var(--hint, 0px)); transform: none; max-width: calc(100% - var(--side) - 24px); }");
+  });
+
   it("n'écrase jamais le titre du guide et le monte à la place libérée", () => {
     expect(css).toContain("body .first-steps.guide-tab { max-height: none; }");
     const narrow = css.slice(css.indexOf("Jamais plus bas que les étiquettes et alertes"));
@@ -255,6 +277,15 @@ describe("grand écran : feuillets et rangée du bas", () => {
       expect(colony).toContain(`top: ${top}px; max-height: calc(100dvh - ${before}px)`);
       expect(desk).toContain(`.first-steps.aid-panel { max-height: max(96px, calc(100dvh - max(${before}px, ${top + 104}px + var(--status-height, 47px)))); }`);
     }
+  });
+
+  it("la consigne de l'outil est une étiquette de la rangée, seule à nommer l'outil", () => {
+    const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
+    const row = app.slice(app.indexOf("<StatusBar "), app.indexOf("</StatusBar>"));
+    expect(row).toContain("{!compact && toolHint}");
+    expect(app).toContain("{compact && toolHint}");
+    expect(colony).toContain(".colony-status > .tool-hint { position: static; transform: none;");
+    expect(colony + readFileSync(new URL("../src/ui/CommandDock.tsx", import.meta.url), "utf8")).not.toContain("active-tool-label");
   });
 
   it("l'urgence posée sur l'en-tête a un fond opaque, survolée ou non", () => {
@@ -385,7 +416,8 @@ describe("grand écran : aucun élément n'en couvre un autre, aux limites des d
   const OPEN: Open[] = [{}, { page: true }, { story: true }, { page: true, story: true }, { panel: "panel" }, { panel: "work-panel" }];
 
   for (const open of OPEN) it(`feuillets et panneau : ${JSON.stringify(open)}`, () => {
-    for (const width of WIDTHS) for (const height of HEIGHTS) for (const row of height < 580 ? [48, 101] : [48, 101, 154]) {
+    // Au-dessus de 700 px, la consigne de l'outil ajoute sa ligne à l'urgence, au raid et à l'avertissement.
+    for (const width of WIDTHS) for (const height of HEIGHTS) for (const row of height < 580 ? [48, 101] : height <= 700 ? [48, 101, 154] : [48, 101, 154, 188]) {
       const names = Object.entries(layout(width, height, row, open).boxes);
       for (const [i, [a, p]] of names.entries()) {
         expect(p.every(Number.isFinite), `${width}×${height} ${row} ${a}`).toBe(true);
@@ -422,12 +454,13 @@ describe("grand écran : aucun élément n'en couvre un autre, aux limites des d
 
 describe("mesure du HUD", () => {
   /** Faux écran : hauteurs des alertes et de la rangée, nombre d'étiquettes, page de gauche. */
-  function screen(at: { compact?: boolean; width: number; height: number; alerts?: number; row: number; tags?: number; vital?: boolean; page?: string; reminder?: boolean; guide?: boolean }) {
+  function screen(at: { compact?: boolean; width: number; height: number; alerts?: number; row: number; tags?: number; vital?: boolean; page?: string; reminder?: boolean; guide?: boolean; tool?: boolean }) {
     const style = new Map<string, string>(), dataset: Record<string, string> = {};
     const state = { ...at };
     const row = {
       get scrollHeight() { return state.row; }, offsetHeight: 0, clientHeight: 0,
-      get childElementCount() { return state.tags ?? 3; }, querySelector: () => (state.vital ? {} : null),
+      get childElementCount() { return state.tags ?? 3; },
+      querySelector: (s: string) => ((s === ".vital" ? state.vital : state.tool) ? {} : null),
     };
     vi.stubGlobal("window", {
       get innerWidth() { return state.width; }, get innerHeight() { return state.height; },
@@ -462,6 +495,12 @@ describe("mesure du HUD", () => {
     expect(fit({ vital: true, row: 101 })).toEqual(["portraits", "101px"]);
     expect(fit({ page: undefined, row: 48 })).toEqual(["", "48px"]);
     expect(fit({ height: 768, row: 101, page: "Premier panier" })).toEqual(["", "101px"]);
+  });
+
+  it("grand écran : quitter l'outil pendant l'urgence rend aussitôt la hauteur de sa consigne", () => {
+    const fit = screen({ width: 768, height: 1024, row: 135, vital: true });
+    expect(fit({ tool: true, row: 169 })).toEqual(["", "169px"]);
+    expect(fit({ tool: false, row: 135 })).toEqual(["", "135px"]);
   });
 
   it("grand écran : la page ne monte pas sous un rappel posé près de l'en-tête", () => {

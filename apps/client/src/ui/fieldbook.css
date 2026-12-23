@@ -452,6 +452,8 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
   body:has(.status-stack):not(:has(.has-panel)) .toasts { left: 8px; bottom: calc(65px + var(--status-height, 47px) + var(--hint, 0px)); }
   body:has(.has-panel) .toasts { inset: 108px auto auto 8px; width: calc(100% - var(--side) - 24px); align-items: flex-start; }
   .tool-hint { left: 8px; bottom: calc(65px + var(--status-height, 47px)); }
+  /* À gauche comme les messages : l'urgence peut tenir le haut de la droite. */
+  .notice { left: 8px; bottom: calc(65px + var(--status-height, 47px) + var(--hint, 0px)); transform: none; max-width: calc(100% - var(--side) - 24px); }
   /* Globe : panneau et aide dans la colonne de droite, le globe entier dans la place restante. */
   body { --world: min(320px, 40vw); }
   body:has(.world-side, .pick-banner) div.globe { right: calc(var(--world) + 8px); }

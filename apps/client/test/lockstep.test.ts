@@ -1058,7 +1058,7 @@ describe("join refusé (docs/protocol.md §4)", () => {
 });
 
 describe("reconnexion (docs/protocol.md §4, §8)", () => {
-  async function ready(): Promise<{ transport: FakeTransport; client: LockstepClient; errors: LockstepError[] }> {
+  async function ready(room = "demo"): Promise<{ transport: FakeTransport; client: LockstepClient; errors: LockstepError[] }> {
     const transport = new FakeTransport();
     const errors: LockstepError[] = [];
     const client = new LockstepClient({
@@ -1067,7 +1067,7 @@ describe("reconnexion (docs/protocol.md §4, §8)", () => {
       restoreSim: (data) => Promise.resolve(FakeSim.fromSnapshot(data)),
       onError: (error) => errors.push(error),
     });
-    client.join("demo", "alice");
+    client.join(room, "alice");
     transport.deliver({
       type: "welcome",
       protocol: 1,
@@ -1180,6 +1180,46 @@ describe("reconnexion (docs/protocol.md §4, §8)", () => {
     transport.sent.length = 0;
     client.issue(bytes(0x33));
     expect(transport.sent.length).toBe(1);
+  });
+
+  it("dit ce que la coupure laisse en suspens tant qu'elle dure, puis à l'abandon", async () => {
+    const { transport, client } = await ready();
+    client.issue(bytes(0x10));
+    expect(client.state.atRisk).toBeUndefined();
+    client.reconnect();
+    expect(client.state.atRisk).toEqual({ unsent: 0, unanswered: 1, receipts: [] });
+    client.issue(bytes(0x11));
+    client.reconnect(); // deuxième essai : rien n'est compté deux fois
+    transport.close();
+    expect(client.state.phase).toBe("closed");
+    expect(client.state.atRisk).toEqual({ unsent: 1, unanswered: 1, receipts: [] });
+  });
+
+  it("un reçu relayé après le retour prouve son ordre, sans rien renvoyer", async () => {
+    const { transport, client } = await ready("tile-7");
+    transport.sent.length = 0;
+    client.issue(bytes(0x10));
+    client.issue(bytes(0x11));
+    const [first, second] = transport.sent.map((t) => (JSON.parse(t) as { receipt: string }).receipt);
+    client.reconnect();
+    transport.deliver({
+      type: "welcome", protocol: 1, playerId: 2, isHost: false,
+      players: [{ id: 2, name: "alice" }, { id: 3, name: "bob" }], state: "running", tick: 10,
+    });
+    expect(client.state.atRisk).toBeUndefined();
+    expect(client.state.missingReceipts).toEqual([first, second]);
+    expect(client.state.provenReceipts).toEqual([]);
+
+    const snapshot = FakeSim.fresh(5);
+    snapshot.step(10);
+    transport.deliver({ type: "snapshot", tick: 10, data: snapshot.snapshot() });
+    transport.sent.length = 0;
+    // L'ordre porte l'ancien identifiant du joueur et un tick déjà compris dans le snapshot.
+    transport.deliver({ type: "bundle", from: 8, to: 10, ticks: [
+      { tick: 8, commands: [{ player: 1, payload: bytes(0x10), receipt: first }, { player: 3, payload: bytes(0x20), receipt: "c".repeat(32) }] },
+    ] });
+    expect(client.state.provenReceipts).toEqual([first]);
+    expect(transport.sent).toEqual([]);
   });
 
   it("le retard n'est pas compté pendant la coupure", async () => {

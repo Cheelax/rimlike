@@ -2637,7 +2637,11 @@ dans le carnet. Un reçu signifie que le lot a été traité, même si le sim
 a refusé l’action. En reprise automatique, le client compare les envois
 sans réponse à ces identifiants. Une absence reste incertaine. Aucun rejeu
 automatique, y compris hors fenêtre. Un nouvel onglet ne connaît pas les
-envois du précédent. Ces ajouts facultatifs ne changent ni les octets du sim
+envois du précédent. Un reçu relayé dans un lot après le retour prouve aussi
+le traitement (`provenReceipts`), même sous l’ancien identifiant du joueur.
+Le compte des ordres sans réponse reste affiché chez leur auteur jusqu’à
+cette preuve ou son accord, y compris après l’abandon et « Réessayer ». Une
+salle nommée ne joint pas de reçu : seul l’accord du joueur l’efface. Ces ajouts facultatifs ne changent ni les octets du sim
 ni la lecture des anciennes sauvegardes.
 
 ### Le col

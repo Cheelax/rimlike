@@ -259,6 +259,15 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   les portraits quand il les couperait. Sous 1200 px de large, les messages ont une place à eux :
   entre les feuillets, ou à droite de la rangée. S'ils débordent, `hudRects` les cache et l'alerte
   de raid reste dans la rangée.
+- Un avertissement propre au joueur ne passe jamais par un message qui expire : ordres sans réponse
+  après une coupure (`net/orderDoubt.ts`, par serveur, salle et nom, dans l'onglet seulement) et
+  stockage refusé. `ownTag` (`App.tsx`) le garde en étiquette, le détail et « C'est noté » sont en tête
+  du Journal (`own`), hors des événements de la partie. Il s'efface sur preuve (`provenReceipts`,
+  reçus du carnet d'entraide, écriture réussie) ou accord. Il ne dit jamais qu'un ordre a échoué et ne
+  renvoie rien. Petit écran : sa ligne à part, ou la rangée quand l'urgence y est sans panneau ouvert.
+- Consigne de l'outil (`toolHint`) : ligne à part sur petit écran, étiquette de la rangée sur grand
+  écran, donc comptée dans `--status-height`. Elle seule nomme l'outil. `.notice` reste réservé aux
+  confirmations brèves et s'affiche au-dessus des étiquettes.
 - Tiroir de commandes ouvert : l'urgence (`.vital`) passe sur l'en-tête, que le tiroir n'atteint
   jamais, sur tous les écrans. `leavesDrawer` attend le clic pour le fermer quand l'appui la vise.
 - Petit écran : aucun bouton qui donne un ordre de secours dans la rangée du bas. L'urgence

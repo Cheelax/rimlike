@@ -26,6 +26,7 @@ import {
   type ServerMessage,
   type StartClimate, NO_PLAYER } from "@rimlike/protocol";
 
+import type { OrderDoubt } from "./orderDoubt";
 import type { CreateSim, RestoreSim, SimLike, SiteEffect } from "./SimLike";
 import { recoverSite } from "./recoverSite";
 import type { Transport } from "./Transport";
@@ -224,6 +225,10 @@ export interface LockstepState {
   /** Envoyées avant la coupure mais sans retour dans un bundle. */
   readonly lastReconnectUnconfirmed?: number;
   readonly missingReceipts?: readonly string[];
+  /** Reçus de `missingReceipts` retrouvés depuis : le serveur a traité ces ordres. */
+  readonly provenReceipts?: readonly string[];
+  /** Pendant une coupure ou après l'abandon : ce qu'elle laisserait sans réponse si le joueur quittait la salle. */
+  readonly atRisk?: OrderDoubt;
 }
 
 export interface LockstepOptions {
@@ -381,6 +386,7 @@ export class LockstepClient {
   }
   private outstanding = new Set<string>();
   private missingReceipts: string[] = [];
+  private provenReceipts: readonly string[] = [];
   private lastReconnectUnconfirmed = 0;
 
   constructor(options: LockstepOptions) {
@@ -511,11 +517,11 @@ export class LockstepClient {
       return;
     }
     this.unconfirmed++;
-    if (!this.roomName.startsWith("tile-")) {
-      this.send({ type: "command", payload: bytes, siteKey, ...(tracked && { receipt: tracked }) });
+    const receipt = tracked ?? (this.roomName.startsWith("tile-") ? this.newReceipt() : undefined);
+    if (receipt === undefined) {
+      this.send({ type: "command", payload: bytes });
       return;
     }
-    const receipt = tracked ?? this.newReceipt();
     this.outstanding.add(receipt);
     if (this.outstanding.size > 64) this.outstanding.delete(this.outstanding.values().next().value!);
     this.send({ type: "command", payload: bytes, receipt, siteKey });
@@ -936,6 +942,8 @@ export class LockstepClient {
       );
     }
     for (const row of bundle.ticks) {
+      // Même déjà compris dans le snapshot, un reçu relayé prouve que l'ordre d'avant la coupure est arrivé.
+      for (const { receipt } of row.commands) if (receipt) this.prove(receipt);
       if (row.tick <= this.lastReceivedTick) continue;
       for (const command of row.commands) {
         if (command.player === this.playerId && this.unconfirmed > 0) {
@@ -949,6 +957,12 @@ export class LockstepClient {
     this.lastReceivedTick = Math.max(this.lastReceivedTick, bundle.to);
   }
 
+  private prove(receipt: string): void {
+    if (!this.missingReceipts.includes(receipt) || this.provenReceipts.includes(receipt)) return;
+    this.provenReceipts = [...this.provenReceipts, receipt];
+    this.emit();
+  }
+
   private resumeSite(history: Bundle | undefined, data: Uint8Array): void {
     const order = this.site;
     if (!order?.checkpoint || !history || this.state.roomDesynced) {
@@ -956,6 +970,7 @@ export class LockstepClient {
       return;
     }
     void recoverSite(this.restoreSim, order.checkpoint, order, history, data).then(({ result, tick }) => {
+      if (result !== "unknown") this.prove(order.receipt);
       if (this.site !== order) return;
       this.site = undefined;
       order.done(result, tick);
@@ -1068,6 +1083,10 @@ export class LockstepClient {
       lastReconnectLostCommands: this.lastReconnectLostCommandsValue,
       lastReconnectUnconfirmed: this.lastReconnectUnconfirmed,
       missingReceipts: this.missingReceipts,
+      provenReceipts: this.provenReceipts,
+      atRisk: this.reconnectingFlag || this.phase === "closed"
+        ? { unsent: this.lostCommandsValue, unanswered: this.unconfirmed, receipts: [...this.outstanding] }
+        : undefined,
     });
   }
 }

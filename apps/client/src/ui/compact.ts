@@ -127,15 +127,17 @@ export function fitHud(): boolean {
   const heights = {
     window: window.innerHeight,
     guide: document.querySelector(".first-steps:not(.traveler, .beacon-page, .aid-panel)") ? GUIDE_TAB : 0,
-    alerts: tall(".status-alarm"), hint: tall(".tool-hint"),
+    alerts: tall(".status-alarm"),
+    // Grand écran, la consigne est une étiquette de la rangée : sa hauteur y est déjà comptée.
+    hint: compact ? tall(".tool-hint") : 0,
     // Sa hauteur naturelle, même quand elle est bornée et défile.
     row: row ? row.scrollHeight + row.offsetHeight - row.clientHeight : 0,
   };
   const desk = compact ? null : deskHud();
   // Petit écran, « Premiers pas » masqué ou rendu : les replis se recalculent sans leur marge.
-  // Grand écran, la hauteur réservée ne redescend qu'avec une étiquette, l'urgence, le feuillet, le panneau ou la fenêtre.
+  // Grand écran, la hauteur réservée ne redescend qu'avec une étiquette, l'urgence, l'outil, le feuillet, le panneau ou la fenêtre.
   const scene = compact ? `petit ${heights.guide}` : [window.innerWidth, window.innerHeight, desk?.sheet?.getAttribute("aria-label"), desk?.panel?.className,
-    row?.querySelector(".vital") ? "urgence" : row?.childElementCount].join(" ");
+    row?.querySelector(".vital") ? "urgence" : row?.childElementCount, row?.querySelector(".tool-hint") ? "outil" : ""].join(" ");
   const same = scene === last.scene;
   last = { scene, row: same ? Math.max(last.row, heights.row) : heights.row };
   const { folds, room }: ReturnType<typeof foldsFor> = !desk

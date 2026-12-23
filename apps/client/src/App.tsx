@@ -60,6 +60,7 @@ import {
   type DispatchedDeparture,
 } from "./net/CaravanDispatcher";
 import type { LockstepError, LockstepState } from "./net/LockstepClient";
+import { addDoubt, describeDoubt, NO_DOUBT, proveOrders, type OrderDoubt } from "./net/orderDoubt";
 import { fetchRooms, roomDisplayName, roomDay, roomStateLabel, type RoomInfo } from "./net/roomsFetch";
 import { ReconnectingTransport, WebSocketTransport } from "./net/Transport";
 import { WorldClient, type WorldClientState } from "./net/WorldClient";
@@ -193,8 +194,7 @@ const HP_MAX = 1000;
 /** Durée d'affichage d'une notification. */
 const TOAST_MS = 6000;
 const WAY_BACK = "Pour entrer dans le monde : « Monde », puis « Retour au monde ».";
-/** Le conseil donné quand le stockage échoue tient en trois phrases : le temps de les lire. */
-const STORAGE_NOTICE_MS = 12_000;
+const RESCUE_FAILED = "Copie de secours impossible";
 /** Durée du rappel « Appuyez sur ? pour l'aide » (première partie solo, `shortcuts.ts`). */
 const HELP_HINT_MS = 4000;
 /** Contrat avec `pawn::Job::code()` : la crise de moral. */
@@ -963,6 +963,12 @@ export function App() {
     return url === null ? null : { mode: "multi", ...url };
   });
   const [net, setNet] = useState<LockstepState | null>(null);
+  /** Serveur, salle et nom : un avertissement ne suit pas le joueur dans une autre salle. */
+  const seat = session?.mode === "multi" ? JSON.stringify([session.server, session.room, session.name]) : "";
+  /** Ordres laissés sans réponse par une coupure, dans cet onglet seulement. */
+  const [doubts, setDoubts] = useState<Readonly<Record<string, OrderDoubt>>>({});
+  /** Dernière écriture locale refusée, jusqu'à la suivante qui réussit ou l'accord du joueur. */
+  const [storageFailure, setStorageFailure] = useState<{ title: string; text: string }>();
   const [seed, setSeed] = useState<number>(newSeed);
   const [shownSeed, showSeed] = useState<number | null>(null);
   /** Dose de menace choisie à l'accueil, pour la prochaine partie solo. */
@@ -1158,6 +1164,15 @@ export function App() {
   const book = worldNet?.aid;
   const ownCamp = roomTile !== null && book && worldNet.settlements.some(
     s => s.tile === roomTile && s.owner === worldNet.playerKey);
+  // Le carnet d'entraide garde aussi les reçus des ordres traités : une autre preuve d'arrivée.
+  useEffect(() => {
+    const seen = [...net?.provenReceipts ?? [], ...book?.entries.flatMap((e) => [...e.campOrders ?? [], ...e.donorOrders ?? []]) ?? []];
+    setDoubts((prev) => {
+      const before = prev[seat];
+      const after = before && proveOrders(before, seen);
+      return !after || after === before ? prev : { ...prev, [seat]: after };
+    });
+  }, [seat, doubts, net?.provenReceipts, book]);
   const storyShown = (storyBeside || (leaf !== "reunion" && leaf !== "stars")) && !storyTucked && page.length > 0 && pageVisible && !(ownCamp && bookOpen);
   // Un message ne répète pas la page ouverte. Petit écran : ni sa languette et l'étiquette de carte.
   const toastView = visibleToasts(withoutPage(
@@ -1416,6 +1431,7 @@ export function App() {
     localPins.current = [];
     albumFrame.current = null;
     setSiteNotice(undefined);
+    setStorageFailure(undefined);
     latestRisks.current = new Uint32Array([0]);
     setRisks(latestRisks.current);
     setAlbum(null);
@@ -1607,10 +1623,14 @@ export function App() {
       toastTimers.push(postToast(netToastId--, text, null));
     };
     let flashTimer = 0;
-    const flash = (msg: string, ms = 1800) => {
+    const flash = (msg: string) => {
       setNotice(msg);
       clearTimeout(flashTimer);
-      flashTimer = window.setTimeout(() => setNotice(null), ms);
+      flashTimer = window.setTimeout(() => setNotice(null), 1800);
+    };
+    /** Un message peut expirer derrière un feuillet : ce compte-ci reste dans une étiquette, puis dans le Journal. */
+    const keepDoubt = (cut: OrderDoubt) => {
+      if (cut.unsent + cut.unanswered > 0) setDoubts((prev) => ({ ...prev, [seat]: addDoubt(prev[seat], cut) }));
     };
     const showError = (e: unknown) => {
       if (!disposed) setError(e instanceof Error ? (e.stack ?? e.message) : String(e));
@@ -2008,12 +2028,12 @@ export function App() {
         // le tait pas.
         if (state.lastReconnectAt !== null && state.lastReconnectAt !== lastReconnectNotified) {
           lastReconnectNotified = state.lastReconnectAt;
-          const lost = state.lastReconnectLostCommands;
-          const pending = state.lastReconnectUnconfirmed ?? 0;
-          pushToast(["Connexion rétablie",
-            lost && `${lost} ordre${lost > 1 ? "s non envoyés" : " non envoyé"}`,
-            pending && `${pending} ordre${pending > 1 ? "s" : ""} sans réponse avant la coupure`,
-          ].filter(Boolean).join(" · "));
+          keepDoubt({
+            unsent: state.lastReconnectLostCommands,
+            unanswered: state.lastReconnectUnconfirmed ?? 0,
+            receipts: state.missingReceipts ?? [],
+          });
+          pushToast("Connexion rétablie");
         }
       },
       onSaved: (bytes) => {
@@ -2031,10 +2051,11 @@ export function App() {
           rescueTick = -1;
           savedTick = lastFrame?.tick ?? null;
           warnAlbum("");
+          setStorageFailure(undefined);
           flash("Partie sauvegardée");
         } catch (e) {
-          // Pas un message du bas : un feuillet ouvert le cacherait.
-          flash("Partie non enregistrée. " + storageAdvice(e), STORAGE_NOTICE_MS);
+          // Pas un message bref : il couvrirait l'urgence ou un choix, puis s'effacerait.
+          setStorageFailure({ title: "Partie non enregistrée", text: storageAdvice(e) });
           rescueFailed = true; // un seul message pour la même cause
           void keepRescue();
         }
@@ -2052,6 +2073,7 @@ export function App() {
           return;
         }
         setSiteNotice(undefined);
+        setStorageFailure(undefined);
         latestRisks.current = new Uint32Array([0]);
         setRisks(latestRisks.current);
         renderer.setPassageRisks(latestRisks.current);
@@ -2327,10 +2349,11 @@ export function App() {
         });
         rescueTick = f.tick;
         rescueFailed = false;
+        setStorageFailure((prev) => prev?.title === RESCUE_FAILED ? undefined : prev);
       } catch (e) {
         if (disposed || rescueFailed) return;
         rescueFailed = true;
-        flash("Copie de secours impossible. " + storageAdvice(e), STORAGE_NOTICE_MS);
+        setStorageFailure({ title: RESCUE_FAILED, text: storageAdvice(e) });
       }
     };
     if (!isMulti) {
@@ -3247,6 +3270,8 @@ export function App() {
       clearInterval(interval);
       for (const t of toastTimers) clearTimeout(t);
       for (const c of cleanups) c();
+      // Salle quittée pendant la coupure, ou « Réessayer » : la connexion suivante ne saura rien de ces ordres.
+      if (netState?.atRisk) keepDoubt(netState.atRisk);
       // Fermeture propre de la salle : dernière chance de remonter la
       // réputation avant que `dispose()` ne termine le Worker (§14.4).
       bridge.leave();
@@ -3876,6 +3901,40 @@ export function App() {
       <strong aria-live="polite">{labels[held]}</strong>
       <span>{heldLeft === undefined ? "À décider" : `À décider sous ${Math.ceil(heldLeft / 60)} s à ×1`} · Ouvrir →</span>
     </button>);
+  const doubt = doubts[seat] && describeDoubt(doubts[seat]);
+  /** Avertissement propre à ce joueur : ordres sans réponse en multijoueur, stockage refusé en solo. */
+  const own = doubt ? { ...doubt, onSeen: () => setDoubts((prev) => ({ ...prev, [seat]: NO_DOUBT })) }
+    : storageFailure && { ...storageFailure, onSeen: () => setStorageFailure(undefined) };
+  const ownTag = own && <button className="raid-status danger" onClick={() => {
+    setReliefOpen(false);
+    setButcherOpen(false);
+    openBook(false);
+    setShowJournal(true);
+  }}>
+    <strong aria-live="polite">{own.title}</strong>
+    <span>{doubt ? "Après la coupure" : "La partie s’arrête avec l’onglet"} · Voir →</span>
+  </button>;
+  // Petit écran : sa ligne à part, que panneaux et rangée ne cachent pas. L'annonce d'un choix passe avant ;
+  // devant l'urgence sans panneau, il va dans la rangée, sinon les deux ne laisseraient plus sa place au feuillet.
+  const pinned = heldTag || ((!alarm || !pageVisible) && ownTag);
+  /** Petit écran : ligne à part au-dessus de la rangée. Grand écran : une étiquette de la rangée, que rien ne croise. */
+  const toolHint = tool !== "select" && (
+    <div className="tool-hint">
+      <b>{TOOLS.find((t) => t.id === tool)?.label} · </b>
+      <span className="tool-how">
+        {tool === "stockpile"
+          ? "Tracez un rectangle pour créer une zone de stockage"
+          : tool === "growing"
+            ? "Tracez un rectangle sur de l'herbe ou de la terre pour créer une zone de culture"
+            : tool === "cancel"
+              ? "Tracez un rectangle pour annuler désignations, zones et chantiers"
+              : tool in BUILD_TOOL_KIND
+                ? `Tracez un rectangle pour poser des plans de ${TOOLS.find((t) => t.id === tool)?.label.toLowerCase()} en ${WOOD_ONLY.has(tool) ? "bois" : STONE_ONLY.has(tool) ? "pierre" : MATERIAL_NAMES[material]}`
+                : "Tracez un rectangle sur les éléments à traiter"}{" · "}
+      </span>
+      {touch ? "« Sélection » pour quitter" : "clic droit ou Échap pour quitter"}
+    </div>
+  );
   if (error) return <div className="error">{error}</div>;
   return (
     <div onKeyDown={(event) => {
@@ -4020,8 +4079,9 @@ export function App() {
             {[0, 1, 2, 3, 4].map((kind) => <button key={kind} onClick={() => setPanel("stock", true)} title="Voir toutes les réserves"><span aria-hidden="true" className="resource-art" style={{ backgroundPositionX: `${kind * 25}%` }} /><span>{ITEM_NAMES[kind]}</span><b>{stats.stored[kind] ?? 0}</b></button>)}
             <button className="all-stock" aria-label="Toutes les réserves" aria-expanded={activePanel === "stock"} onClick={() => setPanel("stock", (v) => !v)}><Icon name="box" size={16} /><span>{compact ? "Réserves" : "Toutes les réserves"}</span></button>
           </div>
-          <StatusBar alarm={compact && alarm} held={heldTag} onGuide={foldGuide}>
+          <StatusBar alarm={compact && alarm} held={compact && pinned} onGuide={foldGuide}>
             {compact && alerts}
+            {compact && pinned !== ownTag && ownTag}
             {compact && heldTag !== contractTag && contractTag}
             {compact && hunger}
             {compact && pavingTag}
@@ -4070,9 +4130,11 @@ export function App() {
               <button onClick={() => bringStory("traveler")}>{labels.traveler}</button>}
             <span>{stats.colonists} {stats.colonists === 1 ? "colon" : "colons"}{stats.livestockCount === 1 ? " · 1 animal apprivoisé" : stats.livestockCount > 0 ? ` · ${stats.livestockCount} animaux apprivoisés` : ""}</span>
             {stats.blueprints > 0 && <span>{stats.blueprints} {stats.blueprints === 1 ? "chantier" : "chantiers"}</span>}
+            {!compact && toolHint}
             {!compact && alarm}
             {!compact && orders}
             {!compact && alerts}
+            {!compact && ownTag}
             {stats.hasCarcass && <button className="raid-status relief-alert" aria-expanded={butcherOpen} onClick={() => {
               closePanel();
               actionsRef.current?.clearSelection();
@@ -4578,21 +4640,7 @@ export function App() {
               <span>{formatTemperature(HEAT_HOT)}</span>
             </div>
           )}
-          {tool !== "select" && (
-            <div className="tool-hint">
-              {compact && <b>{TOOLS.find((t) => t.id === tool)?.label} · </b>}
-              {tool === "stockpile"
-                ? "Tracez un rectangle pour créer une zone de stockage"
-                : tool === "growing"
-                  ? "Tracez un rectangle sur de l'herbe ou de la terre pour créer une zone de culture"
-                  : tool === "cancel"
-                    ? "Tracez un rectangle pour annuler désignations, zones et chantiers"
-                    : tool in BUILD_TOOL_KIND
-                      ? `Tracez un rectangle pour poser des plans de ${TOOLS.find((t) => t.id === tool)?.label.toLowerCase()} en ${WOOD_ONLY.has(tool) ? "bois" : STONE_ONLY.has(tool) ? "pierre" : MATERIAL_NAMES[material]}`
-                      : "Tracez un rectangle sur les éléments à traiter"}{" "}
-              · {touch ? "« Sélection » pour quitter" : "clic droit ou Échap pour revenir à la sélection"}
-            </div>
-          )}
+          {compact && toolHint}
           {showWork && (
             // Frère du canvas : ses écouteurs souris ne voient pas ces clics.
             <div className="work-panel" onContextMenu={(e) => e.preventDefault()}>
@@ -4683,6 +4731,7 @@ export function App() {
             } : undefined} />}
           {showJournal && (
             <JournalPanel
+              own={own}
               openAlbum={openAlbum}
               entries={eventLogRef.current}
               ticksPerDay={stats.ticksPerDay}
@@ -5214,6 +5263,7 @@ function Lobby({
     // `MAX_RECONNECT_ATTEMPTS`) le laisse à vrai — c'est le seul cas où on
     // propose de relancer plutôt que de renvoyer vers le monde ou l'accueil.
     const abandoned = net.reconnecting;
+    const doubt = net.atRisk && describeDoubt(net.atRisk);
     return (
       <div className="overlay">
         <div className="card">
@@ -5222,6 +5272,7 @@ function Lobby({
             {net.lastError ? net.lastError.message : "Le serveur a fermé la connexion."}
             {abandoned ? ` Après ${net.attempts} tentative${net.attempts > 1 ? "s" : ""} de reconnexion.` : ""}
           </div>
+          {doubt && <div className="help"><strong>{doubt.title}</strong> {doubt.text}</div>}
           {abandoned && (
             <button className="wide primary" onClick={onRetry}>
               Réessayer

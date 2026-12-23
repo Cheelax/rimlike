@@ -60,7 +60,6 @@ export function CommandDock({ actions, toolLabel, toolGroup, selected, activePan
         <button className={`dock-select${selected ? " active" : ""}`} aria-label="Sélectionner — S" title="Sélection · S" onClick={() => { onSelect(); setOpen(null); }}><Icon name="cursor" /><span>Sélection</span></button>
         {DOCK_GROUPS.map((g) => <button key={g.id} className={`dock-tab${open === g.id ? " open" : ""}${!selected && toolGroup === g.id ? " tool-active" : ""}`} aria-expanded={open === g.id} aria-controls="command-drawer" onClick={(e) => { trigger.current = e.currentTarget; setOpen(open === g.id ? null : g.id); setQuery(""); }}><Icon name={g.symbol} /><span>{g.label}</span></button>)}
       </div>
-      {!selected && <div className="active-tool-label">{toolLabel}<span>Échap pour quitter</span></div>}
     </nav>
   );
 }
