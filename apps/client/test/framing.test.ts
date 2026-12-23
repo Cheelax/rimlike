@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bandShift, CAMERA_ELEVATION, colonyCenter, START_ZOOM, zoomAround } from "../src/framing";
+import { bandShift, CAMERA_ELEVATION, colonyCenter, keepInside, START_ZOOM, zoomAround } from "../src/framing";
 import { FACTION } from "../src/render/terrain";
 import { PAWN_STRIDE } from "../src/render/Renderer";
 
@@ -30,6 +30,24 @@ describe("cadrage de départ", () => {
   it("ouvre au-delà du seuil d'affichage des noms", () => {
     // `NAME_LABEL_MIN_ZOOM` de `Renderer.ts` : les noms doivent être lisibles d'emblée.
     expect(START_ZOOM).toBeGreaterThanOrEqual(1.6);
+  });
+});
+
+describe("étiquette de carte", () => {
+  it("reste entière à l’écran tant que sa cible y est", () => {
+    const half = 122;
+    expect(keepInside(195, half, 390)).toBe(195);
+    for (const x of [0, 60, 95, 330, 390]) {
+      const u = keepInside(x, half, 390);
+      expect(u - half).toBeGreaterThanOrEqual(8);
+      expect(u + half).toBeLessThanOrEqual(390 - 8);
+    }
+  });
+
+  it("sort avec sa cible, sans saut au bord", () => {
+    expect(keepInside(-1, 122, 390)).toBeCloseTo(keepInside(0, 122, 390) - 1);
+    expect(keepInside(391, 122, 390)).toBeCloseTo(keepInside(390, 122, 390) + 1);
+    expect(keepInside(-400, 122, 390) + 122).toBeLessThan(0);
   });
 });
 

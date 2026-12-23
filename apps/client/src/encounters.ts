@@ -45,7 +45,8 @@ export function storyRank(page: readonly string[]): number {
  * Feuillet à déplier : le premier de la liste, sauf une page terminée, qui
  * attend la fin des choix ouverts. `asked` est la demande du joueur (`"map"` :
  * aucun feuillet, il regarde la carte). `alone` : petit écran, un choix passe
- * aussi devant une rencontre en cours et, replié, garde la carte libre.
+ * devant une rencontre en cours, qui passe devant une page terminée ; replié, il
+ * garde la carte libre.
  */
 export function frontSheet(sheets: readonly Sheet[], asked?: SheetId | "map", alone = false): SheetId | undefined {
   if (alone && asked === "map") return undefined;
@@ -55,5 +56,5 @@ export function frontSheet(sheets: readonly Sheet[], asked?: SheetId | "map", al
   const choice = open.find((s) => s.rank === CHOICE);
   if (choice && (alone || open[0].rank === ENDED)) return choice.id;
   if (alone && sheets.some((s) => s.rank === CHOICE)) return undefined;
-  return open[0]?.id;
+  return ((alone && open.find((s) => s.rank === RUNNING)) || open[0])?.id;
 }

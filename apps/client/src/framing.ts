@@ -22,6 +22,14 @@ export function bandShift(band: ClearBand | null, height: number, pxPerTile: num
   return band ? (band[0] + band[1] - height) / 2 / (pxPerTile * Math.sin(CAMERA_ELEVATION)) : 0;
 }
 
+/** Abscisse du centre d'une étiquette de demi-largeur `half`, gardée entière à l'écran tant que sa cible `x` y est. */
+export function keepInside(x: number, half: number, width: number): number {
+  const room = half + 8;
+  // Au-delà du bord, l'écart reste constant : l'étiquette sort avec sa cible, sans saut.
+  const over = (gap: number) => Math.min(Math.max(gap, 0), room);
+  return x + over(room - x) - over(x - (width - room));
+}
+
 /** Zoom qui garde un tracé (couples x, y) autour de sa cible dans `view` cases (vue au zoom 1), sans dépasser `max`. */
 export function zoomAround(x: number, z: number, points: ArrayLike<number>, view: number, max: number): number {
   let radius = 0;

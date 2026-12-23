@@ -677,6 +677,10 @@ est un joueur de plus, présent partout.
   restent dans la languette du carnet ou les étiquettes du bas. « Voir »
   replie le carnet et cadre la cible avec son trajet dans la carte libre.
   Aucune règle, commande ni sauvegarde ne change.
+  Sous 760 px, une rencontre en cours passe aussi devant une page terminée,
+  et l’hémorragie fatale a sa ligne au-dessus des étiquettes qui défilent,
+  les autres alertes en tête de rangée. Un récit sans choix attend dans une
+  étiquette du bas : sa languette ne couvre plus les ressources.
 
 - 2026-12-23 — **Décaler le départ vers l’ombre.** En désert, le premier
   arrivé peut patienter dans une pièce plus chaude que dehors. Sur la case

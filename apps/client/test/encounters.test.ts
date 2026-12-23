@@ -68,6 +68,24 @@ describe("feuillet déplié", () => {
     expect(frontSheet([sheet("reunion", ENDED, false), sheet("story", CHOICE)], "reunion", true)).toBe("story");
   });
 
+  it("garde le suivi en cours devant un récit terminé sur petit écran", () => {
+    // « Partager le repas » accepté : « Le foulard rouge », clos, est avant le panier dans la liste.
+    const basket = sheet("basket", rankOf("basket", [1]));
+    const done = sheet("story", rankOf("traveler", [6]));
+    expect(frontSheet([done, basket], undefined, true)).toBe("basket");
+    expect(frontSheet([sheet("lesson", ENDED), done, sheet("frost", ENDED), basket], undefined, true)).toBe("basket");
+    expect(frontSheet([done, basket], "story", true)).toBe("story"); // rouvert par le joueur
+    // Suivi replié ou fini : le récit reprend son tour.
+    expect(frontSheet([done, sheet("basket", RUNNING, false)], undefined, true)).toBe("story");
+    expect(frontSheet([done, sheet("basket", ENDED)], undefined, true)).toBe("story");
+  });
+
+  it("passe une gelée terminée derrière le choix du panier, sur tous les écrans", () => {
+    const sheets = [sheet("frost", rankOf("frost", row(28, { 14: 1 }))), sheet("basket", rankOf("basket", [0]))];
+    expect(frontSheet(sheets)).toBe("basket");
+    expect(frontSheet(sheets, undefined, true)).toBe("basket");
+  });
+
   it("garde l’ordre du bureau, sauf devant une page terminée", () => {
     expect(frontSheet([sheet("stars", RUNNING), sheet("meal", CHOICE)])).toBe("stars");
     expect(frontSheet([sheet("reunion", ENDED), sheet("frost", RUNNING)])).toBe("reunion");

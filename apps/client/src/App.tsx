@@ -35,13 +35,14 @@ import { AidPanel } from "./AidPanel";
 import { StoryPage } from "./StoryPage";
 import { CHOICE, frontSheet, rankOf, storyRank, type Sheet, type SheetId } from "./encounters";
 import { clearBand, useCompact } from "./ui/compact";
+import { StatusBar } from "./ui/StatusBar";
 import { contractChanged, contractClock } from "./contractClock";
 import { TravelerPage } from "./TravelerPage";
 import { aidComparison, aidTime, aidRows, medicReasons } from "./aidTiming";
 import { raidNotice } from "./raidStatus";
 import { idleContext } from "./idleContext";
-import { colonyCenter, START_ZOOM } from "./framing";
-import { addToast, pruneToasts, toastLabel, visibleToasts, type QueuedToast } from "./toastQueue";
+import { colonyCenter, keepInside, START_ZOOM } from "./framing";
+import { addToast, pruneToasts, toastLabel, visibleToasts, withoutPage, type QueuedToast } from "./toastQueue";
 import { craftingPlan, emptyFoodStocks, hasShelter, hasShelterPlans, FIRST_STEPS, loadFirstSteps, nextStep, saveFirstSteps, type FirstStepId } from "./firstSteps";
 import { AlbumPage } from "./AlbumPage";
 import { keepsakes, type Keepsake } from "./album";
@@ -935,7 +936,6 @@ export function App() {
    */
   const [resyncPending, setResyncPending] = useState(false);
   const [toasts, setToasts] = useState<readonly Toast[]>([]);
-  const toastView = visibleToasts(toasts);
   /** Ajoute (ou fusionne) une notification et programme son retrait ; rend le minuteur. */
   const postToast = (id: number, text: string, target: EventTarget): number => {
     setToasts((prev) => addToast(prev, { id, text, target }, performance.now(), TOAST_MS));
@@ -1064,6 +1064,10 @@ export function App() {
   const leaf = frontSheet(compact ? [...sheets.slice(0, 3), storySheet, ...sheets.slice(3)] : sheets, asked, compact);
   const storyFolded = foldedStory === storyKey || (compact && leaf !== "story");
   const storyBeside = compact || storySheet.rank === CHOICE;
+  /** Petit écran : sans choix à faire, le récit attend dans une étiquette du bas, pas dans une languette de plus. */
+  const storyTucked = compact && leaf !== undefined && leaf !== "story" && storySheet.rank !== CHOICE;
+  // Petit écran : le carnet et l'étiquette de carte disent déjà ce que répéterait un message par-dessus.
+  const toastView = visibleToasts(compact && pageVisible ? withoutPage(toasts, paving[1]) : toasts);
   const waiting = (id: SheetId) => leaf !== id && sheets.some((s) => s.id === id && s.open);
   /** Rouvre un feuillet depuis les étiquettes du bas. */
   const bring = (id: SheetId) => {
@@ -2011,7 +2015,7 @@ export function App() {
       const note = supplyRef.current;
       if (note) {
         const [u, v] = renderer.starPoint(Number(note.dataset.x) - .5, Number(note.dataset.y));
-        note.style.transform = `translate(${u}px,${v + 38}px) translateX(-50%)`;
+        note.style.transform = `translate(${keepInside(u, note.offsetWidth / 2, window.innerWidth)}px,${v + 38}px) translateX(-50%)`;
       }
       if (compassRef.current) {
         const transform = `rotate(${renderer.northRotation}rad)`;
@@ -3559,6 +3563,55 @@ export function App() {
       { id: "ignite", group: "game" as const, label: "Mettre le feu", hint: "Développement : choisir une case", active: igniteArmed, run: () => setIgniteArmed(!igniteArmed) },
     ] : []),
   ];
+  // Alertes du bas. Grand écran : près de la barre d'outils. Petit écran : en tête, l'hémorragie sur sa propre ligne.
+  const alarm = urgent !== undefined && emergency && <button className="raid-status danger" onClick={() => {
+    closePanel();
+    setReliefOpen(false);
+    setButcherOpen(false);
+    actionsRef.current?.selectPawn(urgent);
+    actionsRef.current?.focusPawn(urgent);
+  }}>
+    <strong>{stats.names[urgent] ?? "Colon " + urgent} · Hémorragie fatale ≈ {aidTime(emergency[3], stats.speed)} au débit actuel · ×{stats.speed}{stats.paused && " en pause"}</strong>
+    <span>{emergency[2] === 5 ? "Secouriste blessé · pansement de " + stats.names[emergency[4]] + " en cours" : emergency[2] === 4 ? "Transport en cours" : aidComparison(emergency[10], emergency[3], stats.speed)} · {emergency[2] === 1 && emergency.length > 4 ? "Choisir le secouriste" : "Secours"} →</span>
+  </button>;
+  const alerts = <>
+    {urgent !== undefined && emergency && support && support.cover > 0 && <button className="raid-status danger"
+      onClick={() => sendSupport(emergency, urgent, support, true)}>
+      <strong>Rendez-vous à couvert · {stats.names[urgent]} rejoint {stats.names[support.id]}</strong>
+      <span>Après {stats.names[emergency[4]]} · repli prévu vers ({support.points[2*support.cover]}, {support.points[2*support.cover+1]}) · {support.points.length/2-1-support.cover} cases</span>
+      <span>{supportRisk(support.id, support.job)} Si le danger revient, fin du repli.</span>
+    </button>}
+    {urgent !== undefined && emergency && support && <button className="raid-status danger"
+      onClick={() => sendSupport(emergency, urgent, support)}>
+      <strong>Envoyer {stats.names[support.id]} soigner {stats.names[urgent]}</strong>
+      <span>{stats.names[urgent]} termine le pansement de {stats.names[emergency[4]]} · {emergency[5]} ticks restants</span>
+      <span>Compression ≈ {aidTime(support.first, stats.speed)} · {support.first} ticks (+60 max au départ) · {support.danger} ennemi à portée</span>
+      <span>{supportRisk(support.id, support.job)}</span>
+    </button>}
+    {urgent !== undefined && emergency && faster && <button className="raid-status danger"
+      onClick={() => bridgeRef.current?.issue(encodeReplaceMedic(emergency[0], emergency[1], urgent, rescue[0].id, faster))}>
+      <strong>Remplacer {stats.names[rescue[0].id]} par {stats.names[faster.id]} pour {stats.names[urgent]}</strong>
+      <span>Compression estimée {aidTime(rescue[0].first, stats.speed)} → {aidTime(faster.first, stats.speed)} · ennemis à portée {rescue[0].danger} → {faster.danger}</span>
+      <span>Gain incertain si le blessé bouge ou reçoit un coup.</span>
+      <span>{stats.names[faster.id]} cesse de se défendre. Le trajet initial sera abandonné.</span>
+    </button>}
+    {raid && <button className="raid-status danger" title={raid.detail}
+      aria-label={`Observer le raid : ${raid.label}. ${raid.posture}`}
+      onClick={() => raid.target !== null && actionsRef.current?.focusPawn(raid.target)}>
+      <strong>{raid.posture}</strong><span>{raid.label}</span>
+    </button>}
+    {stats.fireCount > 0 && <span className="danger">Incendie · {stats.fireCount} cases</span>}
+  </>;
+  const hunger = hungry && <button className="raid-status danger food-shortage" onClick={() => {
+    setReliefOpen(false);
+    const target = hasGame ? gameId : hungry.id;
+    closePanel();
+    actionsRef.current?.selectPawn(target);
+    actionsRef.current?.focusPawn(target);
+  }}>
+    <strong>{hungry.name} a faim · {reserved ? "Tous les vivres au sol sont réservés" : "Aucun aliment au sol"}</strong>
+    <span>{hasGame ? "Repérer du gibier" : `Voir ${hungry.name}`} →</span>
+  </button>;
   if (error) return <div className="error">{error}</div>;
   return (
     <div onKeyDown={(event) => {
@@ -3698,7 +3751,9 @@ export function App() {
             {[0, 1, 2, 3, 4].map((kind) => <button key={kind} onClick={() => setPanel("stock", true)} title="Voir toutes les réserves"><span aria-hidden="true" className="resource-art" style={{ backgroundPositionX: `${kind * 25}%` }} /><span>{ITEM_NAMES[kind]}</span><b>{stats.stored[kind] ?? 0}</b></button>)}
             <button className="all-stock" aria-expanded={activePanel === "stock"} onClick={() => setPanel("stock", (v) => !v)}><Icon name="box" size={16} /><span>Toutes les réserves</span></button>
           </div>
-          <div className="colony-status">
+          <StatusBar alarm={compact && alarm}>
+            {compact && alerts}
+            {compact && hunger}
             {Array.from({ length: (risks.length - 1) / 5 }, (_, n) => {
               const [, planId, x, y, id, size] = risks.subarray(5 * n);
               return <div key={bridgeRef.current?.scene + "-" + planId + "-" + id} className="passage-risk danger">
@@ -3768,7 +3823,7 @@ export function App() {
               <strong aria-live="polite">Contrats · {stats.contract[3] ? "Basile est de retour" : "Basile"}</strong>
               <span>{contractClock(stats.contract, stats.speed, stats.paused)}</span>
             </button>}
-            {(stats.story.length > 0 || stats.traveler.length > 0) && (activePanel !== null || stats.inspect || stats.selection.length > 0) && (
+            {(stats.story.length > 0 || stats.traveler.length > 0) && (activePanel !== null || stats.inspect || stats.selection.length > 0 || storyTucked) && (
               <button onClick={() => {
                 actionsRef.current?.clearSelection();
                 closePanel();
@@ -3781,42 +3836,8 @@ export function App() {
             )}
             <span>{stats.colonists} colons{stats.livestockCount === 1 ? " · 1 animal apprivoisé" : stats.livestockCount > 0 ? ` · ${stats.livestockCount} animaux apprivoisés` : ""}</span>
             {stats.blueprints > 0 && <span>{stats.blueprints} chantiers</span>}
-            {urgent !== undefined && emergency && <button className="raid-status danger" onClick={() => {
-              closePanel();
-              setReliefOpen(false);
-              setButcherOpen(false);
-              actionsRef.current?.selectPawn(urgent);
-              actionsRef.current?.focusPawn(urgent);
-            }}>
-              <strong>{stats.names[urgent] ?? "Colon " + urgent} · Hémorragie fatale ≈ {aidTime(emergency[3], stats.speed)} au débit actuel · ×{stats.speed}{stats.paused && " en pause"}</strong>
-              <span>{emergency[2] === 5 ? "Secouriste blessé · pansement de " + stats.names[emergency[4]] + " en cours" : emergency[2] === 4 ? "Transport en cours" : aidComparison(emergency[10], emergency[3], stats.speed)} · {emergency[2] === 1 && emergency.length > 4 ? "Choisir le secouriste" : "Secours"} →</span>
-            </button>}
-            {urgent !== undefined && emergency && support && support.cover > 0 && <button className="raid-status danger"
-              onClick={() => sendSupport(emergency, urgent, support, true)}>
-              <strong>Rendez-vous à couvert · {stats.names[urgent]} rejoint {stats.names[support.id]}</strong>
-              <span>Après {stats.names[emergency[4]]} · repli prévu vers ({support.points[2*support.cover]}, {support.points[2*support.cover+1]}) · {support.points.length/2-1-support.cover} cases</span>
-              <span>{supportRisk(support.id, support.job)} Si le danger revient, fin du repli.</span>
-            </button>}
-            {urgent !== undefined && emergency && support && <button className="raid-status danger"
-              onClick={() => sendSupport(emergency, urgent, support)}>
-              <strong>Envoyer {stats.names[support.id]} soigner {stats.names[urgent]}</strong>
-              <span>{stats.names[urgent]} termine le pansement de {stats.names[emergency[4]]} · {emergency[5]} ticks restants</span>
-              <span>Compression ≈ {aidTime(support.first, stats.speed)} · {support.first} ticks (+60 max au départ) · {support.danger} ennemi à portée</span>
-              <span>{supportRisk(support.id, support.job)}</span>
-            </button>}
-            {urgent !== undefined && emergency && faster && <button className="raid-status danger"
-              onClick={() => bridgeRef.current?.issue(encodeReplaceMedic(emergency[0], emergency[1], urgent, rescue[0].id, faster))}>
-              <strong>Remplacer {stats.names[rescue[0].id]} par {stats.names[faster.id]} pour {stats.names[urgent]}</strong>
-              <span>Compression estimée {aidTime(rescue[0].first, stats.speed)} → {aidTime(faster.first, stats.speed)} · ennemis à portée {rescue[0].danger} → {faster.danger}</span>
-              <span>Gain incertain si le blessé bouge ou reçoit un coup.</span>
-              <span>{stats.names[faster.id]} cesse de se défendre. Le trajet initial sera abandonné.</span>
-            </button>}
-            {raid && <button className="raid-status danger" title={raid.detail}
-              aria-label={`Observer le raid : ${raid.label}. ${raid.posture}`}
-              onClick={() => raid.target !== null && actionsRef.current?.focusPawn(raid.target)}>
-              <strong>{raid.posture}</strong><span>{raid.label}</span>
-            </button>}
-            {stats.fireCount > 0 && <span className="danger">Incendie · {stats.fireCount} cases</span>}
+            {!compact && alarm}
+            {!compact && alerts}
             {stats.hasCarcass && <button className="raid-status relief-alert" aria-expanded={butcherOpen} onClick={() => {
               closePanel();
               actionsRef.current?.clearSelection();
@@ -3832,19 +3853,10 @@ export function App() {
               <strong>{tired ? stats.names[helped] + " s’épuise à la chasse" : "Chasse solidaire"}</strong>
               <span>Examiner la relève →</span>
             </button>}
-            {hungry && <button className="raid-status danger food-shortage" onClick={() => {
-              setReliefOpen(false);
-              const target = hasGame ? gameId : hungry.id;
-              closePanel();
-              actionsRef.current?.selectPawn(target);
-              actionsRef.current?.focusPawn(target);
-            }}>
-              <strong>{hungry.name} a faim · {reserved ? "Tous les vivres au sol sont réservés" : "Aucun aliment au sol"}</strong>
-              <span>{hasGame ? "Repérer du gibier" : `Voir ${hungry.name}`} →</span>
-            </button>}
+            {!compact && hunger}
             {stats.traderPresent >= 0 && <button onClick={() => setShowTrade(true)}>Marchand · {formatTraderLeaves(stats.traderLeavesIn, stats.ticksPerDay)}</button>}
             {currentTechInfo && <button onClick={() => setShowResearch(true)}>{TECHS[currentTechInfo.tech]?.name} · {researchPercent(currentTechInfo.progress, currentTechInfo.cost)} %</button>}
-          </div>
+          </StatusBar>
           {butcherOpen && <section className="relief-panel" aria-label="Dépeçage">
             <button className="relief-close" aria-label="Fermer le dépeçage" onClick={() => setButcherOpen(false)}>×</button>
             <small>CHASSE · RETOUR AU CAMP</small>
@@ -3975,7 +3987,7 @@ export function App() {
                 ? rendererRef.current?.frameOn(stats.beacon[7] + .5, stats.beacon[8] + .5, 3)
                 : actionsRef.current?.focusTile(stats.beacon[1], stats.beacon[2])}
               order={(id, job, stop, phase = stats.beacon[0]) => bridgeRef.current?.issue(encodeBeacon(phase, id, job, stop))} />}
-          {(storyBeside || (leaf !== "reunion" && leaf !== "stars")) && page.length > 0 && pageVisible && !(ownCamp && bookOpen) &&
+          {(storyBeside || (leaf !== "reunion" && leaf !== "stars")) && !storyTucked && page.length > 0 && pageVisible && !(ownCamp && bookOpen) &&
             <StoryPage folded={storyFolded} fold={foldStoryPage} compact={compact} returning={returning} key={page[1] + page[0]} data={page} tool={setTool}
             requested={requested}
             aid={ownCamp ? () => openBook(true) : undefined}
@@ -3992,7 +4004,7 @@ export function App() {
               if (choice === 3) showReturn(String(serial));
               bridgeRef.current?.issue(encodeChooseStory(serial, choice));
             }} />}
-          {(storyBeside || leaf !== "reunion") && page.length === 0 && stats.traveler.length > 0 && (
+          {(storyBeside || leaf !== "reunion") && !storyTucked && page.length === 0 && stats.traveler.length > 0 && (
             <TravelerPage key={travelerVisit} folded={storyFolded} fold={foldStoryPage} hidden={activePanel !== null || !!stats.inspect || stats.selection.length > 0}
               resume={() => actionsRef.current?.togglePause()} data={stats.traveler} witnesses={stats.witnesses} colonists={stats.colonistBadges}
               biome={BIOME_NAMES[stats.biome as keyof typeof BIOME_NAMES]} paused={stats.paused}

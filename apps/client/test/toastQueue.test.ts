@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addToast, MAX_VISIBLE_TOASTS, pruneToasts, toastLabel, visibleToasts, type QueuedToast } from "../src/toastQueue";
+import { addToast, MAX_VISIBLE_TOASTS, pruneToasts, toastLabel, visibleToasts, withoutPage, type QueuedToast } from "../src/toastQueue";
 
 const TTL = 6000;
 function push(list: QueuedToast<null>[], id: number, text: string, now: number): QueuedToast<null>[] {
@@ -32,6 +32,14 @@ describe("file des notifications", () => {
     expect(MAX_VISIBLE_TOASTS).toBe(4);
     expect(shown.map((t) => t.id)).toEqual([7, 6, 5, 4]);
     expect(folded).toBe(3);
+  });
+
+  it("ne répète pas la page déjà affichée, garde tout le reste", () => {
+    let list = push([], 1, "Une place à l’ombre · Jules et Clara · 36,0 °C dehors.", 0);
+    list = push(list, 2, "Raid repoussé", 1);
+    expect(withoutPage(list, "Une place à l’ombre").map((t) => t.id)).toEqual([2]);
+    expect(withoutPage(list, "Les pieds au sec")).toHaveLength(2);
+    expect(withoutPage(list, undefined)).toBe(list);
   });
 
   it("rend la même liste quand rien n'est échu", () => {
