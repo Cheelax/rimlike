@@ -253,6 +253,12 @@ pub fn director() -> u8 {
     ] {
         for biome in [Biome::Desert, Biome::TemperateForest] {
             for seed in 1..=seeds {
+                let trace = std::env::var("TRACE_ACCESS").ok();
+                if let Some(filter) = &trace {
+                    if filter != &format!("{biome:?}-{k}-{seed}") {
+                        continue;
+                    }
+                }
                 let mut s = Sim::new_scaled(seed, 48, 48, biome, k);
                 let enclosure = starting_center(&s).and_then(|at| choose_enclosure(&s, at));
                 let mut pages = Vec::new();
@@ -270,8 +276,18 @@ pub fn director() -> u8 {
                 let (mut checks, mut blocked, mut weak, mut reserved, mut access_us) =
                     (0, 0, 0, 0, 0);
                 let (mut raids, mut fires, mut down, mut deaths, mut crises) = (0, 0, 0, 0, 0);
+                let mut log = trace.map(|_| AccessLog::new());
                 let now = Instant::now();
-                for tick in 0..u64::from(s.ticks_per_day()) * days {
+                // Un intervalle supplémentaire en option pour suivre la dernière réservation.
+                let extra = if log.is_some() && std::env::var_os("ACCESS_EXTRA").is_some() {
+                    PLAN_INTERVAL
+                } else {
+                    0
+                };
+                for tick in 0..u64::from(s.ticks_per_day()) * days + extra {
+                    if let Some(log) = &mut log {
+                        log.record(&s, tick);
+                    }
                     if tick % PLAN_INTERVAL == 0 {
                         if consult {
                             let start = Instant::now();
@@ -326,6 +342,20 @@ pub fn director() -> u8 {
                                     choice = 1 - choice;
                                 }
                                 commands.push(Command::ChooseStory { serial, choice });
+                            }
+                        }
+                        if let Some(log) = &log {
+                            if tick == log.start {
+                                std::fs::write("target/access.bin", s.snapshot()).unwrap();
+                                if let Some((x, y)) = log.mine {
+                                    commands.push(Command::Designate {
+                                        kind: Designation::Mine,
+                                        x0: x as i32,
+                                        x1: x as i32,
+                                        y0: y as i32,
+                                        y1: y as i32,
+                                    });
+                                }
                             }
                         }
                         s.step(&commands);
@@ -454,4 +484,72 @@ pub fn director() -> u8 {
         }
     }
     0
+}
+
+// Instrumentation facultative de carnet. Le point de départ est un tour
+// de planification. La case supplémentaire est choisie par l'expérimentateur.
+struct AccessLog {
+    pawn: u32,
+    start: u64,
+    mine: Option<(u32, u32)>,
+    previous: String,
+    hunger: u32,
+    file: std::fs::File,
+}
+
+impl AccessLog {
+    fn new() -> Self {
+        let start = std::env::var("ACCESS_TICK").unwrap().parse().unwrap();
+        assert_eq!(start % PLAN_INTERVAL, 0);
+        Self {
+            pawn: std::env::var("ACCESS_PAWN").unwrap().parse().unwrap(),
+            start,
+            mine: std::env::var("ACCESS_MINE").ok().map(|s| {
+                let (x, y) = s.split_once(',').unwrap();
+                (x.parse().unwrap(), y.parse().unwrap())
+            }),
+            previous: String::new(),
+            hunger: u32::MAX,
+            file: std::fs::File::create("target/access.log").unwrap(),
+        }
+    }
+    fn record(&mut self, s: &Sim, t: u64) {
+        use std::io::Write;
+        if t + PLAN_INTERVAL < self.start {
+            return;
+        }
+        let Some(p) = s.pawns().iter().find(|p| p.id == self.pawn) else {
+            return;
+        };
+        let plan = s.meal_plan(p.id);
+        let access = s.food_access(p.id);
+        let reachable = access.chunks_exact(9).any(|r| r[7] > 0 && r[8] == 1);
+        let worker = self.mine.and_then(|(u, v)| {
+            s.pawns().iter().find_map(|q| match q.job {
+                sim::Job::Work { x, y, .. } if (x, y) == (u, v) => Some(q.id),
+                _ => None,
+            })
+        });
+        let line = format!(
+            "{} {:?} {} {} {} {} {} {:?}",
+            p.id,
+            p.tile(),
+            p.job.code(),
+            p.is_hungry(),
+            p.is_starving(),
+            p.hunger == 0,
+            reachable,
+            worker
+        );
+        if self.previous != line || t % PLAN_INTERVAL == 0 || p.hunger > self.hunger {
+            writeln!(
+                self.file,
+                "{t} {} {line} {:?} {plan:?} {access:?}",
+                p.hunger, p.job
+            )
+            .unwrap();
+            self.previous = line;
+        }
+        self.hunger = p.hunger;
+    }
 }

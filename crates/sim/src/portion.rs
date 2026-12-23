@@ -456,6 +456,99 @@ impl Sim {
         (seen, best.map(|v| v.1))
     }
 
+    // Marquer depuis les piles partageables. Un seul rocher doit relier
+    // les deux zones. Les pièces peuvent changer lors du percement.
+    fn food_exit(&self, from: Point, area: &[u8]) -> Option<Vec<u32>> {
+        use crate::Designation::Mine;
+        let walker = self.work_walker(from);
+        if walker.confined_room != 0 {
+            return None;
+        }
+        let mut sources: Vec<_> = self
+            .items
+            .iter()
+            .enumerate()
+            .filter(|(k, s)| s.kind.is_food() && self.shareable(*k) > 0)
+            .map(|(_, s)| (chebyshev(from, (s.x, s.y)), s.x, s.y, s.id))
+            .collect();
+        sources.sort_unstable();
+        let mut seen = vec![false; area.len()];
+        let mut best = None;
+        for (_, a, b, id) in sources {
+            let start = self.map.index(a, b);
+            if area[start] == 1 {
+                return Some(vec![11, a, b, a, b, 0]);
+            }
+            if seen[start] || !self.map.passable_for(a, b, walker) {
+                continue;
+            }
+            seen[start] = true;
+            let mut queue = vec![(a, b)];
+            while let Some((x, y)) = queue.pop() {
+                for (u, v) in [
+                    (x.wrapping_sub(1), y),
+                    (x + 1, y),
+                    (x, y.wrapping_sub(1)),
+                    (x, y + 1),
+                ] {
+                    if u >= self.map.width() || v >= self.map.height() {
+                        continue;
+                    }
+                    let i = self.map.index(u, v);
+                    if seen[i] {
+                        continue;
+                    }
+                    if self.map.passable_for(u, v, walker) {
+                        seen[i] = true;
+                        queue.push((u, v));
+                    } else if area[i] == 2
+                        && self.map.feature(u, v).is_rock()
+                        && self.map.get(u, v).walkable()
+                    {
+                        let key = (
+                            self.map.designation(u, v) != Mine,
+                            chebyshev(from, (u, v)),
+                            u.abs_diff(a) + v.abs_diff(b),
+                            u,
+                            v,
+                            a,
+                            b,
+                            id,
+                        );
+                        best = Some(best.map_or(key, |old| key.min(old)));
+                    }
+                }
+            }
+        }
+        let (free, _, _, x, y, a, b, id) = best?;
+        let (worker, done) = self
+            .pawns
+            .iter()
+            .find_map(|p| match p.job {
+                Job::Work {
+                    kind: Mine,
+                    x: u,
+                    y: v,
+                    progress,
+                } if (u, v) == (x, y) => Some((p.id, progress / 100)),
+                _ => None,
+            })
+            .unwrap_or((u32::MAX, 0));
+        Some(vec![
+            11,
+            x,
+            y,
+            a,
+            b,
+            1,
+            self.scaled(Mine.work_ticks()),
+            u32::from(!free),
+            worker,
+            done,
+            id,
+        ])
+    }
+
     /// Aperçu à la demande. Même pile, même quantité pour les deux choix.
     pub fn meal_plan(&self, id: u32) -> Vec<u32> {
         let mut out = self.portion_offer(id);
@@ -472,11 +565,19 @@ impl Sim {
                 .map(|(_, s)| s)
                 .min_by_key(|s| (chebyshev(from, (s.x, s.y)), s.kind.food_rank(), s.x, s.y))
             {
-                let (x, y) = self
-                    .meal_area(from, Some((s.x, s.y)))
-                    .1
-                    .unwrap_or((s.x, s.y));
-                out.extend([x, y, s.x, s.y, u32::from(self.map.feature(x, y).is_rock())]);
+                let (area, edge) = self.meal_area(from, Some((s.x, s.y)));
+                if let Some(plan) = self.food_exit(from, &area) {
+                    return plan;
+                }
+                let (x, y) = edge.unwrap_or((s.x, s.y));
+                out.extend([
+                    x,
+                    y,
+                    s.x,
+                    s.y,
+                    0,
+                    u32::from(self.work_walker(from).confined_room != 0),
+                ]);
             }
         }
         if out[0] != 1 {
@@ -930,7 +1031,14 @@ mod tests {
             std::fs::write(path, &before).unwrap();
         }
         assert_eq!(s.food_access(id)[4..], [6, 150_000, u32::MAX, 6, 0]);
-        assert_eq!(s.meal_plan(id), [11, 16, 16, 19, 16, 1]);
+        assert_eq!(&s.meal_plan(id)[..8], &[11, 16, 16, 19, 16, 1, 360, 0]);
+        s.map.set_feature(16, 16, crate::Feature::WallStone);
+        assert_eq!(&s.meal_plan(id)[1..3], &[16, 15]);
+        for y in 0..32 {
+            s.map.set_feature(17, y, crate::Feature::Rock);
+        }
+        assert_eq!(s.meal_plan(id)[5], 0);
+        s = Sim::restore(&before).unwrap();
         assert_eq!(s.snapshot(), before);
         let mine = Command::Designate {
             kind: crate::Designation::Mine,
@@ -943,6 +1051,7 @@ mod tests {
         for _ in 0..100 {
             s.step(&[]);
         }
+        assert_eq!(s.meal_plan(id)[7], 1);
         let mut resumed = Sim::restore(&s.snapshot()).unwrap();
         for _ in 0..900 {
             s.step(&[]);
@@ -985,6 +1094,7 @@ mod tests {
             );
         }
         assert_eq!(s.portion_offer(id)[0], 11);
+        assert_eq!(s.meal_plan(id)[5], 0);
         assert_eq!(rows.chunks_exact(9).filter(|r| r[8] == 1).count(), 1);
     }
 

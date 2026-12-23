@@ -3252,7 +3252,7 @@ export function App() {
     "", "Portion disponible", "Réservée · en route", "Remise · en attente du repas",
     "Réservée · repas autonome", "Pile introuvable", "Pas faim",
     "Retrait en cours pour " + (stats.names[portion[1]] ?? "un autre colon"), "Indisponible pour le retrait",
-    "Aucun aliment au sol", "Aucune part libre", supplies.units ? "Recherche limitée à 8 piles · autre trajet possible" : "Trajet impossible vers les parts libres",
+    "Aucun aliment au sol", "Aucune part libre", supplies.units ? "Recherche limitée à 8 piles · autre trajet possible" : "Aucun trajet actuel vers les parts libres",
     "En route vers la pile", "Repas en chemin",
   ][mealState];
   const idle = sel && sel.job === JOB_LABELS[0]
@@ -4074,12 +4074,21 @@ export function App() {
                             </button>)}
                         </div>
                       </details>
-                      {mealState === 11 && <button onClick={() => actionsRef.current?.focusTile(portion[1], portion[2])}>Voir la limite du trajet ({portion[1]}, {portion[2]}) vers ({portion[3]}, {portion[4]})</button>}
-                      {mealState === 11 && portion[5] === 1 && <button onClick={() => {
+                      {mealState === 11 && !supplies.units && <button onClick={() => actionsRef.current?.focusTile(portion[1], portion[2])}>Voir la limite du trajet ({portion[1]}, {portion[2]}) vers ({portion[3]}, {portion[4]})</button>}
+                      {mealState === 11 && !supplies.units && portion[5] === 0 && <div>
+                        {portion[6] ? "Confinement en cours · passage à réévaluer après l’alerte." : "Un seul rocher ne suffit pas. Les passages à plusieurs percements restent à explorer."}
+                      </div>}
+                      {mealState === 11 && portion[5] === 1 && <>
+                        <div>Un rocher à ouvrir · {portion[6] / 60} s de travail de base à ×1, hors trajet et attente.</div>
+                        <div>Ensuite, trajet possible vers la pile nº {portion[10]} si elle reste disponible. Aucun repas réservé.</div>
+                        {portion[7] ? <strong>{portion[8] === 0xffffffff ? "Minage demandé · en attente" :
+                          (stats.names[portion[8]] ?? "Colon " + portion[8]) + " · minage " + Math.floor(portion[9] * 100 / portion[6]) + " %"}</strong> :
+                        <button onClick={() => {
                         const [, x, y] = portion;
                         actionsRef.current?.focusTile(x, y);
                         bridgeRef.current?.issue(encodeDesignate(DESIGNATION.Mine, x, y, x, y));
                       }}>Désigner le rocher à miner ({portion[1]}, {portion[2]})</button>}
+                      </>}
                       {mealState !== 11 && beneficiary === sel.id && <>
                         {mealState === 1 && <MealRoutes row={portion} names={stats.names} send={(id, job) => bridgeRef.current?.issue(encodeBringMeal(portion, id, job))} />}
                         {mealState >= 12 && <div>{stats.names[portion[11]]} apporte la portion.</div>}

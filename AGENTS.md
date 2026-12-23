@@ -584,3 +584,9 @@ Contrats ajoutés le 2026-12-23 (accès aux vivres) :
   quantité, nutrition unitaire, titulaire (MAX si libre), quantité
   partageable et trajet possible. Commande Designate existante,
   même protocole 48 et mêmes sauvegardes.
+
+- Sortie vers les vivres, état 11 de meal_plan. Si la sixième valeur est
+  1, le rocher relie les deux zones après minage. Suivent travail de base
+  en ticks, désignation en cours, id du mineur (MAX si absent), travail
+  réalisé en ticks et id de la pile visée. Sinon le septième entier vaut
+  1 en confinement, si présent. Aucun ordre supplémentaire.

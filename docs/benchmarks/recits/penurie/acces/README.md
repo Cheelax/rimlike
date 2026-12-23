@@ -1,5 +1,7 @@
 # Que peut atteindre ce colon ?
 
+[Rejeu des 19 relevés et nouveau repère](sortie/README.md). Le fonctionnement décrit ci-dessous est celui de la PR 93.
+
 Dans Besoins, ouvrir les parts disponibles. Chaque ligne centre la carte sur
 la pile. La limite du trajet pointe vers un obstacle voisin de la zone
 accessible, proche de la première pile examinée. Si c’est un rocher, le

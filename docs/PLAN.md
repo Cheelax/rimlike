@@ -670,6 +670,13 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-23 — **Sortie vers les vivres.** Les 19 observations concernent
+  un seul colon isolé. Le repère pouvait viser l’établi. Une exploration
+  depuis les parts partageables vérifie désormais qu’un seul percement
+  relie les deux zones. Le confinement suspend la projection. Le joueur
+  garde la décision et suit le minage existant. Aucun changement de priorité,
+  de sauvegarde ou de protocole. [Rejeu](benchmarks/recits/penurie/acces/sortie/README.md).
+
 - 2026-12-23 — **Accès aux vivres.** Le diagnostic par colon calcule à la
   demande la composante accessible avec le marcheur du travail. Le test
   borné du retrait reste distinct. La réservation ne laisse disponible que
