@@ -666,6 +666,16 @@ pub enum Command {
     Ration {
         enabled: bool,
     },
+    ReplaceMedic {
+        serial: u32,
+        seen: u32,
+        patient: u32,
+        owner: u32,
+        helper: u32,
+        job: u8,
+        delay: u32,
+        danger: u32,
+    },
 }
 
 #[derive(Debug)]
@@ -1187,6 +1197,7 @@ impl Sim {
                         | Command::Frost { .. }
                         | Command::BringFodder { .. }
                         | Command::Relieve { .. }
+                        | Command::ReplaceMedic { .. }
                         | Command::FirstAid { .. }
                         | Command::Portion { .. }
                         | Command::BringMeal { .. }
@@ -1241,7 +1252,7 @@ impl Sim {
                 helper,
                 activity,
             } => self.bring_meal(serial, pawn, item, job, helper, activity),
-            Command::FirstAid { .. } => self.order_aid(command),
+            Command::ReplaceMedic { .. } | Command::FirstAid { .. } => self.order_aid(command),
             Command::MutualAid {
                 nonce,
                 action,

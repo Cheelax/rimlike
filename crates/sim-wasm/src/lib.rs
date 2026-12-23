@@ -944,6 +944,28 @@ impl WasmSim {
             cancel,
         })
     }
+    #[allow(clippy::too_many_arguments)]
+    pub fn encode_replace_medic(
+        serial: u32,
+        seen: u32,
+        patient: u32,
+        owner: u32,
+        helper: u32,
+        job: u8,
+        delay: u32,
+        danger: u32,
+    ) -> Vec<u8> {
+        encode(&sim::Command::ReplaceMedic {
+            serial,
+            seen,
+            patient,
+            owner,
+            helper,
+            job,
+            delay,
+            danger,
+        })
+    }
     pub fn stars(&self) -> Vec<u32> {
         self.inner.stars()
     }

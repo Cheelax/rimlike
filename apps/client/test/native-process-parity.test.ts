@@ -448,6 +448,32 @@ describe("le vrai processus natif produit le même état que le WASM", () => {
     }
   });
 
+  it("transfère le secours de Louis à Hugo et reprend en marche", async () => {
+    const bytes = readFileSync(new URL("../../../crates/sim/tests/fixtures/medic-v40.bin", import.meta.url));
+    const browser = wasm.WasmSim.restore(bytes);
+    const map = "remplacement";
+    try {
+      const order = wasm.WasmSim.encode_replace_medic(0, 28971, 3, 1, 2, 0, 464, 1);
+      for (const n of [100, 250, 250]) {
+        await native.restore(map, browser.snapshot());
+        const frames: Uint8Array[][] = Array.from({ length: n }, () => []);
+        if (n === 100) {
+          frames[0] = [order, order];
+          for (const cmd of frames[0]) browser.apply_encoded(cmd);
+        }
+        await native.step(map, browser.tick(), frames);
+        browser.step(n);
+        expect((await native.inspect(map)).hash).toBe(browser.hash());
+        const copy = wasm.WasmSim.restore((await native.snapshot(map)).data);
+        try {
+          expect(copy.first_aid(3)).toEqual(browser.first_aid(3));
+          if (n === 100) expect(copy.first_aid(3)[4]).toBe(2);
+        } finally { copy.free(); }
+        await native.remove(map);
+      }
+    } finally { browser.free(); }
+  });
+
   it("reprend le secours en plein raid du désert", async () => {
     const browser = wasm.WasmSim.new_in_biome(30n, 64, 64, 6);
     const map = "secours";

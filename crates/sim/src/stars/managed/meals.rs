@@ -733,7 +733,7 @@ fn aid_window() {
         s.step(fixed.tape.get(&t).map_or(&[], Vec::as_slice));
     }
     compare_aid(s, 3, "camp");
-    for seed in [2, 3, 30] {
+    for seed in [2, 3, 30, 4, 5, 6, 7, 8, 9, 10, 11, 12] {
         let mut s = Sim::new_in_biome(
             seed,
             64,
@@ -761,6 +761,7 @@ fn aid_window() {
 }
 
 fn compare_aid(mut s: Sim, id: u32, label: &str) {
+    replacements(s.clone(), id, label);
     println!("{label} départ {} patient {id}", s.tick());
     let mut last = None;
     for dt in 0..=1800 {
@@ -789,7 +790,7 @@ fn compare_aid(mut s: Sim, id: u32, label: &str) {
                 std::fs::write(format!("{dir}/{label}-{dt}.bin"), s.snapshot()).unwrap();
             }
             let mut k = 4;
-            while k < row.len() {
+            while k < row.len() && (row[2] != 3 || k == 4) {
                 let mut t = Sim::restore(&s.snapshot()).unwrap();
                 let mut stop = None;
                 let mut end = None;
@@ -827,7 +828,94 @@ fn compare_aid(mut s: Sim, id: u32, label: &str) {
                     "{label} +{dt} candidat {:?} arrêt {stop:?} mort {end:?}",
                     &row[k..k + 9]
                 );
-                k += 9 + 2 * row[k + 8] as usize;
+                k += usize::from(row[2] == 3) + 9 + 2 * row[k + 8] as usize;
+            }
+        }
+        s.step(&[]);
+    }
+}
+
+// Laisser avancer le triage et ne bifurquer que sur une offre effective.
+fn replacements(mut s: Sim, id: u32, label: &str) {
+    let mut open = None;
+    for dt in 0..=1800 {
+        let row = s.first_aid(id);
+        let mut k = 4;
+        if row.get(2) == Some(&3) && row.len() > 13 {
+            k += 10 + 2 * row[12] as usize;
+            while k < row.len() && row[k + 9] != 0 {
+                k += 10 + 2 * row[k + 8] as usize;
+            }
+        }
+        let offered = k > 4 && k < row.len();
+        if offered && open.is_none() {
+            open = Some(dt)
+        }
+        if !offered || dt == 1800 {
+            if let Some(start) = open.take() {
+                let end = dt + i32::from(offered);
+                println!("fenêtre {label} {start}..{end}");
+            }
+        }
+        if offered
+            && matches!(
+                dt,
+                30 | 60 | 120 | 180 | 240 | 300 | 600 | 750 | 1050 | 1200
+            )
+        {
+            let helper = row[k];
+            let order = Command::ReplaceMedic {
+                serial: row[0],
+                seen: row[1],
+                patient: id,
+                owner: row[4],
+                helper,
+                job: row[k + 1] as u8,
+                delay: row[k + 6],
+                danger: row[k + 4],
+            };
+            for orders in [&[][..], std::slice::from_ref(&order)] {
+                let mut t = Sim::restore(&s.snapshot()).unwrap();
+                let mut stop = None;
+                let mut compression = None;
+                let mut cost = 0;
+                let mut lost = 0;
+                let mut previous = None;
+                for d in 1..=1800 {
+                    t.step(if d == 1 { orders } else { &[] });
+                    let medic = t
+                        .pawns()
+                        .iter()
+                        .find(|h| matches!(h.job,Job::Tend{target,..} if target==id))
+                        .map(|h| h.id);
+                    if compression.is_none() && t.pawns().iter().any(|h| matches!(h.job, Job::Tend {target, progress} if target == id && progress >= crate::health::HEMOSTASIS_TICKS * 100)) {
+                        compression = Some(d);
+                    }
+                    cost += u32::from(medic.is_some());
+                    if let Some(q) = t.pawns().iter().find(|p| p.id == id) {
+                        if !q.is_bleeding() && stop.is_none() {
+                            stop = Some((d, medic))
+                        }
+                        if previous.is_some() && previous != medic && q.needs_tending() {
+                            lost += 1;
+                        }
+                    }
+                    previous = medic;
+                }
+                let alive = [id, helper, row[4]]
+                    .map(|x| t.pawns().iter().any(|p| p.id == x && p.is_alive()));
+                let notes = t
+                    .story_notes()
+                    .into_iter()
+                    .filter(|n| n.contains("interrompu") || n.contains("saignement arrêté"))
+                    .collect::<Vec<_>>();
+                println!(
+                    "paire {label} +{dt} {}>{helper} {}>{} ordre={} arrêt={stop:?} compression={compression:?} ruptures={lost} coût={cost} vie={alive:?} {notes:?}",
+                    row[4],
+                    row[10],
+                    row[k + 6],
+                    orders.len()
+                );
             }
         }
         s.step(&[]);
