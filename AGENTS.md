@@ -611,3 +611,7 @@ Contrats ajoutés le 2026-12-23 (accès aux vivres) :
 - Reprendre le seuil, protocole 51. ChooseStory 3 reporte, 4 lance le
   dallage et 5 abandonne avec le numéro initial. deferred_paving →
   frame.deferredPaving, fin facultative 0x5260. Voir docs/protocol.md.
+
+- Une place à l’ombre, protocole 52. Page 33, ChooseStory 0 ou 1,
+  activité Shade 50. Trajets dans story, souvenir shade, fin 0x5261.
+  Voir docs/protocol.md.

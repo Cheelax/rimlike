@@ -307,7 +307,8 @@ impl Sim {
                 via,
                 nonce,
             } => self.tick_scout(i, remaining, home, via, nonce),
-            Job::Reunion
+            Job::Shade
+            | Job::Reunion
             | Job::Salvage { .. }
             | Job::Pave { .. }
             | Job::SeekStone

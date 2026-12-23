@@ -26,6 +26,7 @@ export function StoryPage({ data, returning, choose, focus, tool, contract, back
     </div>
     {(contract || returning) && other && <button className="route" onClick={back}>Récit en cours · {other}</button>}
     {!folded && <>
+      {title === "Une place à l’ombre" && !selected && <p>« Le sable me brûle les pieds. Il y a de la place pour deux à l’abri. On souffle un peu ? »</p>}
       <p className="leaf">{line}</p>
       {contract && aid && <button className="route" onClick={aid}>{requested ? "Suivre l’entraide" : "Demander des légumes · Entraide"}</button>}
       {selected ? <p><b>{selected}</b><br />{deadline ?? `Dépôt dans ${seconds} s à ×1.`}</p> : <>

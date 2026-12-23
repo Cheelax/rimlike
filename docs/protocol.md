@@ -3376,3 +3376,21 @@ Sur une culture, le repère de pile ne sélectionne aucun outil.
 La fin 0x5260 ajoute devant les données de 0x525f le numéro u32, les ticks
 de création et de limite u64, le terrain initial et la scène (choix absent
 puis 1 pendant la pose). Sans report, les octets restent ceux de la v50.
+
+### Une place à l’ombre (v52)
+
+La page 33 reprend ChooseStory (28) et son numéro de scène. 0 invite, 1
+continue. Seul le premier choix valide dans le bundle compte. La marche
+emploie Shade, ajouté en fin de Job, code 50. Événements 51 à 53 et notes
+e + séquence. La trame story conserve les libellés, délais et coordonnées
+usuels. Pour cette page seulement, 18 donne la légende de carte, 19 le
+nombre de points du premier chemin puis 20 et suivants les couples x,y des
+deux trajets, départ compris. La couleur change au second départ.
+
+La fin 0x5261 précède le report facultatif du seuil et les champs de
+0x525f. Elle contient la pause facultative puis le dernier succès éventuel
+avec température finale en dixièmes. Chaque pause fige les deux identités,
+prénoms, cases, tick de départ optionnel et durée commune. Sans ces données,
+les formats précédents restent inchangés. La note shade porte les prénoms,
+x, y, température et deux ids pour les portraits. L’épingle locale ne garde
+que les indices des prénoms, la case, la température et les portraits.

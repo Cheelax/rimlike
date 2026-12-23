@@ -670,6 +670,13 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-23 — **Une place à l’ombre.** Au-dessus de 32 °C dans le désert,
+  une pièce sans foyer offre deux places voisines. Le repos commun change
+  seulement le ressenti du duo. La marche et l’attente dans la pièce chaude
+  peuvent coûter davantage que le répit. Le tirage suit les priorités du
+  carnet et utilise une copie du flux. Protocole 52.
+  [Comparaisons et captures](benchmarks/recits/ombre/README.md).
+
 - 2026-12-23 — **Reprendre le seuil.** En forêt 6 à K30, 10 800 ticks
   de minage dépassent les 4 200 ticks de réponse. Report volontaire
   de cinq minutes à ×1, indépendant du carnet et sans réservation.

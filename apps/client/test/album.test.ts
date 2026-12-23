@@ -90,3 +90,14 @@ it("illustre la piste avec un prénom du catalogue et le résultat uniquement", 
   }
   expect(keepsakes({ ...empty, stars, notes: { seeker: ["intrus"] } })).toEqual([]);
 });
+
+it("épingle la pause vécue avec les deux portraits, sans identifiant de colon", () => {
+  const [pin] = keepsakes({ ...empty, notes: { shade: ["Lisa Louis 20 15 361 123456 234567"] } });
+  expect(restoreFact(pin.facts)).toEqual(pin);
+  expect(pin.body).toContain("Lisa et Louis");
+  expect(pin.body).toContain("(20, 15)");
+  expect(pin.body).toContain("36,1 °C");
+  expect(JSON.stringify(pin)).not.toMatch(/123456|234567/);
+  expect(keepsakes({ ...empty, notes: { shade: ["texte privé"] } })).toEqual([]);
+  expect(() => restoreFact([33, 1, 2, 20, 15, 320, 1, 2])).toThrow();
+});
