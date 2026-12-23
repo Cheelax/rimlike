@@ -252,6 +252,10 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   rendu. Si elle manque, il replie dans l'ordre portraits, consigne de l'outil, ressources
   (`data-fold` sur `:root`), et « Premiers pas » se réduit à son titre, entier ou caché
   (`tab`). Debout, ce titre monte à la place de ce qui s'est replié. Tout revient avec la place. Ne pas ajouter de seuil de hauteur dans les feuilles de style pour cela.
+- Grand écran : `--status-height` porte la hauteur de la rangée du bas, sur une ou plusieurs
+  lignes. Ce qui partage sa largeur s'arrête au-dessus, et `deskFoldsFor` replie portraits puis
+  ressources si la page de gauche manque de place. Un nouveau feuillet à gauche suit la même règle
+  (bloc « Grand écran » de `fieldbook.css`).
 - Tiroir de commandes ouvert : l'urgence (`.vital`) passe sur l'en-tête, que le tiroir n'atteint
   jamais, sur tous les écrans. `leavesDrawer` attend le clic pour le fermer quand l'appui la vise.
 - Petit écran : aucun bouton qui donne un ordre de secours dans la rangée du bas. L'urgence

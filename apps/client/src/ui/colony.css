@@ -164,6 +164,9 @@ body { --panel-top: 205px; }
   body:has(.command-drawer) .colony-status:has(> .vital) { z-index: 4; }
   body:has(.command-drawer) .colony-status > .vital { position: fixed; top: 12px; left: 16px; }
 }
+/* Posée sur l'en-tête, elle n'en laisse rien transparaître. */
+body:has(.command-drawer) .colony-status > .vital { background: #542c28; }
+body:has(.command-drawer) .colony-status > .vital:hover { background: #66342e; }
 body:has(.command-drawer) .tool-hint, body:has(.has-panel) .tool-hint { display: none; }
 .heat-legend { bottom: 100px; max-width: calc(100% - 36px); background: var(--ui-panel); border: 1px solid var(--ui-line); z-index: 2; }
 .minimap { right: 16px; bottom: 96px; z-index: 1; padding: 6px; background: #202721bb; border: 1px solid #71795a55; border-radius: 9px; }

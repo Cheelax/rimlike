@@ -753,6 +753,12 @@ est un joueur de plus, présent partout.
   sont ouverts : le temps continue, surtout en coopération, et rien ne se
   déplace sous le doigt quand elle arrive. Aucune pause ni aucun ordre ne
   sont ajoutés.
+  Sur grand écran, la rangée du bas passait sur deux lignes avec l'urgence et
+  la page de gauche en couvrait le délai. Les feuillets s'arrêtent maintenant
+  au-dessus de sa hauteur mesurée. Sur une fenêtre basse, les portraits puis
+  les ressources cèdent leur place à la page, dont les choix restent
+  atteignables. La hauteur réservée ne redescend pas pendant l'urgence, dont
+  le texte change chaque seconde.
 
 - 2026-12-23 — **Case ouverte par son adresse.** Une salle `tile-N` reste
   accessible sans passer par le globe, mais sans identité de monde la

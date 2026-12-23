@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import { clearBand, COMPACT, foldsFor, GUIDE_ROOM, GUIDE_TAB, hudRects } from "../src/ui/compact";
+import { clearBand, COMPACT, deskFoldsFor, fitHud, foldsFor, GUIDE_ROOM, GUIDE_TAB, hudRects } from "../src/ui/compact";
 
 /** Faux HUD : une classe et un rectangle par élément. */
 function hud(compact: boolean, items: Record<string, readonly [number, number, number, number]>, panel = false, sideways = false) {
@@ -197,6 +197,125 @@ describe("partage de la hauteur sur petit écran", () => {
     const warning = app.indexOf("sera abandonné. Gain incertain"), order = app.lastIndexOf("encodeReplaceMedic(");
     expect(warning).toBeGreaterThan(0);
     expect(order).toBeGreaterThan(warning);
+  });
+});
+
+describe("grand écran : feuillets et rangée du bas", () => {
+  const css = readFileSync(new URL("../src/ui/fieldbook.css", import.meta.url), "utf8");
+  const colony = readFileSync(new URL("../src/ui/colony.css", import.meta.url), "utf8");
+  // Une, deux puis trois lignes d'étiquettes, d'après une capture à 1024 × 768.
+  const LINES = [48, 101, 154];
+  /** Haut et hauteur de la page de gauche, comme dans la feuille de style. */
+  const page = (window: number, row: number) => {
+    const folds = deskFoldsFor(window, row);
+    const top = folds.includes("resources") ? 88 : folds.includes("portraits") ? 135 : 200;
+    return { folds, top, height: window - top - Math.max(185, 104 + row) };
+  };
+
+  it("la page de gauche s'arrête au-dessus de la rangée, sur une à trois lignes", () => {
+    for (let window = 501; window <= 1000; window++) for (const row of LINES) {
+      const { top, height } = page(window, row);
+      expect(top + height, `${window} ${row}`).toBeLessThanOrEqual(window - 96 - row - 8);
+      // Jamais sous le plancher de la feuille de style, ni moins haute qu'avant sauf si elle a déjà 200 px.
+      expect(height, `${window} ${row}`).toBeGreaterThanOrEqual(Math.min(200, window - 385));
+      expect(height).toBeGreaterThanOrEqual(96);
+    }
+  });
+
+  it("ne change rien sur une ligne, ne replie les portraits que si la page manque de place", () => {
+    for (const window of [501, 600, 720, 768, 900]) expect(page(window, 48)).toEqual({ folds: [], top: 200, height: window - 385 });
+    for (const window of [720, 768, 900]) expect(page(window, 101).folds).toEqual([]);
+    expect(page(600, 101)).toEqual({ folds: ["portraits"], top: 135, height: 260 });
+  });
+
+  it("garde les repères des feuilles de style", () => {
+    const desk = css.slice(css.indexOf("/* Grand écran : la rangée du bas"), css.indexOf("/* Petit écran : App"));
+    expect(colony).toContain(".colony-status { position: fixed; bottom: 96px; left: 20px;");
+    expect(desk).toContain(":root { --page-top: 200px; }");
+    expect(desk).toContain(`:root[data-fold~="portraits"] { --page-top: 135px; }`);
+    expect(desk).toContain(`:root[data-fold~="resources"] { --page-top: 88px; }`);
+    expect(desk).toContain("calc(100dvh - var(--page-top) - max(185px, 104px + var(--status-height, 47px)))");
+    // Haut de chaque feuillet, puis 104 px sous lui : l'écart de 8 px et les 96 px de la rangée.
+    for (const top of [205, 170]) {
+      expect(desk).toContain(` .first-steps { max-height: max(96px, calc(100dvh - ${top + 104}px - var(--status-height, 47px))); }`);
+    }
+    for (const [rule, top, least] of [["inset: 196px 18px", 196, 119], ["top: 140px", 140, 115]] as const) {
+      expect(css).toContain(rule);
+      expect(desk).toContain(`.first-steps.traveler { max-height: max(96px, calc(100dvh - ${top}px - max(${least}px, 104px + var(--status-height, 47px)))); }`);
+    }
+    for (const [top, before] of [[202, 370], [180, 290]]) {
+      expect(colony).toContain(`top: ${top}px; max-height: calc(100dvh - ${before}px)`);
+      expect(desk).toContain(`.first-steps.aid-panel { max-height: max(96px, calc(100dvh - max(${before}px, ${top + 104}px + var(--status-height, 47px)))); }`);
+    }
+    // La fenêtre où le carnet de droite, large de 312 px, commence avant la fin de la rangée.
+    expect(920 - 18 - 312).toBeGreaterThanOrEqual(20 + 560 + 8);
+  });
+
+  it("l'urgence posée sur l'en-tête a un fond opaque, survolée ou non", () => {
+    expect(colony).toMatch(/body:has\(\.command-drawer\) \.colony-status > \.vital \{ background: #[0-9a-f]{6}; \}/);
+    expect(colony).toMatch(/body:has\(\.command-drawer\) \.colony-status > \.vital:hover \{ background: #[0-9a-f]{6}; \}/);
+  });
+});
+
+describe("mesure du HUD", () => {
+  /** Faux écran : hauteurs des alertes et de la rangée, nombre d'étiquettes, page de gauche. */
+  function screen(at: { compact?: boolean; width: number; height: number; alerts?: number; row: number; tags?: number; vital?: boolean; page?: string; reminder?: boolean; guide?: boolean }) {
+    const style = new Map<string, string>(), dataset: Record<string, string> = {};
+    const state = { ...at };
+    const row = {
+      get scrollHeight() { return state.row; }, offsetHeight: 0, clientHeight: 0,
+      get childElementCount() { return state.tags ?? 3; }, querySelector: () => (state.vital ? {} : null),
+    };
+    vi.stubGlobal("window", {
+      get innerWidth() { return state.width; }, get innerHeight() { return state.height; },
+      matchMedia: (text: string) => ({ matches: text === COMPACT && !!state.compact }),
+    });
+    vi.stubGlobal("document", {
+      documentElement: { dataset, style: { setProperty: (name: string, value: string) => style.set(name, value) } },
+      querySelectorAll: (s: string) => (s === ".status-alarm" && state.alerts ? [{ offsetHeight: state.alerts - 5 }] : []),
+      querySelector: (s: string) => s === ".status-stack > .colony-status" ? row
+        : s === ".status-stack" ? { offsetHeight: (state.alerts ?? 0) + state.row }
+          : s === ".beacon-page:not(.frost-return)" ? (state.page ? { getAttribute: () => state.page } : null)
+            : s === ".meal-return, .frost-return" ? (state.reminder ? {} : null)
+              : s.startsWith(".first-steps:not(") ? (state.guide ? {} : null) : null,
+    });
+    return (next: Partial<typeof at> = {}) => {
+      Object.assign(state, next);
+      fitHud();
+      return [dataset.fold, style.get("--status-height")];
+    };
+  }
+
+  it("grand écran : la place suit la rangée sans suivre un texte qui change chaque seconde", () => {
+    const fit = screen({ width: 1024, height: 600, row: 48, page: "Premier panier" });
+    expect(fit()).toEqual(["", "48px"]);
+    expect(fit({ vital: true, tags: 5, row: 101 })).toEqual(["portraits", "101px"]);
+    // Le délai perd un chiffre, puis le raid s'efface : rien ne bouge pendant l'urgence.
+    for (const next of [{ row: 48 }, { row: 101 }, { row: 48, tags: 4 }]) expect(fit(next)).toEqual(["portraits", "101px"]);
+    // Une ligne de plus est prise tout de suite.
+    expect(fit({ row: 154 })).toEqual(["portraits", "154px"]);
+    // L'urgence passée, la page fermée ou la fenêtre changée, tout revient.
+    expect(fit({ vital: false, row: 48 })).toEqual(["", "48px"]);
+    expect(fit({ vital: true, row: 101 })).toEqual(["portraits", "101px"]);
+    expect(fit({ page: undefined, row: 48 })).toEqual(["", "48px"]);
+    expect(fit({ height: 768, row: 101, page: "Premier panier" })).toEqual(["", "101px"]);
+  });
+
+  it("grand écran : la page ne monte pas sous un rappel posé près de l'en-tête", () => {
+    expect(screen({ width: 1024, height: 600, row: 101, vital: true, page: "Passage", reminder: true })()).toEqual(["", "101px"]);
+  });
+
+  it("360 × 568 : les portraits reviennent dès « Masquer », sans osciller", () => {
+    // Urgence, annonce, consigne et étiquettes de Basile : 16 px libres sous les portraits.
+    const fit = screen({ compact: true, width: 360, height: 568, alerts: 194, row: 50, guide: true });
+    expect(fit()[0]).toBe("portraits guide");
+    expect(fit()[0]).toBe("portraits guide");
+    expect(fit({ guide: false })[0]).toBe("guide");
+    // L'urgence gagne puis perd une ligne : un seul repli, puis stable.
+    expect(fit({ alerts: 209 })[0]).toBe("guide");
+    expect(fit({ alerts: 224 })[0]).toBe("portraits guide");
+    for (const alerts of [209, 224, 209]) expect(fit({ alerts })[0]).toBe("portraits guide");
+    expect(fit({ alerts: 0 })[0]).toBe("");
   });
 });
 

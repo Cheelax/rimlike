@@ -221,6 +221,40 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
 .lesson-pair { display: flex; gap: 5px; margin-top: 8px; }
 .lesson-pair button { flex: 1; }
 
+/* Grand écran : la rangée du bas passe à la ligne quand une urgence s'y ajoute. Ce qui partage sa largeur
+   s'arrête 8 px au-dessus d'elle, à 96 px du bord ; `ui/compact.ts::fitHud` mesure sa hauteur.
+   shortcut: 96 px au moins par page, à revoir si la rangée dépasse cinq lignes sur une fenêtre de 600 px. */
+@media (min-width: 761px) and (min-height: 501px) {
+  :root { --page-top: 200px; }
+  :root[data-fold~="portraits"] { --page-top: 135px; }
+  :root[data-fold~="resources"] { --page-top: 88px; }
+  :root[data-fold~="portraits"] .colonist-bar, :root[data-fold~="resources"] .resource-strip { visibility: hidden; }
+  .first-steps { max-height: max(96px, calc(100dvh - 309px - var(--status-height, 47px))); }
+  .first-steps.beacon-page:not(.frost-return) { top: var(--page-top); max-height: max(96px, calc(100dvh - var(--page-top) - max(185px, 104px + var(--status-height, 47px)))); }
+  .first-steps.aid-panel { max-height: max(96px, calc(100dvh - max(370px, 306px + var(--status-height, 47px)))); }
+  .relief-panel { bottom: max(155px, calc(104px + var(--status-height, 47px))); max-height: calc(100dvh - 30px - max(155px, 104px + var(--status-height, 47px))); }
+}
+@media (min-width: 761px) and (min-height: 501px) and (max-height: 580px) {
+  .first-steps { max-height: max(96px, calc(100dvh - 274px - var(--status-height, 47px))); }
+}
+/* Fenêtre moins large : la rangée passe aussi sous le carnet de droite. */
+@media (min-width: 761px) and (max-width: 920px) and (min-height: 501px) {
+  .first-steps.traveler { max-height: max(96px, calc(100dvh - 196px - max(119px, 104px + var(--status-height, 47px)))); }
+}
+@media (min-width: 761px) and (max-width: 920px) and (min-height: 501px) and (max-height: 760px) {
+  .first-steps.traveler { max-height: max(96px, calc(100dvh - 140px - max(115px, 104px + var(--status-height, 47px)))); }
+}
+@media (min-width: 761px) and (max-width: 839px) and (min-height: 501px) {
+  .first-steps.aid-panel { max-height: max(96px, calc(100dvh - max(290px, 284px + var(--status-height, 47px)))); }
+}
+/* Un panneau large, ou tout panneau sur une fenêtre étroite, laisse aussi lire l'urgence. */
+@media (min-width: 761px) and (max-width: 1284px) and (min-height: 501px) {
+  body:has(.vital) :is(.work-panel, .trade-panel, .help-panel) { max-height: max(160px, calc(100dvh - 104px - var(--panel-top) - var(--status-height, 47px))); }
+}
+@media (min-width: 761px) and (max-width: 984px) and (min-height: 501px) {
+  body:has(.vital) :is(.panel, .craft-panel, .research-panel, .factions-panel, .journal-panel, .options-panel, .caravan-panel, .stock-panel) { max-height: max(160px, calc(100dvh - 104px - var(--panel-top) - var(--status-height, 47px))); }
+}
+
 /* Petit écran : App n'ouvre qu'un feuillet à la fois. Il s'arrête à mi-hauteur
    pour laisser la carte, les étiquettes et les messages en dessous.
    À peine ouvert, il absorbe l'appui déjà parti : ni choix, ni ordre sur la carte. */
