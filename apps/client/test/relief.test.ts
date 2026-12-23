@@ -71,6 +71,9 @@ it.each([
       snapshot: () => s.snapshot(),
       applyEncoded: (bytes: Uint8Array) => s.apply_encoded(bytes),
       step: (n: number) => s.step(n),
+      pendingLen: () => s.pending_len(),
+      stepWithSite: (rank: number, plan: number) =>
+        (["unknown", "refused", "moved", "cancelled"] as const)[s.step_with_site(rank, plan)],
     };
   };
   let raw!: WsTransport;
@@ -104,12 +107,16 @@ it.each([
     await until(() => !!a.sim && !!b.sim);
     expect(Buffer.from(sims[0].snapshot()).equals(initial)).toBe(true);
     if (mission === "établi") {
+      const replies: string[] = [];
       for (const [i, client] of [a, b].entries()) {
         expect(Array.from(sims[i].passage_risks())).toEqual([1, 240, 16, 21, 3, 1]);
         expect(Array.from(sims[i].build_post(240, 3)).slice(0, 3)).toEqual([0, 16, 20]);
-        client.issue(WasmSim.encode_secure_build(240, 3, 16, 20, i === 1));
+        client.issueSite(WasmSim.encode_secure_build(240, 3, 16, 20, i === 1), 240, result => {
+          replies[i] = result;
+        });
       }
       await until(() => a.tick >= 15 && b.tick >= 15);
+      expect([["moved", "refused"], ["refused", "cancelled"]]).toContainEqual(replies);
     } else if (mission === "sortie") {
       for (const [i, client] of [a, b].entries()) {
         const [, x, y, , , mine] = sims[i].meal_plan(3);

@@ -1,3 +1,4 @@
+import type { SiteResult } from "./worker/protocol";
 import { siteMessages } from "./worker/siteOrder";
 import { BuildPost } from "./BuildPost";
 import { MissedMeal } from "./MissedMeal";
@@ -786,9 +787,9 @@ export function App() {
   const setShowOptions = (value: PanelToggle) => setPanel("options", value);
   const showHelp = activePanel === "help";
   const setShowHelp = (value: PanelToggle) => setPanel("help", value);
-  const [siteNotice, setSiteNotice] = useState<{ text: string }>();
+  const [siteNotice, setSiteNotice] = useState<{ text: string; result: SiteResult }>();
   useEffect(() => {
-    if (!siteNotice) return;
+    if (!siteNotice || siteNotice.result === "pending") return;
     const timeout = window.setTimeout(() => setSiteNotice(undefined), 5000);
     return () => window.clearTimeout(timeout);
   }, [siteNotice]);
@@ -1862,8 +1863,9 @@ export function App() {
           flash(`Sauvegarde impossible : ${String(e)}`);
         }
       },
-      onSiteResult: (plan, result) => {
-        setSiteNotice({ text: "Plan n°" + plan + " · " + siteMessages[result] });
+      onSiteResult: (plan, result, action) => {
+        const label = action ? " · " + action : "";
+        setSiteNotice({ result, text: "Plan n°" + plan + label + " · " + siteMessages[result] });
       },
       onLoaded: (failure) => {
         loading = false;
@@ -3631,10 +3633,10 @@ export function App() {
               return <div key={bridgeRef.current?.scene + "-" + planId + "-" + id} className="passage-risk danger">
                 <strong>{stats.names[id] ?? "Colon"} n°{id} risque de rester enfermé · {size} case{size > 1 && "s"}</strong>
                 <button onClick={() => actionsRef.current?.focusTile(x, y)}>Voir la dernière issue ({x}, {y})</button>
-                <BuildPost renderer={rendererRef.current} bridge={bridgeRef.current} plan={planId} pawn={id} speed={stats.speed} />
+                <BuildPost pending={siteNotice?.result === "pending"} renderer={rendererRef.current} bridge={bridgeRef.current} plan={planId} pawn={id} speed={stats.speed} />
               </div>;
             })}
-            {siteNotice && <div role="status" className="passage-risk danger"><strong>{siteNotice.text}</strong></div>}
+            {siteNotice && <div role="status" data-result={siteNotice.result} className="passage-risk danger"><strong>{siteNotice.text}</strong></div>}
             {risks[0] === 1 && <span>Autres issues · examen incomplet</span>}
             {!multi && slowdown && <button className="contract-clock" aria-live="polite"
               onClick={() => actionsRef.current?.changeSpeed(slowdown.previous, true)}>

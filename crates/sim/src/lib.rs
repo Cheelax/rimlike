@@ -1176,12 +1176,18 @@ impl Sim {
     /// avant la mise à jour du monde. Le lockstep garantit que tous les
     /// clients reçoivent la même liste dans le même ordre pour ce tick.
     pub fn step(&mut self, commands: &[Command]) {
+        self.step_with_site(commands, usize::MAX);
+    }
+
+    /// Même pas, avec observation du seul ordre de chantier au rang demandé.
+    pub fn step_with_site(&mut self, commands: &[Command], rank: usize) -> Option<bool> {
+        let mut result = None;
         self.migrate_contract();
         // Un refus concurrent ne peut pas annuler un accord du même tick.
         let mut ration_changed = false;
         let mut star_answered = false;
         let mut answered = false;
-        for command in commands {
+        for (index, command) in commands.iter().enumerate() {
             if let Command::Ration { enabled } = command {
                 if ration_changed || *enabled == self.ration_active() {
                     continue;
@@ -1199,6 +1205,12 @@ impl Sim {
                     continue;
                 }
                 answered = true;
+            }
+            if index == rank {
+                if let Command::SecureBuild { plan, pawn, post } = *command {
+                    result = Some(self.secure_build(plan, pawn, post));
+                    continue;
+                }
             }
             self.apply(command);
         }
@@ -1241,12 +1253,15 @@ impl Sim {
         self.check_aid();
         self.tick_reunion();
         self.tick += 1;
+        result
     }
 
     fn apply(&mut self, command: &Command) {
         match *command {
             Command::Nop => {}
-            Command::SecureBuild { plan, pawn, post } => self.secure_build(plan, pawn, post),
+            Command::SecureBuild { plan, pawn, post } => {
+                self.secure_build(plan, pawn, post);
+            }
             Command::Reunion {
                 patient,
                 medic,

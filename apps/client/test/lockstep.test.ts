@@ -575,6 +575,46 @@ describe("file de bundles", () => {
     return { transport, client, errors };
   }
 
+  it("ne conclut qu’au pas du bon joueur, reçu et contenu, au rang décodé", async () => {
+    const { transport, client } = await ready();
+    const results: string[] = [];
+    const payload = bytes(47, 5);
+    const sim = client.sim!;
+    sim.pendingLen = () => (sim as FakeSim).trace().length;
+    sim.stepWithSite = (rank, plan) => {
+      expect([rank, plan]).toEqual([3, 5]);
+      sim.step(1);
+      return "refused";
+    };
+    client.issueSite(payload, 5, result => results.push(result));
+    const { receipt } = JSON.parse(transport.sent.at(-1)!);
+    expect(receipt).toHaveLength(32);
+    transport.deliver({ type: "bundle", from: 0, to: 2, ticks: [
+      { tick: 1, commands: [
+        { player: 2, receipt, payload },
+        { player: 1, payload },
+        { player: 1, receipt, payload: bytes(47, 6) },
+        { player: 2, payload: bytes(0xee) },
+        { player: 1, receipt, payload },
+      ] },
+    ] });
+    client.pump(1);
+    expect(results).toEqual([]);
+    client.pump(2);
+    expect(results).toEqual(["refused"]);
+    expect(sim.tick()).toBe(3);
+  });
+
+  it("perd la preuve lors de la coupure sans réémettre", async () => {
+    const { transport, client } = await ready();
+    const results: string[] = [];
+    client.issueSite(bytes(47), 5, result => results.push(result));
+    client.reconnect();
+    client.forgetSite();
+    expect(results).toEqual(["unknown"]);
+    expect(transport.sent.filter(s => JSON.parse(s).type === "command")).toHaveLength(1);
+  });
+
   it("signale un trou au lieu de sauter des ticks", async () => {
     const { transport, client, errors } = await ready();
     transport.deliver({ type: "bundle", from: 0, to: 2, ticks: [] });

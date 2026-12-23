@@ -1,0 +1,1688 @@
+[
+  {
+    "map": "desert",
+    "scenario": "remplace",
+    "plan": 240,
+    "start": 94020,
+    "end": 94401,
+    "delay": 650,
+    "rows": [
+      {
+        "tick": 94188,
+        "commands": [
+          {
+            "player": 1,
+            "bytes": [
+              5,
+              32,
+              42,
+              32,
+              42
+            ]
+          },
+          {
+            "player": 1,
+            "bytes": [
+              4,
+              2,
+              0,
+              32,
+              42,
+              32,
+              42
+            ]
+          },
+          {
+            "player": 2,
+            "bytes": [
+              47,
+              240,
+              1,
+              3,
+              1,
+              16,
+              20
+            ]
+          }
+        ]
+      }
+    ],
+    "effects": [
+      {
+        "player": 2,
+        "full": "e7417cea47b1a5cd",
+        "without": "e7417cea47b1a5cd"
+      }
+    ],
+    "traces": [
+      {
+        "notices": [],
+        "replies": [],
+        "speeds": [
+          1
+        ],
+        "slowdowns": 0,
+        "removed": {
+          "tick": 94191,
+          "x": 15,
+          "y": 21
+        },
+        "replacement": 243,
+        "reconnect": null
+      },
+      {
+        "notices": [
+          {
+            "text": "Plan n°240 · Poste (16, 20) · Demande en attente",
+            "ms": 272
+          },
+          {
+            "text": "Plan n°240 · Poste (16, 20) · Votre ordre a été refusé",
+            "ms": 983
+          }
+        ],
+        "replies": [
+          {
+            "tick": 94155,
+            "result": "pending"
+          },
+          {
+            "tick": 94189,
+            "result": "refused"
+          }
+        ],
+        "speeds": [
+          1
+        ],
+        "slowdowns": 0,
+        "clickedAt": 94146,
+        "removed": {
+          "tick": 94191,
+          "x": 15,
+          "y": 21
+        },
+        "replacement": 243,
+        "reconnect": null
+      }
+    ],
+    "saves": [
+      {
+        "tick": 94248,
+        "hash": "7162da3b53fda8e7"
+      },
+      {
+        "tick": 94251,
+        "hash": "1ec0813a2d8c5a1b"
+      }
+    ]
+  },
+  {
+    "map": "desert",
+    "scenario": "avant",
+    "plan": 240,
+    "start": 94020,
+    "end": 94401,
+    "delay": 650,
+    "rows": [],
+    "effects": [],
+    "traces": [
+      {
+        "notices": [],
+        "replies": [],
+        "speeds": [
+          1
+        ],
+        "slowdowns": 0,
+        "removed": {
+          "tick": 94401,
+          "x": 15,
+          "y": 21
+        },
+        "reconnect": null
+      },
+      {
+        "notices": [
+          {
+            "text": "Plan n°240 · Poste (16, 20) · Demande en attente",
+            "ms": 217
+          },
+          {
+            "text": "Plan n°240 · Poste (16, 20) · Ordre non confirmé · vérifier le chantier partagé",
+            "ms": 822
+          }
+        ],
+        "replies": [
+          {
+            "tick": 94149,
+            "result": "pending"
+          },
+          {
+            "tick": 94179,
+            "result": "unknown"
+          }
+        ],
+        "speeds": [
+          1
+        ],
+        "slowdowns": 0,
+        "clickedAt": 94143,
+        "removed": {
+          "tick": 94401,
+          "x": 15,
+          "y": 21
+        },
+        "reconnect": 1
+      }
+    ],
+    "saves": [
+      {
+        "tick": 94416,
+        "hash": "187e2ed38bf7ec01"
+      },
+      {
+        "tick": 94413,
+        "hash": "83e637a7fde90cd5"
+      }
+    ]
+  },
+  {
+    "map": "desert",
+    "scenario": "apres",
+    "plan": 240,
+    "start": 94020,
+    "end": 94401,
+    "delay": 650,
+    "rows": [
+      {
+        "tick": 94173,
+        "commands": [
+          {
+            "player": 2,
+            "bytes": [
+              47,
+              240,
+              1,
+              3,
+              1,
+              16,
+              20
+            ]
+          }
+        ]
+      }
+    ],
+    "effects": [
+      {
+        "player": 2,
+        "full": "7cc099ef88c9d2da",
+        "without": "decbb32aa6297ae9"
+      }
+    ],
+    "traces": [
+      {
+        "notices": [],
+        "replies": [],
+        "speeds": [
+          1
+        ],
+        "slowdowns": 0,
+        "removed": {
+          "tick": 94443,
+          "x": 16,
+          "y": 20
+        },
+        "reconnect": null
+      },
+      {
+        "notices": [
+          {
+            "text": "Plan n°240 · Poste (16, 20) · Demande en attente",
+            "ms": 216
+          },
+          {
+            "text": "Plan n°240 · Poste (16, 20) · Votre ordre a changé le poste",
+            "ms": 814
+          }
+        ],
+        "replies": [
+          {
+            "tick": 94143,
+            "result": "pending"
+          },
+          {
+            "tick": 94174,
+            "result": "moved"
+          }
+        ],
+        "speeds": [
+          1
+        ],
+        "slowdowns": 0,
+        "clickedAt": 94140,
+        "removed": {
+          "tick": 94443,
+          "x": 16,
+          "y": 20
+        },
+        "reconnect": 1
+      }
+    ],
+    "saves": [
+      {
+        "tick": 94455,
+        "hash": "8728fdea60b4259a"
+      },
+      {
+        "tick": 94455,
+        "hash": "8728fdea60b4259a"
+      }
+    ]
+  },
+  {
+    "map": "desert",
+    "scenario": "echo",
+    "plan": 240,
+    "start": 94020,
+    "end": 94401,
+    "delay": 650,
+    "rows": [
+      {
+        "tick": 94182,
+        "commands": [
+          {
+            "player": 2,
+            "bytes": [
+              47,
+              240,
+              1,
+              3,
+              1,
+              16,
+              20
+            ]
+          }
+        ]
+      }
+    ],
+    "effects": [
+      {
+        "player": 2,
+        "full": "463184685b680118",
+        "without": "703cbd6e678b9cb5"
+      }
+    ],
+    "traces": [
+      {
+        "notices": [],
+        "replies": [],
+        "speeds": [
+          1
+        ],
+        "slowdowns": 0,
+        "removed": {
+          "tick": 94443,
+          "x": 16,
+          "y": 20
+        },
+        "reconnect": null
+      },
+      {
+        "notices": [
+          {
+            "text": "Plan n°240 · Poste (16, 20) · Demande en attente",
+            "ms": 271
+          },
+          {
+            "text": "Plan n°240 · Poste (16, 20) · Ordre non confirmé · vérifier le chantier partagé",
+            "ms": 972
+          }
+        ],
+        "replies": [
+          {
+            "tick": 94149,
+            "result": "pending"
+          },
+          {
+            "tick": 94182,
+            "result": "unknown"
+          }
+        ],
+        "speeds": [
+          1
+        ],
+        "slowdowns": 0,
+        "clickedAt": 94140,
+        "removed": {
+          "tick": 94443,
+          "x": 16,
+          "y": 20
+        },
+        "reconnect": 1
+      }
+    ],
+    "saves": [
+      {
+        "tick": 94455,
+        "hash": "8728fdea60b4259a"
+      },
+      {
+        "tick": 94452,
+        "hash": "3d2584dfa4d3f2b2"
+      }
+    ]
+  },
+  {
+    "map": "desert",
+    "scenario": "tard",
+    "plan": 240,
+    "start": 94020,
+    "end": 94401,
+    "delay": 1200,
+    "rows": [
+      {
+        "tick": 94419,
+        "commands": [
+          {
+            "player": 2,
+            "bytes": [
+              47,
+              240,
+              1,
+              3,
+              1,
+              16,
+              20
+            ]
+          }
+        ]
+      }
+    ],
+    "effects": [
+      {
+        "player": 2,
+        "full": "e7c8ee1cf37e2083",
+        "without": "e7c8ee1cf37e2083"
+      }
+    ],
+    "traces": [
+      {
+        "notices": [],
+        "replies": [],
+        "speeds": [
+          1
+        ],
+        "slowdowns": 0,
+        "removed": {
+          "tick": 94401,
+          "x": 15,
+          "y": 21
+        },
+        "reconnect": null
+      },
+      {
+        "notices": [
+          {
+            "text": "Plan n°240 · Poste (16, 20) · Demande en attente",
+            "ms": 210
+          },
+          {
+            "text": "Plan n°240 · Poste (16, 20) · Votre ordre a été refusé",
+            "ms": 1406
+          }
+        ],
+        "replies": [
+          {
+            "tick": 94362,
+            "result": "pending"
+          },
+          {
+            "tick": 94420,
+            "result": "refused"
+          }
+        ],
+        "speeds": [
+          1
+        ],
+        "slowdowns": 0,
+        "clickedAt": 94356,
+        "removed": {
+          "tick": 94401,
+          "x": 15,
+          "y": 21
+        },
+        "reconnect": null
+      }
+    ],
+    "saves": [
+      {
+        "tick": 94473,
+        "hash": "92438790446b2936"
+      },
+      {
+        "tick": 94476,
+        "hash": "28d831ed76de47e2"
+      }
+    ]
+  },
+  {
+    "map": "desert",
+    "scenario": "identiques",
+    "plan": 240,
+    "start": 94020,
+    "end": 94401,
+    "delay": 650,
+    "rows": [
+      {
+        "tick": 94224,
+        "commands": [
+          {
+            "player": 1,
+            "bytes": [
+              47,
+              240,
+              1,
+              3,
+              1,
+              16,
+              20
+            ]
+          },
+          {
+            "player": 2,
+            "bytes": [
+              47,
+              240,
+              1,
+              3,
+              1,
+              16,
+              20
+            ]
+          }
+        ]
+      }
+    ],
+    "effects": [
+      {
+        "player": 1,
+        "full": "e099602016ae9708",
+        "without": "8a3f38e0f6084443"
+      },
+      {
+        "player": 2,
+        "full": "e099602016ae9708",
+        "without": "e099602016ae9708"
+      }
+    ],
+    "traces": [
+      {
+        "notices": [
+          {
+            "text": "Plan n°240 · Poste (16, 20) · Demande en attente",
+            "ms": 301
+          },
+          {
+            "text": "Plan n°240 · Poste (16, 20) · Votre ordre a changé le poste",
+            "ms": 961
+          }
+        ],
+        "replies": [
+          {
+            "tick": 94194,
+            "result": "pending"
+          },
+          {
+            "tick": 94225,
+            "result": "moved"
+          }
+        ],
+        "speeds": [
+          1
+        ],
+        "slowdowns": 0,
+        "clickedAt": 94182,
+        "removed": {
+          "tick": 94443,
+          "x": 16,
+          "y": 20
+        },
+        "reconnect": null
+      },
+      {
+        "notices": [
+          {
+            "text": "Plan n°240 · Poste (16, 20) · Demande en attente",
+            "ms": 214
+          },
+          {
+            "text": "Plan n°240 · Poste (16, 20) · Votre ordre a été refusé",
+            "ms": 978
+          }
+        ],
+        "replies": [
+          {
+            "tick": 94191,
+            "result": "pending"
+          },
+          {
+            "tick": 94225,
+            "result": "refused"
+          }
+        ],
+        "speeds": [
+          1
+        ],
+        "slowdowns": 0,
+        "clickedAt": 94185,
+        "removed": {
+          "tick": 94443,
+          "x": 16,
+          "y": 20
+        },
+        "reconnect": null
+      }
+    ],
+    "saves": [
+      {
+        "tick": 94455,
+        "hash": "8728fdea60b4259a"
+      },
+      {
+        "tick": 94452,
+        "hash": "3d2584dfa4d3f2b2"
+      }
+    ]
+  },
+  {
+    "map": "desert",
+    "scenario": "opposes",
+    "plan": 240,
+    "start": 94020,
+    "end": 94401,
+    "delay": 650,
+    "rows": [
+      {
+        "tick": 94182,
+        "commands": [
+          {
+            "player": 1,
+            "bytes": [
+              47,
+              240,
+              1,
+              3,
+              1,
+              16,
+              20
+            ]
+          },
+          {
+            "player": 2,
+            "bytes": [
+              47,
+              240,
+              1,
+              3,
+              0
+            ]
+          }
+        ]
+      }
+    ],
+    "effects": [
+      {
+        "player": 1,
+        "full": "463184685b680118",
+        "without": "703cbd6e678b9cb5"
+      },
+      {
+        "player": 2,
+        "full": "463184685b680118",
+        "without": "463184685b680118"
+      }
+    ],
+    "traces": [
+      {
+        "notices": [
+          {
+            "text": "Plan n°240 · Poste (16, 20) · Demande en attente",
+            "ms": 222
+          },
+          {
+            "text": "Plan n°240 · Poste (16, 20) · Votre ordre a changé le poste",
+            "ms": 947
+          }
+        ],
+        "replies": [
+          {
+            "tick": 94146,
+            "result": "pending"
+          },
+          {
+            "tick": 94183,
+            "result": "moved"
+          }
+        ],
+        "speeds": [
+          1
+        ],
+        "slowdowns": 0,
+        "clickedAt": 94143,
+        "removed": {
+          "tick": 94443,
+          "x": 16,
+          "y": 20
+        },
+        "reconnect": null
+      },
+      {
+        "notices": [
+          {
+            "text": "Plan n°240 · Annulation · Demande en attente",
+            "ms": 231
+          },
+          {
+            "text": "Plan n°240 · Annulation · Votre ordre a été refusé",
+            "ms": 958
+          }
+        ],
+        "replies": [
+          {
+            "tick": 94149,
+            "result": "pending"
+          },
+          {
+            "tick": 94183,
+            "result": "refused"
+          }
+        ],
+        "speeds": [
+          1
+        ],
+        "slowdowns": 0,
+        "clickedAt": 94143,
+        "removed": {
+          "tick": 94443,
+          "x": 16,
+          "y": 20
+        },
+        "reconnect": null
+      }
+    ],
+    "saves": [
+      {
+        "tick": 94455,
+        "hash": "8728fdea60b4259a"
+      },
+      {
+        "tick": 94452,
+        "hash": "3d2584dfa4d3f2b2"
+      }
+    ]
+  },
+  {
+    "map": "desert",
+    "scenario": "inverses",
+    "plan": 240,
+    "start": 94020,
+    "end": 94401,
+    "delay": 650,
+    "rows": [
+      {
+        "tick": 94182,
+        "commands": [
+          {
+            "player": 1,
+            "bytes": [
+              47,
+              240,
+              1,
+              3,
+              0
+            ]
+          },
+          {
+            "player": 2,
+            "bytes": [
+              47,
+              240,
+              1,
+              3,
+              1,
+              16,
+              20
+            ]
+          }
+        ]
+      }
+    ],
+    "effects": [
+      {
+        "player": 1,
+        "full": "f7b312f39816c239",
+        "without": "703cbd6e678b9cb5"
+      },
+      {
+        "player": 2,
+        "full": "f7b312f39816c239",
+        "without": "f7b312f39816c239"
+      }
+    ],
+    "traces": [
+      {
+        "notices": [
+          {
+            "text": "Plan n°240 · Annulation · Demande en attente",
+            "ms": 211
+          },
+          {
+            "text": "Plan n°240 · Annulation · Votre ordre a annulé ce chantier",
+            "ms": 1028
+          }
+        ],
+        "replies": [
+          {
+            "tick": 94146,
+            "result": "pending"
+          },
+          {
+            "tick": 94183,
+            "result": "cancelled"
+          }
+        ],
+        "speeds": [
+          1
+        ],
+        "slowdowns": 0,
+        "clickedAt": 94143,
+        "removed": {
+          "tick": 94185,
+          "x": 15,
+          "y": 21
+        },
+        "reconnect": null
+      },
+      {
+        "notices": [
+          {
+            "text": "Plan n°240 · Poste (16, 20) · Demande en attente",
+            "ms": 212
+          },
+          {
+            "text": "Plan n°240 · Poste (16, 20) · Votre ordre a été refusé",
+            "ms": 923
+          }
+        ],
+        "replies": [
+          {
+            "tick": 94149,
+            "result": "pending"
+          },
+          {
+            "tick": 94183,
+            "result": "refused"
+          }
+        ],
+        "speeds": [
+          1
+        ],
+        "slowdowns": 0,
+        "clickedAt": 94143,
+        "removed": {
+          "tick": 94185,
+          "x": 15,
+          "y": 21
+        },
+        "reconnect": null
+      }
+    ],
+    "saves": [
+      {
+        "tick": 94248,
+        "hash": "1dc5ae6bd4b6c124"
+      },
+      {
+        "tick": 94245,
+        "hash": "a159073302990213"
+      }
+    ]
+  },
+  {
+    "map": "foret",
+    "scenario": "remplace",
+    "plan": 43,
+    "start": 10420,
+    "end": 10754,
+    "delay": 650,
+    "rows": [
+      {
+        "tick": 10561,
+        "commands": [
+          {
+            "player": 1,
+            "bytes": [
+              5,
+              36,
+              36,
+              36,
+              36
+            ]
+          },
+          {
+            "player": 1,
+            "bytes": [
+              4,
+              2,
+              0,
+              36,
+              36,
+              36,
+              36
+            ]
+          },
+          {
+            "player": 2,
+            "bytes": [
+              47,
+              43,
+              1,
+              1,
+              18,
+              19
+            ]
+          }
+        ]
+      }
+    ],
+    "effects": [
+      {
+        "player": 2,
+        "full": "2ad7503c5fca18cc",
+        "without": "2ad7503c5fca18cc"
+      }
+    ],
+    "traces": [
+      {
+        "notices": [],
+        "replies": [],
+        "speeds": [
+          1
+        ],
+        "slowdowns": 0,
+        "removed": {
+          "tick": 10564,
+          "x": 17,
+          "y": 18
+        },
+        "replacement": 80,
+        "reconnect": null
+      },
+      {
+        "notices": [
+          {
+            "text": "Plan n°43 · Poste (18, 19) · Demande en attente",
+            "ms": 183
+          },
+          {
+            "text": "Plan n°43 · Poste (18, 19) · Votre ordre a été refusé",
+            "ms": 952
+          }
+        ],
+        "replies": [
+          {
+            "tick": 10528,
+            "result": "pending"
+          },
+          {
+            "tick": 10562,
+            "result": "refused"
+          }
+        ],
+        "speeds": [
+          1
+        ],
+        "slowdowns": 0,
+        "clickedAt": 10525,
+        "removed": {
+          "tick": 10564,
+          "x": 17,
+          "y": 18
+        },
+        "replacement": 80,
+        "reconnect": null
+      }
+    ],
+    "saves": [
+      {
+        "tick": 10612,
+        "hash": "952048c050a6bf8f"
+      },
+      {
+        "tick": 10615,
+        "hash": "999ae91d2988eb3f"
+      }
+    ]
+  },
+  {
+    "map": "foret",
+    "scenario": "avant",
+    "plan": 43,
+    "start": 10420,
+    "end": 10754,
+    "delay": 650,
+    "rows": [],
+    "effects": [],
+    "traces": [
+      {
+        "notices": [],
+        "replies": [],
+        "speeds": [
+          1
+        ],
+        "slowdowns": 0,
+        "removed": {
+          "tick": 10756,
+          "x": 17,
+          "y": 18
+        },
+        "reconnect": null
+      },
+      {
+        "notices": [
+          {
+            "text": "Plan n°43 · Poste (18, 19) · Demande en attente",
+            "ms": 200
+          },
+          {
+            "text": "Plan n°43 · Poste (18, 19) · Ordre non confirmé · vérifier le chantier partagé",
+            "ms": 799
+          }
+        ],
+        "replies": [
+          {
+            "tick": 10522,
+            "result": "pending"
+          },
+          {
+            "tick": 10552,
+            "result": "unknown"
+          }
+        ],
+        "speeds": [
+          1
+        ],
+        "slowdowns": 0,
+        "clickedAt": 10519,
+        "removed": {
+          "tick": 10756,
+          "x": 17,
+          "y": 18
+        },
+        "reconnect": 1
+      }
+    ],
+    "saves": [
+      {
+        "tick": 10768,
+        "hash": "6d8405ff76913ac0"
+      },
+      {
+        "tick": 10765,
+        "hash": "c1c2bb8e24dfb1ba"
+      }
+    ]
+  },
+  {
+    "map": "foret",
+    "scenario": "apres",
+    "plan": 43,
+    "start": 10420,
+    "end": 10754,
+    "delay": 650,
+    "rows": [
+      {
+        "tick": 10558,
+        "commands": [
+          {
+            "player": 2,
+            "bytes": [
+              47,
+              43,
+              1,
+              1,
+              18,
+              19
+            ]
+          }
+        ]
+      }
+    ],
+    "effects": [
+      {
+        "player": 2,
+        "full": "6089158ab77d9f80",
+        "without": "3400d121affc1fb9"
+      }
+    ],
+    "traces": [
+      {
+        "notices": [],
+        "replies": [],
+        "speeds": [
+          1
+        ],
+        "slowdowns": 0,
+        "removed": {
+          "tick": 10789,
+          "x": 18,
+          "y": 19
+        },
+        "reconnect": null
+      },
+      {
+        "notices": [
+          {
+            "text": "Plan n°43 · Poste (18, 19) · Demande en attente",
+            "ms": 190
+          },
+          {
+            "text": "Plan n°43 · Poste (18, 19) · Votre ordre a changé le poste",
+            "ms": 860
+          }
+        ],
+        "replies": [
+          {
+            "tick": 10525,
+            "result": "pending"
+          },
+          {
+            "tick": 10559,
+            "result": "moved"
+          }
+        ],
+        "speeds": [
+          1
+        ],
+        "slowdowns": 0,
+        "clickedAt": 10519,
+        "removed": {
+          "tick": 10789,
+          "x": 18,
+          "y": 19
+        },
+        "reconnect": 1
+      }
+    ],
+    "saves": [
+      {
+        "tick": 10801,
+        "hash": "6af7bfd56d4d6c4c"
+      },
+      {
+        "tick": 10798,
+        "hash": "923ffaae5408dd70"
+      }
+    ]
+  },
+  {
+    "map": "foret",
+    "scenario": "echo",
+    "plan": 43,
+    "start": 10420,
+    "end": 10754,
+    "delay": 650,
+    "rows": [
+      {
+        "tick": 10546,
+        "commands": [
+          {
+            "player": 2,
+            "bytes": [
+              47,
+              43,
+              1,
+              1,
+              18,
+              19
+            ]
+          }
+        ]
+      }
+    ],
+    "effects": [
+      {
+        "player": 2,
+        "full": "f4746310b0db8eb8",
+        "without": "7726f346112b4678"
+      }
+    ],
+    "traces": [
+      {
+        "notices": [],
+        "replies": [],
+        "speeds": [
+          1
+        ],
+        "slowdowns": 0,
+        "removed": {
+          "tick": 10789,
+          "x": 18,
+          "y": 19
+        },
+        "reconnect": null
+      },
+      {
+        "notices": [
+          {
+            "text": "Plan n°43 · Poste (18, 19) · Demande en attente",
+            "ms": 192
+          },
+          {
+            "text": "Plan n°43 · Poste (18, 19) · Ordre non confirmé · vérifier le chantier partagé",
+            "ms": 788
+          }
+        ],
+        "replies": [
+          {
+            "tick": 10516,
+            "result": "pending"
+          },
+          {
+            "tick": 10546,
+            "result": "unknown"
+          }
+        ],
+        "speeds": [
+          1
+        ],
+        "slowdowns": 0,
+        "clickedAt": 10510,
+        "removed": {
+          "tick": 10789,
+          "x": 18,
+          "y": 19
+        },
+        "reconnect": 1
+      }
+    ],
+    "saves": [
+      {
+        "tick": 10798,
+        "hash": "b8746f18b04da6b9"
+      },
+      {
+        "tick": 10798,
+        "hash": "b8746f18b04da6b9"
+      }
+    ]
+  },
+  {
+    "map": "foret",
+    "scenario": "tard",
+    "plan": 43,
+    "start": 10420,
+    "end": 10754,
+    "delay": 1200,
+    "rows": [
+      {
+        "tick": 10777,
+        "commands": [
+          {
+            "player": 2,
+            "bytes": [
+              47,
+              43,
+              1,
+              1,
+              18,
+              19
+            ]
+          }
+        ]
+      }
+    ],
+    "effects": [
+      {
+        "player": 2,
+        "full": "119814e8c2c7a8cf",
+        "without": "119814e8c2c7a8cf"
+      }
+    ],
+    "traces": [
+      {
+        "notices": [],
+        "replies": [],
+        "speeds": [
+          1
+        ],
+        "slowdowns": 0,
+        "removed": {
+          "tick": 10756,
+          "x": 17,
+          "y": 18
+        },
+        "reconnect": null
+      },
+      {
+        "notices": [
+          {
+            "text": "Plan n°43 · Poste (18, 19) · Demande en attente",
+            "ms": 200
+          },
+          {
+            "text": "Plan n°43 · Poste (18, 19) · Votre ordre a été refusé",
+            "ms": 1439
+          }
+        ],
+        "replies": [
+          {
+            "tick": 10717,
+            "result": "pending"
+          },
+          {
+            "tick": 10778,
+            "result": "refused"
+          }
+        ],
+        "speeds": [
+          1
+        ],
+        "slowdowns": 0,
+        "clickedAt": 10711,
+        "removed": {
+          "tick": 10756,
+          "x": 17,
+          "y": 18
+        },
+        "reconnect": null
+      }
+    ],
+    "saves": [
+      {
+        "tick": 10825,
+        "hash": "07467d045b539ebd"
+      },
+      {
+        "tick": 10828,
+        "hash": "0bafee0ab1d24bf6"
+      }
+    ]
+  },
+  {
+    "map": "foret",
+    "scenario": "identiques",
+    "plan": 43,
+    "start": 10420,
+    "end": 10754,
+    "delay": 650,
+    "rows": [
+      {
+        "tick": 10564,
+        "commands": [
+          {
+            "player": 1,
+            "bytes": [
+              47,
+              43,
+              1,
+              1,
+              18,
+              19
+            ]
+          },
+          {
+            "player": 2,
+            "bytes": [
+              47,
+              43,
+              1,
+              1,
+              18,
+              19
+            ]
+          }
+        ]
+      }
+    ],
+    "effects": [
+      {
+        "player": 1,
+        "full": "ec757788e780c1c8",
+        "without": "d14d5d0307f1dc4c"
+      },
+      {
+        "player": 2,
+        "full": "ec757788e780c1c8",
+        "without": "ec757788e780c1c8"
+      }
+    ],
+    "traces": [
+      {
+        "notices": [
+          {
+            "text": "Plan n°43 · Poste (18, 19) · Demande en attente",
+            "ms": 199
+          },
+          {
+            "text": "Plan n°43 · Poste (18, 19) · Votre ordre a changé le poste",
+            "ms": 898
+          }
+        ],
+        "replies": [
+          {
+            "tick": 10531,
+            "result": "pending"
+          },
+          {
+            "tick": 10565,
+            "result": "moved"
+          }
+        ],
+        "speeds": [
+          1
+        ],
+        "slowdowns": 0,
+        "clickedAt": 10528,
+        "removed": {
+          "tick": 10789,
+          "x": 18,
+          "y": 19
+        },
+        "reconnect": null
+      },
+      {
+        "notices": [
+          {
+            "text": "Plan n°43 · Poste (18, 19) · Demande en attente",
+            "ms": 192
+          },
+          {
+            "text": "Plan n°43 · Poste (18, 19) · Votre ordre a été refusé",
+            "ms": 907
+          }
+        ],
+        "replies": [
+          {
+            "tick": 10531,
+            "result": "pending"
+          },
+          {
+            "tick": 10565,
+            "result": "refused"
+          }
+        ],
+        "speeds": [
+          1
+        ],
+        "slowdowns": 0,
+        "clickedAt": 10528,
+        "removed": {
+          "tick": 10789,
+          "x": 18,
+          "y": 19
+        },
+        "reconnect": null
+      }
+    ],
+    "saves": [
+      {
+        "tick": 10798,
+        "hash": "6ccecc37bb75b3f4"
+      },
+      {
+        "tick": 10798,
+        "hash": "6ccecc37bb75b3f4"
+      }
+    ]
+  },
+  {
+    "map": "foret",
+    "scenario": "opposes",
+    "plan": 43,
+    "start": 10420,
+    "end": 10754,
+    "delay": 650,
+    "rows": [
+      {
+        "tick": 10564,
+        "commands": [
+          {
+            "player": 1,
+            "bytes": [
+              47,
+              43,
+              1,
+              1,
+              18,
+              19
+            ]
+          },
+          {
+            "player": 2,
+            "bytes": [
+              47,
+              43,
+              1,
+              0
+            ]
+          }
+        ]
+      }
+    ],
+    "effects": [
+      {
+        "player": 1,
+        "full": "ec757788e780c1c8",
+        "without": "d14d5d0307f1dc4c"
+      },
+      {
+        "player": 2,
+        "full": "ec757788e780c1c8",
+        "without": "ec757788e780c1c8"
+      }
+    ],
+    "traces": [
+      {
+        "notices": [
+          {
+            "text": "Plan n°43 · Poste (18, 19) · Demande en attente",
+            "ms": 173
+          },
+          {
+            "text": "Plan n°43 · Poste (18, 19) · Votre ordre a changé le poste",
+            "ms": 945
+          }
+        ],
+        "replies": [
+          {
+            "tick": 10531,
+            "result": "pending"
+          },
+          {
+            "tick": 10565,
+            "result": "moved"
+          }
+        ],
+        "speeds": [
+          1
+        ],
+        "slowdowns": 0,
+        "clickedAt": 10522,
+        "removed": {
+          "tick": 10789,
+          "x": 18,
+          "y": 19
+        },
+        "reconnect": null
+      },
+      {
+        "notices": [
+          {
+            "text": "Plan n°43 · Annulation · Demande en attente",
+            "ms": 182
+          },
+          {
+            "text": "Plan n°43 · Annulation · Votre ordre a été refusé",
+            "ms": 959
+          }
+        ],
+        "replies": [
+          {
+            "tick": 10528,
+            "result": "pending"
+          },
+          {
+            "tick": 10565,
+            "result": "refused"
+          }
+        ],
+        "speeds": [
+          1
+        ],
+        "slowdowns": 0,
+        "clickedAt": 10522,
+        "removed": {
+          "tick": 10789,
+          "x": 18,
+          "y": 19
+        },
+        "reconnect": null
+      }
+    ],
+    "saves": [
+      {
+        "tick": 10798,
+        "hash": "6ccecc37bb75b3f4"
+      },
+      {
+        "tick": 10798,
+        "hash": "6ccecc37bb75b3f4"
+      }
+    ]
+  },
+  {
+    "map": "foret",
+    "scenario": "inverses",
+    "plan": 43,
+    "start": 10420,
+    "end": 10754,
+    "delay": 650,
+    "rows": [
+      {
+        "tick": 10564,
+        "commands": [
+          {
+            "player": 1,
+            "bytes": [
+              47,
+              43,
+              1,
+              0
+            ]
+          },
+          {
+            "player": 2,
+            "bytes": [
+              47,
+              43,
+              1,
+              1,
+              18,
+              19
+            ]
+          }
+        ]
+      }
+    ],
+    "effects": [
+      {
+        "player": 1,
+        "full": "283b805da3a1749c",
+        "without": "d14d5d0307f1dc4c"
+      },
+      {
+        "player": 2,
+        "full": "283b805da3a1749c",
+        "without": "283b805da3a1749c"
+      }
+    ],
+    "traces": [
+      {
+        "notices": [
+          {
+            "text": "Plan n°43 · Annulation · Demande en attente",
+            "ms": 196
+          },
+          {
+            "text": "Plan n°43 · Annulation · Votre ordre a annulé ce chantier",
+            "ms": 921
+          }
+        ],
+        "replies": [
+          {
+            "tick": 10528,
+            "result": "pending"
+          },
+          {
+            "tick": 10565,
+            "result": "cancelled"
+          }
+        ],
+        "speeds": [
+          1
+        ],
+        "slowdowns": 0,
+        "clickedAt": 10522,
+        "removed": {
+          "tick": 10567,
+          "x": 17,
+          "y": 18
+        },
+        "reconnect": null
+      },
+      {
+        "notices": [
+          {
+            "text": "Plan n°43 · Poste (18, 19) · Demande en attente",
+            "ms": 195
+          },
+          {
+            "text": "Plan n°43 · Poste (18, 19) · Votre ordre a été refusé",
+            "ms": 931
+          }
+        ],
+        "replies": [
+          {
+            "tick": 10531,
+            "result": "pending"
+          },
+          {
+            "tick": 10565,
+            "result": "refused"
+          }
+        ],
+        "speeds": [
+          1
+        ],
+        "slowdowns": 0,
+        "clickedAt": 10522,
+        "removed": {
+          "tick": 10567,
+          "x": 17,
+          "y": 18
+        },
+        "reconnect": null
+      }
+    ],
+    "saves": [
+      {
+        "tick": 10627,
+        "hash": "413eeb99be3c447f"
+      },
+      {
+        "tick": 10624,
+        "hash": "1b25a5d986517069"
+      }
+    ]
+  }
+]

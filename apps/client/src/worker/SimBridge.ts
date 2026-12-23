@@ -27,7 +27,7 @@ export interface SimBridgeHandlers {
   readonly onFrame: (message: FrameMessage) => void;
   readonly onNet: (state: LockstepState) => void;
   readonly onSaved: (bytes: Uint8Array) => void;
-  readonly onSiteResult?: (plan: number, result: SiteResult) => void;
+  readonly onSiteResult?: (plan: number, result: SiteResult, action?: string) => void;
   /** `error` non vide si la sauvegarde était illisible : le sim en cours continue. */
   readonly onLoaded: (error?: string) => void;
   readonly onError: (message: string) => void;
@@ -64,6 +64,8 @@ export class SimBridge {
   private nextId = 1;
   private disposed = false;
   private loading = false;
+  private multi = false;
+  private sitePending?: string;
   private generation = 0;
   get scene() { return this.generation; }
 
@@ -79,6 +81,7 @@ export class SimBridge {
 
   /** Premier message : le Worker crée le sim (solo) ou se connecte (multi). */
   start(session: SimSession): void {
+    this.multi = session.mode === "multi";
     const message: InitMessage =
       session.mode === "solo"
         ? {
@@ -100,9 +103,13 @@ export class SimBridge {
    * doit plus s'en servir après (les `encode*` en fabriquent un neuf à chaque
    * fois).
    */
-  issue(bytes: Uint8Array, site?: number, scene = this.scene): void {
+  issue(bytes: Uint8Array, site?: number, scene = this.scene, action = "Ordre"): void {
     // Un bouton de l’ancienne partie ne doit pas viser un plan de même numéro.
     if (site !== undefined && (this.loading || scene !== this.scene)) return;
+    if (site !== undefined && this.multi) {
+      if (this.sitePending) return;
+      this.sitePending = action;
+    }
     this.post({ type: "issue", bytes, site }, [bytes.buffer as ArrayBuffer]);
   }
 
@@ -192,7 +199,8 @@ export class SimBridge {
         this.handlers.onSaved(message.bytes);
         return;
       case "siteResult":
-        this.handlers.onSiteResult?.(message.plan, message.result);
+        this.handlers.onSiteResult?.(message.plan, message.result, this.sitePending);
+        if (message.result !== "pending") this.sitePending = undefined;
         return;
       case "loaded":
         this.loading = false;

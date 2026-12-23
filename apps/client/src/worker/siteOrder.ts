@@ -17,5 +17,9 @@ export function queueSiteOrder(
 export const siteMessages: Record<SiteResult, string> = {
   late: "Trop tard · ordre sans effet, chantier déjà terminé ou retiré",
   queued: "Ordre reçu · exécution non confirmée",
+  pending: "Demande en attente",
+  moved: "Votre ordre a changé le poste",
+  cancelled: "Votre ordre a annulé ce chantier",
+  refused: "Votre ordre a été refusé",
   unknown: "Ordre non confirmé · vérifier le chantier partagé",
 };
