@@ -5,9 +5,9 @@ import "./stars.css";
 const labels = ["Près du camp", "Horizon dégagé"];
 const seconds = (ticks: number) => (ticks / 60).toFixed(1).replace(".", ",");
 
-export function Marker({ renderer, x, y, label, active, select }: {
+export function Marker({ renderer, x, y, label, active, select, lift = 0 }: {
   renderer: RefObject<Renderer | null>; x: number; y: number; label: string;
-  active: boolean; select: () => void;
+  active: boolean; select: () => void; lift?: number;
 }) {
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -15,13 +15,13 @@ export function Marker({ renderer, x, y, label, active, select }: {
     const project = () => {
       if (button.current && renderer.current) {
         const [u, v] = renderer.current.starPoint(x, y);
-        button.current.style.transform = `translate(${u}px,${v}px) translate(-50%,-100%)`;
+        button.current.style.transform = `translate(${u}px,${v - lift}px) translate(-50%,-100%)`;
       }
       frame = requestAnimationFrame(project);
     };
     project();
     return () => cancelAnimationFrame(frame);
-  }, [x, y, renderer]);
+  }, [x, y, renderer, lift]);
   return <button className="star-marker" ref={button} aria-pressed={active} onClick={select}>✦ {label}</button>;
 }
 

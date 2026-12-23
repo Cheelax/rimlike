@@ -289,6 +289,7 @@ export function encodeFirstAid(serial: number, seen: number, patient: number, he
   return WasmSim.encode_first_aid(serial, seen, patient, helper, job, cancel);
 }
 export function encodeRation(enabled: boolean) { return WasmSim.encode_ration(enabled); }
+export function encodeReunion(patient: number, medic: number, choice: number) { return WasmSim.encode_reunion(patient, medic, choice); }
 export function encodeStone(choice: number) { return WasmSim.encode_seek_stone(choice); }
 export function encodeStars(choice: number) { return WasmSim.encode_watch_stars(choice); }
 export function encodeAssignBuild(site?: number) { return WasmSim.encode_assign_build(site); }

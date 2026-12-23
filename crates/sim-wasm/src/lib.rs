@@ -966,6 +966,16 @@ impl WasmSim {
             danger,
         })
     }
+    pub fn reunion(&self) -> Vec<u32> {
+        self.inner.reunion()
+    }
+    pub fn encode_reunion(patient: u32, medic: u32, choice: u8) -> Vec<u8> {
+        encode(&sim::Command::Reunion {
+            patient,
+            medic,
+            choice,
+        })
+    }
     pub fn stars(&self) -> Vec<u32> {
         self.inner.stars()
     }

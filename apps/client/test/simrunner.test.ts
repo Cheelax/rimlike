@@ -245,6 +245,7 @@ class FakeSim implements RunnerSim {
   story(): string[] { return []; }
   aidStatus() { return []; }
   contract() { return []; }
+  reunion(): number[] { return []; }
   stars(): number[] { return []; }
   lesson(): number[] { return []; }
   harvestMeal(): number[] { return []; }

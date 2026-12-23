@@ -50,6 +50,7 @@ mod relief;
 mod rescue;
 pub mod research;
 mod retreat;
+mod reunion;
 pub mod rng;
 pub mod scenario;
 mod scout;
@@ -332,6 +333,7 @@ pub enum EventKind {
     Frost = 59,
     Stars = 60,
     StoneTrail = 61,
+    Reunion = 62,
 }
 
 /// `arg` dépend du genre : nombre de pillards pour un raid, id du pawn sinon.
@@ -675,6 +677,11 @@ pub enum Command {
         job: u8,
         delay: u32,
         danger: u32,
+    },
+    Reunion {
+        patient: u32,
+        medic: u32,
+        choice: u8,
     },
 }
 
@@ -1064,6 +1071,7 @@ impl Sim {
                 portion: None,
                 aid: Default::default(),
                 relief: None,
+                reunion: Default::default(),
                 ration: None,
                 trail: None,
                 stars: None,
@@ -1191,6 +1199,7 @@ impl Sim {
                 !matches!(
                     c,
                     Command::Nop
+                        | Command::Reunion { .. }
                         | Command::Ration { .. }
                         | Command::SetGathering(_)
                         | Command::HarvestMeal { .. }
@@ -1219,12 +1228,18 @@ impl Sim {
         self.check_beacon();
         self.check_portion();
         self.check_aid();
+        self.tick_reunion();
         self.tick += 1;
     }
 
     fn apply(&mut self, command: &Command) {
         match *command {
             Command::Nop => {}
+            Command::Reunion {
+                patient,
+                medic,
+                choice,
+            } => self.choose_reunion([patient, medic], choice),
             Command::Ration { enabled } => self.set_ration(enabled),
             Command::SeekStone { choice } => self.seek_stone(choice),
             Command::WatchStars { choice } => self.watch_stars(choice),

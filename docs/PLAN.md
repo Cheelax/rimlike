@@ -670,6 +670,12 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-23 — **Après le combat.** Le geste qui ferme les plaies encore
+  ouvertes fixe le duo, même en cas de relève. Une page par camp après
+  rétablissement, sans immobiliser les colons en attente de réponse.
+  Seul le temps partagé au contact rapproche le duo et donne une épingle.
+  [Banc et limites](benchmarks/recits/retrouvailles.md).
+
 - 2026-12-23 — **Rendez-vous à couvert.** Après le premier pansement,
   le titulaire blessé peut remonter le trajet du renfort sur huit cases
   au plus. Choix explicite car le renfort perd du temps de combat et

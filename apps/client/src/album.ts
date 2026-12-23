@@ -35,6 +35,7 @@ const events = new Map<number, Memory>([
 ]);
 
 export interface AlbumSource {
+  reunion?: readonly number[];
   stars?: readonly number[];
   lesson: readonly number[];
   basket: readonly number[];
@@ -89,6 +90,10 @@ export function restoreFact(facts: number[]): Keepsake {
     return { facts, key: "stone", title: "La pierre du matin", art: b === 4 ? 17 : 18,
       body: (c ? "Après la veille à l’horizon, " : "Après la veille près du camp, ") + first + " " + ending[b - 4] };
   }
+  if (kind === 62 && facts.length === 5 && first && second && c <= 7 && d <= 7) {
+    return { facts, key: "reunion", title: "Après le combat", art: 100 + 8 * c + d,
+      body: first + " a retrouvé " + second + " pour un merci. C’est " + second + " qui avait arrêté le saignement." };
+  }
   const memory = events.get(kind);
   if (memory && facts.length === 5 && c > 0 && c <= 1728000 && c % 14400 === 0 && d <= c)
     return { facts, key: `${b}/${a}/${kind}`, ...memory, time: formatEventTime(b, c, d) };
@@ -103,8 +108,12 @@ export function memories(source: AlbumSource): Memory[] {
   return keepsakes(source).map(printable);
 }
 
-export function keepsakes({ stars, lesson, basket, notes, entries, ticksPerDay, clockOffsetTicks }: AlbumSource): Keepsake[] {
+export function keepsakes({ reunion, stars, lesson, basket, notes, entries, ticksPerDay, clockOffsetTicks }: AlbumSource): Keepsake[] {
   const result: Keepsake[] = [];
+  if (reunion?.[0] === 3) {
+    const a = person(notes.patient?.[0]), b = person(notes.medic?.[0]);
+    if (a && b) result.push(restoreFact([62, a, b, portraitIndex(reunion[1], false, false), portraitIndex(reunion[2], false, false)]));
+  }
   if (stars?.[0] === 3) {
     const seeker = person(notes.seeker?.[0]);
     if (seeker && stars[18] >= 4 && stars[18] !== 10 && stars[18] <= 15)

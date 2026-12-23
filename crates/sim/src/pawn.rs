@@ -329,6 +329,7 @@ pub enum Job {
         at: crate::path::Tile,
         until: u64,
     },
+    Reunion,
 }
 
 impl Job {
@@ -370,6 +371,7 @@ impl Job {
             Job::Stargaze => 44,
             Job::SeekStone => 45,
             Job::MeetMedic { .. } => 46,
+            Job::Reunion => 47,
             Job::Flee => 13,
             Job::Break { .. } => 14,
             Job::Downed => 15,

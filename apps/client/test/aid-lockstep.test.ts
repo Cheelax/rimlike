@@ -24,8 +24,9 @@ function wrap(sim: WasmSim, offset: number, places: number[]) {
   };
 }
 
-it.each([2_148, 18_001, 16_081, 8_281, 500, 22_166, 100_603, 655_561, 6_483, 6_482, 6_480, 0, 28_920, 57_721, 19_801, 13_201, 47_204, 100_800, 24_401, 7_600, 9_027, 10_799])("retrouve le même choix et le même hash après coupure au tick %i", async (offset) => {
+it.each([5_641, 2_148, 18_001, 16_081, 8_281, 500, 22_166, 100_603, 655_561, 6_483, 6_482, 6_480, 0, 28_920, 57_721, 19_801, 13_201, 47_204, 100_800, 24_401, 7_600, 9_027, 10_799])("retrouve le même choix et le même hash après coupure au tick %i", async (offset) => {
   const { memory } = initSync({ module: readFileSync(new URL("../src/wasm/sim_bg.wasm", import.meta.url)) });
+  const reunion = offset === 5_641;
   const meal = offset === 2_148;
   const relief = offset === 18_001;
   const stone = offset === 16_081;
@@ -44,7 +45,7 @@ it.each([2_148, 18_001, 16_081, 8_281, 500, 22_166, 100_603, 655_561, 6_483, 6_4
   const rain = offset === 7_600 || lise;
   const beacon = rain || offset === 24_401;
   const quick = offset === 100_800;
-  const server = await startServer({ port: 0, worldDayScale: meal || relief || stone || stars || lesson || early || secondBasket || frost || merchant || quick || relay || beacon || offset === 13_201 ? 1 : 30, log: () => {}, roomOptions: { tickRate: 1200, bundleTicks: 18 } });
+  const server = await startServer({ port: 0, worldDayScale: reunion || meal || relief || stone || stars || lesson || early || secondBasket || frost || merchant || quick || relay || beacon || offset === 13_201 ? 1 : 30, log: () => {}, roomOptions: { tickRate: 1200, bundleTicks: 18 } });
   const clients: LockstepClient[] = [];
   const sims: WasmSim[] = [];
   const errors: string[] = [];
@@ -73,7 +74,8 @@ it.each([2_148, 18_001, 16_081, 8_281, 500, 22_166, 100_603, 655_561, 6_483, 6_4
           sim.set_zone(1, 12, 16, 20, 20);
           sim.set_zone(2, 12, 11, 20, 15);
         }
-        if (stone) sim.step(1);
+        if (reunion) { sim.trigger_raid(); sim.step(offset); }
+        else if (stone) sim.step(1);
         else if (relay) {
           sim.apply_encoded(WasmSim.encode_beacon(9, 1, 10, false));
           sim.step(561);
@@ -119,7 +121,8 @@ it.each([2_148, 18_001, 16_081, 8_281, 500, 22_166, 100_603, 655_561, 6_483, 6_4
     await until(() => a.client.state.phase === "lobby");
     const b = join("bob");
     await until(() => a.client.state.players.length === 2);
-    if (meal) a.client.startGame(4, 48, 48);
+    if (reunion) a.client.startGame(4, 64, 64);
+    else if (meal) a.client.startGame(4, 48, 48);
     else if (relief) a.client.startGame(11, 48, 48);
     else if (stone || stars) a.client.startGame(3, 48, 48);
     else if (lesson || basket) a.client.startGame(secondBasket ? 3 : 1, 48, 48);
@@ -127,6 +130,21 @@ it.each([2_148, 18_001, 16_081, 8_281, 500, 22_166, 100_603, 655_561, 6_483, 6_4
     else if (rain) a.client.startGame(4, 128, 128);
     else a.client.startGame(relay ? 15 : beacon ? 38 : quick ? 1 : offset === 47_204 ? 7 : offset === 13_201 ? 5 : 42, 64, 64);
     await until(() => clients.every((c) => c.tick >= 3 && c.sim !== null));
+    if (reunion) {
+      expect(Array.from(a.sim().reunion().slice(0, 3))).toEqual([0, 1, 3]);
+      a.client.issue(WasmSim.encode_reunion(1, 3, 1));
+      b.client.issue(WasmSim.encode_reunion(1, 3, 0));
+      await until(() => a.sim().reunion()[0] !== 0);
+      const accepted = a.sim().reunion()[0] !== 4;
+      b.drop();
+      await until(() => b.restored() > 0 && b.client.state.phase === "running" &&
+        a.client.tick === b.client.tick && a.sim().reunion()[0] >= 3);
+      expect(a.sim().reunion()[0]).toBe(accepted ? 3 : 4);
+      expect(b.sim().snapshot()).toEqual(a.sim().snapshot());
+      expect(b.sim().hash()).toEqual(a.sim().hash());
+      expect(errors).toEqual([]);
+      return;
+    }
     if (meal) {
       expect(a.sim().has_carcass()).toBe(true);
       const build = WasmSim.encode_build(5, 0, 20, 24, 20, 24);

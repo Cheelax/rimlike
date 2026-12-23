@@ -46,7 +46,16 @@ function illustrate({ title, parts }: ReturnType<typeof pageOf>, sheet: HTMLImag
     const w = image.naturalWidth / 4, h = image.naturalHeight / (portrait ? 3 : 4);
     g.fillStyle = "#a58b60";
     g.fillRect(90, y, 900, 2);
-    if (art === 17 || art === 18) {
+    if (art >= 100) {
+      const a = Math.floor((art - 100) / 8), b = (art - 100) % 8;
+      const fw = faces.naturalWidth / 4, fh = faces.naturalHeight / 3;
+      g.drawImage(faces, a % 4 * fw, Math.floor(a / 4) * fh, fw, fh, 68, y + 10, 112, 112);
+      g.save();
+      g.translate(250, y + 66);
+      g.scale(-1, 1);
+      g.drawImage(faces, b % 4 * fw, Math.floor(b / 4) * fh, fw, fh, 0, 0, 112, 112);
+      g.restore();
+    } else if (art === 17 || art === 18) {
       g.save();
       g.translate(75, y + 10);
       g.beginPath(); g.arc(84, 84, 82, 0, 2 * Math.PI); g.clip();

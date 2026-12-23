@@ -38,6 +38,7 @@ pub(super) struct Encounter {
 /// Le même décodage sert à postcard, au processus natif et au WASM.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Tail {
+    pub reunion: crate::reunion::Reunion,
     pub ration: Option<crate::ration::Policy>,
     pub trail: Option<crate::stars::Trail>,
     pub stars: Option<crate::stars::Night>,
@@ -60,6 +61,7 @@ pub(super) struct Tail {
     pub bond: Option<crate::stories::Bond>,
     pub history: crate::stories::History,
 }
+const REUNION_MARKER: u32 = 0x525d;
 const RATION_MARKER: u32 = 0x525c;
 const TRAIL_MARKER: u32 = 0x525b;
 const STARS_MARKER: u32 = 0x525a;
@@ -85,7 +87,8 @@ const STORY_MARKER: u32 = 0x5247;
 const MARKER: u32 = 0x5246;
 impl Serialize for Tail {
     fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        if self.ration.is_some()
+        if !self.reunion.empty()
+            || self.ration.is_some()
             || self.stars.is_some()
             || self.lesson.is_some()
             || self.feast.is_some()
@@ -108,6 +111,31 @@ impl Serialize for Tail {
                 &self.portion,
                 &self.aid,
             );
+            if !self.reunion.empty() {
+                return (
+                    REUNION_MARKER,
+                    (
+                        &self.reunion,
+                        &self.ration,
+                        &self.trail,
+                        &self.stars,
+                        &self.lesson,
+                        &self.feast,
+                        &self.missed,
+                    ),
+                    (
+                        data,
+                        &self.aid.follow,
+                        &self.contract,
+                        &self.beacon,
+                        &self.crossing,
+                        self.crossing.as_ref().and_then(|c| c.incident),
+                        self.frost.as_ref().map(|n| (n, &n.feed)),
+                        &self.receipt,
+                    ),
+                )
+                    .serialize(s);
+            }
             if let Some(ration) = &self.ration {
                 return (
                     RATION_MARKER,
@@ -399,7 +427,8 @@ impl<'de> Deserialize<'de> for Tail {
                 let tag = seq.next_element::<u32>().ok().flatten().unwrap_or(1);
                 if matches!(
                     tag,
-                    RATION_MARKER
+                    REUNION_MARKER
+                        | RATION_MARKER
                         | TRAIL_MARKER
                         | STARS_MARKER
                         | LESSON_MARKER
@@ -419,6 +448,7 @@ impl<'de> Deserialize<'de> for Tail {
                     || tag == RECEIPT_MARKER
                     || tag == CONTRACT_MARKER
                 {
+                    let mut reunion = crate::reunion::Reunion::default();
                     let mut ration = None;
                     let mut trail = None;
                     let mut stars = None;
@@ -437,7 +467,8 @@ impl<'de> Deserialize<'de> for Tail {
                         == AID_MARKER
                         || matches!(
                             tag,
-                            RATION_MARKER
+                            REUNION_MARKER
+                                | RATION_MARKER
                                 | TRAIL_MARKER
                                 | STARS_MARKER
                                 | LESSON_MARKER
@@ -455,14 +486,20 @@ impl<'de> Deserialize<'de> for Tail {
                     {
                         let (data, follow) = if matches!(
                             tag,
-                            RATION_MARKER
+                            REUNION_MARKER
+                                | RATION_MARKER
                                 | TRAIL_MARKER
                                 | STARS_MARKER
                                 | LESSON_MARKER
                                 | MEAL_MARKER
                                 | MISSED_MARKER
                         ) {
-                            if tag == RATION_MARKER {
+                            if tag == REUNION_MARKER {
+                                (reunion, ration, trail, stars, lesson, feast, missed) =
+                                    seq.next_element()?.ok_or_else(|| {
+                                        serde::de::Error::custom("retrouvailles absentes")
+                                    })?;
+                            } else if tag == RATION_MARKER {
                                 let (r, t, n, l, f, m) = seq
                                     .next_element()?
                                     .ok_or_else(|| serde::de::Error::custom("ration absente"))?;
@@ -661,6 +698,7 @@ impl<'de> Deserialize<'de> for Tail {
                         return Err(serde::de::Error::custom("récits invalides"));
                     }
                     return Ok(Tail {
+                        reunion,
                         ration,
                         trail,
                         stars,
@@ -701,6 +739,7 @@ impl<'de> Deserialize<'de> for Tail {
                         receipt: None,
                         contract: None,
                         butchery: None,
+                        reunion: Default::default(),
                         ration: None,
                         trail: None,
                         stars: None,
@@ -737,6 +776,7 @@ impl<'de> Deserialize<'de> for Tail {
                         receipt: None,
                         contract: None,
                         butchery: None,
+                        reunion: Default::default(),
                         ration: None,
                         trail: None,
                         stars: None,
@@ -768,6 +808,7 @@ impl<'de> Deserialize<'de> for Tail {
                         receipt: None,
                         contract: None,
                         butchery: None,
+                        reunion: Default::default(),
                         ration: None,
                         trail: None,
                         stars: None,
@@ -793,6 +834,7 @@ impl<'de> Deserialize<'de> for Tail {
                         receipt: None,
                         contract: None,
                         butchery: None,
+                        reunion: Default::default(),
                         ration: None,
                         trail: None,
                         stars: None,
@@ -820,6 +862,7 @@ impl<'de> Deserialize<'de> for Tail {
                     receipt: None,
                     contract: None,
                     butchery: None,
+                    reunion: Default::default(),
                     ration: None,
                     trail: None,
                     stars: None,

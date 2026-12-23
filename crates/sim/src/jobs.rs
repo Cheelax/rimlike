@@ -307,7 +307,8 @@ impl Sim {
                 via,
                 nonce,
             } => self.tick_scout(i, remaining, home, via, nonce),
-            Job::SeekStone
+            Job::Reunion
+            | Job::SeekStone
             | Job::Stargaze
             | Job::Apprentice
             | Job::Feast
@@ -1113,6 +1114,7 @@ impl Sim {
         // `CAMPAIGN-FINDINGS.md`.
         if progress >= HEMOSTASIS_TICKS * 100 {
             if self.pawns[k].is_bleeding() {
+                self.record_stop(k, i);
                 self.compress_aid(i, target);
             }
             for inj in &mut self.pawns[k].injuries {
