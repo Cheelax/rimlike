@@ -675,6 +675,9 @@ est un joueur de plus, présent partout.
   Les doublons tirés passent de 83 à 26 en 64 parties rapides.
   Le gain persiste à nombre de pages égal. Trois décès de plus en désert,
   deux de moins en forêt. [Mesures et limites](benchmarks/recits/variete/README.md).
+  Le [contrôle sur 128 autres déserts](benchmarks/recits/variete/poids/README.md)
+  confirme le gain à pages égales, avec 23 décès sous chacun des trois
+  réglages. La faim demeure à surveiller. Maintien du facteur cinq.
   Protocole 47, fin 0x525e à la première sortie de la fenêtre récente.
 
 - 2026-12-23 — **Les trouvailles du camp.** Environ deux ouvertures du
