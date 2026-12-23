@@ -767,6 +767,36 @@ describe("le vrai processus natif produit le même état que le WASM", () => {
     }
   });
 
+  it("désert : du double ordre de minage au repas, reprise en cours de travail", async () => {
+    const initial = readFileSync(new URL("../../../crates/sim/tests/fixtures/desert-access-v48.bin", import.meta.url));
+    const browser = wasm.WasmSim.restore(initial);
+    const map = "sortie";
+    try {
+      await native.restore(map, initial);
+      const [, x, y] = browser.meal_plan(3);
+      const mine = wasm.WasmSim.encode_designate(2, x, y, x, y);
+      for (const [n, status] of [[600, 11], [322, 1], [197, 4], [409, 6]]) {
+        const frames: Uint8Array[][] = Array.from({ length: n }, () => []);
+        if (n === 600) frames[0] = [mine, mine];
+        for (const order of frames[0]) browser.apply_encoded(order);
+        await native.step(map, browser.tick(), frames);
+        browser.step(n);
+        expect((await native.inspect(map)).hash).toBe(browser.hash());
+        const plan = browser.meal_plan(3);
+        expect(plan[0]).toBe(status);
+        if (status === 4) expect(plan[3]).toBe(205);
+        if (status === 11) {
+          expect(plan[8]).toBe(2);
+          await native.remove(map);
+          await native.restore(map, browser.snapshot());
+        }
+      }
+    } finally {
+      browser.free();
+      await native.remove(map);
+    }
+  });
+
   it("retrouve le même repas après le percement et la reprise du chantier", async () => {
     const initial = readFileSync(new URL("../../../crates/sim/tests/fixtures/access-v48.bin", import.meta.url));
     const browser = wasm.WasmSim.restore(initial);

@@ -43,7 +43,7 @@ try {
     data.push(row);
     return row;
   }
-  await panel.getByText(/Trajet impossible/).waitFor();
+  await panel.getByText(/Aucun trajet actuel/).waitFor();
   await panel.getByText(/Voir la limite/).click();
   assert.equal((await record(0)).access[8],0);
   await shot("rocher");
