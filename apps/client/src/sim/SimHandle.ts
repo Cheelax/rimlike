@@ -215,8 +215,9 @@ export class SimHandle implements SimLike {
   }
 
   hasCarcass(): boolean { return this.inner.has_carcass(); }
+  urgentPatient() { return this.inner.urgent_patient(); }
   aidOverview(patient?: number) {
-    const urgent = this.inner.urgent_patient();
+    const urgent = this.urgentPatient();
     const alert = urgent === undefined ? undefined : this.firstAid(urgent);
     const selected = patient === undefined ? undefined : patient === urgent ? alert : this.firstAid(patient);
     return { urgent, alert, selected };

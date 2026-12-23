@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { beforeAll, expect, it } from "vitest";
 import { initSync } from "../src/wasm/sim.js";
 import { SimHandle } from "../src/sim/SimHandle";
-import { encodeHarvestMeal, encodeTeachBuild } from "../src/sim/commands";
+import { aidRows } from "../src/aidTiming";
+import { encodeHarvestMeal, encodeTeachBuild, encodeReplaceMedic } from "../src/sim/commands";
 import { SimRunner } from "../src/worker/SimRunner";
 
 beforeAll(() => {
@@ -125,4 +126,37 @@ it.each([[5, 19510], [11, 18489]])("désert %i, le second témoin mange avant to
   } finally {
     sim.dispose();
   }
+});
+
+it.each([false, true])("secours à ×10, lecture de trois secondes avec aide = %s", async enabled => {
+  const bytes = readFileSync(new URL("../../../docs/benchmarks/recits/remplacement-avant.bin", import.meta.url));
+  const sim = await SimHandle.restore(bytes);
+  const runner = new SimRunner();
+  try {
+    runner.setStorySpeed(enabled);
+    runner.setSim(sim);
+    runner.setSpeed(10);
+    runner.advance(0);
+    const out = runner.advance(20);
+    expect(runner.paused).toBe(false);
+    expect(runner.speed).toBe(enabled ? 1 : 10);
+    if (enabled) {
+      expect(out.ticks).toBe(1);
+      expect(out.frame?.slowdown?.reason).toBe("Remplacer le secouriste");
+    }
+    for (let ms = 40; ms <= 3020; ms += 20) runner.advance(ms);
+    const row = sim.firstAid(3);
+    if (enabled) {
+      const [owner, helper] = aidRows(row);
+      expect(helper.reason).toBe(0);
+      sim.applyEncoded(encodeReplaceMedic(row[0], row[1], 3, owner.id, helper));
+      runner.advance(3040);
+      runner.setSpeed(10);
+      runner.advance(3060);
+      expect(runner.speed).toBe(10);
+      expect(sim.firstAid(3)[2]).toBe(2);
+    } else {
+      expect(row).toHaveLength(0);
+    }
+  } finally { runner.setSim(null); }
 });

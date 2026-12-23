@@ -3628,7 +3628,8 @@ export function App() {
               onClick={() => bridgeRef.current?.issue(encodeReplaceMedic(emergency[0], emergency[1], urgent, rescue[0].id, faster))}>
               <strong>Remplacer {stats.names[rescue[0].id]} par {stats.names[faster.id]} pour {stats.names[urgent]}</strong>
               <span>Compression estimée {aidTime(rescue[0].first, stats.speed)} → {aidTime(faster.first, stats.speed)} · ennemis à portée {rescue[0].danger} → {faster.danger}</span>
-              <span>{stats.names[faster.id]} cesse de se défendre</span>
+              <span>Gain incertain si le blessé bouge ou reçoit un coup.</span>
+              <span>{stats.names[faster.id]} cesse de se défendre. Le trajet initial sera abandonné.</span>
             </button>}
             {raid && <button className="raid-status danger" title={raid.detail}
               aria-label={`Observer le raid : ${raid.label}. ${raid.posture}`}
@@ -3938,7 +3939,7 @@ export function App() {
                   {aidState && bleed !== 0xffffffff && <div>Au débit actuel, hémorragie fatale dans ≈ {aidTime(bleed, stats.speed)} ({bleed} ticks à ×{stats.speed}{stats.paused && ", en pause"}). Estimations si le blessé reste sur place, sans nouvelle plaie ni interruption.</div>}
                   {aidState === 3 && <div>Le triage continue. {helpers.length === 1 && helpers[0].reason === 0
                     ? "Aucun autre secouriste disponible avec un trajet praticable."
-                    : "Sur ordre, le remplaçant cesse de se défendre."}</div>}
+                    : "Le remplaçant cesse de se défendre. Le premier trajet est abandonné. Après deux détours, le secours peut échouer."}</div>}
                   {helpers.map(h => (
                     <div className="portion-event" key={h.id}>
                       <b>{stats.names[h.id]}</b> · {(aidState === 1 || (aidState === 3 && h !== helpers[0])) && h.job !== 0 ? "interrompt son activité" : "activité"} · {JOB_LABELS[h.job]}
@@ -4254,7 +4255,7 @@ export function App() {
                     saveStorySpeed(enabled);
                     bridgeRef.current?.setStorySpeed(enabled);
                   }} />
-                  Revenir à ×1 pour les choix à durée limitée
+                  Revenir à ×1 pour les choix à durée limitée, y compris le remplacement d’un secouriste
                 </label>
               </>}
               <div className="panel-section">Pause automatique</div>

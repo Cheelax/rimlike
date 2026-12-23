@@ -103,7 +103,7 @@ Ces coûts locaux excluent rendu, transport et restauration. La lecture
 cherche un chemin par candidat disponible pendant la marche, la commande
 un seul. Ni les grandes cartes ni K30 ne sont mesurés.
 
-## Contrôles locaux
+## Contrôles locaux sur de4ceaf
 
 Windows GNU 1.88.0, une compilation à la fois. Suite Rust complète
 (579 réussites), puis quatre tests ciblés de remplacement incluant
@@ -112,3 +112,95 @@ ordres de passage. Formatage, Clippy, fuzz général de 36 000 commandes,
 builds natif, WASM et client, contrôles TypeScript, 76 tests protocole,
 290 serveur et 719 client. La parité utilise le processus natif et le
 WASM, avec double ordre, échanges de snapshots et comparaison des hashes.
+
+## Pourquoi Victor meurt en forêt 4
+
+    cargo test --locked -p sim --lib forest_four -- --ignored --nocapture
+
+Raid au premier pas, carte 64 × 64 à K1. Première plaie au tick 1125.
+Le banc conserve les deux instantanés à 1155 et 1185, avec export
+facultatif dans AID_DIR. Chaque paire repart du même instantané.
+Ci-dessous, les temps **d** sont comptés depuis la décision.
+
+[Au clic à +60](remplacement-victor.jpg), Victor (1) est en combat.
+Il passe de (26,30) à +30 à (26,31) à +60. Zoe (3) est déjà en marche.
+Thomas (2) est libre. Les deux itinéraires ont chacun un ennemi à portée
+et le raid en compte deux. Un seul coup a ouvert la plaie. Le sang
+est encore à 1000, le débit à 16 par cent pas. Le gain théorique passe
+de 210 à 155 ticks. Le danger connu comprend la mobilité de Victor,
+l’exposition de Thomas qui cesse de se défendre et l’abandon du trajet
+de Zoe. Le premier trajet n’est pas mis en réserve pendant les deux
+reprises possibles du second. Les futurs coups, la fuite des pillards
+et les détours ne sont pas calculés à l’avance.
+
+| Décision | Sans ordre | Avec remplacement |
+|---|---|---|
+| +30 | Zoe comprime à d857, sang 197 | À d257, deux ennemis couvrent le détour. Zoe reprend à la fin du pas d258 et comprime à d836, sang 280. |
+| +60 | Même trajectoire, compression à d827 | Deux détours à d282 et d304. Rupture à d336, Zoe reprend à d337. Décès à d816 sans compression. |
+
+À +60 avec ordre, Victor est déjà en (24,33) à d61. La perte par cent
+pas monte à 33, 53, 69, 89, 113, 132 puis 146 à d390 après de nouvelles
+blessures. Sans ordre elle vaut 112 à d300 et reste à 112 jusqu’au soin.
+Les combats divergent. Ces traces ne permettent pas d’attribuer chaque
+changement de coup à une décision précise.
+
+Le transfert laisse exactement un Tend, celui de Thomas, à la fin
+du premier pas. Le test vérifie chaque pas jusqu’à la rupture et le
+retour de Zoe dès la fin du même pas de simulation (le journal date
+la rupture au début du pas). À d337, Zoe repart de (20,13) vers Victor
+en (22,32). À d616 il tombe en (14,26), sang 292. À d711 Zoe arrive
+au rendez-vous dépassé. La réservation automatique est alors libre un
+pas, puis Zoe repart à d712. Ce cas existe aussi sans remplacement
+(d438 puis d439 à +60) et dans la branche sauvée à +30 (d713 puis
+d714). Il n’y a ni double réservation ni abandon au transfert.
+
+À d815, tick 2000, Victor a encore 495 points de vie, 146 de sang
+et une perte de 146. Zoe est en (17,29), toujours en Tend. Le débit
+du tick 2000 épuise exactement le sang (combat.rs, tick_blood), puis
+recompute_hp met la vie à zéro. La mort est observée au tick 2001.
+L’ordre n’a pas bloqué le triage. Celui-ci n’a pas rattrapé le blessé
+à temps. Aucun changement de règle médicale.
+
+## Trois secondes pour lire à ×10
+
+La pause automatique couvre notamment le raid et la chute d’un colon.
+Elle ne réagit pas à la première plaie. Tom tombe après la fenêtre.
+L’option existante **Options → Récits en solo → Revenir à ×1 pour les
+choix à durée limitée**, désactivée par défaut, couvre maintenant le
+premier remplacement possible pour le blessé de l’alerte. Le Worker
+interrompt le lot accéléré à ce pas. Le triage et la marche continuent.
+Le joueur peut reprendre sa vitesse sans nouveau ralentissement tant
+que le même blessé reste prioritaire. Un choix déjà affiché au chargement
+avec l’option active ne déclenche pas de retour à ×1.
+
+Charger [le camp à 28 911](remplacement-avant.bin) en pause dans
+Chromium, pause automatique désactivée pour isoler les réglages.
+Lancer à ×10. Comme pour le [panier](rythme.md), démarrer la mesure au
+premier rendu du bouton puis attendre trois secondes réelles, sans pas
+scripté. Cliquer sur le bouton s’il est toujours proposé. Les ticks
+sont les dernières lectures à l’écran, pas les ticks de commande.
+
+| Option | Premier affichage | Lecture (ms) | Tentative | Résultat |
+|---|---:|---:|---:|---|
+| Non | 28 977 | 3013 | 30 792 | Bouton disparu, Tom mort |
+| Oui | 28 918 | 3013 | 29 100 | Hugo confirmé à 29 112, compression après 609 ticks, rupture à 661 |
+| Non | 29 006 | 3008 | 30 812 | Bouton disparu, Tom mort |
+| Oui | 28 921 | 3027 | 29 102 | [Hugo confirmé à 29 115](remplacement-ralenti.jpg), compression après 591 ticks, fin à 771 |
+
+Reprise à ×10 après chaque ordre. Une action en retard reste soumise à
+la revalidation. Ces essais automatisés simulent une lecture de trois
+secondes et ne mesurent pas la réaction de joueurs. Le réglage ne donne
+aucune durée minimale sur les autres raids. Il ajoute une lecture
+de l’urgence à chaque pas accéléré et, avant la première offre, une
+lecture des secours si un blessé est prioritaire. Le coût des lectures
+sur une grande colonie est inconnu.
+
+Coopération rejouée avec le réglage enregistré sur les deux profils.
+Même vitesse serveur, aucune pause ni proposition de reprise. Après
+coupure et reconnexion du second, au tick 29 133 les deux voient Hugo,
+296 ticks avant compression et retard nul.
+
+Sur le complément, le seul changement Rust touche le banc de test.
+Vérifications locales du banc forest_four, du format, de Clippy,
+des builds WASM et client, du contrôle TypeScript client et des
+721 tests client, dont deux nouveaux essais de lecture chronométrée.

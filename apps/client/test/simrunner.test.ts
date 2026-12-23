@@ -32,6 +32,9 @@ class FakeSim implements RunnerSim {
   disposed = false;
   applied: string[] = [];
 
+  urgentPatient(): number | undefined { return undefined; }
+  firstAid(): Uint32Array { return new Uint32Array(); }
+
   tick(): number {
     return this.ticks;
   }
@@ -628,6 +631,7 @@ describe("SimRunner en multi", () => {
     runner.setSim(sim);
     runner.setStorySpeed(true);
     sim.harvestMeal = () => basket();
+    sim.urgentPatient = () => { throw new Error("Lecture de secours solo en coop"); };
     runner.setPaused(true);
     runner.setSpeed(3);
     expect(runner.paused).toBe(false);

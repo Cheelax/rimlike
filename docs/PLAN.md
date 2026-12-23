@@ -670,6 +670,11 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-23 — **Temps de lecture du secours.** À ×10, les 365 ms
+  du camp 2 ne permettent pas trois secondes de lecture. En solo,
+  étendre le retour facultatif à ×1 au premier remplacement proposé
+  pour le blessé prioritaire. Le triage continue, la coop garde son
+  horloge. [Essais et analyse du décès en forêt 4](benchmarks/recits/remplacement.md).
 - 2026-12-23 — **Remplacer un secouriste en marche.** Les fenêtres
   d’un tick justifient un transfert explicite sans ralentir le triage.
   Le joueur peut l’ordonner depuis l’alerte ou la fiche. Le moteur compare
