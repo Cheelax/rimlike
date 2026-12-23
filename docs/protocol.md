@@ -3394,3 +3394,21 @@ prénoms, cases, tick de départ optionnel et durée commune. Sans ces données,
 les formats précédents restent inchangés. La note shade porte les prénoms,
 x, y, température et deux ids pour les portraits. L’épingle locale ne garde
 que les indices des prénoms, la case, la température et les portraits.
+
+### Départ décalé vers l’abri (v53)
+
+La page 33 ajoute le choix 2 à la commande 28. Le libellé en story[15]
+est vide si le moteur ne propose pas cette option. Le couple et les sièges
+sont ceux de la page. Les deux marches sont recalculées à réception.
+Si le plus rapide peut partir d’une case moins chaude, il attend la
+différence des durées au départ. En cas d’égalité, de trajet nul pour
+celui qui attendrait ou d’absence de gain thermique, l’ordre est ignoré.
+Les refus, pertes d’accès et urgences conservent leurs effets habituels.
+Une invitation acceptée reste le choix 0 dans la scène et l’événement 52.
+La note du journal indique qui attend et pour combien de temps.
+
+ShadeWait, ajouté en fin de Job, garde le chemin et le tick absolu de
+départ, puis devient Shade. Tous deux exposent le code 50. La fin 0x5261
+ne change pas. Le client v52 ne connaît pas ce nouvel emploi.
+Chaque fiche donne le siège de son colon. L’album situe l’abri au premier
+siège et garde la température extérieure mesurée à la fin de la pause.

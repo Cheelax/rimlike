@@ -12,6 +12,10 @@ pub(super) const TITLE: &str = "Une place à l’ombre";
 const PAUSE: u32 = 360;
 const RELIEF: i32 = 60;
 
+fn engaged(job: &Job) -> bool {
+    matches!(job, Job::Shade | Job::ShadeWait { .. })
+}
+
 fn seconds(ticks: u32) -> String {
     let tenths = ticks.div_ceil(6);
     format!("{},{}", tenths / 10, tenths % 10)
@@ -86,7 +90,7 @@ impl Sim {
             && p.carrying.is_none()
             && self.displayed_job(p) != 33
             && if walking {
-                p.job == Job::Shade
+                engaged(&p.job)
             } else {
                 matches!(
                     p.job,
@@ -152,7 +156,11 @@ impl Sim {
             return Err("abri perdu ou foyer allumé");
         }
         if !self.shade_safe() {
-            return Err("chaleur passée ou alerte au camp");
+            return Err(if self.outdoor_temperature() <= HOT_MOOD_TEMP {
+                "chaleur passée"
+            } else {
+                "alerte au camp"
+            });
         }
         let find = |id| {
             self.pawns
@@ -191,7 +199,7 @@ impl Sim {
             if let Some(i) = self
                 .pawns
                 .iter()
-                .position(|q| q.id == *id && q.job == Job::Shade)
+                .position(|q| q.id == *id && engaged(&q.job))
             {
                 if success {
                     let q = &mut self.pawns[i];
@@ -256,6 +264,21 @@ impl Sim {
         }
         None
     }
+    fn shade_times(&self, idx: [usize; 2], routes: &[Vec<Tile>; 2]) -> Option<[u32; 2]> {
+        let time = |j: usize| self.walk_ticks(&mut self.pawns[idx[j]].clone(), &routes[j]);
+        Some([time(0)?, time(1)?])
+    }
+
+    // Décaler seulement depuis une case plus fraîche que le siège.
+    fn shade_delay(&self, p: &Pair, idx: [usize; 2], times: [u32; 2]) -> Option<(usize, u32)> {
+        let j = usize::from(times[1] < times[0]);
+        let delay = times[0].abs_diff(times[1]);
+        let (x, y) = self.pawns[idx[j]].tile();
+        let (a, b) = p.seats[j];
+        (delay > 0 && times[j] > 0 && self.tile_temperature(x, y) < self.tile_temperature(a, b))
+            .then_some((j, delay))
+    }
+
     pub(super) fn choose_shade(&mut self, choice: u8) {
         if choice == 1 {
             self.finish_shade("les activités continuent", false);
@@ -277,9 +300,23 @@ impl Sim {
             self.finish_shade("trajet impossible", false);
             return;
         };
-        for (i, path) in idx.into_iter().zip(routes) {
+        let mut departure = String::new();
+        let mut jobs = [Job::Shade, Job::Shade];
+        if choice == 2 {
+            let Some((j, delay)) = self
+                .shade_times(idx, &routes)
+                .and_then(|times| self.shade_delay(p, idx, times))
+            else {
+                return;
+            };
+            jobs[j] = Job::ShadeWait {
+                until: self.tick + u64::from(delay),
+            };
+            departure = format!(" {} attend {} s au départ.", p.names[j], seconds(delay));
+        }
+        for ((i, path), job) in idx.into_iter().zip(routes).zip(jobs) {
             self.abandon_job(i);
-            self.pawns[i].job = Job::Shade;
+            self.pawns[i].job = job;
             self.pawns[i].set_path(path);
         }
         self.tail.shade.active.as_mut().unwrap().start = Some(self.tick);
@@ -288,7 +325,7 @@ impl Sim {
         b.due = self.tick + 1800;
         self.tail.history.note(
             self.next_event_seq,
-            self.shade_intro() + " En route pour six secondes de pause.",
+            self.shade_intro() + " En route pour six secondes de pause." + &departure,
         );
         self.push_event(EventKind::StoryChosen, 256 + u32::from(SHADE));
     }
@@ -363,29 +400,42 @@ impl Sim {
         row[5] = b.due.saturating_sub(self.tick).to_string();
         row[7] = x.to_string();
         row[8] = y.to_string();
-        row[9] = "Attente au chaud. Pendant 6 s à deux, ressenti extérieur −6 °C avant vêtements. À la fin seulement, repos et avis +6 points maximum chacun.".into();
+        row[9] = "Attente dans l’abri au chaud. Pendant 6 s à deux, ressenti extérieur −6 °C avant vêtements. À la fin seulement, jusqu’à +6 % de repos et +6 d’avis chacun.".into();
         row[18] = format!("{} et {} · repos et lien", p.names[0], p.names[1]);
         row[10] = "Aucune interruption ni prime.".into();
         row[13] = format!("Voir l’abri ({x}, {y})");
         row[14] = format!("Encore {left} s à ×1. Sans réponse, chacun continue.");
         if let Ok(idx) = self.shade_pair(p) {
             if let Some(paths) = self.shade_paths(p, idx) {
-                let times = [0, 1].map(|j| {
-                    self.walk_ticks(&mut self.pawns[idx[j]].clone(), &paths[j])
-                        .unwrap_or_default()
+                let Some(times) = self.shade_times(idx, &paths) else {
+                    row[11] = "Trajet interrompu".into();
+                    return row;
+                };
+                let delays = idx.map(|i| match self.pawns[i].job {
+                    Job::ShadeWait { until } => until.saturating_sub(self.tick).min(1800) as u32,
+                    _ => 0,
                 });
-                let longest = times[0].max(times[1]);
+                let longest = (times[0] + delays[0]).max(times[1] + delays[1]);
+                if p.start.is_none() && !self.shade_refused(p, idx) {
+                    if let Some((j, delay)) = self.shade_delay(p, idx, times) {
+                        row[15] = format!(
+                            "Décaler le départ de {} · {} s dehors au lieu de patienter dans l’abri. Durée et bonus prévus inchangés.",
+                            p.names[j],
+                            seconds(delay)
+                        );
+                    }
+                }
                 for j in 0..2 {
                     let q = &self.pawns[idx[j]];
                     let (a, b) = q.tile();
                     let ticks = times[j];
                     let felt = self.outdoor_temperature() - RELIEF + q.insulation_tenths();
                     row[2] += &format!(
-                        "\n{} · {} · trajet {} s, attente {} s. Repos {} %, avis {}. Ressenti en pause ≈ {}{}.",
+                        "\n{} · {} · trajet {} s, attente sur place {} s. Repos {} %, avis {}. Ressenti en pause ≈ {}{}.",
                         if j == 0 { "Bleu" } else { "Or" },
                         q.name,
                         seconds(ticks),
-                        seconds(longest - ticks),
+                        seconds(longest - ticks - delays[j]),
                         q.rest / 10000,
                         q.opinion_of(p.ids[1 - j]),
                         degrees(felt),
@@ -395,6 +445,9 @@ impl Sim {
                             ""
                         }
                     );
+                    if delays[j] > 0 {
+                        row[2] += &format!(" Départ dans {} s.", seconds(delays[j]));
+                    }
                     row.extend([a.to_string(), b.to_string()]);
                     for (a, b) in &paths[j] {
                         row.extend([a.to_string(), b.to_string()]);
@@ -436,6 +489,7 @@ impl Sim {
                 ),
             ]);
             for j in 0..2 {
+                let (x, y) = p.seats[j];
                 out.extend([
                     format!("p{}", p.ids[j]),
                     format!(
@@ -444,6 +498,52 @@ impl Sim {
                     ),
                 ]);
             }
+        }
+    }
+}
+
+#[cfg(test)]
+pub(super) fn observe(s: &Sim, b: &Stories, p: Option<&Pair>) {
+    if std::env::var_os("SHADE_CALENDAR").is_none() {
+        return;
+    }
+    let reason = if b.recent.contains(&SHADE) {
+        "recent"
+    } else if s.outdoor_temperature() <= HOT_MOOD_TEMP {
+        "frais"
+    } else if s.map.indoor_count() == 0 {
+        "dehors"
+    } else if !s.shade_safe() {
+        "alerte"
+    } else if (0..s.pawns.len())
+        .filter(|&i| s.free_for_shade(i, false))
+        .count()
+        < 2
+    {
+        "occupes"
+    } else if let Some(pair) = p {
+        let idx = s.shade_pair(pair).unwrap();
+        if s.shade_refused(pair, idx) {
+            "refus"
+        } else {
+            "duo"
+        }
+    } else {
+        "places"
+    };
+    println!("tirage {reason}");
+    if matches!(reason, "alerte" | "occupes") {
+        for q in s.pawns.iter().filter(|q| q.is_colonist() && q.is_alive()) {
+            println!(
+                "obstacle {} faim {} fatigue {} malade {} blessé {} affamé {} charge {}",
+                q.job.code(),
+                q.is_hungry(),
+                q.is_tired(),
+                q.sick,
+                !q.injuries.is_empty(),
+                q.is_starving(),
+                q.carrying.is_some()
+            );
         }
     }
 }
@@ -505,6 +605,115 @@ mod tests {
             }
         }
         panic!("aucun tirage");
+    }
+
+    const LATER: Command = Command::ChooseStory {
+        serial: 1,
+        choice: 2,
+    };
+    fn old_offer(k: u32) -> Sim {
+        let bytes: &[u8] = if k == 1 {
+            include_bytes!("../../tests/fixtures/shade1.bin")
+        } else {
+            include_bytes!("../../tests/fixtures/shade30.bin")
+        };
+        let s = Sim::restore(bytes).unwrap();
+        assert_eq!(s.snapshot(), bytes);
+        s
+    }
+
+    #[test]
+    fn staggered_departure_survives_reload_and_competing_orders() {
+        for k in [1, 30] {
+            let mut s = old_offer(k);
+            let mut copy = old_offer(k);
+            let mut declined = old_offer(k);
+            declined.step(&[NO, LATER]);
+            assert!(declined.tail.shade.empty());
+            let offer = s.story();
+            assert!(offer[15].contains("Décaler"), "{offer:?}");
+            let pair = s.tail.shade.active.clone().unwrap();
+            let idx = s.shade_pair(&pair).unwrap();
+            let paths = s.shade_paths(&pair, idx).unwrap();
+            let times = s.shade_times(idx, &paths).unwrap();
+            let (j, delay) = s.shade_delay(&pair, idx, times).unwrap();
+            let start = (s.pawns[idx[j]].x, s.pawns[idx[j]].y);
+            s.step(&[
+                Command::ChooseStory {
+                    serial: 0,
+                    choice: 2,
+                },
+                LATER,
+                YES,
+                NO,
+            ]);
+            copy.step(&[LATER]);
+            for t in 1..=times[0].max(times[1]) + PAUSE {
+                if t <= delay {
+                    assert_eq!((s.pawns[idx[j]].x, s.pawns[idx[j]].y), start);
+                    assert!(matches!(s.pawns[idx[j]].job, Job::ShadeWait { .. }));
+                }
+                if t == times[0].max(times[1]) {
+                    assert!(idx.iter().all(|&i| !s.pawns[i].is_moving()));
+                }
+                if [1, delay, delay + 2, 300].contains(&t) {
+                    copy = Sim::restore(&copy.snapshot()).unwrap();
+                    assert_eq!(s.snapshot(), copy.snapshot());
+                }
+                assert!(s.tail.shade.memory.is_none());
+                copy.step(&[]);
+                s.step(&[NO]);
+            }
+            assert_eq!(s.snapshot(), copy.snapshot());
+            let (memory, temp) = s.tail.shade.memory.as_ref().unwrap();
+            assert_eq!(memory.ids, pair.ids);
+            assert_eq!(memory.together, PAUSE);
+            assert_eq!(*temp, s.outdoor_temperature());
+            let notes = s.story_notes();
+            let (x, y) = pair.seats[0];
+            assert!(notes.contains(&format!(
+                "{} {} {x} {y} {temp} {} {}",
+                pair.names[0], pair.names[1], pair.ids[0], pair.ids[1]
+            )));
+            for j in 0..2 {
+                assert!(
+                    notes
+                        .chunks_exact(2)
+                        .any(|n| n[0] == format!("p{}", pair.ids[j])
+                            && n[1].contains(&pair.names[1 - j]))
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn waiting_never_overrides_refusal_needs_or_raid() {
+        for cause in 0..4 {
+            let mut s = old_offer(1);
+            let p = s.tail.shade.active.clone().unwrap();
+            let [a, _] = s.shade_pair(&p).unwrap();
+            if cause == 0 {
+                s.pawns[a].remember(p.ids[1], -100, s.tick);
+                assert!(s.story()[15].is_empty());
+                s.step(&[LATER]);
+            } else {
+                s.step(&[LATER]);
+                let q = s
+                    .pawns
+                    .iter_mut()
+                    .find(|q| matches!(q.job, Job::ShadeWait { .. }))
+                    .unwrap();
+                match cause {
+                    1 => q.hunger = crate::pawn::HUNGRY - 1,
+                    2 => q.rest = crate::pawn::TIRED - 1,
+                    _ => s.step(&[Command::TriggerRaid]),
+                }
+                s.step(&[]);
+            }
+            assert!(s.tail.shade.empty());
+            assert!(s.pawns.iter().all(|q| !engaged(&q.job)));
+            assert!(!s.story_notes().iter().any(|n| n == "shade"));
+        }
     }
 
     #[test]
@@ -647,6 +856,53 @@ mod tests {
         }
     }
 
+    #[test]
+    #[ignore = "trois jours par saison et par désert"]
+    fn shade_calendar() {
+        let extended = std::env::var_os("SHADE_EXTENDED").is_some();
+        for k in [1, 30] {
+            for day in [0, 14] {
+                for (seed, climate) in audit::maps("globe", Biome::Desert) {
+                    println!("carte {k} {day} {seed}");
+                    let mut s =
+                        Sim::new_scaled_with_climate(seed, 32, 32, Biome::Desert, climate, k);
+                    manage_day(&mut s, day);
+                    let mut hot = 0;
+                    let mut room = false;
+                    let mut pages = 0;
+                    for _ in 1..s.ticks_per_day() * if extended { 6 } else { 3 } {
+                        s.step(&[]);
+                        hot += u32::from(s.outdoor_temperature() > HOT_MOOD_TEMP);
+                        room |= s.map.indoor_count() > 0;
+                        if let Some(b) = &s.tail.stories {
+                            if b.serial != pages {
+                                pages = b.serial;
+                                if s.tail.shade.active.is_some() {
+                                    println!(
+                                        "offre {} {}",
+                                        s.tick,
+                                        s.story()[2].replace('\n', " ")
+                                    );
+                                    if let Ok(dir) = std::env::var("SHADE_DIR") {
+                                        std::fs::write(
+                                            std::path::Path::new(&dir).join(format!(
+                                                "offre-{k}-{day}-{seed}-{}.bin",
+                                                s.tick
+                                            )),
+                                            s.snapshot(),
+                                        )
+                                        .unwrap();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    println!("fin {hot} {room} {pages}");
+                }
+            }
+        }
+    }
+
     fn compare(s: &Sim) {
         let serial = s.tail.stories.as_ref().unwrap().serial;
         let ids = s.tail.shade.active.as_ref().unwrap().ids;
@@ -676,6 +932,9 @@ mod tests {
     }
 
     fn manage(s: &mut Sim) -> (u32, u32) {
+        manage_day(s, 0)
+    }
+    fn manage_day(s: &mut Sim, day: u32) -> (u32, u32) {
         let mut orders = vec![
             Command::SetZone {
                 zone: Zone::Growing,
@@ -734,6 +993,7 @@ mod tests {
                 });
             }
         }
+        orders.push(Command::SetCalendar { day_of_year: day });
         s.step(&orders);
         (ox, oy)
     }

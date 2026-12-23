@@ -615,3 +615,7 @@ Contrats ajoutés le 2026-12-23 (accès aux vivres) :
 - Une place à l’ombre, protocole 52. Page 33, ChooseStory 0 ou 1,
   activité Shade 50. Trajets dans story, souvenir shade, fin 0x5261.
   Voir docs/protocol.md.
+
+- Départ décalé à l’ombre, protocole 53. Sur la page 33, story[15]
+  propose le choix 2 de ChooseStory si le premier arrivé peut attendre
+  au frais relatif. ShadeWait en fin de Job, activité 50, même fin 0x5261.

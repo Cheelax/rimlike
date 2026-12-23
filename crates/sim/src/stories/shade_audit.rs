@@ -171,3 +171,109 @@ pub(super) fn trace(s: &Sim, k: u32, seed: u64) {
         }
     }
 }
+
+#[test]
+#[ignore = "mesure des choix sur sauvegardes exportées et témoins préparés"]
+fn shade_replay() {
+    let dir = std::env::var("SHADE_DIR").unwrap();
+    let mut files = std::fs::read_dir(dir)
+        .unwrap()
+        .flatten()
+        .map(|f| f.path())
+        .filter(|p| {
+            p.file_name()
+                .unwrap()
+                .to_string_lossy()
+                .starts_with("offre-")
+                && p.extension().is_some_and(|e| e == "bin")
+        })
+        .collect::<Vec<_>>();
+    files.sort();
+    for k in [1, 30] {
+        files.push(
+            std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join(format!("tests/fixtures/shade{k}.bin")),
+        );
+    }
+    for path in files {
+        let bytes = std::fs::read(&path).unwrap();
+        let initial = Sim::restore(&bytes).unwrap();
+        let pair = initial.tail.shade.active.as_ref().unwrap();
+        let serial = initial.tail.stories.as_ref().unwrap().serial;
+        println!(
+            "rejeu {:?} {}",
+            path.file_name().unwrap(),
+            initial.story()[2].replace('\n', " ")
+        );
+        for choice in [1, 0, 2] {
+            if choice == 2 && initial.story()[15].is_empty() {
+                continue;
+            }
+            let mut s = Sim::restore(&bytes).unwrap();
+            let mut totals = [Exposure::default(); 2];
+            let mut phases = [[0; 4]; 2];
+            let mut distance = [0; 2];
+            let mut pos = pair
+                .ids
+                .map(|id| s.pawns.iter().find(|q| q.id == id).unwrap().tile());
+            for t in 0..900 {
+                let moving = pair
+                    .ids
+                    .map(|id| s.pawns.iter().any(|q| q.id == id && q.is_moving()));
+                if t == 0 {
+                    s.step(&[Command::ChooseStory { serial, choice }]);
+                } else {
+                    s.step(&[]);
+                }
+                for j in 0..2 {
+                    let Some(q) = s.pawns.iter().find(|q| q.id == pair.ids[j]) else {
+                        continue;
+                    };
+                    distance[j] += u32::from(pos[j] != q.tile());
+                    pos[j] = q.tile();
+                    totals[j].add(q);
+                    if let Some(p) = &s.tail.shade.active {
+                        let phase = if p.together > 0 {
+                            3
+                        } else if matches!(q.job, Job::ShadeWait { .. }) {
+                            0
+                        } else if (t == 0 && q.is_moving()) || (t > 0 && moving[j]) {
+                            1
+                        } else {
+                            2
+                        };
+                        phases[j][phase] += 1;
+                    }
+                }
+            }
+            for j in 0..2 {
+                let id = pair.ids[j];
+                let other = pair.ids[1 - j];
+                let before = initial.pawns.iter().find(|q| q.id == id).unwrap();
+                if let Some(q) = s.pawns.iter().find(|q| q.id == id) {
+                    println!(
+                        "mesure {choice} {} cases {} phases {:?} {:?} repos {} {} avis {} {} faim {} {} souvenir {}",
+                        q.name,
+                        distance[j],
+                        phases[j],
+                        totals[j],
+                        before.rest,
+                        q.rest,
+                        before.opinion_of(other),
+                        q.opinion_of(other),
+                        before.hunger,
+                        q.hunger,
+                        s.tail.shade.memory != initial.tail.shade.memory
+                    );
+                }
+            }
+            println!(
+                "journal {:?}",
+                s.story_notes()
+                    .iter()
+                    .filter(|n| n.contains("bonus") || n.contains("pause achevée"))
+                    .collect::<Vec<_>>()
+            );
+        }
+    }
+}

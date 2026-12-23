@@ -307,7 +307,9 @@ impl Sim {
                 via,
                 nonce,
             } => self.tick_scout(i, remaining, home, via, nonce),
-            Job::Shade
+            Job::ShadeWait { until } if self.tick < until => {}
+            Job::ShadeWait { .. }
+            | Job::Shade
             | Job::Reunion
             | Job::Salvage { .. }
             | Job::Pave { .. }
@@ -319,6 +321,9 @@ impl Sim {
             | Job::Frost
             | Job::Beacon
             | Job::AidTraveler => {
+                if matches!(self.pawns[i].job, Job::ShadeWait { .. }) {
+                    self.pawns[i].job = Job::Shade;
+                }
                 if self.pawns[i].path.last().is_some_and(|&(x, y)| {
                     !self.map.passable_for(x.into(), y.into(), Walker::COLONIST)
                         || self.map.fire_at(x.into(), y.into()) != 0

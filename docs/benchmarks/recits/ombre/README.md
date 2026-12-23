@@ -1,5 +1,7 @@
 # Une place à l’ombre
 
+[Départ décalé en jeu et témoins du calendrier](calendrier.md)
+
 [Détail par colon, refus, interruptions, départ décalé et climats ordinaires](trajectoires.md)
 
 Le coût dépend de la marche, de l’attente et du temps passé dans la pièce
