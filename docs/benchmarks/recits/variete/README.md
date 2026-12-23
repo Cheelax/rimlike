@@ -5,6 +5,11 @@ En huit jours rapides, les doublons du tirage passent de **83 à 26** sur
 distincte en désert et 0,96 en forêt. En K30 le signal est plus faible,
 avec seulement cinq à six tirages par partie en moyenne.
 
+Le [contrôle ×1, ×3 et ×5](poids/README.md) détaille les décès et
+les vivres en K1, avec 128 graines désert supplémentaires. Les trois
+réglages y donnent 23 décès et les deux mêmes colonies perdues. La
+variété reste la plus élevée avec ×5.
+
 ## Tirage retenu
 
 Une page inédite admissible reçoit cinq fois son poids local. Ce facteur
@@ -60,7 +65,7 @@ R/F/C/T totalise raids, départs de feu, maladies ou vagues de froid ou
 de chaleur, et mises à terre de colons. V/D/P totalise vivants (arrivées
 incluses), décès et colonies sans survivant. Pages/j est le rapport des
 totaux. Jours, vivres (dixièmes de jour pour une personne), bois, pierre,
-valeur des stocks libres et millisecondes sont des moyennes par partie.
+valeur des stocks rangés (réservations incluses) et millisecondes sont des moyennes par partie.
 
 | Biome | K | Paires | Jours | Pages/j | R/F/C/T | V/D/P | Vivres | Bois | Pierre | Valeur | ms |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
