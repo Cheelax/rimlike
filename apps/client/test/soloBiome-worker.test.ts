@@ -94,6 +94,24 @@ describe("biome solo dans le Worker", () => {
     expect(messages.filter((message) => message.type === "error")).toEqual([]);
   });
 
+  it("écarte l’ancien bouton pendant et après une restauration du même plan", async () => {
+    const { client } = await start(6);
+    const { encodeSecureBuild } = await import("../src/sim/commands");
+    const bytes = readFileSync(new URL("../../../crates/sim/tests/fixtures/bench-v48.bin", import.meta.url));
+    client.load(bytes.slice());
+    await vi.advanceTimersByTimeAsync(16);
+    const scene = client.scene;
+    client.load(bytes.slice());
+    client.issue(encodeSecureBuild(240, 3), 240, scene);
+    await vi.advanceTimersByTimeAsync(16);
+    client.issue(encodeSecureBuild(240, 3), 240, scene);
+    expect(messages.some(m => m.type === "siteResult")).toBe(false);
+    expect(currentSim?.pendingLen()).toBe(0);
+    client.issue(encodeSecureBuild(240, 3), 240, client.scene);
+    expect(currentSim?.pendingLen()).toBe(1);
+    expect(messages.at(-1)).toEqual({ type: "siteResult", plan: 240, tick: 94020, result: "queued" });
+  });
+
   it("Sauver / Charger retrouve le biome du snapshot, même différent du choix de départ", async () => {
     const { client, factory, create } = await start(6);
     client.save();

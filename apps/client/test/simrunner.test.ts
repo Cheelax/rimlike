@@ -633,6 +633,7 @@ describe("SimRunner en multi", () => {
     runner.setSim(sim);
     runner.setStorySpeed(true);
     sim.harvestMeal = () => basket();
+    sim.passageRisks = () => new Uint32Array([0, 43, 18, 18, 1, 1]);
     sim.urgentPatient = () => { throw new Error("Lecture de secours solo en coop"); };
     runner.setPaused(true);
     runner.setSpeed(3);
@@ -668,6 +669,43 @@ describe("Retour à ×1 pour les récits", () => {
     runner.advance(0);
     return { sim, runner };
   }
+
+  it("suit le plan malgré une interruption, un autre colon et une nouvelle pose à la même case", () => {
+    const { sim, runner } = start();
+    runner.setStorySpeed(true);
+    let id = 43;
+    sim.blueprints = () => new Int32Array([id, 1, 0, 18, 18, 5, 5, 0]);
+    sim.passageRisks = () => sim.ticks < 3 || (sim.ticks > 5 && sim.ticks < 13)
+      ? new Uint32Array([1]) : new Uint32Array([0, id, 18, 18, sim.ticks > 5 ? 2 : 1, 1]);
+    expect(runner.advance(20).frame?.slowdown?.reason).toBe("Dernière issue");
+    expect(sim.ticks).toBe(3);
+    runner.setSpeed(5);
+    runner.advance(40);
+    runner.advance(60);
+    expect(runner.speed).toBe(5);
+    id++;
+    expect(runner.advance(80).frame?.slowdown?.previous).toBe(5);
+  });
+
+  it("présente aussi une issue chargée au dernier tick et respecte la pause", () => {
+    const { runner } = start();
+    runner.setStorySpeed(true);
+    const load = () => {
+      const sim = new FakeSim();
+      sim.blueprints = () => new Int32Array([43, 1, 0, 18, 18, 5, 5, 0]);
+      sim.passageRisks = () => new Uint32Array([0, 43, 18, 18, 1, 1]);
+      runner.setSim(sim);
+    };
+    load();
+    runner.setPaused(true);
+    expect(runner.advance(30).frame?.slowdown).toBeUndefined();
+    runner.setPaused(false);
+    expect(runner.advance(50).frame?.slowdown).toBeUndefined();
+    load();
+    const out = runner.advance(100);
+    expect(out.ticks).toBe(0);
+    expect(out.frame?.slowdown?.previous).toBe(10);
+  });
 
   it("ralentit une seule fois à la proposition de chantier", () => {
     const { sim, runner } = start();

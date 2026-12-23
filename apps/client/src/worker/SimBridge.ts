@@ -8,6 +8,7 @@
 
 import type { LockstepState } from "../net/LockstepClient";
 import type {
+  SiteResult,
   FireMessage,
   FrameMessage,
   IndoorMessage,
@@ -26,6 +27,7 @@ export interface SimBridgeHandlers {
   readonly onFrame: (message: FrameMessage) => void;
   readonly onNet: (state: LockstepState) => void;
   readonly onSaved: (bytes: Uint8Array) => void;
+  readonly onSiteResult?: (plan: number, result: SiteResult) => void;
   /** `error` non vide si la sauvegarde était illisible : le sim en cours continue. */
   readonly onLoaded: (error?: string) => void;
   readonly onError: (message: string) => void;
@@ -61,6 +63,9 @@ export class SimBridge {
   private readonly pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
   private nextId = 1;
   private disposed = false;
+  private loading = false;
+  private generation = 0;
+  get scene() { return this.generation; }
 
   constructor(private readonly handlers: SimBridgeHandlers) {
     // `new URL(..., import.meta.url)` : c'est la forme que Vite reconnaît pour
@@ -95,8 +100,10 @@ export class SimBridge {
    * doit plus s'en servir après (les `encode*` en fabriquent un neuf à chaque
    * fois).
    */
-  issue(bytes: Uint8Array): void {
-    this.post({ type: "issue", bytes }, [bytes.buffer as ArrayBuffer]);
+  issue(bytes: Uint8Array, site?: number, scene = this.scene): void {
+    // Un bouton de l’ancienne partie ne doit pas viser un plan de même numéro.
+    if (site !== undefined && (this.loading || scene !== this.scene)) return;
+    this.post({ type: "issue", bytes, site }, [bytes.buffer as ArrayBuffer]);
   }
 
   setPaused(paused: boolean): void {
@@ -122,6 +129,7 @@ export class SimBridge {
   }
 
   load(bytes: Uint8Array): void {
+    this.loading = true;
     this.post({ type: "load", bytes }, [bytes.buffer as ArrayBuffer]);
   }
 
@@ -183,7 +191,12 @@ export class SimBridge {
       case "saved":
         this.handlers.onSaved(message.bytes);
         return;
+      case "siteResult":
+        this.handlers.onSiteResult?.(message.plan, message.result);
+        return;
       case "loaded":
+        this.loading = false;
+        if (message.error === undefined) this.generation++;
         this.handlers.onLoaded(message.error);
         return;
       case "error":

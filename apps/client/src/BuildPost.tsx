@@ -16,6 +16,7 @@ export function BuildPost({ renderer, bridge, plan, pawn, speed }: {
   pawn: number;
   speed: number;
 }) {
+  const scene = bridge?.scene;
   const [offer, show] = useState<Uint32Array>();
   useEffect(() => {
     if (!bridge) return;
@@ -42,8 +43,8 @@ export function BuildPost({ renderer, bridge, plan, pawn, speed }: {
   return <>
     {offer?.[0] === 0 ? <>
       <small>Marche · {route} · {offer[3]} ticks (≈ {(offer[3] / (60 * speed)).toLocaleString("fr", { maximumFractionDigits: 2 })} s à ×{speed})</small>
-      <button onClick={() => bridge?.issue(encodeSecureBuild(plan, pawn, offer))}>Finir depuis ({offer[1]}, {offer[2]})</button>
+      <button onClick={() => bridge?.issue(encodeSecureBuild(plan, pawn, offer), plan, scene)}>Finir depuis ({offer[1]}, {offer[2]})</button>
     </> : <small>{offer ? refusals[offer[0]] ?? "Lecture indisponible" : "Recherche du côté libre…"}</small>}
-    <button onClick={() => bridge?.issue(encodeSecureBuild(plan, pawn))}>Annuler ce chantier</button>
+    <button onClick={() => bridge?.issue(encodeSecureBuild(plan, pawn), plan, scene)}>Annuler ce chantier</button>
   </>;
 }

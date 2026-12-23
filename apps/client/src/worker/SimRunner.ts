@@ -14,6 +14,7 @@
  *   serveur. `advance` ne fait que `pump` avec un budget borné.
  */
 
+import { BLUEPRINT_STRIDE } from "../render/terrain";
 import { aidRows } from "../aidTiming";
 import { timedChoices } from "../storySpeed";
 import type { SimLike } from "../net/SimLike";
@@ -223,6 +224,7 @@ export class SimRunner {
   private speedValue = 1;
   private speedRevision = 0;
   private storySpeed = false;
+  private warnedPlans = new Set<number>();
   private choices = new Map<string, string>();
   /** Millisecondes de jeu en attente d'être converties en ticks. */
   private acc = 0;
@@ -282,6 +284,7 @@ export class SimRunner {
     const previous = this.current;
     if (previous !== null && previous !== next) previous.dispose();
     this.current = next;
+    this.warnedPlans.clear();
     // Une invitation déjà présente dans la sauvegarde ne vient pas d'arriver.
     this.choices = next && !this.lockstep ? readChoices(next) : new Map();
     if (next && !this.lockstep) this.addRescue(next, this.choices);
@@ -359,7 +362,10 @@ export class SimRunner {
     const sim = this.current;
     if (sim === null) return NOTHING;
 
-    const ticks = this.runTicks(sim, dt);
+    // Une sauvegarde peut ne laisser qu’un tick avant la pose.
+    const loadedRisk = this.needFirstFrame && !this.lockstep && this.storySpeed &&
+      !this.pausedFlag && this.speedValue > 1 && this.newPassage(sim.passageRisks());
+    const ticks = loadedRisk ? 0 : this.runTicks(sim, dt);
     this.ticksInWindow += ticks;
     const windowMs = nowMs - this.windowStart;
     if (windowMs >= this.tpsWindowMs) {
@@ -479,10 +485,23 @@ export class SimRunner {
     if (!this.lockstep) {
       const current = timedChoices(frame);
       this.addRescue(sim, current);
+      const passage = this.newPassage(frame.passageRisks);
+      for (let i = 1; i < frame.passageRisks.length; i += 5) {
+        this.warnedPlans.add(frame.passageRisks[i]);
+      }
+      // Garder la mémoire d’une alerte intermittente jusqu’au retrait du plan.
+      if (this.warnedPlans.size) {
+        const active = new Set<number>();
+        for (let i = 0; i < frame.blueprints.length; i += BLUEPRINT_STRIDE) {
+          active.add(frame.blueprints[i] >>> 0);
+        }
+        for (const id of this.warnedPlans) if (!active.has(id)) this.warnedPlans.delete(id);
+      }
       const previous = this.choices;
       this.choices = current;
       if (this.storySpeed && !this.pausedFlag && this.speedValue > 1) {
         const added = [...current].filter(([key]) => !previous.has(key));
+        if (passage) added.push(["passage", "Dernière issue"]);
         if (added.length) {
           const reason = added.map(([, title]) => title).join(" · ");
           const slowdown = { reason, previous: this.speedValue, revision: this.speedRevision };
@@ -492,6 +511,13 @@ export class SimRunner {
       }
     }
     return { ticks, map, overlays, indoor, fire, frame };
+  }
+
+  private newPassage(risks: Uint32Array): boolean {
+    for (let i = 1; i < risks.length; i += 5) {
+      if (!this.warnedPlans.has(risks[i])) return true;
+    }
+    return false;
   }
 
   // Un seul retour à ×1 tant que la même hémorragie reste prioritaire.
@@ -538,7 +564,7 @@ export class SimRunner {
         if (n === planned) break;
         const current = readChoices(sim);
         this.addRescue(sim, current);
-        if ([...current.keys()].some(key => !this.choices.has(key))) {
+        if (this.newPassage(sim.passageRisks()) || [...current.keys()].some(key => !this.choices.has(key))) {
           ticks = n;
           break;
         }

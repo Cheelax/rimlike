@@ -1,0 +1,670 @@
+[
+  {
+    "name": "foret-charge-libre-350-0",
+    "start": 10420,
+    "signal": {
+      "tick": 10429,
+      "time": -189
+    },
+    "display": {
+      "time": 0,
+      "tick": 10583,
+      "speed": 10,
+      "paused": false
+    },
+    "pose": {
+      "time": 323,
+      "tick": 10755,
+      "x": 17,
+      "y": 18
+    },
+    "attempt": {
+      "time": 430,
+      "tick": 10813
+    },
+    "final": {
+      "tick": 10938,
+      "speed": 10,
+      "paused": false,
+      "pawn": 1,
+      "x": 17,
+      "y": 18,
+      "plan": false
+    }
+  },
+  {
+    "name": "foret-charge-libre-1500-0",
+    "start": 10420,
+    "signal": {
+      "tick": 10430,
+      "time": -124
+    },
+    "display": {
+      "time": 0,
+      "tick": 10554,
+      "speed": 10,
+      "paused": false
+    },
+    "pose": {
+      "time": 344,
+      "tick": 10756,
+      "x": 17,
+      "y": 18
+    },
+    "attempt": {
+      "time": 1564,
+      "tick": 11466
+    },
+    "final": {
+      "tick": 11581,
+      "speed": 10,
+      "paused": false,
+      "pawn": 1,
+      "x": 11,
+      "y": 27,
+      "plan": false
+    }
+  },
+  {
+    "name": "foret-charge-aide-350-0",
+    "start": 10420,
+    "signal": {
+      "tick": 10420,
+      "time": -185,
+      "reason": "Dernière issue"
+    },
+    "display": {
+      "time": 0,
+      "tick": 10435,
+      "speed": 1,
+      "paused": false
+    },
+    "attempt": {
+      "time": 435,
+      "tick": 10458
+    },
+    "click": {
+      "time": 439,
+      "tick": 10458
+    },
+    "response": {
+      "type": "siteResult",
+      "plan": 43,
+      "tick": 10462,
+      "result": "queued",
+      "time": 485
+    },
+    "pose": {
+      "time": 1503,
+      "tick": 10791,
+      "x": 18,
+      "y": 19
+    },
+    "receivedMs": 441,
+    "final": {
+      "tick": 10838,
+      "speed": 10,
+      "paused": false,
+      "pawn": 1,
+      "x": 18,
+      "y": 22,
+      "plan": false
+    }
+  },
+  {
+    "name": "foret-charge-aide-1500-0",
+    "start": 10420,
+    "signal": {
+      "tick": 10420,
+      "time": -186,
+      "reason": "Dernière issue"
+    },
+    "display": {
+      "time": 0,
+      "tick": 10435,
+      "speed": 1,
+      "paused": false
+    },
+    "attempt": {
+      "time": 1554,
+      "tick": 10526
+    },
+    "click": {
+      "time": 1554,
+      "tick": 10526
+    },
+    "response": {
+      "type": "siteResult",
+      "plan": 43,
+      "tick": 10528,
+      "result": "queued",
+      "time": 1596
+    },
+    "pose": {
+      "time": 2497,
+      "tick": 10792,
+      "x": 18,
+      "y": 19
+    },
+    "receivedMs": 1555,
+    "final": {
+      "tick": 10840,
+      "speed": 10,
+      "paused": false,
+      "pawn": 1,
+      "x": 18,
+      "y": 22,
+      "plan": false
+    }
+  },
+  {
+    "name": "foret-avant-libre-350-0",
+    "start": 10300,
+    "signal": {
+      "tick": 10414,
+      "time": -90
+    },
+    "display": {
+      "time": 0,
+      "tick": 10472,
+      "speed": 10,
+      "paused": false
+    },
+    "attempt": {
+      "time": 426,
+      "tick": 10702
+    },
+    "click": {
+      "time": 426,
+      "tick": 10702
+    },
+    "response": {
+      "type": "siteResult",
+      "plan": 43,
+      "tick": 10731,
+      "result": "queued",
+      "time": 470
+    },
+    "pose": {
+      "time": 530,
+      "tick": 10789,
+      "x": 18,
+      "y": 19
+    },
+    "receivedMs": 427,
+    "final": {
+      "tick": 10884,
+      "speed": 10,
+      "paused": false,
+      "pawn": 1,
+      "x": 18,
+      "y": 25,
+      "plan": false
+    }
+  },
+  {
+    "name": "foret-avant-libre-1500-0",
+    "start": 10300,
+    "signal": {
+      "tick": 10415,
+      "time": -92
+    },
+    "display": {
+      "time": 0,
+      "tick": 10482,
+      "speed": 10,
+      "paused": false
+    },
+    "pose": {
+      "time": 472,
+      "tick": 10760,
+      "x": 17,
+      "y": 18
+    },
+    "attempt": {
+      "time": 1563,
+      "tick": 11394
+    },
+    "final": {
+      "tick": 11509,
+      "speed": 10,
+      "paused": false,
+      "pawn": 1,
+      "x": 12,
+      "y": 29,
+      "plan": false
+    }
+  },
+  {
+    "name": "foret-avant-aide-350-0",
+    "start": 10300,
+    "signal": {
+      "tick": 10413,
+      "time": -36,
+      "reason": "Dernière issue"
+    },
+    "display": {
+      "time": 0,
+      "tick": 10415,
+      "speed": 1,
+      "paused": false
+    },
+    "attempt": {
+      "time": 418,
+      "tick": 10437
+    },
+    "click": {
+      "time": 418,
+      "tick": 10437
+    },
+    "response": {
+      "type": "siteResult",
+      "plan": 43,
+      "tick": 10440,
+      "result": "queued",
+      "time": 471
+    },
+    "pose": {
+      "time": 1483,
+      "tick": 10796,
+      "x": 18,
+      "y": 19
+    },
+    "receivedMs": 420,
+    "final": {
+      "tick": 10834,
+      "speed": 10,
+      "paused": false,
+      "pawn": 1,
+      "x": 18,
+      "y": 22,
+      "plan": false
+    }
+  },
+  {
+    "name": "foret-avant-aide-1500-0",
+    "start": 10300,
+    "signal": {
+      "tick": 10413,
+      "time": -90,
+      "reason": "Dernière issue"
+    },
+    "display": {
+      "time": 0,
+      "tick": 10419,
+      "speed": 1,
+      "paused": false
+    },
+    "attempt": {
+      "time": 1551,
+      "tick": 10510
+    },
+    "click": {
+      "time": 1551,
+      "tick": 10510
+    },
+    "response": {
+      "type": "siteResult",
+      "plan": 43,
+      "tick": 10513,
+      "result": "queued",
+      "time": 1597
+    },
+    "pose": {
+      "time": 2541,
+      "tick": 10792,
+      "x": 18,
+      "y": 19
+    },
+    "receivedMs": 1552,
+    "final": {
+      "tick": 10850,
+      "speed": 10,
+      "paused": false,
+      "pawn": 1,
+      "x": 18,
+      "y": 23,
+      "plan": false
+    }
+  },
+  {
+    "name": "desert-charge-libre-350-0",
+    "start": 94020,
+    "signal": {
+      "tick": 94029,
+      "time": -204
+    },
+    "display": {
+      "time": 0,
+      "tick": 94192,
+      "speed": 10,
+      "paused": false
+    },
+    "pose": {
+      "time": 380,
+      "tick": 94404,
+      "x": 15,
+      "y": 21
+    },
+    "attempt": {
+      "time": 435,
+      "tick": 94423
+    },
+    "click": {
+      "time": 435,
+      "tick": 94423
+    },
+    "response": {
+      "type": "siteResult",
+      "plan": 240,
+      "tick": 94461,
+      "result": "late",
+      "time": 494
+    },
+    "receivedMs": 437,
+    "final": {
+      "tick": 94615,
+      "speed": 10,
+      "paused": false,
+      "pawn": 3,
+      "x": 15,
+      "y": 21,
+      "plan": false
+    }
+  },
+  {
+    "name": "desert-charge-libre-1500-0",
+    "start": 94020,
+    "signal": {
+      "tick": 94029,
+      "time": -206
+    },
+    "display": {
+      "time": 0,
+      "tick": 94192,
+      "speed": 10,
+      "paused": false
+    },
+    "pose": {
+      "time": 335,
+      "tick": 94403,
+      "x": 15,
+      "y": 21
+    },
+    "attempt": {
+      "time": 1583,
+      "tick": 95124
+    },
+    "final": {
+      "tick": 95238,
+      "speed": 10,
+      "paused": false,
+      "pawn": 3,
+      "x": 15,
+      "y": 21,
+      "plan": false
+    }
+  },
+  {
+    "name": "desert-charge-aide-350-0",
+    "start": 94020,
+    "signal": {
+      "tick": 94020,
+      "time": -209,
+      "reason": "Dernière issue"
+    },
+    "display": {
+      "time": 0,
+      "tick": 94036,
+      "speed": 1,
+      "paused": false
+    },
+    "attempt": {
+      "time": 410,
+      "tick": 94058
+    },
+    "click": {
+      "time": 410,
+      "tick": 94058
+    },
+    "response": {
+      "type": "siteResult",
+      "plan": 240,
+      "tick": 94062,
+      "result": "queued",
+      "time": 477
+    },
+    "pose": {
+      "time": 1733,
+      "tick": 94444,
+      "x": 16,
+      "y": 20
+    },
+    "receivedMs": 412,
+    "final": {
+      "tick": 94474,
+      "speed": 10,
+      "paused": false,
+      "pawn": 3,
+      "x": 16,
+      "y": 20,
+      "plan": false
+    }
+  },
+  {
+    "name": "desert-charge-aide-1500-0",
+    "start": 94020,
+    "signal": {
+      "tick": 94020,
+      "time": -207,
+      "reason": "Dernière issue"
+    },
+    "display": {
+      "time": 0,
+      "tick": 94036,
+      "speed": 1,
+      "paused": false
+    },
+    "attempt": {
+      "time": 1584,
+      "tick": 94128
+    },
+    "click": {
+      "time": 1584,
+      "tick": 94128
+    },
+    "response": {
+      "type": "siteResult",
+      "plan": 240,
+      "tick": 94131,
+      "result": "queued",
+      "time": 1640
+    },
+    "pose": {
+      "time": 2679,
+      "tick": 94444,
+      "x": 16,
+      "y": 20
+    },
+    "receivedMs": 1585,
+    "final": {
+      "tick": 94493,
+      "speed": 10,
+      "paused": false,
+      "pawn": 3,
+      "x": 16,
+      "y": 20,
+      "plan": false
+    }
+  },
+  {
+    "name": "desert-avant-libre-350-0",
+    "start": 93900,
+    "signal": {
+      "tick": 94005,
+      "time": -105
+    },
+    "display": {
+      "time": 0,
+      "tick": 94091,
+      "speed": 10,
+      "paused": false
+    },
+    "attempt": {
+      "time": 446,
+      "tick": 94331
+    },
+    "click": {
+      "time": 446,
+      "tick": 94331
+    },
+    "response": {
+      "type": "siteResult",
+      "plan": 240,
+      "tick": 94360,
+      "result": "queued",
+      "time": 511
+    },
+    "pose": {
+      "time": 621,
+      "tick": 94447,
+      "x": 16,
+      "y": 20
+    },
+    "receivedMs": 447,
+    "final": {
+      "tick": 94533,
+      "speed": 10,
+      "paused": false,
+      "pawn": 3,
+      "x": 16,
+      "y": 20,
+      "plan": false
+    }
+  },
+  {
+    "name": "desert-avant-libre-1500-0",
+    "start": 93900,
+    "signal": {
+      "tick": 94005,
+      "time": -105
+    },
+    "display": {
+      "time": 0,
+      "tick": 94092,
+      "speed": 10,
+      "paused": false
+    },
+    "pose": {
+      "time": 544,
+      "tick": 94408,
+      "x": 15,
+      "y": 21
+    },
+    "attempt": {
+      "time": 1572,
+      "tick": 95013
+    },
+    "final": {
+      "tick": 95128,
+      "speed": 10,
+      "paused": false,
+      "pawn": 3,
+      "x": 15,
+      "y": 21,
+      "plan": false
+    }
+  },
+  {
+    "name": "desert-avant-aide-350-0",
+    "start": 93900,
+    "signal": {
+      "tick": 94000,
+      "time": -106,
+      "reason": "Dernière issue"
+    },
+    "display": {
+      "time": 0,
+      "tick": 94009,
+      "speed": 1,
+      "paused": false
+    },
+    "attempt": {
+      "time": 433,
+      "tick": 94032
+    },
+    "click": {
+      "time": 433,
+      "tick": 94032
+    },
+    "response": {
+      "type": "siteResult",
+      "plan": 240,
+      "tick": 94035,
+      "result": "queued",
+      "time": 489
+    },
+    "pose": {
+      "time": 1701,
+      "tick": 94450,
+      "x": 16,
+      "y": 20
+    },
+    "receivedMs": 434,
+    "final": {
+      "tick": 94508,
+      "speed": 10,
+      "paused": false,
+      "pawn": 3,
+      "x": 16,
+      "y": 20,
+      "plan": false
+    }
+  },
+  {
+    "name": "desert-avant-aide-1500-0",
+    "start": 93900,
+    "signal": {
+      "tick": 94000,
+      "time": -105,
+      "reason": "Dernière issue"
+    },
+    "display": {
+      "time": 0,
+      "tick": 94009,
+      "speed": 1,
+      "paused": false
+    },
+    "attempt": {
+      "time": 1594,
+      "tick": 94102
+    },
+    "click": {
+      "time": 1594,
+      "tick": 94102
+    },
+    "response": {
+      "type": "siteResult",
+      "plan": 240,
+      "tick": 94105,
+      "result": "queued",
+      "time": 1650
+    },
+    "pose": {
+      "time": 2710,
+      "tick": 94446,
+      "x": 16,
+      "y": 20
+    },
+    "receivedMs": 1596,
+    "final": {
+      "tick": 94503,
+      "speed": 10,
+      "paused": false,
+      "pawn": 3,
+      "x": 16,
+      "y": 20,
+      "plan": false
+    }
+  }
+]
