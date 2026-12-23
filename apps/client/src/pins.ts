@@ -86,6 +86,42 @@ export function dropRescue(store: Storage) {
   store.removeItem(RESCUE);
 }
 
+const full = (error: unknown) =>
+  ["QuotaExceededError", "NS_ERROR_DOM_QUOTA_REACHED"].includes((error as Error | null)?.name ?? "");
+
+/**
+ * Sauvegarde demandée par le joueur : elle rend la copie de secours inutile. Si la place manque,
+ * la copie cède la sienne, et la retrouve telle quelle quand cela ne suffit pas.
+ */
+export function savePlayer(...save: Parameters<typeof saveLocal>) {
+  const [store] = save;
+  let id: string;
+  try {
+    id = saveLocal(...save);
+  } catch (error) {
+    const copy = store.getItem(RESCUE);
+    if (copy === null || !full(error)) throw error;
+    dropRescue(store);
+    try {
+      id = saveLocal(...save);
+    } catch (again) {
+      store.setItem(RESCUE, copy);
+      throw again;
+    }
+  }
+  dropRescue(store);
+  return id;
+}
+
+/** Ce que le joueur peut faire quand l'écriture locale échoue, sans promettre que cela suffira. */
+export function storageAdvice(error: unknown) {
+  const keep = "Gardez cet onglet ouvert, la partie s’arrête avec lui. ";
+  if (full(error)) return "Stockage du site plein, rien n’est effacé. " + keep + "Libérez de la place sur l’appareil, puis réessayez.";
+  if ((error as Error | null)?.name === "SecurityError")
+    return "Le navigateur refuse le stockage à ce site. " + keep + "Autorisez-le avant la prochaine partie.";
+  return keep + "Réessayez par Menu, puis Sauvegarder.";
+}
+
 /** null sans copie, ou si elle est illisible. */
 export function readRescue(store: Storage): Rescue | null {
   try {

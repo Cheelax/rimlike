@@ -46,7 +46,7 @@ import { addToast, pruneToasts, toastLabel, visibleToasts, withoutPage, type Que
 import { craftingPlan, emptyFoodStocks, hasShelter, hasShelterPlans, FIRST_STEPS, loadFirstSteps, nextStep, saveFirstSteps, type FirstStepId } from "./firstSteps";
 import { AlbumPage } from "./AlbumPage";
 import { keepsakes, type Keepsake } from "./album";
-import { dropRescue, loadLocal, readRescue, saveLocal, saveRescue, type Rescue } from "./pins";
+import { loadLocal, readRescue, savePlayer, saveRescue, storageAdvice, type Rescue } from "./pins";
 import { JournalPanel, type JournalEntry, type JournalFilter } from "./JournalPanel";
 import { Minimap, type MinimapHandle } from "./Minimap";
 import { decodeResearch, researchPercent, TECH_METALLURGY, TECHS } from "./research";
@@ -174,7 +174,7 @@ import { TOOLS, type Tool } from "./tools";
 import { SimBridge } from "./worker/SimBridge";
 import { TemperatureNotice } from "./temperature";
 import { loadStorySpeed, saveStorySpeed } from "./storySpeed";
-import { Fingers, tapSlop, throughButton, type Tap } from "./touch";
+import { Fingers, Presses, tapSlop } from "./touch";
 import type { FrameMessage } from "./worker/protocol";
 
 /** Écart de rendu borné : au retour d'un onglet masqué, la pluie ne bondit pas. */
@@ -192,6 +192,8 @@ const FACTION_TRADER = 3;
 const HP_MAX = 1000;
 /** Durée d'affichage d'une notification. */
 const TOAST_MS = 6000;
+/** Le conseil donné quand le stockage échoue tient en trois phrases : le temps de les lire. */
+const STORAGE_NOTICE_MS = 12_000;
 /** Durée du rappel « Appuyez sur ? pour l'aide » (première partie solo, `shortcuts.ts`). */
 const HELP_HINT_MS = 4000;
 /** Contrat avec `pawn::Job::code()` : la crise de moral. */
@@ -1568,9 +1570,11 @@ export function App() {
     const pushToast = (text: string) => {
       toastTimers.push(postToast(netToastId--, text, null));
     };
-    const flash = (msg: string) => {
+    let flashTimer = 0;
+    const flash = (msg: string, ms = 1800) => {
       setNotice(msg);
-      window.setTimeout(() => setNotice(null), 1800);
+      clearTimeout(flashTimer);
+      flashTimer = window.setTimeout(() => setNotice(null), ms);
     };
     const showError = (e: unknown) => {
       if (!disposed) setError(e instanceof Error ? (e.stack ?? e.message) : String(e));
@@ -1977,15 +1981,15 @@ export function App() {
             } catch { /* point de reprise illisible */ }
             if (replace && !window.confirm("Remplacer la sauvegarde locale et son album ?")) return;
           }
-          // La copie de secours devient inutile et libère sa place.
-          dropRescue(localStorage);
+          loadedId = savePlayer(localStorage, SAVE_KEY, bytesToBase64(bytes), localPins.current, currentSeed);
           rescueTick = -1;
-          loadedId = saveLocal(localStorage, SAVE_KEY, bytesToBase64(bytes), localPins.current, currentSeed);
           savedTick = lastFrame?.tick ?? null;
           warnAlbum("");
           flash("Partie sauvegardée");
         } catch (e) {
-          flash(`Sauvegarde impossible : ${String(e)}`);
+          // Pas un message du bas : un feuillet ouvert le cacherait.
+          flash("Partie non enregistrée. " + storageAdvice(e), STORAGE_NOTICE_MS);
+          rescueFailed = true; // un seul message pour la même cause
           void keepRescue();
         }
       },
@@ -2277,10 +2281,10 @@ export function App() {
         });
         rescueTick = f.tick;
         rescueFailed = false;
-      } catch {
+      } catch (e) {
         if (disposed || rescueFailed) return;
         rescueFailed = true;
-        pushToast("Copie de secours impossible · Menu, puis Sauvegarder");
+        flash("Copie de secours impossible. " + storageAdvice(e), STORAGE_NOTICE_MS);
       }
     };
     if (!isMulti) {
@@ -2304,13 +2308,8 @@ export function App() {
 
     // --- Entrées ---
     const fingers = new Fingers();
-    /** Dernier appui sur l'interface, pour reconnaître une double-touche qui la traverse. */
-    let pressed: Tap | null = null;
-    const notePress = (e: MouseEvent) => {
-      if (!(e.target instanceof Node && host.contains(e.target))) pressed = { x: e.clientX, y: e.clientY, at: e.timeStamp };
-    };
-    window.addEventListener("click", notePress, true);
-    cleanups.push(() => window.removeEventListener("click", notePress, true));
+    const presses = new Presses();
+    const tapOf = (e: MouseEvent) => ({ x: e.clientX, y: e.clientY, at: e.timeStamp });
     let down: {
       x: number;
       y: number;
@@ -2470,12 +2469,30 @@ export function App() {
       down = null;
       renderer.setDragRect(null);
     };
+    // En capture sur la fenêtre : la décision précède les boutons et la minicarte.
+    const beforeUi = (e: MouseEvent) => {
+      if (!(e.target instanceof Element) || host.contains(e.target)) return;
+      if (e.type === "pointerdown") {
+        if (!presses.press(e as PointerEvent, tapOf(e), down !== null)) return;
+        dropGesture();
+      } else {
+        if (e.detail === 0) return; // clavier
+        const button = e.target.closest("button, a, label") ?? e.target;
+        if (!presses.click(tapOf(e), () => button.contains(document.elementFromPoint(e.clientX, e.clientY)))) return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    for (const type of ["pointerdown", "click"] as const) {
+      window.addEventListener(type, beforeUi, true);
+      cleanups.push(() => window.removeEventListener(type, beforeUi, true));
+    }
     on(host, "pointercancel", (e: PointerEvent) => {
       fingers.release(e);
       dropGesture();
     });
     on(host, "pointerdown", (e: PointerEvent) => {
-      if (!fingers.press(e) || throughButton(pressed, { x: e.clientX, y: e.clientY, at: e.timeStamp })) {
+      if (!fingers.press(e) || presses.through(tapOf(e))) {
         dropGesture();
         return;
       }

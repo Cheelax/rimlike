@@ -650,7 +650,8 @@ export function WorldScreen({
       )}
 
       {visible && !picking && !comparison && (
-        <>
+        // Sans effet hors du téléphone couché, où il range les deux dans la colonne de droite.
+        <div className="world-side">
           <div className="hud">
             <div>
               monde · graine <b>{world.seed}</b> · <b>{world.tiles.length}</b> cases · subdivision{" "}
@@ -764,7 +765,7 @@ export function WorldScreen({
               </button>
             </>}
           </div>
-        </>
+        </div>
       )}
     </>
   );

@@ -68,6 +68,22 @@ describe("carte libre à côté des feuillets", () => {
     expect(clearBand()).toBeNull();
   });
 
+  it("loge « Carte − » sous la barre des colons et le globe entier à côté de son panneau, téléphone couché", () => {
+    const read = (file: string) => readFileSync(new URL("../src/" + file, import.meta.url), "utf8");
+    const number = (text: string, pattern: RegExp) => Number(pattern.exec(text)?.[1]);
+    const css = read("ui/fieldbook.css"), globe = read("render/GlobeRenderer.ts");
+    const height = 390;
+    // 60 px sous la minicarte, 62 px de bouton et de cadre ; la barre finit à 162 px.
+    const map = height - number(css, /--map: clamp\(64px, 100dvh - (\d+)px, 136px\)/);
+    expect(height - 60 - 62 - map).toBeGreaterThan(162);
+    const fov = number(globe, /PerspectiveCamera\((\d+),/), distance = number(globe, /START_DISTANCE = ([\d.]+)/);
+    const diameter = height * Math.tan(Math.asin(1 / distance)) / Math.tan(fov * Math.PI / 360);
+    for (const width of [667, 844]) {
+      const panel = Math.min(320, width * number(css, /--world: min\(320px, (\d+)vw\)/) / 100);
+      expect(width - panel - 8).toBeGreaterThan(diameter);
+    }
+  });
+
   it("garde le même seuil dans les feuilles de style", () => {
     for (const file of ["colony", "fieldbook"]) {
       expect(readFileSync(new URL(`../src/ui/${file}.css`, import.meta.url), "utf8")).toContain("@media " + COMPACT + " {");

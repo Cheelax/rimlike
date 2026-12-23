@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { pageOf, restoreFact } from "../src/album";
-import { changeRoom, combine, decodePins, dropRescue, LIMIT, loadLocal, readRescue, readRoom, roomKey, saveLocal, saveRescue } from "../src/pins";
+import { changeRoom, combine, decodePins, dropRescue, LIMIT, loadLocal, readRescue, readRoom, roomKey, saveLocal, savePlayer, saveRescue, storageAdvice } from "../src/pins";
 
 function storage() {
   const values: Record<string, string> = {};
@@ -101,6 +101,52 @@ it("garde la copie de secours à part de la sauvegarde du joueur et de son album
   dropRescue(store);
   expect(readRescue(store)).toBeNull();
   expect(store.getItem("save")).toBe(saved);
+});
+
+/** Stockage borné : `setItem` refuse au-delà de `room` caractères, comme un navigateur plein. */
+function bounded(room: number) {
+  const store = storage(), sizes = new Map<string, number>(), put = store.setItem, drop = store.removeItem;
+  store.setItem = (k, v) => {
+    const others = [...sizes].reduce((n, [key, size]) => n + (key === k ? 0 : size), 0);
+    if (others + v.length > room) throw Object.assign(Error("plein"), { name: "QuotaExceededError" });
+    sizes.set(k, v.length); put(k, v);
+  };
+  store.removeItem = (k) => { sizes.delete(k); drop(k); };
+  return store;
+}
+const interrupted = { data: "B".repeat(600), pins: [work], seed: 9, day: 4 };
+
+it("rend la place de la copie de secours à la sauvegarde, seulement si elle suffit", () => {
+  const enough = bounded(1000);
+  saveRescue(enough, interrupted);
+  savePlayer(enough, "save", "C".repeat(600), [visit], 7);
+  expect(loadLocal(enough, enough.getItem("save")!)).toMatchObject({ data: "C".repeat(600), pins: [visit], warning: "" });
+  expect(readRescue(enough)).toBeNull();
+
+  const full = bounded(1000);
+  savePlayer(full, "save", "AA==", [visit], 7);
+  saveRescue(full, interrupted);
+  const saved = full.getItem("save")!;
+  expect(() => savePlayer(full, "save", "C".repeat(2000), [], 7)).toThrow("plein");
+  expect(full.getItem("save")).toBe(saved);
+  expect(loadLocal(full, saved)).toMatchObject({ data: "AA==", pins: [visit], warning: "" });
+  expect(readRescue(full)).toEqual(interrupted);
+});
+
+it("ne touche pas à la copie de secours quand le stockage est refusé", () => {
+  const store = storage();
+  saveRescue(store, interrupted);
+  store.setItem = () => { throw Object.assign(Error("non"), { name: "SecurityError" }); };
+  expect(() => savePlayer(store, "save", "AA==", [])).toThrow("non");
+  expect(readRescue(store)).toEqual(interrupted);
+});
+
+it("dit quoi faire selon la cause, sans renvoyer vers une sauvegarde qui échouera", () => {
+  const advice = (name: string) => storageAdvice(Object.assign(Error("x"), { name }));
+  for (const name of ["QuotaExceededError", "NS_ERROR_DOM_QUOTA_REACHED"]) expect(advice(name)).toMatch(/plein.*onglet ouvert.*Libérez/);
+  expect(advice("SecurityError")).toMatch(/refuse.*onglet ouvert.*prochaine partie/);
+  for (const name of ["QuotaExceededError", "SecurityError"]) expect(advice(name)).not.toMatch(/Sauvegarder|Error/);
+  expect(storageAdvice(undefined)).toMatch(/onglet ouvert/);
 });
 
 it("ne propose jamais une copie de secours illisible", () => {

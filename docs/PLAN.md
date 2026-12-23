@@ -699,6 +699,10 @@ est un joueur de plus, présent partout.
   gardent leur étiquette. Au doigt, un outil trace avec un doigt, deux
   doigts zooment et déplacent. Le panneau du globe se replie en bas sur la
   case choisie et son bouton.
+  Une seconde touche n’active plus ce qu’un bouton refermé découvre, ni un
+  second doigt le bouton touché pendant un tracé. Téléphone couché, la
+  minicarte s’arrête sous la barre des colons et le globe se cadre entier à
+  gauche de son panneau.
 
 - 2026-12-23 — **Copie de secours du solo.** Recharger ou revenir en
   arrière perdait la partie sans avertissement. Le navigateur demande
@@ -707,6 +711,9 @@ est un joueur de plus, présent partout.
   sauvegarde du joueur n’est jamais remplacée, l’historique du navigateur
   jamais détourné. Safari iOS et d’autres mobiles n’affichent pas toujours
   la demande : la copie couvre ce cas. Une seule copie par navigateur.
+  Stockage plein : la copie cède sa place à une sauvegarde demandée, et la
+  retrouve si cela ne suffit pas. Le message dit alors quoi faire, sans
+  promettre que la sauvegarde passera.
 
 - 2026-12-23 — **Décaler le départ vers l’ombre.** En désert, le premier
   arrivé peut patienter dans une pièce plus chaude que dehors. Sur la case

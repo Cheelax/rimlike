@@ -257,10 +257,14 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   caméra ; glisser droit et flèches déplacent toujours ; clic droit = ordre en sélection,
   retour à la sélection en mode outil.
 - Doigt (`touch.ts`) : un seul suit la règle du glisser gauche, deux zooment et déplacent sans
-  rien tracer ni choisir. Le second appui d'une double-touche sur un bouton refermé ne vise pas
-  la carte. Un libellé qui cite le clavier ou le clic droit a sa version `useTouch`.
+  rien tracer ni choisir, même posé sur un bouton, qui ne s'active pas. La seconde touche au même
+  endroit est retenue si le bouton pressé n'y est plus (`Presses`, en capture sur la fenêtre) ;
+  appuis répétés, souris et clavier passent. Un libellé qui cite le clavier ou le clic droit a sa version `useTouch`.
 - Partie solo non sauvegardée : `pins.ts::saveRescue` écrit une copie sous sa propre clé, jamais
   sous `SAVE_KEY`, et `beforeunload` demande confirmation. Aucune entrée d'historique ajoutée.
+  `savePlayer` n'efface la copie qu'après une sauvegarde réussie, ou la remet si la place manque.
+  Le message d'échec vient de `storageAdvice` et ne renvoie jamais vers une écriture vouée à échouer.
+- Téléphone couché, globe : `.world-side` range panneau et aide à droite, `div.globe` prend le reste.
 - L'init wasm-bindgen est mémoïsée dans `SimHandle.ts` : React StrictMode monte deux fois
   et deux inits concurrentes corrompent la mémoire. Ne pas contourner.
 

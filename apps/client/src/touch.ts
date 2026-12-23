@@ -16,6 +16,37 @@ export function throughButton(button: Tap | null, tap: Tap): boolean {
     && Math.hypot(tap.x - button.x, tap.y - button.y) < DOUBLE_TAP_PX;
 }
 
+/**
+ * Appuis sur l'interface, jugés avant qu'elle ne les reçoive. Un clic suit toujours le sort
+ * de l'appui qui le précède ; le clavier ne passe pas par ici.
+ */
+export class Presses {
+  private last: { readonly tap: Tap; readonly still: () => boolean } | null = null;
+  private held = false;
+
+  /**
+   * Vrai si l'appui est à retenir : second doigt d'un geste commencé sur la carte (`drawing`),
+   * ou seconde touche là où le bouton pressé vient de céder la place à une autre commande.
+   * La souris n'est jamais retenue.
+   */
+  press(e: Finger, tap: Tap, drawing: boolean): boolean {
+    this.held = e.pointerType === "touch" && !e.isPrimary && drawing
+      || e.pointerType !== "mouse" && this.through(tap) && !this.last?.still();
+    return this.held;
+  }
+
+  /** Vrai si le clic est à retenir. Sinon mémorise le bouton, `still` disant s'il est encore sous le doigt. */
+  click(tap: Tap, still: () => boolean): boolean {
+    if (!this.held) this.last = { tap, still };
+    return this.held;
+  }
+
+  /** Seconde touche au même endroit, quoi qu'il y ait dessous. */
+  through(tap: Tap): boolean {
+    return throughButton(this.last?.tap ?? null, tap);
+  }
+}
+
 /** Doigts posés : dès le deuxième, le geste zoome ou déplace la vue, il ne trace ni ne choisit rien. */
 export class Fingers {
   private readonly down = new Set<number>();

@@ -170,7 +170,7 @@ body:has(.has-panel) .minimap { visibility: hidden; }
 .toast-folded { padding: 3px 10px; background: #202721cc; border-color: #64705255; color: var(--ui-muted); font-size: 11px; }
 .banner { bottom: 88px; z-index: 12; }
 /* Sous le centre : la caméra s'ouvre centrée sur les colons, le rappel ne doit pas les couvrir. */
-.notice { top: 68%; z-index: 14; max-width: calc(100% - 32px); background: var(--ui-panel); color: var(--ui-accent); }
+.notice { top: 68%; z-index: 14; width: max-content; max-width: min(460px, calc(100% - 32px)); line-height: 1.4; background: var(--ui-panel); color: var(--ui-accent); }
 /* Accueil et monde : même famille visuelle, formulaires toujours défilables. */
 .overlay { overflow-y: auto; padding: 24px 16px; background: radial-gradient(ellipse at 30% 20%, #3e4a31, #17231f 55%, #111a19); }
 .card { width: min(440px, 100%); margin: auto; padding: 26px; gap: 12px; background: #202a22f5; border: 1px solid var(--ui-line); border-radius: 16px; box-shadow: var(--ui-shadow); }

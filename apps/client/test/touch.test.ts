@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { Renderer } from "../src/render/Renderer";
-import { Fingers, tapSlop, throughButton } from "../src/touch";
+import { Fingers, Presses, tapSlop, throughButton } from "../src/touch";
 
 const finger = (pointerId: number, isPrimary = false) => ({ pointerId, isPrimary, pointerType: "touch" });
 const mouse = { pointerId: 1, isPrimary: true, pointerType: "mouse" };
@@ -33,6 +33,38 @@ describe("gestes au doigt sur la carte", () => {
     expect(throughButton(daller, { x: 204, y: 398, at: 1600 })).toBe(false);
     expect(throughButton(daller, { x: 120, y: 400, at: 1180 })).toBe(false);
     expect(throughButton(null, daller)).toBe(false);
+  });
+
+  it("retient la seconde touche là où le bouton a cédé la place, puis rend la main", () => {
+    const presses = new Presses();
+    const at = (ms: number) => ({ x: 200, y: 170, at: ms });
+    const tap = (ms: number, still = false) => presses.press(finger(ms, true), at(ms), false) || presses.click(at(ms), () => still);
+    expect(tap(1000)).toBe(false); // Replier : le feuillet se ferme, la fiche du colon apparaît dessous
+    expect(tap(1150)).toBe(true);
+    // L'appui retenu ne prolonge pas l'attente.
+    expect(tap(1510)).toBe(false);
+  });
+
+  it("laisse passer appuis répétés, bouton voisin et souris", () => {
+    const presses = new Presses();
+    const at = (ms: number, x = 200) => ({ x, y: 170, at: ms });
+    presses.press(finger(1, true), at(1000), false);
+    presses.click(at(1000), () => true); // bouton toujours sous le doigt : vitesse, quantité, Carte +
+    expect(presses.press(finger(2, true), at(1120), false)).toBe(false);
+    presses.click(at(1120), () => false);
+    expect(presses.press(finger(3, true), at(1200, 240), false)).toBe(false);
+    expect(presses.press(mouse, at(1200), false)).toBe(false);
+  });
+
+  it("retient un second doigt sur l’interface pendant un geste sur la carte, pas avant ni après", () => {
+    const presses = new Presses();
+    const at = (ms: number) => ({ x: 60, y: 300, at: ms });
+    expect(presses.press(finger(11), at(1000), true)).toBe(true);
+    expect(presses.click(at(1010), () => true)).toBe(true); // le bouton touché ne s'active pas
+    expect(presses.press(finger(12), at(3000), false)).toBe(false);
+    expect(presses.click(at(3010), () => true)).toBe(false);
+    // Un relâchement perdu ne condamne pas l'interface : le premier doigt de l'écran passe.
+    expect(presses.press(finger(13, true), at(5000), true)).toBe(false);
   });
 
   it("tolère le tremblement d’un doigt, garde le seuil de la souris", () => {

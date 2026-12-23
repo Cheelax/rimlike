@@ -286,9 +286,10 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
 /* Téléphone couché : la colonne de droite porte le feuillet ou le panneau, sur toute
    la hauteur libre. La carte, les étiquettes et les messages gardent la gauche. */
 @media (max-height: 500px) and (min-width: 561px) {
-  body { --side: min(360px, 46vw); }
+  /* La minicarte s'arrête sous la barre des colons. */
+  body { --side: min(360px, 46vw); --map: clamp(64px, 100dvh - 290px, 136px); }
   body:has(.first-steps) { --beside-map: calc(100% - var(--side) - 112px); }
-  body:has(.first-steps):has(.minimap-canvas) { --beside-map: calc(100% - var(--side) - 180px); }
+  body:has(.first-steps):has(.minimap-canvas) { --beside-map: calc(100% - var(--side) - var(--map) - 44px); }
   body:has(.traveler[data-open="true"], .beacon-page[data-open="true"], .aid-panel, .has-panel) { --beside-map: calc(100% - var(--side) - 24px); }
   .colony-header { top: 6px; left: 8px; right: 8px; height: 48px; padding: 1px 10px; }
   .colony-heading { min-width: 0; }
@@ -303,7 +304,9 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
   .dock-bar { padding: 3px; }
   .dock-bar button { flex-direction: row; gap: 5px; min-height: 44px; }
   .status-stack { left: 8px; bottom: 60px; }
-  .minimap { right: 8px; bottom: 60px; }
+  /* Bouton en bas : il ne passe jamais sous la barre et ne bouge pas quand la carte s'ouvre. */
+  .minimap { right: 8px; bottom: 60px; flex-direction: column-reverse; }
+  .minimap-canvas { width: var(--map); height: var(--map); }
   body:has(.first-steps) .minimap { right: calc(var(--side) + 16px); }
   .first-steps { inset: 60px 8px auto auto; width: var(--side); max-height: calc(100dvh - 120px); }
   .first-steps.aid-panel, body .first-steps:is(.traveler, .beacon-page) { inset: 60px 8px auto auto; width: var(--side); max-height: calc(100dvh - 120px); }
@@ -316,7 +319,11 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
   body:has(.status-stack):not(:has(.has-panel)) .toasts { left: 8px; bottom: calc(65px + var(--status-height, 47px) + var(--hint, 0px)); }
   body:has(.has-panel) .toasts { inset: 108px auto auto 8px; width: calc(100% - var(--side) - 24px); align-items: flex-start; }
   .tool-hint { left: 8px; bottom: calc(65px + var(--status-height, 47px)); }
-  /* Globe : le panneau passe à droite, le texte d'aide à gauche. */
-  .world-panel { left: auto; top: 8px; width: min(320px, 46vw); max-height: none; }
-  body:has(.world-panel) .hud { max-width: calc(100% - min(320px, 46vw) - 56px); }
+  /* Globe : panneau et aide dans la colonne de droite, le globe entier dans la place restante. */
+  body { --world: min(320px, 40vw); }
+  body:has(.world-side, .pick-banner) div.globe { right: calc(var(--world) + 8px); }
+  .world-side { position: fixed; top: 8px; right: 8px; bottom: 8px; width: var(--world); display: flex; flex-direction: column-reverse; gap: 6px; }
+  .world-panel { position: static; flex: 1; min-height: 0; width: auto; max-height: none; }
+  body:has(.world-panel) .hud { position: static; max-width: none; padding: 6px 10px; font: 11px/1.4 system-ui, sans-serif; }
+  .pick-banner { top: 8px; left: auto; right: 8px; transform: none; max-width: var(--world); max-height: calc(100dvh - 16px); overflow-y: auto; }
 }
