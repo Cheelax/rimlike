@@ -1071,6 +1071,7 @@ impl Sim {
                 portion: None,
                 aid: Default::default(),
                 relief: None,
+                past_pages: 0,
                 reunion: Default::default(),
                 ration: None,
                 trail: None,

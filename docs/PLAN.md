@@ -670,6 +670,13 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-23 — **Variété du carnet.** Poids locaux multipliés par cinq
+  pour les pages encore inédites, après exclusions et priorités.
+  Les doublons tirés passent de 83 à 26 en 64 parties rapides.
+  Le gain persiste à nombre de pages égal. Trois décès de plus en désert,
+  deux de moins en forêt. [Mesures et limites](benchmarks/recits/variete/README.md).
+  Protocole 47, fin 0x525e à la première sortie de la fenêtre récente.
+
 - 2026-12-23 — **Les trouvailles du camp.** Environ deux ouvertures du
   directeur par jour rapide sur les camps gérés. Les trois pages locales
   partagent donc le tirage et le repos existants. Leur conclusion arrive

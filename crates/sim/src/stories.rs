@@ -120,6 +120,18 @@ pub(super) struct Stories {
     milo: bool,
 }
 
+// Les cinq pages récentes ont déjà un poids nul. Seules les sorties
+// de cette fenêtre ont besoin de mémoire supplémentaire.
+fn favor_new(weights: &mut [u32], past: u32) {
+    for (i, weight) in weights.iter_mut().enumerate() {
+        if past & (1 << i) == 0 {
+            *weight *= 5;
+        }
+    }
+}
+
+const _: () = assert!(LOCAL as usize + CAMP.len() <= u32::BITS as usize);
+
 impl Stories {
     pub(super) fn valid(&self) -> bool {
         self.scene.as_ref().is_none_or(|s| {
@@ -400,6 +412,7 @@ impl Sim {
                     }
                 }
             }
+            favor_new(&mut weights, self.tail.past_pages);
             // Lire le flux sans déplacer les tirages du climat, des raids et des secours.
             let mut roll = self.rng.clone().below(weights.iter().sum());
             let id = weights
@@ -421,7 +434,10 @@ impl Sim {
         b.serial = b.serial.wrapping_add(1);
         b.recent.push(page);
         if b.recent.len() > 5 {
-            b.recent.remove(0);
+            let old = b.recent.remove(0);
+            if catalog(old).is_some() {
+                self.tail.past_pages |= 1 << old;
+            }
         }
         if page == merchant::OFFER {
             self.tail.history.note(
@@ -707,6 +723,47 @@ mod tests {
             assert!(!recent.contains(&scene.page));
             assert_eq!(scene.witness, s.pawns()[serial % 3].name);
         }
+    }
+
+    #[test]
+    fn novelty_keeps_local_odds_exclusions_and_fallback() {
+        let mut weights = [0, 4, 2, 1, 0];
+        favor_new(&mut weights, 1 << 2);
+        assert_eq!(weights, [0, 20, 2, 5, 0]);
+        favor_new(&mut weights, u32::MAX);
+        assert_eq!(weights, [0, 20, 2, 5, 0]);
+    }
+
+    #[test]
+    fn remember_expired_pages_across_saves_without_losing_the_next_choice() {
+        let mut s = Sim::new(1, 48, 48);
+        s.tick = 28800;
+        let mut b = Stories::default();
+        for _ in 0..5 {
+            s.open_story(&mut b);
+            b.scene = None;
+        }
+        let first = b.recent[0];
+        s.tail.stories = Some(b);
+        let old = s.snapshot();
+        let mut s = Sim::restore(&old).unwrap();
+        assert_eq!(s.snapshot(), old);
+        assert_eq!(s.tail.past_pages, 0);
+        s.tick += WINDOW;
+        s.tick_stories();
+        assert_eq!(s.tail.past_pages, 1 << first);
+        let current = s.snapshot();
+        let mut resumed = Sim::restore(&current).unwrap();
+        assert_eq!(resumed.tail.past_pages, 1 << first);
+        assert_eq!(resumed.snapshot(), current);
+        for state in [&mut s, &mut resumed] {
+            state.tick += WINDOW;
+            state.tick_stories();
+            state.tick = state.tail.stories.as_ref().unwrap().due;
+            state.tick_stories();
+            assert_eq!(state.tail.stories.as_ref().unwrap().serial, 7);
+        }
+        assert_eq!(s.snapshot(), resumed.snapshot());
     }
 
     #[test]
