@@ -213,12 +213,14 @@ body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-hei
   .colony-calendar > span { text-align: right; }
   .time-controls { grid-column: 2; grid-row: 1; padding-left: 6px; }
   .header-menu { grid-column: 3; grid-row: 1; }
-  .resource-strip { top: 110px; left: 8px; right: 8px; max-width: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
-  .resource-strip button { min-width: 0; padding: 6px; min-height: 29px; font-size: 10px; gap: 5px; }
-  .resource-strip b { margin-left: auto; }
-  .resource-strip .all-stock { justify-content: center; }
-  .resource-strip .all-stock svg { display: none; }
-  .colonist-bar { top: 180px; left: 8px; right: 8px; }
+  /* Une seule ligne au doigt : icône et quantité, le nom dessous. */
+  .resource-strip { top: 107px; left: 8px; right: 8px; max-width: none; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+  .resource-strip button { display: grid; grid-template-columns: auto 1fr; align-content: center; min-width: 0; height: 44px; font-size: 10px; }
+  .resource-strip b { grid-area: 1 / 2; margin-left: auto; }
+  .resource-strip button > span:not(.resource-art) { grid-area: 2 / 1 / auto / -1; margin: 0 -3px; text-align: center; white-space: nowrap; }
+  .resource-strip .all-stock svg { grid-area: 1 / 1 / auto / -1; justify-self: center; }
+  .status-stack, .minimap { bottom: 82px; }
+  .colonist-bar { left: 8px; }
   .colonist-badge { width: 105px; min-width: 105px; padding: 6px; }
   .command-dock { width: calc(100% - 16px); bottom: 8px; }
   .dock-bar { padding: 4px; gap: 1px; grid-template-columns: repeat(6, minmax(0, 1fr)); }
@@ -231,10 +233,10 @@ body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-hei
   .command-card { min-height: 86px; padding: 9px; }
   .command-card-title { font-size: 12px; }
   .command-card-title kbd { font-size: 9px; }
-  .panel, .work-panel, .craft-panel, .research-panel, .factions-panel, .journal-panel, .trade-panel, .options-panel, .help-panel, .caravan-panel, .stock-panel { top: 243px; right: 8px; bottom: 82px; width: calc(100% - 16px); max-height: calc(100dvh - 325px); padding: 13px; }
+  .panel, .work-panel, .craft-panel, .research-panel, .factions-panel, .journal-panel, .trade-panel, .options-panel, .help-panel, .caravan-panel, .stock-panel { top: 221px; right: 8px; bottom: 82px; width: calc(100% - 16px); max-height: calc(100dvh - 303px); padding: 13px; }
   .panel-title { font-size: 18px; }
   .trade-columns { flex-direction: column; }
-  .toasts { top: 242px; }
+  .toasts { top: 220px; }
   .tool-hint { bottom: 105px; font-size: 10px; }
 }
 @media (max-height: 580px) {
@@ -277,7 +279,7 @@ body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-hei
 .first-steps summary { cursor: pointer; }
 .first-steps ul { list-style: none; padding: 0; margin: 6px 0 0; }
 @media (max-width: 560px) {
-  .first-steps { top: 243px; left: 8px; width: min(300px, calc(100% - 16px)); max-height: calc(100dvh - 365px); }
+  .first-steps { top: 221px; left: 8px; width: min(300px, calc(100% - 16px)); max-height: calc(100dvh - 365px); }
 }
 @media (max-height: 580px) and (min-width: 561px) {
   .first-steps { top: 170px; max-height: calc(100dvh - 290px); }

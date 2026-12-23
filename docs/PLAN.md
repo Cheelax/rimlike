@@ -681,6 +681,9 @@ est un joueur de plus, présent partout.
   et l’hémorragie fatale a sa ligne au-dessus des étiquettes qui défilent,
   les autres alertes en tête de rangée. Un récit sans choix attend dans une
   étiquette du bas : sa languette ne couvre plus les ressources.
+  Replier rend la carte, sauf si un autre choix ouvert attend. Sous 560 px,
+  les réserves tiennent sur une ligne de 44 px, nom compris, et la barre des
+  colons s’efface sous un feuillet ouvert.
 
 - 2026-12-23 — **Décaler le départ vers l’ombre.** En désert, le premier
   arrivé peut patienter dans une pièce plus chaude que dehors. Sur la case

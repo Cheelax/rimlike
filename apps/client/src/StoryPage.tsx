@@ -1,4 +1,4 @@
-export function StoryPage({ data, folded, fold, compact, returning, choose, focus, tool, contract, back, other, aid, requested }: {
+export function StoryPage({ data, folded, fold, compact, returning, choose, focus, tool, contract, back, close, other, aid, requested }: {
   data: string[];
   folded: boolean;
   fold: (folded: boolean) => void;
@@ -9,7 +9,10 @@ export function StoryPage({ data, folded, fold, compact, returning, choose, focu
   requested?: boolean;
   tool: (name: "mine" | "stockpile" | "select") => void;
   contract: boolean;
+  /** Revient au récit en cours. */
   back: () => void;
+  /** Referme les contrats ou le dallage reporté. */
+  close: () => void;
   other?: string;
   choose: (serial: number, choice: number) => void;
   focus: (x: number, y: number) => void;
@@ -31,7 +34,7 @@ export function StoryPage({ data, folded, fold, compact, returning, choose, focu
       <strong>{contract ? "Contrats" : "Carnet"} · {title}{folded && !selected && seconds > 0 && ` · ${seconds} s à ×1`}</strong>
       {compact && !folded && see}
       {folded ? <button onClick={() => fold(false)}>Ouvrir</button> :
-        contract || returning ? <button onClick={back}>Fermer</button> :
+        contract || returning ? <button onClick={close}>Fermer</button> :
         <button onClick={() => fold(true)}>Replier</button>}
     </div>
     {!folded && (contract || returning) && other && <button className="route" onClick={back}>Récit en cours · {other}</button>}
@@ -63,7 +66,7 @@ export function StoryPage({ data, folded, fold, compact, returning, choose, focu
           Reporter le dallage · 5 min à ×1<br />Sans réservation · reprise manuelle
         </button>}
         {alternative && <button className="route" onClick={() => choose(Number(serial), returning ? 5 : 2)}>{alternative}</button>}
-        <button className="route" onClick={contract || returning ? back : () => fold(true)}>{returning || title === "Les pieds au sec" ? "Replier · le délai continue" : deadline ? "Décider plus tard" : "Laisser passer · replier"}</button>
+        <button className="route" onClick={contract || returning ? close : () => fold(true)}>{returning || title === "Les pieds au sec" ? "Replier · le délai continue" : deadline ? "Décider plus tard" : "Laisser passer · replier"}</button>
       </>}
       {below && <>{quote}<p className="leaf">{below}</p></>}
       {!compact && see}

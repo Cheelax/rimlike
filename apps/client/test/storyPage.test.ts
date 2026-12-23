@@ -18,7 +18,7 @@ function shade(chosen = ""): string[] {
 const noop = () => {};
 const render = (data: string[], props: Partial<Parameters<typeof StoryPage>[0]> = {}) =>
   renderToStaticMarkup(createElement(StoryPage, {
-    data, folded: false, fold: noop, tool: noop, contract: false, back: noop, choose: noop, focus: noop, ...props,
+    data, folded: false, fold: noop, tool: noop, contract: false, back: noop, close: noop, choose: noop, focus: noop, ...props,
   }));
 const inOrder = (html: string, texts: string[]) => {
   const at = texts.map((text) => html.indexOf(text));

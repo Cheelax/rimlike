@@ -33,7 +33,7 @@ import { restoredJournal, storyEntry } from "./travelerJournal";
 import { Prairie } from "./Prairie";
 import { AidPanel } from "./AidPanel";
 import { StoryPage } from "./StoryPage";
-import { CHOICE, frontSheet, rankOf, storyRank, type Sheet, type SheetId } from "./encounters";
+import { CHOICE, choiceWaits, ENDED, frontSheet, rankOf, storyRank, type Sheet, type SheetId } from "./encounters";
 import { clearBand, useCompact } from "./ui/compact";
 import { StatusBar } from "./ui/StatusBar";
 import { contractChanged, contractClock } from "./contractClock";
@@ -1061,7 +1061,9 @@ export function App() {
     open: page.length + stats.traveler.length > 0 && foldedStory !== storyKey && pageVisible,
   };
   // Grand écran : le carnet garde sa colonne à droite. Petit écran : un seul feuillet ouvert.
-  const leaf = frontSheet(compact ? [...sheets.slice(0, 3), storySheet, ...sheets.slice(3)] : sheets, asked, compact);
+  // Un récit terminé passe en dernier : l'issue d'une autre rencontre se lit avant lui.
+  const beforeStory = storySheet.rank === ENDED ? sheets.length : 3;
+  const leaf = frontSheet(compact ? [...sheets.slice(0, beforeStory), storySheet, ...sheets.slice(beforeStory)] : sheets, asked, compact);
   const storyFolded = foldedStory === storyKey || (compact && leaf !== "story");
   const storyBeside = compact || storySheet.rank === CHOICE;
   /** Petit écran : sans choix à faire, le récit attend dans une étiquette du bas, pas dans une languette de plus. */
@@ -1076,10 +1078,16 @@ export function App() {
     actionsRef.current?.clearSelection();
     openBook(false);
   };
+  /** Petit écran : replier rend la carte, sans déplier une page qui n'attend aucune décision. */
+  const rest = () => {
+    if (compact && !choiceWaits([...sheets, storySheet], leaf)) ask("map");
+  };
   const foldStoryPage = (folded: boolean) => {
     foldStory(folded ? storyKey : "");
-    if (!folded) ask("story");
+    if (folded) rest();
+    else ask("story");
   };
+  const backToStory = () => { showContract(undefined); showReturn(undefined); foldStory(""); };
   // Un nouveau choix, ou un nouveau récit, reprend la main sur la demande précédente.
   const news = [...sheets.filter((s) => s.rank === CHOICE).map((s) => s.id), "récit " + (stats.story[0] ?? stats.traveler.length)];
   const seenNews = useRef(news);
@@ -3749,7 +3757,7 @@ export function App() {
           </header>
           <div className="resource-strip" aria-label="Ressources principales">
             {[0, 1, 2, 3, 4].map((kind) => <button key={kind} onClick={() => setPanel("stock", true)} title="Voir toutes les réserves"><span aria-hidden="true" className="resource-art" style={{ backgroundPositionX: `${kind * 25}%` }} /><span>{ITEM_NAMES[kind]}</span><b>{stats.stored[kind] ?? 0}</b></button>)}
-            <button className="all-stock" aria-expanded={activePanel === "stock"} onClick={() => setPanel("stock", (v) => !v)}><Icon name="box" size={16} /><span>Toutes les réserves</span></button>
+            <button className="all-stock" aria-label="Toutes les réserves" aria-expanded={activePanel === "stock"} onClick={() => setPanel("stock", (v) => !v)}><Icon name="box" size={16} /><span>{compact ? "Réserves" : "Toutes les réserves"}</span></button>
           </div>
           <StatusBar alarm={compact && alarm}>
             {compact && alerts}
@@ -3943,28 +3951,28 @@ export function App() {
               status={stats.aidStatus} send={o => worldRef.current?.orderAid(o)} close={() => openBook(false)} />}
           {leaf === "reunion" && <ReunionPage data={reunion} notes={stats.storyNotes} renderer={rendererRef}
             order={choice => bridgeRef.current?.issue(encodeReunion(reunion[1], reunion[2], choice))}
-            fold={() => foldReunion(reunionKey)} album={openAlbum} />}
+            fold={() => { foldReunion(reunionKey); rest(); }} album={openAlbum} />}
           {leaf === "stars" && stars.length > 18 && <StonePage data={stars} notes={stats.storyNotes}
             renderer={rendererRef} order={choice => bridgeRef.current?.issue(encodeStone(choice))}
-            fold={() => foldStars(starKey)} album={openAlbum} />}
+            fold={() => { foldStars(starKey); rest(); }} album={openAlbum} />}
           {leaf === "stars" && stars.length === 18 && <StarPage data={stars} names={stats.storyNotes.stars?.[0]} result={stats.storyNotes.starsResult?.[0]}
             renderer={rendererRef} order={choice => bridgeRef.current?.issue(encodeStars(choice))}
-            fold={() => foldStars(starKey)} album={openAlbum} />}
+            fold={() => { foldStars(starKey); rest(); }} album={openAlbum} />}
           {leaf === "lesson" && <LessonPage openAlbum={openAlbum} levels={levels} data={lesson} names={stats.names} memory={stats.storyNotes.lesson?.[0]}
             result={stats.storyNotes.soloBuild?.[0]}
             assign={site => bridgeRef.current?.issue(encodeAssignBuild(site))}
             focus={(x, y) => rendererRef.current?.frameOn(x + .5, y + .5, 1.6)}
             select={id => { actionsRef.current?.selectPawn(id); actionsRef.current?.focusPawn(id); }}
             answer={teach => bridgeRef.current?.issue(encodeTeachBuild(teach))}
-            fold={() => foldLesson(lessonKey)} />}
+            fold={() => { foldLesson(lessonKey); rest(); }} />}
           {leaf === "basket" &&
             <HarvestPage openAlbum={openAlbum} data={basket} speed={stats.speed} names={stats.names} memory={stats.storyNotes.basket?.[0]}
               focus={(x,y) => rendererRef.current?.frameOn(x + .5, y + .5, 1.6)}
               answer={share => bridgeRef.current?.issue(encodeHarvestMeal(share))}
-              fold={() => foldBasket(basketKey)} />}
-          {leaf === "meal" && <MissedMeal data={meal} close={() => foldMeal(meal[7])}
+              fold={() => { foldBasket(basketKey); rest(); }} />}
+          {leaf === "meal" && <MissedMeal data={meal} close={() => { foldMeal(meal[7]); rest(); }}
               focus={(x,y) => rendererRef.current?.frameOn(x + .5, y + .5, 1.6)}
-              tool={name => { foldMeal(0); setTool(name); }}
+              tool={name => { foldMeal(0); rest(); setTool(name); }}
               store={(x,y) => bridgeRef.current?.issue(encodeSetZone(ZONE.Stockpile,x,y,x,y))} />}
           {!compact && (!leaf || leaf === "frost" || leaf === "beacon") && free && meal.length > 0 && !mealOpen && !meal[7] &&
             <button className="meal-return" onClick={() => foldMeal(-1)}>Repas manqué</button>}
@@ -3973,13 +3981,13 @@ export function App() {
               focus={(x, y) => rendererRef.current?.frameOn(x + .5, y + .5, 1.6)}
               supply={(id, job, item, count) => bridgeRef.current?.issue(encodeBringFodder(id, job, item, count))}
               order={(action, id, job) => bridgeRef.current?.issue(encodeFrost(action, id, job))}
-              close={() => hideNight(nightKey)} />}
+              close={() => { hideNight(nightKey); rest(); }} />}
           {!compact && (!leaf || leaf === "beacon") && free && stats.frost.length > 0 && !nightOpen && !stats.frost[14] &&
             <aside className="first-steps beacon-page frost-return"><button onClick={() => hideNight("")}>La première gelée</button></aside>}
           {leaf === "beacon" &&
             <BeaconPage key={passage ? "lise" : "balise"} data={stats.beacon} weather={stats.weather} names={stats.names}
               overview={() => rendererRef.current?.frameBeaconRoute()}
-              close={() => passage ? closeCrossing(true) : closeBeacon(true)}
+              close={() => { if (passage) closeCrossing(true); else closeBeacon(true); rest(); }}
               route={async id => await bridgeRef.current?.rpc("beaconRoute", id) as Uint32Array}
               draw={points => rendererRef.current?.setBeaconRoute(points)}
               read={async () => await bridgeRef.current?.rpc("beacon", true) as number[]}
@@ -3991,7 +3999,8 @@ export function App() {
             <StoryPage folded={storyFolded} fold={foldStoryPage} compact={compact} returning={returning} key={page[1] + page[0]} data={page} tool={setTool}
             requested={requested}
             aid={ownCamp ? () => openBook(true) : undefined}
-            contract={inContracts} back={() => { showContract(undefined); showReturn(undefined); foldStory(""); }} other={stats.story[1]}
+            contract={inContracts} back={backToStory} other={stats.story[1]}
+            close={() => { backToStory(); if (storyRank(stats.story) !== CHOICE) rest(); }}
             focus={(x,y) => {
               // Petit écran : le carnet laisse la carte et attend dans sa languette. Le cadrage en tient compte.
               if (compact) flushSync(() => { foldStoryPage(true); ask("map"); });

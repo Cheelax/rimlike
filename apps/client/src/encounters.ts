@@ -41,6 +41,11 @@ export function storyRank(page: readonly string[]): number {
   return !page.length ? ENDED : page[6] ? RUNNING : CHOICE;
 }
 
+/** Un autre choix ouvert que la page `leaf` attend-il ? Sinon, la replier rend la carte. */
+export function choiceWaits(sheets: readonly Sheet[], leaf?: SheetId): boolean {
+  return sheets.some((s) => s.open && s.rank === CHOICE && s.id !== leaf);
+}
+
 /**
  * Feuillet à déplier : le premier de la liste, sauf une page terminée, qui
  * attend la fin des choix ouverts. `asked` est la demande du joueur (`"map"` :

@@ -96,9 +96,9 @@
   .colony-calendar strong { font-size: 12px; }
 }
 @media (max-width: 560px) {
-  .field-compass { top: 185px; right: 5px; width: 36px; }
-  .resource-strip button { padding: 3px 5px; gap: 3px; }
-  .colonist-bar { right: 48px; }
+  .field-compass { top: 163px; right: 5px; width: 36px; }
+  .resource-strip button { padding: 3px 5px; gap: 1px 3px; }
+  .colonist-bar { top: 158px; right: 48px; }
   .first-steps { max-height: min(120px, calc(100dvh - 365px)); }
 }
 
@@ -232,20 +232,20 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
 }
 @media (max-width: 560px) {
   /* Jamais plus bas que les étiquettes et alertes, dont StatusBar mesure la hauteur. */
-  body .first-steps:is(.traveler, .beacon-page) { inset: 176px 8px auto; width: auto; max-height: clamp(160px, calc(100dvh - 282px - var(--status-height, 47px)), 47dvh); }
-  body .first-steps.traveler[data-open="false"] { top: 243px; }
+  body .first-steps:is(.traveler, .beacon-page) { inset: 155px 8px auto; width: auto; max-height: clamp(160px, calc(100dvh - 247px - var(--status-height, 47px)), 47dvh); }
+  /* Seule et repliée, la languette passe sous la barre des colons. */
+  body .first-steps:is(.traveler, .beacon-page)[data-open="false"] { top: 221px; }
   /* Languette d'un choix en attente : sous les ressources, la page juste après. */
-  body:has(.beacon-page) .first-steps.traveler { top: 176px; }
-  body:has(.traveler) .first-steps.beacon-page { top: 243px; max-height: clamp(160px, calc(100dvh - 349px - var(--status-height, 47px)), calc(47dvh - 67px)); }
+  body:has(.beacon-page) .first-steps.traveler { top: 155px; }
+  body:has(.traveler) .first-steps.beacon-page { top: 220px; max-height: clamp(160px, calc(100dvh - 312px - var(--status-height, 47px)), calc(47dvh - 65px)); }
+  body:has(.traveler, .beacon-page) .toasts { bottom: calc(87px + var(--status-height, 47px)); }
+  /* Un feuillet couvre la barre des colons : elle ne doit pas dépasser autour ni entre deux feuillets. */
+  body:has(:is(.traveler, .beacon-page)[data-open="true"], .aid-panel) :is(.colonist-bar, .field-compass),
+  body:has(.traveler):has(.beacon-page) :is(.colonist-bar, .field-compass) { visibility: hidden; }
 }
 @media (max-width: 560px) and (max-height: 760px) {
-  body .first-steps:is(.traveler, .beacon-page) { top: 144px; max-height: clamp(160px, calc(100dvh - 250px - var(--status-height, 47px)), 45dvh); }
-  body:has(.beacon-page) .first-steps.traveler { top: 144px; }
-  body:has(.traveler) .first-steps.beacon-page { top: 209px; max-height: clamp(160px, calc(100dvh - 315px - var(--status-height, 47px)), calc(45dvh - 65px)); }
-  /* Écran court, feuillet ouvert : les réserves tiennent sur une ligne, icône et quantité. */
-  body:has(:is(.traveler, .beacon-page)[data-open="true"]) .resource-strip { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  body:has(:is(.traveler, .beacon-page)[data-open="true"]) .resource-strip span:not(.resource-art) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  body:has(:is(.traveler, .beacon-page)[data-open="true"]) .resource-strip .all-stock svg { display: block; }
+  body .first-steps:is(.traveler, .beacon-page) { max-height: clamp(160px, calc(100dvh - 247px - var(--status-height, 47px)), 45dvh); }
+  body:has(.traveler) .first-steps.beacon-page { max-height: clamp(160px, calc(100dvh - 312px - var(--status-height, 47px)), calc(45dvh - 65px)); }
   /* La page arrive au niveau de la minicarte, qui revient quand on la replie. */
   body:has(.beacon-page[data-open="true"]) .minimap { visibility: hidden; }
   body:has(.beacon-page[data-open="true"]) .status-stack { max-width: calc(100% - 20px); }

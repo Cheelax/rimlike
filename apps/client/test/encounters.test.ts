@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHOICE, ENDED, frontSheet, rankOf, RUNNING, storyRank, type Sheet, type SheetId } from "../src/encounters";
+import { CHOICE, choiceWaits, ENDED, frontSheet, rankOf, RUNNING, storyRank, type Sheet, type SheetId } from "../src/encounters";
 
 const sheet = (id: SheetId, rank: number, open = true): Sheet => ({ id, rank, open });
 /** Tampon de `n` zéros avec quelques valeurs posées. */
@@ -78,6 +78,15 @@ describe("feuillet déplié", () => {
     // Suivi replié ou fini : le récit reprend son tour.
     expect(frontSheet([done, sheet("basket", RUNNING, false)], undefined, true)).toBe("story");
     expect(frontSheet([done, sheet("basket", ENDED)], undefined, true)).toBe("story");
+  });
+
+  it("rend la carte au repli, sauf si un autre choix attend", () => {
+    const done = sheet("story", ENDED);
+    // Seules restent des pages sans décision : aucune ne se déplie à la place de la carte.
+    expect(choiceWaits([sheet("basket", ENDED), done], "basket")).toBe(false);
+    expect(choiceWaits([sheet("lesson", RUNNING), sheet("story", CHOICE)], "story")).toBe(false);
+    expect(choiceWaits([sheet("frost", CHOICE, false), done], "story")).toBe(false);
+    expect(choiceWaits([sheet("basket", ENDED), sheet("story", CHOICE)], "basket")).toBe(true);
   });
 
   it("passe une gelée terminée derrière le choix du panier, sur tous les écrans", () => {
