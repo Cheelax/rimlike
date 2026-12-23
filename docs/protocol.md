@@ -3152,3 +3152,28 @@ Lecture locale rationAdvice() dans les réserves, sans commande ni
 mobiles affamés sans prise ni trajet de repas, le plus grand reste
 possible sur une prise ordinaire, le nombre de colons mobiles et
 celui des urgences mobiles. Voir [le banc](benchmarks/recits/rations-choix.md).
+
+## Remplacer le secouriste en marche · v41
+
+Commande 45 ReplaceMedic, dans l’ordre série, tick observé, patient,
+titulaire, remplaçant (cinq u32), activité du remplaçant (u8), délai
+de compression et nombre d’ennemis annoncés pour lui (deux u32).
+La commande 33 reste réservée au patient libre et à l’annulation de son
+ordre. Une v40 est refusée en salle. Aucun changement de snapshot ni
+d’IPC. Les checkpoints natifs v8 à v40 restent lisibles.
+
+Pour firstAid en état 3 uniquement, la première ligne reste le titulaire.
+Chaque ligne insère après le nombre de points et avant les coordonnées
+un motif u32. 0 autorise la comparaison ou le remplacement, 1 indique
+l’arrivée ou le soin commencé, 2 l’absence de saignement, 3 une destination
+périmée, 4 le danger (départ en feu ou plusieurs ennemis), 5 un délai
+égal ou supérieur. Les autres lignes, triées par délai puis id, sont
+les candidats disponibles avec chemin praticable hors feu.
+
+Au plus 120 ticks après observation, recalcul des deux délais au tick de
+commande. Le même titulaire doit encore marcher sans progrès pour ce
+patient qui saigne. Le remplaçant doit rester disponible dans la même
+activité, comprimer strictement plus tôt que le titulaire et respecter
+les deux plafonds observés. Un seul ennemi à portée est toléré, comme
+pour une reprise de trajet. Aucun abandon avant validation. Un succès
+avance la série et crée le même Tend sur ordre que la commande 33.

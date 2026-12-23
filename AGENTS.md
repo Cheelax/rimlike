@@ -541,3 +541,8 @@ Contrats ajoutés le 2026-12-23 (rations) :
   Lecture rations dans le Worker, voir docs/protocol.md.
 - Lecture locale rationAdvice à la demande dans les réserves, cinq u32
   décrits dans docs/protocol.md. Aucun changement de protocole ou de snapshot.
+
+Contrats ajoutés le 2026-12-23 (remplacement en marche) :
+- Protocole 41, commande 45 ReplaceMedic. En état 3 de firstAid, titulaire
+  en premier et motif supplémentaire avant les coordonnées de chaque
+  trajet. Voir docs/protocol.md. Même format de sauvegarde.

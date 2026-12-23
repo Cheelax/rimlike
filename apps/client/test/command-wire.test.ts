@@ -46,6 +46,8 @@ it("accepte chaque variante WASM et refuse toute troncature ou suffixe", () => {
   commands.push(W.encode_watch_stars(2));
   commands.push(W.encode_seek_stone(3));
   commands.push(W.encode_ration(true));
+  commands.push(W.encode_replace_medic(1, 28971, 3, 1, 2, 0, 464, 1));
+  expect(isWellFormedCommand(W.encode_replace_medic(0, 1, 2, 3, 4, 34, 5, 0))).toBe(false);
   expect(isWellFormedCommand(W.encode_ration(false))).toBe(true);
   expect(isWellFormedCommand(Uint8Array.of(44, 2))).toBe(false);
   expect(isWellFormedCommand(Uint8Array.of(43, 4))).toBe(false);

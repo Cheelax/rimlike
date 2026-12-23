@@ -29,7 +29,7 @@ import { AidPanel } from "./AidPanel";
 import { StoryPage } from "./StoryPage";
 import { contractChanged, contractClock } from "./contractClock";
 import { TravelerPage } from "./TravelerPage";
-import { aidComparison, aidTime } from "./aidTiming";
+import { aidComparison, aidTime, aidRows, medicReasons } from "./aidTiming";
 import { raidNotice } from "./raidStatus";
 import { idleContext } from "./idleContext";
 import { colonyCenter, START_ZOOM } from "./framing";
@@ -140,6 +140,7 @@ import {
   encodeAssignButcher,
   encodePortion, encodeBringMeal,
   encodeFirstAid,
+  encodeReplaceMedic,
   storyLabel,
   encodeGift,
   encodeHunt,
@@ -3183,16 +3184,9 @@ export function App() {
     return () => { disposed = true; window.clearTimeout(timer); };
   }, [patient, session, aidRevision]);
   const [aidSerial, seen, aidState, bleed] = aid;
-  const helpers = useMemo(() => {
-    const rows = [];
-    for (let i = 4; i < aid.length;) {
-      const [id, job, melee, hands, danger, walk, first, finish, count] = aid.subarray(i, i + 9);
-      const points = aid.slice(i + 9, i + 9 + count * 2);
-      rows.push({ id, job, melee, hands, danger, walk, first, finish, points });
-      i += 9 + count * 2;
-    }
-    return rows;
-  }, [aid]);
+  const helpers = useMemo(() => aidRows(aid), [aid]);
+  const rescue = useMemo(() => emergency?.[2] === 3 ? aidRows(emergency) : [], [emergency]);
+  const faster = rescue.slice(1).find(h => h.reason === 0);
   const route = helpers.find(h => h.id === preview) ?? helpers[0];
   useEffect(() => {
     const renderer = rendererRef.current;
@@ -3630,6 +3624,12 @@ export function App() {
               <strong>{stats.names[urgent] ?? "Colon " + urgent} · Hémorragie fatale ≈ {aidTime(emergency[3], stats.speed)} au débit actuel · ×{stats.speed}{stats.paused && " en pause"}</strong>
               <span>{emergency[2] === 4 ? "Transport en cours" : aidComparison(emergency[10], emergency[3], stats.speed)} · {emergency[2] === 1 && emergency.length > 4 ? "Choisir le secouriste" : "Secours"} →</span>
             </button>}
+            {urgent !== undefined && emergency && faster && <button className="raid-status danger"
+              onClick={() => bridgeRef.current?.issue(encodeReplaceMedic(emergency[0], emergency[1], urgent, rescue[0].id, faster))}>
+              <strong>Remplacer {stats.names[rescue[0].id]} par {stats.names[faster.id]} pour {stats.names[urgent]}</strong>
+              <span>Compression estimée {aidTime(rescue[0].first, stats.speed)} → {aidTime(faster.first, stats.speed)} · ennemis à portée {rescue[0].danger} → {faster.danger}</span>
+              <span>{stats.names[faster.id]} cesse de se défendre</span>
+            </button>}
             {raid && <button className="raid-status danger" title={raid.detail}
               aria-label={`Observer le raid : ${raid.label}. ${raid.posture}`}
               onClick={() => raid.target !== null && actionsRef.current?.focusPawn(raid.target)}>
@@ -3936,14 +3936,22 @@ export function App() {
                   {aidState === 2 && <div>Le secouriste peut corriger son trajet deux fois. Annulez pour rendre la main au triage.</div>}
                   {aidState === 1 && <div>Sans ordre, le triage continue. Sur ordre, le secouriste cesse de se défendre.{!helpers.length && " Personne de disponible avec un trajet praticable."}</div>}
                   {aidState && bleed !== 0xffffffff && <div>Au débit actuel, hémorragie fatale dans ≈ {aidTime(bleed, stats.speed)} ({bleed} ticks à ×{stats.speed}{stats.paused && ", en pause"}). Estimations si le blessé reste sur place, sans nouvelle plaie ni interruption.</div>}
+                  {aidState === 3 && <div>Le triage continue. {helpers.length === 1 && helpers[0].reason === 0
+                    ? "Aucun autre secouriste disponible avec un trajet praticable."
+                    : "Sur ordre, le remplaçant cesse de se défendre."}</div>}
                   {helpers.map(h => (
                     <div className="portion-event" key={h.id}>
-                      <b>{stats.names[h.id]}</b> · {aidState === 1 && h.job !== 0 ? "interrompt son activité" : "activité"} · {JOB_LABELS[h.job]}
+                      <b>{stats.names[h.id]}</b> · {(aidState === 1 || (aidState === 3 && h !== helpers[0])) && h.job !== 0 ? "interrompt son activité" : "activité"} · {JOB_LABELS[h.job]}
                       <div>Mêlée {h.melee} · manipulation {h.hands} %</div>
                       <div className={h.danger ? "aid-warning" : ""}>{h.points.length / 2 - 1} {h.points.length === 4 ? "case" : "cases"} · {h.danger} {h.danger > 1 ? "ennemis" : "ennemi"} à portée du trajet</div>
                       {(bleed !== 0xffffffff || h.first === 0xffffffff) && <b className={h.first >= bleed ? "aid-warning" : ""}>{aidComparison(h.first, bleed, stats.speed)}</b>}
                       {h.first !== 0xffffffff && <div>Ticks · marche {h.walk}{bleed !== 0xffffffff && " · compression " + h.first} · fin {h.finish}</div>}
+                      {!!h.reason && <div>Remplacement impossible · {medicReasons[h.reason]}</div>}
                       <div className="aid-buttons">
+                        {h.reason === 0 && h !== helpers[0] && <button className="portion-go"
+                          onClick={() => bridgeRef.current?.issue(encodeReplaceMedic(aidSerial, seen, patient, helpers[0].id, h))}>
+                          Remplacer {stats.names[helpers[0].id]} par {stats.names[h.id]} (−{helpers[0].first - h.first} ticks)
+                        </button>}
                         <button onClick={() => { setPreview(h.id); rendererRef.current?.frameAidRoute(h.points); }}>{route === h ? "Cadrer le trajet" : "Voir le trajet"}</button>
                         {aidState !== 3 && <button className="portion-go" onClick={() => bridgeRef.current?.issue(encodeFirstAid(aidSerial, seen, patient, h.id, h.job, aidState === 2))}>
                           {aidState === 2 ? "Annuler l’ordre" : "Envoyer " + stats.names[h.id]}

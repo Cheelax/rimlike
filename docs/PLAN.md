@@ -670,6 +670,12 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-23 — **Remplacer un secouriste en marche.** Les fenêtres
+  d’un tick justifient un transfert explicite sans ralentir le triage.
+  Le joueur peut l’ordonner depuis l’alerte ou la fiche. Le moteur compare
+  les deux délais avant tout abandon, refuse un rendez-vous périmé et
+  conserve un soin commencé. Protocole 41, sauvegardes inchangées.
+  [Mesures appariées et limites](benchmarks/recits/remplacement.md).
 - 2026-12-23 — **Délai de compression.** Une seule alerte d’hémorragie
   ouvre la fiche existante du colon le plus urgent. Le calcul tient compte
   du prochain débit de sang et signale les trajets devenus caducs. Le

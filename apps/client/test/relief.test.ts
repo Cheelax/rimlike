@@ -27,6 +27,7 @@ const portion = Buffer.from(hungry.snapshot());
 hungry.free();
 
 it.each([
+  ["remplacement", readFileSync(new URL("../../../crates/sim/tests/fixtures/medic-v40.bin", import.meta.url)), 28971],
   ["secours", wounded, 900],
   ["suivi", pursuit, 1250],
   ["apport", readFileSync(new URL("../../../crates/sim/tests/fixtures/meal-4.bin", import.meta.url)), 111000],
@@ -82,6 +83,12 @@ it.each([
     if (mission === "suivi") {
       await until(() => a.tick >= 21 && b.tick >= 21);
       expect(sims[0].story_notes().join(" ")).toContain("trajet recalculé");
+    } else if (mission === "remplacement") {
+      const cmd = WasmSim.encode_replace_medic(0, offset, 3, 1, 2, 0, 464, 1);
+      a.issue(cmd);
+      b.issue(cmd);
+      await until(() => a.tick >= 15 && b.tick >= 15);
+      expect(sims[0].first_aid(3)[2]).toBe(2);
     } else if (mission === "secours") {
       const offer = sims[0].first_aid(1);
       const k = 13 + 2 * offer[12];
@@ -128,6 +135,12 @@ it.each([
       await until(() => a.tick === b.tick && b.tick >= 90);
       expect(b.sim!.hash()).toBe(a.sim!.hash());
       expect(sims.at(-1)!.story_notes().filter(t => t.includes("trajet recalculé"))).toHaveLength(2);
+    }
+    if (mission === "remplacement") {
+      const restored = sims.at(-1)!;
+      expect(restored.first_aid(3)).toEqual(sims[0].first_aid(3));
+      expect(restored.first_aid(3)[4]).toBe(2);
+      expect(restored.story_notes().filter(t => t.includes("ordre reçu"))).toHaveLength(1);
     }
     if (mission === "secours") {
       expect(sims.at(-1)!.first_aid(1)[2]).toBe(2);

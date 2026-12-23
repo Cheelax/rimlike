@@ -12,3 +12,23 @@ export function aidComparison(first: number | undefined, due: number, speed: num
     : aidTime(Math.abs(delta), speed) + (delta > 0 ? " de marge" : " trop tard");
   return "Compression ≈ " + aidTime(first, speed) + " · " + margin;
 }
+
+export function aidRows(aid: Uint32Array) {
+  const rows = [];
+  const width = aid[2] === 3 ? 10 : 9;
+  for (let i = 4; i < aid.length;) {
+    const [id, job, melee, hands, danger, walk, first, finish, count] = aid.subarray(i, i + 9);
+    const reason = width === 10 ? aid[i + 9] : undefined;
+    i += width;
+    const points = aid.slice(i, i + count * 2);
+    rows.push({ id, job, melee, hands, danger, walk, first, finish, points, reason });
+    i += count * 2;
+  }
+  return rows;
+}
+
+export const medicReasons = [
+  "", "Déjà au chevet ou soin commencé.", "Plus de saignement.",
+  "Blessé déplacé, délai du secours en cours inconnu.",
+  "Trajet trop dangereux (feu ou plusieurs ennemis).", "Aucun gain de temps.",
+];
