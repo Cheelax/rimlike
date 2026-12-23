@@ -38,7 +38,8 @@ pub(super) struct Encounter {
 /// Le même décodage sert à postcard, au processus natif et au WASM.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Tail {
-    pub past_pages: u32,
+    pub past_pages: u64,
+    pub runoff: Option<(u64, u32, u32)>,
     pub reunion: crate::reunion::Reunion,
     pub ration: Option<crate::ration::Policy>,
     pub trail: Option<crate::stars::Trail>,
@@ -62,6 +63,7 @@ pub(super) struct Tail {
     pub bond: Option<crate::stories::Bond>,
     pub history: crate::stories::History,
 }
+const RUNOFF_MARKER: u32 = 0x525f;
 const PAGES_MARKER: u32 = 0x525e;
 const REUNION_MARKER: u32 = 0x525d;
 const RATION_MARKER: u32 = 0x525c;
@@ -89,7 +91,8 @@ const STORY_MARKER: u32 = 0x5247;
 const MARKER: u32 = 0x5246;
 impl Serialize for Tail {
     fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        if self.past_pages != 0
+        if self.runoff.is_some()
+            || self.past_pages != 0
             || !self.reunion.empty()
             || self.ration.is_some()
             || self.stars.is_some()
@@ -114,7 +117,7 @@ impl Serialize for Tail {
                 &self.portion,
                 &self.aid,
             );
-            if self.past_pages != 0 || !self.reunion.empty() {
+            if self.runoff.is_some() || self.past_pages != 0 || !self.reunion.empty() {
                 let rest = (
                     &self.ration,
                     &self.trail,
@@ -133,10 +136,22 @@ impl Serialize for Tail {
                     self.frost.as_ref().map(|n| (n, &n.feed)),
                     &self.receipt,
                 );
-                return if self.past_pages == 0 {
+                return if self.runoff.is_some() || self.past_pages > u64::from(u32::MAX) {
+                    (
+                        RUNOFF_MARKER,
+                        (self.runoff, self.past_pages, &self.reunion, rest),
+                        common,
+                    )
+                        .serialize(s)
+                } else if self.past_pages == 0 {
                     (REUNION_MARKER, (&self.reunion, rest), common).serialize(s)
                 } else {
-                    (PAGES_MARKER, (self.past_pages, &self.reunion, rest), common).serialize(s)
+                    (
+                        PAGES_MARKER,
+                        (self.past_pages as u32, &self.reunion, rest),
+                        common,
+                    )
+                        .serialize(s)
                 };
             }
             if let Some(ration) = &self.ration {
@@ -430,7 +445,8 @@ impl<'de> Deserialize<'de> for Tail {
                 let tag = seq.next_element::<u32>().ok().flatten().unwrap_or(1);
                 if matches!(
                     tag,
-                    PAGES_MARKER
+                    RUNOFF_MARKER
+                        | PAGES_MARKER
                         | REUNION_MARKER
                         | RATION_MARKER
                         | TRAIL_MARKER
@@ -452,6 +468,7 @@ impl<'de> Deserialize<'de> for Tail {
                     || tag == RECEIPT_MARKER
                     || tag == CONTRACT_MARKER
                 {
+                    let mut runoff = None;
                     let mut past_pages = 0;
                     let mut reunion = crate::reunion::Reunion::default();
                     let mut ration = None;
@@ -472,7 +489,8 @@ impl<'de> Deserialize<'de> for Tail {
                         == AID_MARKER
                         || matches!(
                             tag,
-                            PAGES_MARKER
+                            RUNOFF_MARKER
+                                | PAGES_MARKER
                                 | REUNION_MARKER
                                 | RATION_MARKER
                                 | TRAIL_MARKER
@@ -492,7 +510,8 @@ impl<'de> Deserialize<'de> for Tail {
                     {
                         let (data, follow) = if matches!(
                             tag,
-                            PAGES_MARKER
+                            RUNOFF_MARKER
+                                | PAGES_MARKER
                                 | REUNION_MARKER
                                 | RATION_MARKER
                                 | TRAIL_MARKER
@@ -501,14 +520,25 @@ impl<'de> Deserialize<'de> for Tail {
                                 | MEAL_MARKER
                                 | MISSED_MARKER
                         ) {
-                            if tag == PAGES_MARKER {
+                            if tag == RUNOFF_MARKER {
                                 (
+                                    runoff,
                                     past_pages,
                                     reunion,
                                     (ration, trail, stars, lesson, feast, missed),
                                 ) = seq
                                     .next_element()?
+                                    .ok_or_else(|| serde::de::Error::custom("seuil absent"))?;
+                            } else if tag == PAGES_MARKER {
+                                let pages: u32;
+                                (
+                                    pages,
+                                    reunion,
+                                    (ration, trail, stars, lesson, feast, missed),
+                                ) = seq
+                                    .next_element()?
                                     .ok_or_else(|| serde::de::Error::custom("historique absent"))?;
+                                past_pages = u64::from(pages);
                             } else if tag == REUNION_MARKER {
                                 (reunion, ration, trail, stars, lesson, feast, missed) =
                                     seq.next_element()?.ok_or_else(|| {
@@ -713,6 +743,7 @@ impl<'de> Deserialize<'de> for Tail {
                         return Err(serde::de::Error::custom("récits invalides"));
                     }
                     return Ok(Tail {
+                        runoff,
                         past_pages,
                         reunion,
                         ration,
@@ -755,6 +786,7 @@ impl<'de> Deserialize<'de> for Tail {
                         receipt: None,
                         contract: None,
                         butchery: None,
+                        runoff: None,
                         past_pages: 0,
                         reunion: Default::default(),
                         ration: None,
@@ -793,6 +825,7 @@ impl<'de> Deserialize<'de> for Tail {
                         receipt: None,
                         contract: None,
                         butchery: None,
+                        runoff: None,
                         past_pages: 0,
                         reunion: Default::default(),
                         ration: None,
@@ -826,6 +859,7 @@ impl<'de> Deserialize<'de> for Tail {
                         receipt: None,
                         contract: None,
                         butchery: None,
+                        runoff: None,
                         past_pages: 0,
                         reunion: Default::default(),
                         ration: None,
@@ -853,6 +887,7 @@ impl<'de> Deserialize<'de> for Tail {
                         receipt: None,
                         contract: None,
                         butchery: None,
+                        runoff: None,
                         past_pages: 0,
                         reunion: Default::default(),
                         ration: None,
@@ -882,6 +917,7 @@ impl<'de> Deserialize<'de> for Tail {
                     receipt: None,
                     contract: None,
                     butchery: None,
+                    runoff: None,
                     past_pages: 0,
                     reunion: Default::default(),
                     ration: None,

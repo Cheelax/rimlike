@@ -433,6 +433,7 @@ export const JOB_LABELS = [
   "rejoint le secouriste",
   "retrouvailles",
   "ouvre la cache",
+  "refait le seuil",
 ] as const;
 
 // Accords du lexique français de names.rs. Le sim ne fournit pas de genre.

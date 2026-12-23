@@ -59,8 +59,9 @@
 // Version 46 : tirage local du carnet et leçons au camp.
 // Version 47 : mémoire des anciens tirages.
 // Version 48 : cache, refus explicite et activité 48.
+// Version 50 : réfection du seuil après les précipitations.
 // Version 49 : poste de montage et annulation par identité.
-export const PROTOCOL_VERSION = 49;
+export const PROTOCOL_VERSION = 50;
 
 /** Ticks de simulation par seconde. Contrat partagé par tous les clients. */
 export const TICK_RATE = 60;

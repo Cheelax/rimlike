@@ -3338,3 +3338,17 @@ de reprise autorise un effet ou refus. En cas de divergence, le joueur lit
 « Ordre reçu · effet incertain ». Sans correspondance unique, après
 expiration, redémarrage, ancien relais ou historique incomplet, il lit
 « Ordre non confirmé ». Le chargement ordinaire reste indépendant.
+
+## Version 50 — Les pieds au sec
+
+Page 32, commande 28 avec numéro du carnet et choix 0 planches, 1 pierre,
+2 refus. Le premier ordre valide gagne. Le job Pave en fin d’enum porte
+le travail restant (activité 49). Les événements 51 à 53 et story[0..15]
+gardent le format de la cache. Les matériaux libres en stockage sont
+recomptés avant le débit final. Sans pose, aucun débit.
+
+Fin 0x525f si le seuil mémorisé existe ou si un bit au-delà du 31e indice
+est nécessaire. Avant la réunion figurent une option (tick u64, x et y u32)
+puis les anciennes pages en u64. Le reste suit 0x525e. Lecture des fins
+précédentes sans exposition, extension des bits par zéro. En l’absence
+d’extension les anciens octets sont conservés.

@@ -307,6 +307,9 @@ export function describeTarget(
         title: TERRAIN_LABELS[terrain] ?? "Sol",
         subtitle: `Case (${target.x}, ${target.y})`,
         facts: [
+          ...(terrain === TERRAIN.StoneFloor || terrain === TERRAIN.WoodFloor
+            ? [["Passage", "Coût 90"], ["Feu", terrain === TERRAIN.StoneFloor ? "Sol incombustible · les piles restent exposées" : "Planches combustibles"]] as [string, string][]
+            : []),
           ["Fertilité", isSoil(terrain) ? "cultivable" : "stérile"],
           temperatureFact(extras),
           ["Abri", room > 0 ? `intérieur, pièce ${room}` : "dehors"],

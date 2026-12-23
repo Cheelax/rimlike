@@ -400,3 +400,7 @@ Le choix (1 800 ticks), la marche et la conversation (240 ticks) sont
 physiques comme la veille des étoiles, indépendants de K.
 
 La cache sous la dalle. Fenêtre de 4 200 ticks, trajet et geste physiques (120 ou 600 ticks au contact), limite de 1 200 ticks après décision, indépendants de K. Repos ordinaire du carnet.
+
+Les pieds au sec. Exposition retenue jusqu’à un jour local inclus après
+l’éclaircie. Fenêtre de 4 200 ticks, marche puis 180 ou 600 ticks sur le
+seuil, limite de 1 200 ticks après accord, indépendants de K. Repos du carnet.

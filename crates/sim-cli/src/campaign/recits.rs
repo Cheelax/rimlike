@@ -463,10 +463,11 @@ pub fn director() -> u8 {
                                         )
                                         .expect("export de la page");
                                     }
-                                    if page == 31 {
+                                    if matches!(page, 31 | 32) {
+                                        let prefix = if page == 31 { "cache" } else { "reserve" };
                                         std::fs::write(
                                             dir.join(format!(
-                                                "cache-{biome:?}-{k}-{seed}-{tick}.bin"
+                                                "{prefix}-{biome:?}-{k}-{seed}-{tick}.bin"
                                             )),
                                             s.snapshot(),
                                         )

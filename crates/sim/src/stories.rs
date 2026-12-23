@@ -2,11 +2,13 @@
 mod bond;
 mod memory;
 mod merchant;
+mod paving;
 mod salvage;
 use crate::{Biome, EventKind, ItemKind, Sim};
 pub(crate) use bond::Bond;
 pub(crate) use memory::History;
 pub(crate) use merchant::Contract;
+use paving::PAVING;
 use salvage::CACHE;
 use serde::{Deserialize, Serialize};
 
@@ -124,7 +126,7 @@ pub(super) struct Stories {
 
 // Les cinq pages récentes ont déjà un poids nul. Seules les sorties
 // de cette fenêtre ont besoin de mémoire supplémentaire.
-fn favor_new(weights: &mut [u32], past: u32) {
+fn favor_new(weights: &mut [u32], past: u64) {
     for (i, weight) in weights.iter_mut().enumerate() {
         if past & (1 << i) == 0 {
             *weight *= 5;
@@ -137,7 +139,8 @@ const _: () = assert!(LOCAL as usize + CAMP.len() == CACHE as usize && CACHE < u
 impl Stories {
     pub(super) fn valid(&self) -> bool {
         self.scene.as_ref().is_none_or(|s| {
-            ((s.page == CACHE || catalog(s.page).is_some()) && s.choice.is_none_or(|c| c < 2))
+            ((matches!(s.page, CACHE | PAVING) || catalog(s.page).is_some())
+                && s.choice.is_none_or(|c| c < 2))
                 || (merchant::valid(s.page) && s.choice.is_none())
         }) && self.recent.len() <= 5
             && self
@@ -178,7 +181,7 @@ impl Sim {
     }
 
     pub(super) fn choose_story(&mut self, serial: u32, choice: u8) {
-        if choice > 1 && !(choice == 2 && self.cache_open()) {
+        if choice > 1 && !(choice == 2 && (self.cache_open() || self.paving_open())) {
             return;
         }
         if self
@@ -206,6 +209,10 @@ impl Sim {
             return;
         }
         let page = scene.page;
+        if page == PAVING {
+            self.choose_paving(choice);
+            return;
+        }
         if page == CACHE {
             self.choose_cache(choice);
             return;
@@ -241,6 +248,10 @@ impl Sim {
     pub(super) fn tick_stories(&mut self) {
         self.tick_contract();
         self.tick_bond();
+        if self.paving_open() {
+            self.tick_paving();
+            return;
+        }
         if self.cache_open() {
             self.tick_cache();
             return;
@@ -392,7 +403,7 @@ impl Sim {
             let scarce =
                 stock[Meal as usize] + stock[Vegetables as usize] + stock[Berries as usize] < 6;
             let harsh = matches!(self.biome(), Biome::Desert | Biome::Tundra | Biome::Ice);
-            let mut weights = [0; CACHE as usize + 1];
+            let mut weights = [0; PAVING as usize + 1];
             for (i, page) in BOOK.iter().enumerate() {
                 if b.recent.contains(&(i as u8)) {
                     continue;
@@ -438,6 +449,12 @@ impl Sim {
             if cache.is_some() {
                 weights[CACHE as usize] = 4;
             }
+            let paving = (!b.recent.contains(&PAVING))
+                .then(|| self.paving_site())
+                .flatten();
+            if paving.is_some() {
+                weights[PAVING as usize] = 4;
+            }
             favor_new(&mut weights, self.tail.past_pages);
             // Lire le flux sans déplacer les tirages du climat, des raids et des secours.
             // Conserver le tirage antérieur si la cache ne gagne pas.
@@ -448,6 +465,11 @@ impl Sim {
             let mut roll = rng.below(base);
             if extra > 0 && rng.below(base + extra) < extra {
                 roll = base;
+            }
+            // Même principe pour le seuil, sans décaler le tirage de la cache.
+            let repair = weights[PAVING as usize];
+            if repair > 0 && rng.below(base + extra + repair) < repair {
+                roll = base + extra;
             }
             let id = weights
                 .iter()
@@ -460,7 +482,9 @@ impl Sim {
                     }
                 })
                 .unwrap() as u8;
-            if id == CACHE {
+            if id == PAVING {
+                site = paving.unwrap();
+            } else if id == CACHE {
                 site = cache.unwrap();
             } else if id >= LOCAL {
                 site = sites[(id - LOCAL) as usize].unwrap();
@@ -471,11 +495,14 @@ impl Sim {
         b.recent.push(page);
         if b.recent.len() > 5 {
             let old = b.recent.remove(0);
-            if old == CACHE || catalog(old).is_some() {
+            if matches!(old, CACHE | PAVING) || catalog(old).is_some() {
                 self.tail.past_pages |= 1 << old;
             }
         }
-        if page == CACHE {
+        if page == PAVING {
+            self.tail.runoff = None;
+            self.tail.history.note(self.next_event_seq, format!("Seuil exposé en ({}, {}) · 2 bois en 3 s ou 3 pierres en 10 s, plus trajet. Sans réponse, sol inchangé.", site.0, site.1));
+        } else if page == CACHE {
             self.tail.history.note(
                 self.next_event_seq,
                 format!(
@@ -525,6 +552,9 @@ impl Sim {
     }
 
     pub fn story_label(kind: u8, arg: u32) -> String {
+        if arg as u8 == PAVING {
+            return paving::TITLE.into();
+        }
         if arg as u8 == CACHE {
             return salvage::TITLE.into();
         }
@@ -559,6 +589,9 @@ impl Sim {
         let Some(s) = &b.scene else {
             return self.bond_page(b.serial);
         };
+        if s.page == PAVING {
+            return self.paving_page(b, s);
+        }
         if s.page == CACHE {
             return self.cache_page(b, s);
         }
@@ -780,7 +813,7 @@ mod tests {
         let mut weights = [0, 4, 2, 1, 0];
         favor_new(&mut weights, 1 << 2);
         assert_eq!(weights, [0, 20, 2, 5, 0]);
-        favor_new(&mut weights, u32::MAX);
+        favor_new(&mut weights, u64::MAX);
         assert_eq!(weights, [0, 20, 2, 5, 0]);
     }
 

@@ -32,7 +32,7 @@ impl Sim {
             && !self.is_reserved(x, y)
             && !self.blueprints().iter().any(|b| (b.x, b.y) == (x, y))
     }
-    fn cache_safe(&self) -> bool {
+    pub(super) fn cache_safe(&self) -> bool {
         self.map.fire_count() == 0
             && self.raid_status()[1..3] == [0, 0]
             && !self
@@ -40,7 +40,7 @@ impl Sim {
                 .iter()
                 .any(|p| p.is_colonist() && p.is_alive() && (p.is_downed() || p.is_bleeding()))
     }
-    fn cache_fit(&self, p: &Pawn) -> bool {
+    pub(super) fn cache_fit(&self, p: &Pawn) -> bool {
         p.is_colonist()
             && p.is_alive()
             && !p.is_downed()
@@ -61,12 +61,20 @@ impl Sim {
         if self.free_food() >= 6 {
             return Err("Pénurie terminée");
         }
+        self.site_worker(site, false)
+    }
+    pub(super) fn site_worker(
+        &self,
+        site: Point,
+        build: bool,
+    ) -> Result<(usize, Vec<Tile>), &'static str> {
         let mut workers: Vec<_> = self
             .pawns
             .iter()
             .enumerate()
             .filter(|(_, p)| {
                 self.cache_fit(p)
+                    && (!build || p.priorities[crate::work::WorkType::Build as usize] != 0)
                     && matches!(
                         p.job,
                         Job::Idle
@@ -89,9 +97,13 @@ impl Sim {
                 if chebyshev(p.tile(), site) > 20 {
                     return None;
                 }
-                self.colonist_adjacent(p.tile(), site)
-                    .filter(|r| r.len() <= 24)
-                    .map(|r| (i, r))
+                (if build {
+                    self.path_to_work(p.tile(), site)
+                } else {
+                    self.colonist_adjacent(p.tile(), site)
+                })
+                .filter(|r| r.len() <= 24)
+                .map(|r| (i, r))
             })
             .ok_or("Pas de trajet court")
     }
@@ -110,7 +122,7 @@ impl Sim {
     }
     pub(super) fn choose_cache(&mut self, c: u8) {
         if c == 2 {
-            self.close_cache("Refus · aucun prélèvement", 0);
+            self.close_site("Refus · aucun prélèvement", 0);
             return;
         }
         let at = self
@@ -151,7 +163,7 @@ impl Sim {
             u32::from(CACHE) + 256 * (1 + u32::from(c)),
         );
     }
-    fn close_cache(&mut self, result: &str, branch: u32) {
+    pub(super) fn close_site(&mut self, result: &str, branch: u32) {
         let mut b = self.tail.stories.take().unwrap();
         let s = b.scene.take().unwrap();
         let (x, y) = s.site;
@@ -161,14 +173,14 @@ impl Sim {
         );
         self.rest_story(&mut b);
         self.tail.stories = Some(b);
-        self.push_event(EventKind::StorySettled, u32::from(CACHE) + 256 * branch);
+        self.push_event(EventKind::StorySettled, u32::from(s.page) + 256 * branch);
     }
     pub(super) fn tick_cache(&mut self) {
         let b = self.tail.stories.as_ref().unwrap();
         let s = b.scene.as_ref().unwrap();
         let Some(c) = s.choice else {
             if self.tick >= b.due {
-                self.close_cache("Sans réponse · aucun prélèvement", 0);
+                self.close_site("Sans réponse · aucun prélèvement", 0);
             }
             return;
         };
@@ -178,7 +190,7 @@ impl Sim {
             .iter()
             .position(|p| matches!(p.job, Job::Salvage { .. }))
         else {
-            self.close_cache("Travail interrompu · rien obtenu", 0);
+            self.close_site("Travail interrompu · rien obtenu", 0);
             return;
         };
         let p = &self.pawns[i];
@@ -199,7 +211,7 @@ impl Sim {
         };
         if let Some(reason) = reason {
             self.abandon_job(i);
-            self.close_cache(&format!("{reason} · rien obtenu"), 0);
+            self.close_site(&format!("{reason} · rien obtenu"), 0);
             return;
         }
         let Job::Salvage { remaining } = &mut self.pawns[i].job else {
@@ -217,7 +229,7 @@ impl Sim {
             (ItemKind::Stone, 15, "Bloc taillé · 15 pierres au sol")
         };
         self.spawn_item(kind, n, x, y);
-        self.close_cache(text, u32::from(c) + 1);
+        self.close_site(text, u32::from(c) + 1);
     }
     pub(super) fn cache_page(&self, b: &Stories, s: &Scene) -> Vec<String> {
         let (x, y) = s.site;

@@ -604,3 +604,6 @@ Contrats ajoutés le 2026-12-23 (accès aux vivres) :
   octets, pending_len donne le rang avant insertion. step_with_site(rang,
   plan) avance exactement un tick et renvoie 0 inconnu, 1 refus, 2 poste
   affecté ou 3 annulation. Aucun changement de sauvegarde ni de protocole.
+
+- Les pieds au sec, protocole 50. Page 32, commande ChooseStory avec
+  refus 2, activité Pave 49, fin facultative 0x525f. Voir docs/protocol.md.
