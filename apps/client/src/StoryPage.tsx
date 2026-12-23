@@ -1,9 +1,10 @@
 import { useState } from "react";
 
-export function StoryPage({ data, choose, focus, contract, back, other, aid, requested }: {
+export function StoryPage({ data, choose, focus, tool, contract, back, other, aid, requested }: {
   data: string[];
   aid?: () => void;
   requested?: boolean;
+  tool: (name: "mine" | "stockpile") => void;
   contract: boolean;
   back: () => void;
   other?: string;
@@ -35,6 +36,17 @@ export function StoryPage({ data, choose, focus, contract, back, other, aid, req
             <b>{label}</b><br />{data[9 + index]}
             {data[11 + index] && <><br />{data[11 + index]}</>}
           </button>)}
+        {data[16] && <div className="stone-supply">
+          <b>Préparer le dallage</b> · {data[16]}
+          {data[17] && <button className="route" onClick={() => {
+            focus(Number(data[17]), Number(data[18]));
+            const name = data[19];
+            if (name === "mine" || name === "stockpile") tool(name);
+          }}>
+            {data[19] === "mine" ? "Viser avec Miner" : data[19] === "stockpile" ? "Viser avec Stockage" : "Voir"}
+            {" "}({data[17]}, {data[18]}){data[19] && " · confirmer sur la carte"}
+          </button>}
+        </div>}
         {refusal && <button className="route" onClick={() => choose(Number(serial), 2)}>{refusal}</button>}
         <button className="route" onClick={contract ? back : () => fold(true)}>{deadline ? "Décider plus tard" : "Laisser passer · replier"}</button>
       </>}

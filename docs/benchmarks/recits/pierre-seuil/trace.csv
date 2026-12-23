@@ -1,0 +1,210 @@
+source,mode,tick,libre,reserve,sol,porte,minage,transport,pose,vides,action,sol_final
+reserve-Desert-1-29-102146,attente,0,64,0,0,0,0,0,0,1,daller,Sand
+reserve-Desert-1-29-102146,attente,1,64,0,0,0,0,0,174,1,,Sand
+reserve-Desert-1-29-102146,attente,691,61,0,0,0,0,0,0,1,,StoneFloor
+reserve-Desert-1-29-102146,transport,0,64,0,0,0,0,0,0,1,daller,Sand
+reserve-Desert-1-29-102146,transport,1,64,0,0,0,0,0,174,1,,Sand
+reserve-Desert-1-29-102146,transport,691,61,0,0,0,0,0,0,1,,StoneFloor
+reserve-Desert-1-29-102146,extension,0,64,0,0,0,0,0,0,1,daller,Sand
+reserve-Desert-1-29-102146,extension,1,64,0,0,0,0,0,174,1,,Sand
+reserve-Desert-1-29-102146,extension,691,61,0,0,0,0,0,0,1,,StoneFloor
+reserve-Desert-1-29-102146,local,0,64,0,0,0,0,0,0,1,daller,Sand
+reserve-Desert-1-29-102146,local,1,64,0,0,0,0,0,174,1,,Sand
+reserve-Desert-1-29-102146,local,691,61,0,0,0,0,0,0,1,,StoneFloor
+reserve-TemperateForest-1-1-71913,attente,0,0,0,0,0,0,0,0,2,,Sand
+reserve-TemperateForest-1-1-71913,attente,340,0,0,0,0,0,0,0,3,,Sand
+reserve-TemperateForest-1-1-71913,attente,671,0,0,0,0,0,0,0,2,,Sand
+reserve-TemperateForest-1-1-71913,attente,712,0,0,0,0,0,0,0,1,,Sand
+reserve-TemperateForest-1-1-71913,attente,1943,0,0,0,0,0,0,0,0,,Sand
+reserve-TemperateForest-1-1-71913,attente,3447,0,0,0,0,0,0,0,1,,Sand
+reserve-TemperateForest-1-1-71913,attente,3797,0,0,0,0,0,0,0,0,,Sand
+reserve-TemperateForest-1-1-71913,attente,4096,0,0,0,0,0,0,0,1,,Sand
+reserve-TemperateForest-1-1-71913,attente,4200,0,0,0,0,0,0,0,1,,Sand
+reserve-TemperateForest-1-1-71913,transport,0,0,0,0,0,0,0,0,2,miner 30 1,Sand
+reserve-TemperateForest-1-1-71913,transport,1,0,0,0,0,246,0,0,2,,Sand
+reserve-TemperateForest-1-1-71913,transport,340,0,0,0,0,246,0,0,3,,Sand
+reserve-TemperateForest-1-1-71913,transport,662,0,0,0,0,246,0,0,2,,Sand
+reserve-TemperateForest-1-1-71913,transport,712,0,0,0,0,246,0,0,1,,Sand
+reserve-TemperateForest-1-1-71913,transport,1213,0,15,0,0,0,246,0,1,,Sand
+reserve-TemperateForest-1-1-71913,transport,1240,0,0,0,15,0,246,0,1,,Sand
+reserve-TemperateForest-1-1-71913,transport,1711,0,0,0,15,0,246,0,0,,Sand
+reserve-TemperateForest-1-1-71913,transport,1938,15,0,0,0,0,0,0,0,,Sand
+reserve-TemperateForest-1-1-71913,transport,1980,15,0,0,0,0,0,0,0,daller,Sand
+reserve-TemperateForest-1-1-71913,transport,1981,15,0,0,0,0,0,1,0,,Sand
+reserve-TemperateForest-1-1-71913,transport,2716,12,0,0,0,0,0,0,0,,StoneFloor
+reserve-TemperateForest-1-1-71913,extension,0,0,0,0,0,0,0,0,2,miner 30 1,Sand
+reserve-TemperateForest-1-1-71913,extension,1,0,0,0,0,246,0,0,2,,Sand
+reserve-TemperateForest-1-1-71913,extension,340,0,0,0,0,246,0,0,3,,Sand
+reserve-TemperateForest-1-1-71913,extension,662,0,0,0,0,246,0,0,2,,Sand
+reserve-TemperateForest-1-1-71913,extension,712,0,0,0,0,246,0,0,1,,Sand
+reserve-TemperateForest-1-1-71913,extension,1213,0,15,0,0,0,246,0,1,,Sand
+reserve-TemperateForest-1-1-71913,extension,1240,0,0,0,15,0,246,0,1,,Sand
+reserve-TemperateForest-1-1-71913,extension,1711,0,0,0,15,0,246,0,0,,Sand
+reserve-TemperateForest-1-1-71913,extension,1938,15,0,0,0,0,0,0,0,,Sand
+reserve-TemperateForest-1-1-71913,extension,1980,15,0,0,0,0,0,0,0,daller,Sand
+reserve-TemperateForest-1-1-71913,extension,1981,15,0,0,0,0,0,1,0,,Sand
+reserve-TemperateForest-1-1-71913,extension,2716,12,0,0,0,0,0,0,0,,StoneFloor
+reserve-TemperateForest-1-1-71913,local,0,0,0,0,0,0,0,0,2,miner 30 1,Sand
+reserve-TemperateForest-1-1-71913,local,1,0,0,0,0,246,0,0,2,,Sand
+reserve-TemperateForest-1-1-71913,local,340,0,0,0,0,246,0,0,3,,Sand
+reserve-TemperateForest-1-1-71913,local,662,0,0,0,0,246,0,0,2,,Sand
+reserve-TemperateForest-1-1-71913,local,712,0,0,0,0,246,0,0,1,,Sand
+reserve-TemperateForest-1-1-71913,local,1213,0,15,0,0,0,246,0,1,,Sand
+reserve-TemperateForest-1-1-71913,local,1240,0,0,0,15,0,246,0,1,,Sand
+reserve-TemperateForest-1-1-71913,local,1711,0,0,0,15,0,246,0,0,,Sand
+reserve-TemperateForest-1-1-71913,local,1938,15,0,0,0,0,0,0,0,,Sand
+reserve-TemperateForest-1-1-71913,local,1980,15,0,0,0,0,0,0,0,daller,Sand
+reserve-TemperateForest-1-1-71913,local,1981,15,0,0,0,0,0,1,0,,Sand
+reserve-TemperateForest-1-1-71913,local,2716,12,0,0,0,0,0,0,0,,StoneFloor
+reserve-TemperateForest-1-13-95027,attente,0,56,0,0,0,0,0,0,0,daller,Dirt
+reserve-TemperateForest-1-13-95027,attente,1,56,0,0,0,0,0,2,0,,Dirt
+reserve-TemperateForest-1-13-95027,attente,728,53,0,0,0,0,0,0,0,,StoneFloor
+reserve-TemperateForest-1-13-95027,transport,0,56,0,0,0,0,0,0,0,daller,Dirt
+reserve-TemperateForest-1-13-95027,transport,1,56,0,0,0,0,0,2,0,,Dirt
+reserve-TemperateForest-1-13-95027,transport,728,53,0,0,0,0,0,0,0,,StoneFloor
+reserve-TemperateForest-1-13-95027,extension,0,56,0,0,0,0,0,0,0,daller,Dirt
+reserve-TemperateForest-1-13-95027,extension,1,56,0,0,0,0,0,2,0,,Dirt
+reserve-TemperateForest-1-13-95027,extension,728,53,0,0,0,0,0,0,0,,StoneFloor
+reserve-TemperateForest-1-13-95027,local,0,56,0,0,0,0,0,0,0,daller,Dirt
+reserve-TemperateForest-1-13-95027,local,1,56,0,0,0,0,0,2,0,,Dirt
+reserve-TemperateForest-1-13-95027,local,728,53,0,0,0,0,0,0,0,,StoneFloor
+reserve-TemperateForest-1-16-72311,attente,0,0,0,0,0,0,0,0,1,,Grass
+reserve-TemperateForest-1-16-72311,attente,790,0,0,0,0,0,0,0,0,,Grass
+reserve-TemperateForest-1-16-72311,attente,3990,0,0,0,0,0,0,0,0,,Grass
+reserve-TemperateForest-1-16-72311,transport,0,0,0,0,0,0,0,0,1,miner 20 26,Grass
+reserve-TemperateForest-1-16-72311,transport,668,0,0,0,0,2,0,0,1,,Grass
+reserve-TemperateForest-1-16-72311,transport,790,0,0,0,0,2,0,0,0,,Grass
+reserve-TemperateForest-1-16-72311,transport,1165,0,0,15,0,0,0,0,0,,Grass
+reserve-TemperateForest-1-16-72311,transport,4200,0,0,15,0,0,0,0,0,,Grass
+reserve-TemperateForest-1-16-72311,extension,0,0,0,0,0,0,0,0,1,miner 20 26,Grass
+reserve-TemperateForest-1-16-72311,extension,668,0,0,0,0,2,0,0,1,,Grass
+reserve-TemperateForest-1-16-72311,extension,790,0,0,0,0,2,0,0,0,,Grass
+reserve-TemperateForest-1-16-72311,extension,1165,0,0,15,0,0,0,0,0,,Grass
+reserve-TemperateForest-1-16-72311,extension,4200,0,0,15,0,0,0,0,0,,Grass
+reserve-TemperateForest-1-16-72311,local,0,0,0,0,0,0,0,0,1,miner 20 26,Grass
+reserve-TemperateForest-1-16-72311,local,668,0,0,0,0,2,0,0,1,,Grass
+reserve-TemperateForest-1-16-72311,local,790,0,0,0,0,2,0,0,0,,Grass
+reserve-TemperateForest-1-16-72311,local,1165,0,0,15,0,0,0,0,0,,Grass
+reserve-TemperateForest-1-16-72311,local,1200,0,0,15,0,0,0,0,0,stocker 20 26,Grass
+reserve-TemperateForest-1-16-72311,local,1201,15,0,0,0,0,0,0,0,,Grass
+reserve-TemperateForest-1-16-72311,local,1260,15,0,0,0,0,0,0,0,daller,Grass
+reserve-TemperateForest-1-16-72311,local,1261,15,0,0,0,0,0,1,0,,Grass
+reserve-TemperateForest-1-16-72311,local,1927,12,0,0,0,0,0,0,0,,StoneFloor
+reserve-TemperateForest-1-24-46200,attente,0,0,0,0,0,0,0,0,0,,Grass
+reserve-TemperateForest-1-24-46200,attente,4200,0,0,0,0,0,0,0,0,,Grass
+reserve-TemperateForest-1-24-46200,transport,0,0,0,0,0,0,0,0,0,miner 21 27,Grass
+reserve-TemperateForest-1-24-46200,transport,1,0,0,0,0,2,0,0,0,,Grass
+reserve-TemperateForest-1-24-46200,transport,600,0,0,15,0,0,0,0,0,,Grass
+reserve-TemperateForest-1-24-46200,transport,4200,0,0,15,0,0,0,0,0,,Grass
+reserve-TemperateForest-1-24-46200,extension,0,0,0,0,0,0,0,0,0,miner 21 27,Grass
+reserve-TemperateForest-1-24-46200,extension,1,0,0,0,0,2,0,0,0,,Grass
+reserve-TemperateForest-1-24-46200,extension,600,0,0,15,0,0,0,0,0,agrandir 20 26,Grass
+reserve-TemperateForest-1-24-46200,extension,601,0,15,0,0,0,2,0,1,,Grass
+reserve-TemperateForest-1-24-46200,extension,628,0,0,0,15,0,2,0,1,,Grass
+reserve-TemperateForest-1-24-46200,extension,651,15,0,0,0,0,0,0,0,,Grass
+reserve-TemperateForest-1-24-46200,extension,660,15,0,0,0,0,0,0,0,daller,Grass
+reserve-TemperateForest-1-24-46200,extension,661,15,0,0,0,0,0,2,0,,Grass
+reserve-TemperateForest-1-24-46200,extension,1401,12,0,0,0,0,0,0,0,,StoneFloor
+reserve-TemperateForest-1-24-46200,local,0,0,0,0,0,0,0,0,0,miner 21 27,Grass
+reserve-TemperateForest-1-24-46200,local,1,0,0,0,0,2,0,0,0,,Grass
+reserve-TemperateForest-1-24-46200,local,600,0,0,15,0,0,0,0,0,stocker 21 27,Grass
+reserve-TemperateForest-1-24-46200,local,601,15,0,0,0,0,0,0,0,,Grass
+reserve-TemperateForest-1-24-46200,local,660,15,0,0,0,0,0,0,0,daller,Grass
+reserve-TemperateForest-1-24-46200,local,661,15,0,0,0,0,0,2,0,,Grass
+reserve-TemperateForest-1-24-46200,local,1388,12,0,0,0,0,0,0,0,,StoneFloor
+reserve-TemperateForest-1-27-53216,attente,0,0,0,0,0,0,0,0,2,,Grass
+reserve-TemperateForest-1-27-53216,attente,623,0,0,0,0,0,0,0,1,,Grass
+reserve-TemperateForest-1-27-53216,attente,1270,0,0,0,0,0,0,0,0,,Grass
+reserve-TemperateForest-1-27-53216,attente,3081,0,0,0,0,0,0,0,1,,Grass
+reserve-TemperateForest-1-27-53216,attente,3452,0,0,0,0,0,0,0,0,,Grass
+reserve-TemperateForest-1-27-53216,attente,4200,0,0,0,0,0,0,0,0,,Grass
+reserve-TemperateForest-1-27-53216,transport,0,0,0,0,0,0,0,0,2,miner 17 9,Grass
+reserve-TemperateForest-1-27-53216,transport,339,0,0,0,0,1,0,0,2,,Grass
+reserve-TemperateForest-1-27-53216,transport,623,0,0,0,0,1,0,0,1,,Grass
+reserve-TemperateForest-1-27-53216,transport,1319,0,15,0,0,0,1,0,1,,Grass
+reserve-TemperateForest-1-27-53216,transport,1356,0,0,0,15,0,1,0,1,,Grass
+reserve-TemperateForest-1-27-53216,transport,1775,0,0,0,15,0,1,0,0,,Grass
+reserve-TemperateForest-1-27-53216,transport,1957,15,0,0,0,0,0,0,0,,Grass
+reserve-TemperateForest-1-27-53216,transport,1980,15,0,0,0,0,0,0,0,daller,Grass
+reserve-TemperateForest-1-27-53216,transport,1981,15,0,0,0,0,0,1,0,,Grass
+reserve-TemperateForest-1-27-53216,transport,2636,12,0,0,0,0,0,0,0,,StoneFloor
+reserve-TemperateForest-1-27-53216,extension,0,0,0,0,0,0,0,0,2,miner 17 9,Grass
+reserve-TemperateForest-1-27-53216,extension,339,0,0,0,0,1,0,0,2,,Grass
+reserve-TemperateForest-1-27-53216,extension,623,0,0,0,0,1,0,0,1,,Grass
+reserve-TemperateForest-1-27-53216,extension,1319,0,15,0,0,0,1,0,1,,Grass
+reserve-TemperateForest-1-27-53216,extension,1356,0,0,0,15,0,1,0,1,,Grass
+reserve-TemperateForest-1-27-53216,extension,1775,0,0,0,15,0,1,0,0,,Grass
+reserve-TemperateForest-1-27-53216,extension,1957,15,0,0,0,0,0,0,0,,Grass
+reserve-TemperateForest-1-27-53216,extension,1980,15,0,0,0,0,0,0,0,daller,Grass
+reserve-TemperateForest-1-27-53216,extension,1981,15,0,0,0,0,0,1,0,,Grass
+reserve-TemperateForest-1-27-53216,extension,2636,12,0,0,0,0,0,0,0,,StoneFloor
+reserve-TemperateForest-1-27-53216,local,0,0,0,0,0,0,0,0,2,miner 17 9,Grass
+reserve-TemperateForest-1-27-53216,local,339,0,0,0,0,1,0,0,2,,Grass
+reserve-TemperateForest-1-27-53216,local,623,0,0,0,0,1,0,0,1,,Grass
+reserve-TemperateForest-1-27-53216,local,1319,0,15,0,0,0,1,0,1,,Grass
+reserve-TemperateForest-1-27-53216,local,1356,0,0,0,15,0,1,0,1,,Grass
+reserve-TemperateForest-1-27-53216,local,1775,0,0,0,15,0,1,0,0,,Grass
+reserve-TemperateForest-1-27-53216,local,1957,15,0,0,0,0,0,0,0,,Grass
+reserve-TemperateForest-1-27-53216,local,1980,15,0,0,0,0,0,0,0,daller,Grass
+reserve-TemperateForest-1-27-53216,local,1981,15,0,0,0,0,0,1,0,,Grass
+reserve-TemperateForest-1-27-53216,local,2636,12,0,0,0,0,0,0,0,,StoneFloor
+reserve-TemperateForest-1-29-102272,attente,0,0,0,21,0,0,0,0,0,,Grass
+reserve-TemperateForest-1-29-102272,attente,4200,0,0,21,0,0,0,0,0,,Grass
+reserve-TemperateForest-1-29-102272,transport,0,0,0,21,0,0,0,0,0,,Grass
+reserve-TemperateForest-1-29-102272,transport,4200,0,0,21,0,0,0,0,0,,Grass
+reserve-TemperateForest-1-29-102272,extension,0,0,0,21,0,0,0,0,0,agrandir 24 14,Grass
+reserve-TemperateForest-1-29-102272,extension,1,0,0,21,0,0,0,0,1,,Grass
+reserve-TemperateForest-1-29-102272,extension,851,0,0,21,0,0,0,0,0,,Grass
+reserve-TemperateForest-1-29-102272,extension,4200,0,0,21,0,0,0,0,0,,Grass
+reserve-TemperateForest-1-29-102272,local,0,0,0,21,0,0,0,0,0,stocker 25 13,Grass
+reserve-TemperateForest-1-29-102272,local,1,21,0,0,0,0,0,0,0,,Grass
+reserve-TemperateForest-1-29-102272,local,60,21,0,0,0,0,0,0,0,daller,Grass
+reserve-TemperateForest-1-29-102272,local,61,21,0,0,0,0,0,1,0,,Grass
+reserve-TemperateForest-1-29-102272,local,680,18,0,0,0,0,0,0,0,,StoneFloor
+reserve-TemperateForest-1-3-95937,attente,0,0,0,25,0,0,0,0,0,,Grass
+reserve-TemperateForest-1-3-95937,attente,4200,0,0,25,0,0,0,0,0,,Grass
+reserve-TemperateForest-1-3-95937,transport,0,0,0,25,0,0,0,0,0,,Grass
+reserve-TemperateForest-1-3-95937,transport,4200,0,0,25,0,0,0,0,0,,Grass
+reserve-TemperateForest-1-3-95937,extension,0,0,0,25,0,0,0,0,0,agrandir 34 29,Grass
+reserve-TemperateForest-1-3-95937,extension,1,0,0,25,0,0,0,0,1,,Grass
+reserve-TemperateForest-1-3-95937,extension,534,0,25,0,0,0,3,0,1,,Grass
+reserve-TemperateForest-1-3-95937,extension,552,0,25,0,0,0,3,0,0,,Grass
+reserve-TemperateForest-1-3-95937,extension,751,0,0,25,0,0,0,0,0,,Grass
+reserve-TemperateForest-1-3-95937,extension,4200,0,0,25,0,0,0,0,0,,Grass
+reserve-TemperateForest-1-3-95937,local,0,0,0,25,0,0,0,0,0,stocker 34 30,Grass
+reserve-TemperateForest-1-3-95937,local,1,25,0,0,0,0,0,0,0,,Grass
+reserve-TemperateForest-1-3-95937,local,60,25,0,0,0,0,0,0,0,daller,Grass
+reserve-TemperateForest-1-3-95937,local,61,25,0,0,0,0,0,1,0,,Grass
+reserve-TemperateForest-1-3-95937,local,866,22,0,0,0,0,0,0,0,,StoneFloor
+reserve-TemperateForest-1-31-74349,attente,0,0,0,0,0,0,0,0,0,,Grass
+reserve-TemperateForest-1-31-74349,attente,4200,0,0,0,0,0,0,0,0,,Grass
+reserve-TemperateForest-1-31-74349,transport,0,0,0,0,0,0,0,0,0,miner 21 26,Grass
+reserve-TemperateForest-1-31-74349,transport,85,0,0,0,0,2,0,0,0,,Grass
+reserve-TemperateForest-1-31-74349,transport,527,0,0,15,0,0,0,0,0,,Grass
+reserve-TemperateForest-1-31-74349,transport,4200,0,0,15,0,0,0,0,0,,Grass
+reserve-TemperateForest-1-31-74349,extension,0,0,0,0,0,0,0,0,0,miner 21 26,Grass
+reserve-TemperateForest-1-31-74349,extension,85,0,0,0,0,2,0,0,0,,Grass
+reserve-TemperateForest-1-31-74349,extension,527,0,0,15,0,0,0,0,0,,Grass
+reserve-TemperateForest-1-31-74349,extension,540,0,0,15,0,0,0,0,0,agrandir 20 25,Grass
+reserve-TemperateForest-1-31-74349,extension,541,0,0,15,0,0,0,0,1,,Grass
+reserve-TemperateForest-1-31-74349,extension,1229,0,0,15,0,0,0,0,0,,Grass
+reserve-TemperateForest-1-31-74349,extension,4200,0,0,15,0,0,0,0,0,,Grass
+reserve-TemperateForest-1-31-74349,local,0,0,0,0,0,0,0,0,0,miner 21 26,Grass
+reserve-TemperateForest-1-31-74349,local,85,0,0,0,0,2,0,0,0,,Grass
+reserve-TemperateForest-1-31-74349,local,527,0,0,15,0,0,0,0,0,,Grass
+reserve-TemperateForest-1-31-74349,local,540,0,0,15,0,0,0,0,0,stocker 21 26,Grass
+reserve-TemperateForest-1-31-74349,local,541,15,0,0,0,0,0,0,0,,Grass
+reserve-TemperateForest-1-31-74349,local,600,15,0,0,0,0,0,0,0,daller,Grass
+reserve-TemperateForest-1-31-74349,local,601,15,0,0,0,0,0,2,0,,Grass
+reserve-TemperateForest-1-31-74349,local,1216,12,0,0,0,0,0,0,0,,StoneFloor
+reserve-TemperateForest-30-6-909344,attente,0,0,0,0,0,0,0,0,1,,Sand
+reserve-TemperateForest-30-6-909344,attente,4200,0,0,0,0,0,0,0,1,,Sand
+reserve-TemperateForest-30-6-909344,transport,0,0,0,0,0,0,0,0,1,miner 11 16,Sand
+reserve-TemperateForest-30-6-909344,transport,1,0,0,0,0,1,0,0,1,,Sand
+reserve-TemperateForest-30-6-909344,transport,4200,0,0,0,0,1,0,0,1,,Sand
+reserve-TemperateForest-30-6-909344,extension,0,0,0,0,0,0,0,0,1,miner 11 16,Sand
+reserve-TemperateForest-30-6-909344,extension,1,0,0,0,0,1,0,0,1,,Sand
+reserve-TemperateForest-30-6-909344,extension,4200,0,0,0,0,1,0,0,1,,Sand
+reserve-TemperateForest-30-6-909344,local,0,0,0,0,0,0,0,0,1,miner 11 16,Sand
+reserve-TemperateForest-30-6-909344,local,1,0,0,0,0,1,0,0,1,,Sand
+reserve-TemperateForest-30-6-909344,local,4200,0,0,0,0,1,0,0,1,,Sand

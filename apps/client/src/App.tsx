@@ -718,6 +718,7 @@ export function App() {
    * C'est aussi lui qui reçoit les entrées souris, et non le canevas, pour que
    * l'écran Monde ne les voie jamais pendant qu'on joue.
    */
+  const supplyRef = useRef<HTMLDivElement>(null);
   const sceneHostRef = useRef<HTMLDivElement>(null);
   const toolRef = useRef<Tool>("select");
   const materialRef = useRef<number>(0);
@@ -1716,6 +1717,7 @@ export function App() {
         }
         renderer.setStars(f.stars);
         renderer.setLesson(f.lesson);
+        renderer.setStoneSource(f.story[17] ? { x: Number(f.story[17]), y: Number(f.story[18]) } : null);
         renderer.setStorySite(f.story[15] ? { x: Number(f.story[7]), y: Number(f.story[8]) } : null);
         renderer.setBeacon(f.beacon);
         const now = performance.now();
@@ -1951,6 +1953,11 @@ export function App() {
       if (!paused) gestureTime += dt / 1000;
       renderer.syncPawns(curPawns, prevPawns, alpha, gestureTime);
       renderer.render(dt / 1000);
+      const note = supplyRef.current;
+      if (note) {
+        const [u, v] = renderer.starPoint(Number(note.dataset.x) - .5, Number(note.dataset.y));
+        note.style.transform = `translate(${u}px,${v + 38}px) translateX(-50%)`;
+      }
       if (compassRef.current) {
         const transform = `rotate(${renderer.northRotation}rad)`;
         if (compassRef.current.style.transform !== transform) compassRef.current.style.transform = transform;
@@ -3503,6 +3510,10 @@ export function App() {
       if (isTextEntry(event.target) || (event.key.startsWith("Arrow") && event.target instanceof HTMLElement && event.target.closest("button, [tabindex]"))) event.stopPropagation();
     }}>
       <div ref={sceneHostRef} className="scene" />
+      {running && stats.story[1] === "Les pieds au sec" && (stats.story[17] || stats.story[6] || !stats.story[12]) &&
+        <div ref={supplyRef} className="stone-note" data-x={stats.story[17] ?? stats.story[7]} data-y={stats.story[18] ?? stats.story[8]}>
+          {stats.story[16] ?? <>{stats.story[6] || stats.story[4]} · {stats.story[6] === stats.story[3] ? stats.story[9] : stats.story[10]}</>}
+        </div>}
       {running && <div className={`ui-layout-marker${activePanel || stats.selected || stats.inspect || multiSelection ? " has-panel" : ""}`} aria-hidden="true" />}
       {/* Hors du bloc `running` exprès : l'aide (touche `?`/`F1`) doit rester
           consultable depuis l'accueil ou le lobby, pas seulement en partie. */}
@@ -3881,7 +3892,7 @@ export function App() {
                 : actionsRef.current?.focusTile(stats.beacon[1], stats.beacon[2])}
               order={(id, job, stop, phase = stats.beacon[0]) => bridgeRef.current?.issue(encodeBeacon(phase, id, job, stop))} />}
           {!showReunion && !showStars && page.length > 0 && pageVisible && !(ownCamp && bookOpen) &&
-            <StoryPage key={page[0]} data={page}
+            <StoryPage key={page[0]} data={page} tool={setTool}
             requested={requested}
             aid={ownCamp ? () => openBook(true) : undefined}
             contract={inContracts} back={() => showContract(undefined)} other={stats.story[1]}

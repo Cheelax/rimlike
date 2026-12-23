@@ -119,6 +119,27 @@ body:has(.traveler[data-open="true"]) .minimap { visibility: hidden; }
   .first-steps.traveler[data-open="true"] { z-index: 8; }
   body:has(.traveler[data-open="true"]) .first-steps:not(.traveler) { visibility: hidden; }
 }
+.stone-note {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: 244px;
+  pointer-events: none;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: #193936ed;
+  color: #fff6dd;
+  font: 14px/1.35 Georgia, serif;
+  text-align: center;
+}
+.traveler .stone-supply {
+  border-left: 4px solid #197276;
+  margin-top: 8px;
+  padding: 6px 8px;
+  background: #dce8d9;
+  color: #233d36;
+  line-height: 1.35;
+}
 .traveler strong, .traveler b { color: #80341d; }
 .traveler label { display: block; margin-top: 12px; }
 .traveler select { color: #302718; background: #fff6dd; padding: 3px; }

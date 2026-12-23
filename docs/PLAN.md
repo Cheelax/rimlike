@@ -670,6 +670,13 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-23 — **Préparer le dallage.** Sept seuils sans pierre en
+  réserve, dont deux avec une pile au sol. Le carnet repère une source
+  accessible et propose un outil. Le clic sur la carte reste indispensable.
+  Le stockage sur place occupe une case, le minage prend le temps normal
+  et ces ordres survivent à la fermeture de la page. Aucun changement de
+  la pose ni de son paiement. [Traces](benchmarks/recits/pierre-seuil/README.md).
+
 - 2026-12-23 — **Les pieds au sec.** À l’éclaircie, conserver un seuil
   extérieur nu pendant un jour. L’essai sur la réserve elle-même donnait
   zéro ouverture en 72 parties. Le directeur tire cette page après ses
