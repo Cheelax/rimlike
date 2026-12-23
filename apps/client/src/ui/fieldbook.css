@@ -308,12 +308,27 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
   .command-dock { bottom: 4px; width: min(870px, calc(100% - 16px)); }
   .dock-bar { padding: 3px; }
   .dock-bar button { flex-direction: row; gap: 5px; min-height: 44px; }
-  .status-stack { left: 8px; bottom: 60px; }
+  /* La pile s'arrête sous la barre des colons, ou sous les ressources quand la barre est cachée : la rangée défile. */
+  body { --roof: 162px; }
+  body:has(:is(.traveler, .beacon-page)[data-open="true"], .aid-panel), body:has(.status-alarm + .status-held):has(.traveler, .beacon-page) { --roof: 104px; }
+  body:has(.tool-hint):not(:has(.command-drawer, .has-panel)) { --hint: 72px; }
+  .status-stack { left: 8px; bottom: 60px; max-height: calc(100dvh - 65px - var(--roof) - var(--hint, 0px)); }
+  .status-stack > .colony-status { min-height: 44px; }
+  .status-alarm { flex: none; }
+  /* Urgence et annonce : en haut à droite, « Premiers pas » descend d'autant. */
+  body:has(.status-alarm):not(:has(.traveler, .beacon-page, .aid-panel, .has-panel)) { --alerts: calc(var(--alert-height, 0px) + 5px); }
+  body:not(:has(.traveler, .beacon-page, .aid-panel, .has-panel)) .status-alerts { position: fixed; top: 60px; right: 8px; width: var(--side); display: flex; flex-direction: column; gap: 5px; }
+  body:has(.status-alarm):not(:has(.traveler, .beacon-page, .aid-panel, .has-panel)) .field-compass { visibility: hidden; }
+  /* Sans « Premiers pas », la minicarte est dessous : elle cède la hauteur. */
+  body:has(.status-alarm):not(:has(.first-steps, .has-panel)) { --map: clamp(48px, min(100dvh - 290px, 100dvh - 187px - var(--alerts)), 136px); }
+  /* Un feuillet tient la droite : urgence et annonce restent à gauche, la consigne et la barre leur laissent la place. */
+  body:has(.status-alarm + .status-held):has(.traveler, .beacon-page, .aid-panel) { --hint: 0px; }
+  body:has(.status-alarm + .status-held):has(.traveler, .beacon-page, .aid-panel) :is(.tool-hint, .colonist-bar) { visibility: hidden; }
   /* Bouton en bas : il ne passe jamais sous la barre et ne bouge pas quand la carte s'ouvre. */
   .minimap { right: 8px; bottom: 60px; flex-direction: column-reverse; }
   .minimap-canvas { width: var(--map); height: var(--map); }
   body:has(.first-steps) .minimap { right: calc(var(--side) + 16px); }
-  .first-steps { inset: 60px 8px auto auto; width: var(--side); max-height: calc(100dvh - 120px); }
+  .first-steps { inset: calc(60px + var(--alerts, 0px)) 8px auto auto; width: var(--side); max-height: calc(100dvh - 120px - var(--alerts, 0px)); }
   .first-steps.aid-panel, body .first-steps:is(.traveler, .beacon-page) { inset: 60px 8px auto auto; width: var(--side); max-height: calc(100dvh - 120px); }
   body:has(.beacon-page) .first-steps.traveler { top: 60px; }
   body:has(.traveler) .first-steps.beacon-page { top: 124px; max-height: calc(100dvh - 184px); }

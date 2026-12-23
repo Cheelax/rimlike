@@ -244,6 +244,8 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   ajouté au HUD s'y ajoute.
 - `ui/StatusBar.tsx` porte les étiquettes du bas. Sous 760 px la rangée défile : l'urgence
   vitale passe par `alarm`, sa propre ligne, et les autres alertes par `alerts`, en tête.
+  Téléphone couché, `alarm` et `held` (`.status-alerts`) passent en haut à droite, au-dessus de
+  « Premiers pas », sauf si un feuillet ou un panneau y est. `--roof` borne la pile de gauche.
 - `App.tsx` possède la boucle à pas fixe (60 ticks/s, rattrapage borné), les entrées et
   le HUD. L'état de jeu affiché est relu depuis les tampons, pas dupliqué en React.
 - Toute action du joueur devient des octets postcard via `apps/client/src/sim/commands.ts`

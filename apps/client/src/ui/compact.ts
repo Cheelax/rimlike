@@ -50,7 +50,9 @@ export function hudRects(): Rect[] {
     .filter((e) => getComputedStyle(e).visibility !== "hidden").map((e) => e.getBoundingClientRect());
   const sheets = rects(".first-steps, .relief-panel");
   // Grand écran ou panneau ouvert : les messages gardent leur place, hors du panneau sur petit écran.
-  const covers = compact && !document.querySelector(".has-panel") ? sheets : [];
+  // Téléphone couché, la hauteur manque : un message n'y monte pas non plus sur les colons, les ressources ou l'en-tête.
+  const above = window.matchMedia(SIDEWAYS).matches ? rects(".colony-header, .resource-strip, .colonist-bar") : [];
+  const covers = compact && !document.querySelector(".has-panel") ? [...sheets, ...above] : [];
   for (const toast of all(".toast")) {
     const box = toast.getBoundingClientRect();
     toast.style.visibility = covers.some((s) => overlaps(s, box)) ? "hidden" : "";

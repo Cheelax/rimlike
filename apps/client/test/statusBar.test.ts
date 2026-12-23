@@ -32,5 +32,9 @@ describe("étiquettes et alertes du bas", () => {
     expect(first).toContain("Hémorragie fatale");
     expect(second).toContain("Premier panier");
     expect(third).toContain("Nuit des étoiles");
+    // Le bloc que le téléphone couché déplace porte les deux alertes, pas la rangée.
+    const [block, row] = render(alarm, held).split('class="status-alerts">')[1].split("</div></div>");
+    expect(block).toMatch(/Hémorragie fatale.*Premier panier/);
+    expect(row).toContain("Nuit des étoiles");
   });
 });

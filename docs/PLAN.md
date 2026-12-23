@@ -734,6 +734,11 @@ est un joueur de plus, présent partout.
   l'urgence l'annonce avec son délai et l'ouvre à la demande, Basile en tête.
   Quitter l'outil l'ouvre. Poser des lits à la suite ne répond plus à la
   place du joueur, quel que soit le rythme.
+  Téléphone couché, l'urgence et l'annonce empilées à gauche remontaient sous
+  les portraits. Elles passent en haut à droite et « Premiers pas » descend
+  d'autant. Un feuillet ouvert garde la droite : elles restent alors à gauche.
+  La rangée, la consigne de l'outil et les messages s'arrêtent sous les
+  portraits.
 
 - 2026-12-23 — **Case ouverte par son adresse.** Une salle `tile-N` reste
   accessible sans passer par le globe, mais sans identité de monde la
