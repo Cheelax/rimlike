@@ -160,3 +160,24 @@ it.each([false, true])("secours à ×10, lecture de trois secondes avec aide = %
     }
   } finally { runner.setSim(null); }
 });
+
+it("ralentit à la compression quand le titulaire blessé peut être aidé", async () => {
+  const sim = await SimHandle.create({ seed: 4n, width: 64, height: 64, biome: 4, dayScale: 1 });
+  const runner = new SimRunner();
+  try {
+    sim.triggerRaid();
+    sim.step(1185);
+    const row = sim.firstAid(1);
+    sim.applyEncoded(encodeReplaceMedic(row[0], row[1], 1, 3, aidRows(row)[1]));
+    sim.step(779);
+    runner.setStorySpeed(true);
+    runner.setSim(sim);
+    runner.setSpeed(10);
+    runner.advance(0);
+    const out = runner.advance(20);
+    expect(out.ticks).toBe(1);
+    expect(out.frame?.slowdown?.reason).toBe("Soigner le secouriste");
+    expect(sim.firstAid(3)[2]).toBe(5);
+    expect(runner.speed).toBe(1);
+  } finally { runner.setSim(null); }
+});

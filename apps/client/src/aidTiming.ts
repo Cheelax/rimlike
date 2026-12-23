@@ -15,8 +15,8 @@ export function aidComparison(first: number | undefined, due: number, speed: num
 
 export function aidRows(aid: Uint32Array) {
   const rows = [];
-  const width = aid[2] === 3 ? 10 : 9;
-  for (let i = 4; i < aid.length;) {
+  const width = aid[2] === 3 || aid[2] === 5 ? 10 : 9;
+  for (let i = aid[2] === 5 ? 6 : 4; i < aid.length;) {
     const [id, job, melee, hands, danger, walk, first, finish, count] = aid.subarray(i, i + 9);
     const reason = width === 10 ? aid[i + 9] : undefined;
     i += width;

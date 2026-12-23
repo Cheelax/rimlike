@@ -1,3 +1,5 @@
+import { aidRows } from "../src/aidTiming";
+import { encodeMedicSupport } from "../src/sim/commands";
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { startServer } from "../../server/src/server.js";
@@ -41,6 +43,7 @@ const fallen = Buffer.from(forest.snapshot());
 forest.free();
 
 it.each([
+  ["soutien", readFileSync(new URL("../../../crates/sim/tests/fixtures/compression-v42.bin", import.meta.url)), 1965],
   ["triage", fallen, 1801],
   ["remplacement", readFileSync(new URL("../../../crates/sim/tests/fixtures/medic-v40.bin", import.meta.url)), 28971],
   ["secours", wounded, 900],
@@ -77,7 +80,7 @@ it.each([
   const b = new LockstepClient({ ...options, transport: guest });
   guest.onReconnect(() => b.reconnect());
   async function until(done: () => boolean) {
-    const deadline = Date.now() + (mission === "portion" || mission === "apport" ? 10000 : 4000);
+    const deadline = Date.now() + (mission === "portion" || mission === "apport" || mission === "soutien" ? 10000 : 4000);
     while (!done()) {
       if (Date.now() > deadline) throw Error("Délai dépassé " + errors.join(", "));
       if (a.sim && b.sim) {
@@ -95,7 +98,14 @@ it.each([
     a.startGame(25, 64, 64);
     await until(() => !!a.sim && !!b.sim);
     expect(Buffer.from(sims[0].snapshot()).equals(initial)).toBe(true);
-    if (mission === "triage") {
+    if (mission === "soutien") {
+      const row = sims[0].first_aid(3);
+      const cmd = encodeMedicSupport(row, 3, aidRows(row)[0]);
+      a.issue(cmd);
+      b.issue(cmd);
+      await until(() => a.tick >= 24 && b.tick >= 24);
+      expect(sims[0].first_aid(3)[2]).toBe(2);
+    } else if (mission === "triage") {
       await until(() => a.tick >= 3 && b.tick >= 3);
       expect(sims[0].first_aid(1)[4]).toBe(3);
       expect(sims[0].first_aid(1)[10]).toBeLessThan(164);
@@ -150,6 +160,14 @@ it.each([
     await until(() => sims.length > 2 && b.state.phase === "running" && a.tick === b.tick && b.tick >= 45);
     expect(b.state.lastReconnectAt).not.toBeNull();
     expect(b.sim!.hash()).toBe(a.sim!.hash());
+    if (mission === "soutien") {
+      const restored = sims.at(-1)!;
+      expect(restored.first_aid(3)).toEqual(sims[0].first_aid(3));
+      expect(restored.first_aid(1)[4]).toBe(3);
+      expect(restored.story_notes().filter(t => t.includes("Thomas → Zoe · ordre reçu"))).toHaveLength(1);
+      await until(() => a.tick === b.tick && b.tick >= 400);
+      expect(b.sim!.hash()).toBe(a.sim!.hash());
+    }
     if (mission === "suivi") {
       await until(() => a.tick === b.tick && b.tick >= 90);
       expect(b.sim!.hash()).toBe(a.sim!.hash());

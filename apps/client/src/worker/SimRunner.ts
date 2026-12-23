@@ -498,11 +498,14 @@ export class SimRunner {
     const id = sim.urgentPatient();
     if (id === undefined) return;
     const key = "secours:" + id;
-    if (!this.choices.has(key)) {
-      const row = sim.firstAid(id);
-      if (row[2] !== 3 || !aidRows(row).some((h, i) => i > 0 && h.reason === 0)) return;
+    const previous = this.choices.get(key);
+    if (previous) { choices.set(key, previous); return; }
+    const row = sim.firstAid(id);
+    if (row[2] === 5 && aidRows(row).some(h => h.reason === 0)) {
+      choices.set(key, "Soigner le secouriste");
+    } else if (row[2] === 3 && aidRows(row).some((h, i) => i > 0 && h.reason === 0)) {
+      choices.set(key, "Remplacer le secouriste");
     }
-    choices.set(key, "Remplacer le secouriste");
   }
 
   /** Le pas de temps proprement dit. Renvoie le nombre de ticks exécutés. */
