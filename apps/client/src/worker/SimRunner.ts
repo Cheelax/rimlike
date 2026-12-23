@@ -14,6 +14,7 @@
  *   serveur. `advance` ne fait que `pump` avec un budget borné.
  */
 
+import { aidRows } from "../aidTiming";
 import { timedChoices } from "../storySpeed";
 import type { SimLike } from "../net/SimLike";
 import {
@@ -56,6 +57,8 @@ export interface RunnerSim extends SimLike {
   features(): Uint8Array;
   zones(): Uint8Array;
   designations(): Uint8Array;
+  urgentPatient(): number | undefined;
+  firstAid(id: number): Uint32Array;
   pawns(): Int32Array;
   items(): Int32Array;
   /**
@@ -279,6 +282,7 @@ export class SimRunner {
     this.current = next;
     // Une invitation déjà présente dans la sauvegarde ne vient pas d'arriver.
     this.choices = next && !this.lockstep ? readChoices(next) : new Map();
+    if (next && !this.lockstep) this.addRescue(next, this.choices);
     this.knownMapVersion = -1;
     this.knownOverlayVersion = -1;
     this.knownIndoorVersion = -1;
@@ -471,6 +475,7 @@ export class SimRunner {
     };
     if (!this.lockstep) {
       const current = timedChoices(frame);
+      this.addRescue(sim, current);
       const previous = this.choices;
       this.choices = current;
       if (this.storySpeed && !this.pausedFlag && this.speedValue > 1) {
@@ -484,6 +489,20 @@ export class SimRunner {
       }
     }
     return { ticks, map, overlays, indoor, fire, frame };
+  }
+
+  // Un seul retour à ×1 tant que la même hémorragie reste prioritaire.
+  // Une offre qui clignote pendant le combat ne doit pas annuler la reprise manuelle.
+  private addRescue(sim: RunnerSim, choices: Map<string, string>) {
+    if (!this.storySpeed) return;
+    const id = sim.urgentPatient();
+    if (id === undefined) return;
+    const key = "secours:" + id;
+    if (!this.choices.has(key)) {
+      const row = sim.firstAid(id);
+      if (row[2] !== 3 || !aidRows(row).some((h, i) => i > 0 && h.reason === 0)) return;
+    }
+    choices.set(key, "Remplacer le secouriste");
   }
 
   /** Le pas de temps proprement dit. Renvoie le nombre de ticks exécutés. */
@@ -512,6 +531,7 @@ export class SimRunner {
         sim.step(1);
         if (n === planned) break;
         const current = readChoices(sim);
+        this.addRescue(sim, current);
         if ([...current.keys()].some(key => !this.choices.has(key))) {
           ticks = n;
           break;

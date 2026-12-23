@@ -921,3 +921,109 @@ fn replacements(mut s: Sim, id: u32, label: &str) {
         s.step(&[]);
     }
 }
+
+#[test]
+#[ignore = "Comparer pas à pas les quatre branches du raid en forêt 4"]
+fn forest_four() {
+    let mut scene = Sim::new_in_biome(4, 64, 64, Biome::TemperateForest);
+    scene.step(&[Command::TriggerRaid]);
+    for reaction in [30, 60] {
+        while scene.tick() < 1125 + reaction {
+            scene.step(&[]);
+        }
+        let bytes = scene.snapshot();
+        if let Ok(dir) = std::env::var("AID_DIR") {
+            std::fs::write(format!("{dir}/forest4-{reaction}.bin"), &bytes).unwrap();
+        }
+        let r = scene.first_aid(1);
+        let k = 14 + 2 * r[12] as usize;
+        assert_eq!((r[4], r[k], r[k + 9]), (3, 2, 0));
+        println!(
+            "+{reaction} titulaire {:?}, candidat {:?}, perte {}",
+            &r[4..14],
+            &r[k..k + 10],
+            r[3]
+        );
+        let order = Command::ReplaceMedic {
+            serial: r[0],
+            seen: r[1],
+            patient: 1,
+            owner: 3,
+            helper: 2,
+            job: r[k + 1] as u8,
+            delay: r[k + 6],
+            danger: r[k + 4],
+        };
+        for orders in [&[][..], std::slice::from_ref(&order)] {
+            let mut s = Sim::restore(&bytes).unwrap();
+            let mut last = None;
+            let mut stop = None;
+            let resume = if reaction == 30 { 258 } else { 337 };
+            for d in 0..=1800 {
+                let Some(v) = s.pawns().iter().find(|p| p.id == 1) else {
+                    assert_eq!((reaction, orders.len(), d), (60, 1, 816));
+                    println!("mort +{reaction}/{} à {d}", orders.len());
+                    break;
+                };
+                let helpers = s
+                    .pawns()
+                    .iter()
+                    .filter(|p| {
+                        matches!(
+                            p.job,
+                            Job::Tend { target: 1, .. } | Job::Rescue { target: 1, .. }
+                        )
+                    })
+                    .collect::<Vec<_>>();
+                assert!(helpers.len() <= 1);
+                let medic = helpers.first().map(|p| p.id);
+                if d == 1 {
+                    assert_eq!(medic, Some(if orders.is_empty() { 3 } else { 2 }));
+                }
+                if !orders.is_empty() {
+                    if d > 0 && d < resume {
+                        assert_eq!(medic, Some(2));
+                    } else if d == resume {
+                        assert_eq!(medic, Some(3));
+                    }
+                    if reaction == 60 && d == 815 {
+                        assert_eq!((s.tick(), v.blood, v.bleed_rate()), (2000, 146, 146));
+                        assert_eq!(medic, Some(3));
+                    }
+                }
+                let row = s.first_aid(1);
+                let state = (
+                    v.hp,
+                    v.blood,
+                    v.bleed_rate(),
+                    v.is_downed(),
+                    medic,
+                    row.get(2).copied(),
+                );
+                if last != Some(state) || d == 1 || d == 815 {
+                    let actors = s
+                        .pawns()
+                        .iter()
+                        .filter(|p| p.is_colonist() || p.is_raider_like())
+                        .map(|p| (p.id, p.tile(), p.job.code()))
+                        .collect::<Vec<_>>();
+                    println!(
+                        "trace +{reaction}/{} {d} {state:?} {actors:?}",
+                        orders.len()
+                    );
+                    last = Some(state);
+                }
+                if !v.is_bleeding() {
+                    stop = Some(d);
+                    break;
+                }
+                s.step(if d == 0 { orders } else { &[] });
+            }
+            println!(
+                "bilan +{reaction}/{} {stop:?} {:?}",
+                orders.len(),
+                s.story_notes()
+            );
+        }
+    }
+}
