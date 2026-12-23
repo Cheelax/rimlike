@@ -576,3 +576,11 @@ Contrats ajoutés le 2026-12-23 (La cache sous la dalle) :
 - Protocole 48, page 31, commande 28 étendue au refus 2 pour cette page.
 - Job Salvage en fin de liste, activité 48. story[15] porte le refus et
   signale le repère au sol. Aucune nouvelle fin de snapshot.
+
+Contrats ajoutés le 2026-12-23 (accès aux vivres) :
+- Lecture Worker mealReview(id) regroupant meal_plan et food_access.
+  État 11 du plan, sixième valeur à 1 si la limite est un rocher.
+  Accès par pile au sol, neuf u32 dans l’ordre id, genre, x, y,
+  quantité, nutrition unitaire, titulaire (MAX si libre), quantité
+  partageable et trajet possible. Commande Designate existante,
+  même protocole 48 et mêmes sauvegardes.
