@@ -670,6 +670,15 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-23 — **Le temps gelé se valide à l'échelle de la salle.** Le serveur
+  le calcule à l'échelle 30, le codec le bornait encore aux 60 jours de
+  l'échelle 1 (864 000 ticks) : au bout de quatre heures réelles d'absence, le
+  client refusait le snapshot et la colonie ne rouvrait plus. La borne est
+  désormais `maxFrozenTicks(snapshot.dayScale)`. Au-delà, la trame reste
+  refusée. Aucune donnée n'était abîmée : l'état conservé ne change qu'au
+  prochain snapshot de l'hôte, et le temps gelé est recalculé à chaque
+  réouverture. Protocole et format de sauvegarde inchangés.
+
 - 2026-12-23 — **Un seul feuillet ouvert sur petit écran.** À 390 px, une page
   terminée réduisait le carnet à 60 px et cachait un choix dont le délai
   courait. Une page terminée attend désormais la fin des choix ouverts, sur

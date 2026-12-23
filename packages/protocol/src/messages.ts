@@ -1039,11 +1039,11 @@ export interface ServerSnapshotMessage {
    */
   readonly biome?: number;
   /**
-   * Échelle du jour de la salle, comme `start.dayScale` — et ici, exactement
-   * comme `biome`, **purement informative** : le sim que `data` restaure porte
-   * déjà son échelle (elle est dans le snapshot, `docs/time.md`). Le champ
-   * sert au HUD et au diagnostic, il ne déclenche aucune commande et aucune
-   * construction. Absente : `DEFAULT_DAY_SCALE` (1).
+   * Échelle du jour de la salle, comme `start.dayScale`. Le sim que `data`
+   * restaure porte déjà la sienne (elle est dans le snapshot, `docs/time.md`) :
+   * le champ ne déclenche aucune commande et aucune construction. Il sert au
+   * HUD, et il donne la borne de `frozenTicks` (`maxFrozenTicks(dayScale)`).
+   * Absente : `DEFAULT_DAY_SCALE` (1).
    */
   readonly dayScale?: number;
 }

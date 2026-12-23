@@ -418,10 +418,12 @@ pendant que celle-ci dormait.
 `biome` accompagne les réouvertures de colonie pour une raison plus modeste :
 **l'affichage seul**. Le sim que `data` restaure porte déjà sa carte, donc
 aucun client n'a rien à en faire — mais le HUD peut nommer le biome sans
-attendre la première frame. `dayScale` l'accompagne pour exactement la même
-raison, et avec la même règle d'omission à 1 : le sim restauré porte déjà son
-échelle (elle est dans le snapshot, `docs/time.md`). Ce sont les deux seuls
-champs de `snapshot` qui ne déclenchent aucune commande.
+attendre la première frame. `dayScale` l'accompagne pour la même raison, avec
+la même règle d'omission à 1 : le sim restauré porte déjà son échelle (elle est
+dans le snapshot, `docs/time.md`). Ce sont les deux seuls champs de `snapshot`
+qui ne déclenchent aucune commande. `dayScale` a tout de même un effet à la
+lecture : il borne `frozenTicks` à `maxFrozenTicks(dayScale)`, soit 864 000
+sans lui et 25 920 000 à l'échelle 30. Au-delà, la trame est refusée.
 
 Un `snapshot` **relayé par l'hôte** à un rejoignant en cours de partie (§8) ne
 porte ni l'un ni l'autre : le client garde alors ce que son `start` lui avait
@@ -1178,7 +1180,7 @@ temps.
    (la salle se vide)                                   (quelqu'un revient)
         │                                                       │
    savedAtHours = worldHours()          frozenTicks = round(
-        │                                 (worldHours() − savedAtHours) × 600)
+        │                                 (worldHours() − savedAtHours) × 600 × K)
         ▼                                                       ▼
    snapshot conservé  ────────── heures de jeu du monde ────▶ snapshot { tick, data, frozenTicks }
                                                                 │
@@ -1188,11 +1190,13 @@ temps.
 
 - Chaque snapshot de conservation est daté **en heures de jeu du monde**
   (`savedAtHours`, l'horloge de §12.1), en plus de sa date réelle `savedAt`.
-- `frozenTicks` = `round((worldHours() − savedAtHours) × TICKS_PER_HOUR)`, avec
-  `TICKS_PER_HOUR = 600` (`TICKS_PER_DAY = 14 400` ticks pour un jour de carte,
-  divisés par 24 heures de monde). Le champ est **borné à 60 jours**
-  (`MAX_FROZEN_TICKS`, la même borne que `sim::MAX_FAST_FORWARD`) et **omis
-  quand il vaut 0**.
+- `frozenTicks` = `round((worldHours() − savedAtHours) × ticksPerHour(K))`, K
+  étant l'échelle du jour du monde et `ticksPerHour(1) = 600` (`TICKS_PER_DAY =
+  14 400` ticks pour un jour de carte, divisés par 24 heures de monde). Le champ
+  est **borné à 60 jours à cette échelle** (`maxFrozenTicks(K)`, la même borne
+  que `sim::MAX_FAST_FORWARD` mise à l'échelle) et **omis quand il vaut 0**. Le
+  client valide avec la même borne, lue dans `snapshot.dayScale` : à l'échelle
+  30, cinq heures réelles d'absence font déjà 1 080 000 ticks.
 - Un snapshot **sans `savedAtHours`** — relu d'un fichier écrit avant cette
   tranche — ne donne aucune avance rapide : mieux vaut une colonie qui reprend
   où elle en était qu'un rattrapage inventé.
