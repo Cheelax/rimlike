@@ -747,6 +747,12 @@ est un joueur de plus, présent partout.
   Sur petit écran, l'ordre de secours se donne depuis la fiche du blessé,
   après sa conséquence, plus depuis une étiquette qui défile. Un panneau
   ouvert ne couvre plus l'urgence.
+  Téléphone debout, « Premiers pas » suit les mêmes replis : son titre prend
+  la place des portraits au lieu d'être écrasé à 360 × 568. Les tiroirs de
+  commandes s'arrêtent sous l'en-tête, où l'urgence s'affiche tant qu'ils
+  sont ouverts : le temps continue, surtout en coopération, et rien ne se
+  déplace sous le doigt quand elle arrive. Aucune pause ni aucun ordre ne
+  sont ajoutés.
 
 - 2026-12-23 — **Case ouverte par son adresse.** Une salle `tile-N` reste
   accessible sans passer par le globe, mais sans identité de monde la

@@ -250,8 +250,10 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   panneau étroit.
 - `ui/compact.ts::foldsFor` partage la hauteur d'un petit écran, `fitHud` la mesure à chaque
   rendu. Si elle manque, il replie dans l'ordre portraits, consigne de l'outil, ressources
-  (`data-fold` sur `:root`), et « Premiers pas » se réduit à son titre. Tout revient avec la
-  place. Ne pas ajouter de seuil de hauteur dans les feuilles de style pour cela.
+  (`data-fold` sur `:root`), et « Premiers pas » se réduit à son titre, entier ou caché
+  (`tab`). Debout, ce titre monte à la place de ce qui s'est replié. Tout revient avec la place. Ne pas ajouter de seuil de hauteur dans les feuilles de style pour cela.
+- Tiroir de commandes ouvert : l'urgence (`.vital`) passe sur l'en-tête, que le tiroir n'atteint
+  jamais, sur tous les écrans. `leavesDrawer` attend le clic pour le fermer quand l'appui la vise.
 - Petit écran : aucun bouton qui donne un ordre de secours dans la rangée du bas. L'urgence
   ouvre la fiche du blessé, qui écrit la conséquence juste avant le bouton.
 - `App.tsx` possède la boucle à pas fixe (60 ticks/s, rattrapage borné), les entrées et

@@ -22,9 +22,11 @@ export const useCompact = () => useMedia(COMPACT);
 export const useTouch = () => useMedia("(pointer: coarse)");
 
 /** Ce qui se replie quand la hauteur manque, dans l'ordre, et revient dès qu'elle suffit. */
-export type Fold = "portraits" | "hint" | "resources" | "guide";
+export type Fold = "portraits" | "hint" | "resources" | "guide" | "tab";
 /** Titre, consigne de deux lignes et bouton de « Premiers pas ». En dessous, il se réduit à son titre. */
 export const GUIDE_ROOM = 172;
+/** « Premiers pas » réduit à son titre et à « Ouvrir » : entier, ou caché le temps que la place revienne. */
+export const GUIDE_TAB = 56;
 /** Une étiquette de deux lignes : la rangée du bas ne descend jamais sous cette hauteur. */
 export const TAG = 52;
 
@@ -34,6 +36,8 @@ export interface Heights {
   readonly alerts: number;
   readonly row: number;
   readonly hint: number;
+  /** `GUIDE_TAB` si « Premiers pas » est affiché. */
+  readonly guide?: number;
 }
 
 /**
@@ -49,18 +53,30 @@ export function foldsFor(h: Heights, sideways: boolean, beside: boolean, narrow:
   const fold = (name: Fold, need: number, free: number) => {
     if (need + (before.split(" ").includes(name) ? 20 : 0) > free) folds.push(name);
   };
-  let room: number;
+  const guide = h.guide ?? 0;
+  /** Place du guide à son emplacement, puis avec ce que les replis lui rendent. */
+  let room: number, left: number;
   if (sideways) {
     const free = (roof: number) => h.window - 65 - roof;
     const alerts = beside ? h.alerts : 0, least = alerts + Math.min(h.row, TAG);
     fold("portraits", alerts + h.row + h.hint, free(162));
     if (h.hint > 0) fold("hint", least + h.hint, free(104));
     fold("resources", least, free(104));
-    room = beside ? Infinity : h.window - 120 - h.alerts;
+    left = room = beside ? Infinity : h.window - 120 - h.alerts;
   } else {
     room = h.window - (narrow ? 221 + 87 : 205 + 101) - h.alerts - h.row - h.hint;
+    left = beside ? Infinity : room;
+    // Le titre monte à la place de ce qui se replie.
+    const free = (name: Fold, height: number) => {
+      fold(name, guide, left);
+      if (folds.includes(name)) left += height;
+    };
+    free("portraits", narrow ? 221 - 155 : 205 - 135);
+    if (h.hint > 0) free("hint", h.hint);
+    free("resources", narrow ? 155 - 107 : 135 - 88);
   }
   fold("guide", GUIDE_ROOM, room);
+  if (guide > 0) fold("tab", guide, left);
   return { folds, room };
 }
 
@@ -71,7 +87,9 @@ export function fitHud(): boolean {
     .reduce((sum, e) => sum + (e.offsetHeight && e.offsetHeight + 5), 0);
   const row = document.querySelector<HTMLElement>(".status-stack > .colony-status");
   const heights = {
-    window: window.innerHeight, alerts: tall(".status-alarm"), hint: tall(".tool-hint"),
+    window: window.innerHeight,
+    guide: document.querySelector(".first-steps:not(.traveler, .beacon-page, .aid-panel)") ? GUIDE_TAB : 0,
+    alerts: tall(".status-alarm"), hint: tall(".tool-hint"),
     // Sa hauteur naturelle, même quand elle est bornée et défile.
     row: row ? row.scrollHeight + row.offsetHeight - row.clientHeight : 0,
   };
@@ -120,8 +138,8 @@ export function hudRects(): Rect[] {
   // Grand écran ou panneau ouvert : les messages gardent leur place, hors du panneau sur petit écran.
   // Téléphone couché, la hauteur manque : un message n'y monte pas non plus sur les colons, les ressources ou l'en-tête.
   const above = window.matchMedia(SIDEWAYS).matches ? rects(".colony-header, .resource-strip, .colonist-bar") : [];
-  // À côté d'un panneau, un message cède seulement devant l'urgence et l'annonce.
-  const covers = !compact ? [] : document.querySelector(".has-panel") ? rects(".status-alarm") : [...sheets, ...above];
+  // À côté d'un panneau, un message cède seulement devant l'urgence, l'annonce et le titre du panneau.
+  const covers = !compact ? [] : document.querySelector(".has-panel") ? rects(".status-alarm, .panel-title") : [...sheets, ...above];
   for (const toast of all(".toast")) {
     const box = toast.getBoundingClientRect();
     toast.style.visibility = covers.some((s) => overlaps(s, box)) ? "hidden" : "";

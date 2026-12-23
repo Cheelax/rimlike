@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import { clearBand, COMPACT, foldsFor, GUIDE_ROOM, hudRects } from "../src/ui/compact";
+import { clearBand, COMPACT, foldsFor, GUIDE_ROOM, GUIDE_TAB, hudRects } from "../src/ui/compact";
 
 /** Faux HUD : une classe et un rectangle par élément. */
 function hud(compact: boolean, items: Record<string, readonly [number, number, number, number]>, panel = false, sideways = false) {
@@ -49,6 +49,12 @@ describe("téléphone couché, alarme, annonce, consigne et « Premiers pas » e
       hudRects();
       expect(toast.style.visibility).toBe(expected);
     }
+  });
+
+  it("laisse lire le titre d'un panneau large : le message cède", () => {
+    const toast = hud(true, { "panel-title": [20, 118, 528, 60], toast: [8, 108, 200, 34] }, true, true)[1];
+    hudRects();
+    expect(toast.style.visibility).toBe("hidden");
   });
 
   it("laisse l'urgence lisible à côté d'un panneau : le message cède", () => {
@@ -104,6 +110,62 @@ describe("partage de la hauteur sur petit écran", () => {
     }
     expect(foldsFor({ window: 667, alerts: ALARM + HELD, hint: HINT, row: BASILE }, false, false, true).folds).toEqual(["guide"]);
     expect(foldsFor({ window: 844, alerts: ALARM + HELD, hint: 0, row: BASILE }, false, false, true).folds).toEqual([]);
+  });
+
+  it("téléphone debout : le titre du guide est entier au-dessus de la consigne et des alertes, ou caché", () => {
+    for (let window = 320; window <= 900; window += 8) for (const h of all) {
+      const { folds } = foldsFor({ window, ...h, guide: GUIDE_TAB }, false, false, true);
+      if (folds.includes("tab") || !folds.includes("guide")) continue;
+      const top = folds.includes("resources") ? 107 : folds.includes("portraits") ? 155 : 221;
+      const below = window - 87 - h.alerts - h.row - (folds.includes("hint") ? 0 : h.hint);
+      expect(top + GUIDE_TAB, `${window} ${JSON.stringify(h)}`).toBeLessThanOrEqual(below);
+    }
+    const busy = { alerts: ALARM + HELD, hint: HINT, row: BASILE, guide: GUIDE_TAB };
+    const folds = (window: number, before = "") => foldsFor({ window, ...busy }, false, false, true, before).folds;
+    // 360 × 568 : les portraits cèdent leur place, la consigne et les ressources restent.
+    expect(folds(568)).toEqual(["portraits", "guide"]);
+    expect(folds(568, "portraits guide")).toEqual(["portraits", "guide"]);
+    expect(folds(480)).toEqual(["portraits", "hint", "resources", "guide"]);
+    expect(folds(320)).toContain("tab");
+    // L'alerte passée, tout revient.
+    expect(foldsFor({ ...busy, window: 568, alerts: 0, hint: 0 }, false, false, true, "portraits guide").folds).toEqual([]);
+    // Guide masqué par le joueur : rien ne se replie pour lui.
+    expect(foldsFor({ ...busy, window: 568, guide: 0 }, false, false, true).folds).toEqual(["guide"]);
+  });
+
+  it("téléphone couché : le titre du guide tient toujours aux tailles prises en charge", () => {
+    for (const [, window] of couched) for (const h of all) {
+      expect(foldsFor({ window, ...h, guide: GUIDE_TAB }, true, false, false).folds).not.toContain("tab");
+    }
+  });
+
+  it("n'écrase jamais le titre du guide et le monte à la place libérée", () => {
+    expect(css).toContain("body .first-steps.guide-tab { max-height: none; }");
+    const narrow = css.slice(css.indexOf("Jamais plus bas que les étiquettes et alertes"));
+    expect(narrow).toContain(`:root[data-fold~="portraits"] .first-steps.guide-tab { top: 155px; }`);
+    expect(narrow).toContain(`:root[data-fold~="resources"] .first-steps.guide-tab { top: 107px; }`);
+    // Ouvert : 107 + (hauteur - 194 - pile) s'arrête 5 px au-dessus de la pile, posée à 82 px du bas.
+    expect(narrow).toContain("inset: 107px 8px auto; width: auto; max-height: calc(100dvh - 194px - var(--status-height, 47px))");
+  });
+
+  it("laisse au-dessus du tiroir la place de l'urgence", () => {
+    // Barre, son écart au bas de l'écran et les 10 px qui la séparent du tiroir.
+    const drawers = [...(colony + css).matchAll(/\.command-drawer \{ max-height: calc\(100dvh - (\d+)px\)/g)].map((m) => Number(m[1]));
+    expect(drawers).toEqual([190, 190, 126]);
+    // Debout, l'urgence prend jusqu'à cinq lignes à 8 px du haut ; couchée, deux sur toute la largeur.
+    expect(190 - (8 + 58 + 10)).toBeGreaterThanOrEqual(8 + 95);
+    expect(126 - (4 + 52 + 10)).toBeGreaterThanOrEqual(8 + 48);
+    const last = css.slice(css.lastIndexOf("@media " + COMPACT + " {"));
+    expect(last).toContain(".status-stack { z-index: 11; }");
+    expect(last).toContain(".status-alerts { position: fixed; inset: 8px 8px auto;");
+    expect(colony).toContain("body:has(.command-drawer) .colony-status > .vital { position: fixed; top: 12px; left: 16px; }");
+  });
+
+  it("écran étroit : l'en-tête laisse entiers le menu et la météo", () => {
+    const [, title] = /grid-template-columns: minmax\((\d+)px, 1fr\) minmax\(0, auto\) auto; gap: 5px 7px/.exec(colony)!.map(Number);
+    expect(colony).toContain(".time-controls button { flex: 1 1 30px; min-width: 0; }");
+    // Marges, cadre et écarts, titre, menu : il reste environ 23 px par vitesse à 320 px.
+    expect((320 - 16 - 22 - 14 - title - 36 - 7) / 6).toBeGreaterThanOrEqual(23);
   });
 
   it("garde les repères des feuilles de style", () => {

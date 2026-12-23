@@ -3791,7 +3791,7 @@ export function App() {
   // Petit écran : le carnet ouvert affiche déjà le texte de l'étiquette de carte.
   const noted = running && !(compact && !storyFolded);
   // Alertes du bas. Grand écran : près de la barre d'outils. Petit écran : en tête, l'hémorragie sur sa propre ligne.
-  const alarm = urgent !== undefined && emergency && <button className="raid-status danger" onClick={() => {
+  const alarm = urgent !== undefined && emergency && <button className="raid-status danger vital" onClick={() => {
     closePanel();
     setReliefOpen(false);
     setButcherOpen(false);

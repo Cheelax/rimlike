@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { DOCK_GROUPS, filterActions, type DockAction, type DockGroup } from "./navigation";
+import { DOCK_GROUPS, filterActions, leavesDrawer, type DockAction, type DockGroup } from "./navigation";
 import { Icon } from "./Icon";
 
 interface Props {
@@ -25,12 +25,18 @@ export function CommandDock({ actions, toolLabel, toolGroup, selected, activePan
       event.preventDefault(); event.stopImmediatePropagation();
       setOpen(null); trigger.current?.focus();
     };
-    const outside = (event: PointerEvent) => {
-      if (event.target instanceof Node && !root.current?.contains(event.target)) setOpen(null);
+    const outside = (event: MouseEvent) => {
+      if (event.target instanceof Element && leavesDrawer(event.type, root.current?.contains(event.target) ?? false,
+        event.target.closest(".status-alerts, .vital") !== null)) setOpen(null);
     };
     window.addEventListener("keydown", key, true);
     window.addEventListener("pointerdown", outside);
-    return () => { window.removeEventListener("keydown", key, true); window.removeEventListener("pointerdown", outside); };
+    window.addEventListener("click", outside);
+    return () => {
+      window.removeEventListener("keydown", key, true);
+      window.removeEventListener("pointerdown", outside);
+      window.removeEventListener("click", outside);
+    };
   }, [open]);
   const matches = open === null ? [] : filterActions(actions, open, query);
   return (

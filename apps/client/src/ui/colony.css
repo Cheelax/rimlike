@@ -159,6 +159,11 @@ body { --panel-top: 205px; }
 .diagnostics summary { cursor: pointer; font-size: 12px; }
 .faction-relation.hostile, .faction-relation.wary, .faction-relation.ally { background: transparent; }
 .tool-hint { bottom: 125px; max-width: min(600px, calc(100% - 36px)); color: var(--ui-muted); background: #202721f0; border: 1px solid #64705255; padding: 8px 12px; text-align: center; line-height: 1.5; }
+/* Grand écran, tiroir ouvert : l'urgence passe sur le titre de la colonie, que le tiroir n'atteint jamais. */
+@media (min-width: 761px) and (min-height: 501px) {
+  body:has(.command-drawer) .colony-status:has(> .vital) { z-index: 4; }
+  body:has(.command-drawer) .colony-status > .vital { position: fixed; top: 12px; left: 16px; }
+}
 body:has(.command-drawer) .tool-hint, body:has(.has-panel) .tool-hint { display: none; }
 .heat-legend { bottom: 100px; max-width: calc(100% - 36px); background: var(--ui-panel); border: 1px solid var(--ui-line); z-index: 2; }
 .minimap { right: 16px; bottom: 96px; z-index: 1; padding: 6px; background: #202721bb; border: 1px solid #71795a55; border-radius: 9px; }
@@ -231,10 +236,12 @@ body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-hei
   .resource-strip .all-stock svg { grid-area: 1 / 1 / auto / -1; justify-self: center; }
 }
 @media (max-width: 560px) {
-  .colony-header { left: 8px; right: 8px; top: 8px; height: 95px; padding: 5px 10px; display: grid; grid-template-columns: 1fr auto auto; gap: 5px 7px; }
-  .colony-heading { grid-column: 1; grid-row: 1; }
-  .colony-heading h1 { font-size: 16px; }
-  .colony-heading .eyebrow { letter-spacing: .05em; }
+  .colony-header { left: 8px; right: 8px; top: 8px; height: 95px; padding: 5px 10px; display: grid; grid-template-columns: minmax(84px, 1fr) minmax(0, auto) auto; gap: 5px 7px; }
+  .colony-heading { grid-column: 1; grid-row: 1; min-width: 0; }
+  .colony-heading > :last-child { min-width: 0; }
+  .colony-heading .eyebrow { letter-spacing: .05em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Écran étroit : les vitesses cèdent la largeur, le menu et la météo restent entiers. */
+  .time-controls button { flex: 1 1 30px; min-width: 0; }
   .colony-calendar { grid-column: 1 / 4; grid-row: 2; margin: 0; align-items: center; flex-direction: row; justify-content: space-between; gap: 5px; }
   .colony-calendar strong { font-size: 12px; white-space: nowrap; }
   .colony-calendar strong span { padding-left: 8px; }
@@ -268,7 +275,7 @@ body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-hei
   .colonist-initial { height: 25px; }
   body { --panel-top: 170px; }
   .panel, .work-panel, .craft-panel, .research-panel, .factions-panel, .journal-panel, .trade-panel, .options-panel, .help-panel, .caravan-panel, .stock-panel { max-height: calc(100dvh - 258px - var(--panel-alerts, 0px)); }
-  .command-drawer { max-height: calc(100dvh - 98px); }
+  .command-drawer { max-height: calc(100dvh - 190px); }
   .toasts { top: 130px; }
 }
 @media (prefers-reduced-motion: reduce) { .bar-fill { transition: none; } }

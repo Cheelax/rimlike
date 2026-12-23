@@ -99,6 +99,7 @@
   .field-compass { top: 163px; right: 5px; width: 36px; }
   .resource-strip button { padding: 3px 5px; gap: 1px 3px; }
   .colonist-bar { top: 158px; right: 48px; }
+  .colony-heading h1 { font-size: 16px; white-space: nowrap; }
   /* Jusqu'à la minicarte dépliée, pas plus bas. */
   .first-steps { max-height: min(max(172px, calc(100dvh - 495px)), var(--guide-room, 100dvh)); }
 }
@@ -182,8 +183,8 @@ body:has(.traveler[data-open="true"]) .minimap { visibility: hidden; }
 .colony-status button.contract-return { background: #ffe4a8; border-color: #97612e; color: #682b13; font-weight: bold; }
 
 .first-steps.beacon-page {
-  top: 180px;
-  max-height: calc(100dvh - 365px);
+  top: 200px;
+  max-height: calc(100dvh - 385px);
   width: min(366px, calc(100vw - 32px));
   border-left: 4px solid #aa631b;
   z-index: 5;
@@ -260,7 +261,18 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
   .guide-tab strong { display: block; color: var(--ui-text); font: bold 13px/1.3 Georgia, serif; }
   :is(.guide-tab, .guide-open) .first-steps-heading span { flex: 1; min-width: 0; }
   :is(.guide-tab, .guide-open) .first-steps-heading button { flex: none; }
-  body:has(.guide-open) :is(.tool-hint, .colonist-bar, .field-compass) { visibility: hidden; }
+  body .first-steps.guide-tab { max-height: none; }
+  body .first-steps.guide-open { top: 88px; max-height: calc(100dvh - 194px - var(--status-height, 47px)); z-index: 5; }
+  .guide-open .first-steps-do { position: static; }
+  body:has(.guide-open) :is(.tool-hint, .resource-strip, .colonist-bar, .field-compass) { visibility: hidden; }
+  /* Replis décidés par `ui/compact.ts::foldsFor`. */
+  :root[data-fold~="portraits"] .colonist-bar, :root[data-fold~="hint"] .tool-hint, :root[data-fold~="resources"] .resource-strip,
+  :root[data-fold~="tab"] .first-steps:is(.guide-tab, .guide-open) { visibility: hidden; }
+}
+/* Téléphone debout ou tablette : le titre de « Premiers pas » prend la place de ce qui s'est replié. */
+@media (max-width: 760px) and (min-height: 501px), (max-width: 560px) {
+  :root[data-fold~="portraits"] .first-steps.guide-tab { top: 135px; }
+  :root[data-fold~="resources"] .first-steps.guide-tab { top: 88px; }
 }
 /* Tablette : le feuillet commence sous la barre des colons et la boussole. */
 @media (min-width: 561px) and (max-width: 760px) and (min-height: 581px) {
@@ -273,7 +285,10 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
 @media (max-width: 560px) {
   /* Jamais plus bas que les étiquettes et alertes, dont StatusBar mesure la hauteur. */
   body .first-steps:is(.traveler, .beacon-page) { inset: 155px 8px auto; width: auto; max-height: clamp(160px, calc(100dvh - 247px - var(--status-height, 47px)), 47dvh); }
-  body .first-steps.guide-open { inset: 155px 8px auto; width: auto; max-height: clamp(160px, calc(100dvh - 247px - var(--status-height, 47px)), 47dvh); z-index: 5; }
+  :root[data-fold~="portraits"] .first-steps.guide-tab { top: 155px; }
+  :root[data-fold~="resources"] .first-steps.guide-tab { top: 107px; }
+  /* Ouvert à la demande : sous l'en-tête, et jamais plus bas que l'urgence. */
+  body .first-steps.guide-open { inset: 107px 8px auto; width: auto; max-height: calc(100dvh - 194px - var(--status-height, 47px)); }
   /* Seule et repliée, la languette passe sous la barre des colons. */
   body .first-steps:is(.traveler, .beacon-page)[data-open="false"] { top: 221px; }
   /* Languette d'un choix en attente : sous les ressources, la page juste après. */
@@ -320,6 +335,9 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
   .colonist-badge { min-height: 44px; }
   .field-compass { top: 62px; right: 10px; width: 36px; }
   .command-dock { bottom: 4px; width: min(870px, calc(100% - 16px)); }
+  .command-drawer { max-height: calc(100dvh - 126px); }
+  /* Fiche : son titre collant laisse lire la conséquence et le bouton ensemble. */
+  .panel .panel-title { font-size: 16px; line-height: 1.2; padding: 0 0 4px; }
   .dock-bar { padding: 3px; }
   .dock-bar button { flex-direction: row; gap: 5px; min-height: 44px; }
   /* La pile s'arrête sous la barre des colons, puis sous ce que `ui/compact.ts::foldsFor` laisse
@@ -328,7 +346,6 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
   body:has(:is(.traveler, .beacon-page)[data-open="true"], .aid-panel) { --roof: 104px; }
   :root[data-fold~="portraits"] body { --roof: 104px; }
   :root[data-fold~="resources"] body { --roof: 56px; }
-  :root[data-fold~="portraits"] .colonist-bar, :root[data-fold~="hint"] .tool-hint, :root[data-fold~="resources"] .resource-strip { visibility: hidden; }
   .status-stack { left: 8px; bottom: 60px; justify-content: flex-end; max-height: calc(100dvh - 65px - var(--roof) - var(--hint, 0px)); }
   .status-stack > .colony-status { min-height: 44px; }
   .status-alarm { flex: none; }
@@ -354,7 +371,7 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
   .first-steps-now .first-steps-success { display: none; }
   /* Ouvert à la demande, il prend la gauche au-dessus des étiquettes : l'urgence et l'annonce ne bougent pas. */
   body .first-steps.guide-open { inset: 60px auto auto 8px; width: calc(100% - var(--side) - 24px); max-height: calc(100dvh - 125px - var(--status-height, 47px)); z-index: 5; }
-  body:has(.guide-open) :is(.resource-strip, .minimap) { visibility: hidden; }
+  body:has(.guide-open) .minimap { visibility: hidden; }
   body:has(.beacon-page) .first-steps.traveler { top: 60px; }
   body:has(.traveler) .first-steps.beacon-page { top: 124px; max-height: calc(100dvh - 184px); }
   body:has(:is(.traveler, .beacon-page)[data-open="true"], .aid-panel) :is(.colonist-bar, .field-compass, .minimap) { visibility: hidden; }
@@ -371,4 +388,23 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
   .world-panel { position: static; flex: 1; min-height: 0; width: auto; max-height: none; }
   body:has(.world-panel) .hud { position: static; max-width: none; padding: 6px 10px; font: 11px/1.4 system-ui, sans-serif; }
   .pick-banner { top: 8px; left: auto; right: 8px; transform: none; max-width: var(--world); max-height: calc(100dvh - 16px); overflow-y: auto; }
+}
+/* Peu de hauteur : titre, recherche, matériau et fermeture du tiroir sur une ligne, le reste aux commandes. */
+@media (max-height: 500px) {
+  .command-drawer { display: grid; grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr) auto auto; align-items: center; padding: 8px 13px; }
+  .command-heading { display: contents; }
+  .command-heading .eyebrow, .material-choice > :is(span, kbd) { display: none; }
+  .command-heading h2 { margin: 0; }
+  .command-search { order: 1; min-width: 0; }
+  .material-choice { order: 2; }
+  .command-heading .icon-button { order: 3; grid-column: 4; }
+  .command-grid { order: 4; grid-column: 1 / -1; align-self: stretch; }
+}
+/* Tiroir ouvert : l'urgence, sinon le choix annoncé, passe sur l'en-tête, que le tiroir n'atteint jamais.
+   Rien ne se déplace sous le doigt quand elle arrive. */
+@media (max-width: 760px), (max-height: 500px) {
+  body:has(.command-dock > .command-drawer):has(.status-stack) .status-stack { z-index: 11; }
+  body:has(.command-dock > .command-drawer):has(.status-stack) .status-stack > .colony-status { visibility: hidden; }
+  body:has(.command-dock > .command-drawer):has(.status-stack) .status-alerts { position: fixed; inset: 8px 8px auto; width: auto; display: flex; flex-direction: column; gap: 5px; }
+  body:has(.command-dock > .command-drawer) .status-alarm + .status-held { display: none; }
 }
