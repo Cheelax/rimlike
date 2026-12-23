@@ -24,6 +24,7 @@ SOUS-COMMANDES :
     fuzz      bombarde des sims de commandes aléatoires, cherche désyncs et paniques
     disputes  compare les dialogues en partie rapide avec et sans gestion
               [--foyer | --pause | --souple | --bilan | --perf | --exemple FICHIER | --garde FICHIER]
+    carnet    mesure les ouvertures du directeur en camp géré
     recits    compare trois stratégies narratives sur huit jours à échelle 30
     campaign  joue des colonies entières avec un joueur scripté et mesure la partie longue
 
@@ -52,6 +53,7 @@ fn main() -> ExitCode {
         "bench" => commands::bench(rest),
         "fuzz" => commands::fuzz(rest),
         "disputes" => campaign::disputes::run(rest),
+        "carnet" => campaign::recits::director(),
         "recits" => campaign::recits::run(),
         "campaign" => campaign::campaign(rest),
         other => {

@@ -1,6 +1,6 @@
 //! Les apprentissages appartiennent au témoin de la décision, même si
 //! un autre colon raconte la suite. Aucun rapprochement par prénom.
-use super::{BOOK, Sim};
+use super::{Sim, catalog, lesson_key};
 use crate::{
     WorkType,
     work::{SKILL_MAX, Skill, xp_to_next},
@@ -58,6 +58,42 @@ fn lesson(next: u8) -> Option<Lesson> {
             "Rechercher",
             "a étudié les scories de la cloche",
             "les éclats bleus ont révélé un filon",
+        ),
+        28 => Lesson(
+            Build,
+            "Construire",
+            "a extrait les chevilles sans fendre le coffre",
+            "les planches sont intactes",
+        ),
+        29 => Lesson(
+            Research,
+            "Rechercher",
+            "a trié les billes du coffre",
+            "deux pépites brillent dans la poussière",
+        ),
+        30 => Lesson(
+            Haul,
+            "Ranger",
+            "a sauvé le panier des carriers",
+            "les sangles tiennent à nouveau",
+        ),
+        31 => Lesson(
+            Build,
+            "Construire",
+            "a démonté la rigole",
+            "les dalles sèchent au bord du champ",
+        ),
+        32 => Lesson(
+            Deliver,
+            "Livrer",
+            "a suivi la carte cousue",
+            "la piste mène à une brassée de bois",
+        ),
+        33 => Lesson(
+            Haul,
+            "Ranger",
+            "a défait la doublure du lit",
+            "les lanières sont roulées et prêtes à servir",
         ),
         _ => return None,
     })
@@ -173,9 +209,10 @@ impl Sim {
     }
 
     pub(super) fn story_option(&self, page: u8, choice: usize) -> String {
-        let offer = &BOOK[page as usize].3[choice];
+        let offer = &catalog(page).unwrap().3[choice];
         let mut label = offer.label();
-        if let (Some(next), Some(w)) = (offer.3, &self.tail.history.contact) {
+        if let (Some(next), Some(w)) = (lesson_key(page, choice as u8), &self.tail.history.contact)
+        {
             if let Some(Lesson(work, skill, _, _)) = lesson(next) {
                 let xp = self
                     .pawns
@@ -219,6 +256,7 @@ impl Sim {
 
 #[cfg(test)]
 mod tests {
+    use super::super::BOOK;
     use super::*;
     use crate::{Biome, Command};
 

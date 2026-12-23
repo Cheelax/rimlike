@@ -563,3 +563,7 @@ Contrats ajoutés le 2026-12-23 (rendez-vous à couvert) :
 Contrats ajoutés le 2026-12-23 (après le combat) :
 - Protocole 45, commande 46 Reunion, activité 47 et événement 62.
   Lecture reunion dans le Worker, fin facultative 0x525d. Voir docs/protocol.md.
+
+Contrats ajoutés le 2026-12-23 (trouvailles du camp) :
+- Protocole 46, pages 28 à 30, leçons 28 à 33. Commande ChooseStory,
+  lecture story et format de snapshot inchangés. Voir docs/protocol.md.

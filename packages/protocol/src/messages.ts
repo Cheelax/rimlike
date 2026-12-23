@@ -56,7 +56,8 @@
 // Version 43 : secours au titulaire après compression.
 // Version 44 : repli facultatif après pansement, activité 46.
 // Version 45 : retrouvailles après une compression, activité 47.
-export const PROTOCOL_VERSION = 45;
+// Version 46 : tirage local du carnet et leçons au camp.
+export const PROTOCOL_VERSION = 46;
 
 /** Ticks de simulation par seconde. Contrat partagé par tous les clients. */
 export const TICK_RATE = 60;

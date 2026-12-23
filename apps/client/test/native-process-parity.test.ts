@@ -428,14 +428,14 @@ describe("le vrai processus natif produit le même état que le WASM", () => {
       browser.set_zone(2, 12, 11, 20, 15);
       browser.step(28_920);
       expect(browser.story()[1]).toBe("La part du marchand");
-      for (const label of ["Accepter", "Finir la mouture", "Honorer"]) {
+      for (const label of ["Accepter", "Récupérer les sangles", "Honorer"]) {
         const page = label === "Honorer" ? browser.contract() : browser.story();
         expect(page[3]).toContain(label);
         await native.restore(map, browser.snapshot());
         const tick = browser.tick();
         const orders = [0, 1].map(c => wasm.WasmSim.encode_choose_story(Number(page[0]), c));
         if (label === "Honorer") {
-          expect(browser.story()[1]).toBe("Le repas des absents");
+          expect(browser.story()[1]).toBe("Le coffre à double fond");
           orders.splice(1, 0, wasm.WasmSim.encode_choose_story(Number(browser.story()[0]), 1));
           orders.push(orders[0]);
         }
@@ -452,9 +452,9 @@ describe("le vrai processus natif produit le même état que le WASM", () => {
         resumed.free();
         await native.remove(map);
         if (label === "Accepter") browser.step(3_719);
-        if (label === "Finir la mouture") browser.step(25_080);
+        if (label === "Récupérer les sangles") browser.step(25_080);
       }
-      expect(browser.story()[6]).toContain("Sculpter");
+      expect(browser.story()[6]).toContain("Briser le fond");
       expect(browser.contract()).toEqual([]);
       expect(browser.story_notes().join(" ")).toContain("Promesse tenue");
     } finally {
@@ -1025,6 +1025,35 @@ describe("le vrai processus natif produit le même état que le WASM", () => {
       browser.free();
       await native.remove(map);
     }
+  });
+
+  it.each([0, 1])("tire le coffre et conserve son dépôt unique, choix %i", async choice => {
+    const map = "coffre-" + choice;
+    const sim = wasm.WasmSim.new_scaled(15n, 64, 64, 4, 1);
+    try {
+      sim.set_zone(1, 24, 24, 40, 40);
+      sim.designate(3, 0, 0, 63, 63);
+      sim.step(13_200);
+      await native.restore(map, sim.snapshot());
+      sim.step(1);
+      await native.step(map, 13_200, [[]]);
+      expect(sim.story()[1]).toBe("Le coffre à double fond");
+      expect((await native.inspect(map)).hash).toBe(sim.hash());
+      const commands = [choice, 1 - choice].map(c => wasm.WasmSim.encode_choose_story(1, c));
+      commands.forEach(c => sim.apply_encoded(c));
+      sim.step(1);
+      await native.step(map, 13_201, [commands]);
+      const copy = wasm.WasmSim.restore((await native.snapshot(map)).data);
+      try {
+        expect(copy.story()).toEqual(sim.story());
+        copy.step(1200);
+        sim.step(1200);
+        await native.step(map, 13_202, Array.from({ length: 1200 }, () => []));
+        expect(copy.story_notes().filter(t => t.includes("Dépôt en"))).toHaveLength(1);
+        expect(copy.hash()).toBe(sim.hash());
+        expect(Buffer.from((await native.snapshot(map)).data).equals(sim.snapshot())).toBe(true);
+      } finally { copy.free(); }
+    } finally { sim.free(); await native.remove(map); }
   });
 
   it("arbitre deux choix de récit puis livre une seule fois après reprise", async () => {

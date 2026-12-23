@@ -670,6 +670,12 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-23 — **Les trouvailles du camp.** Environ deux ouvertures du
+  directeur par jour rapide sur les camps gérés. Les trois pages locales
+  partagent donc le tirage et le repos existants. Leur conclusion arrive
+  avec le dépôt, sans nouvelle sollicitation. Le témoin garde une leçon
+  par geste, même si le lieu change. [Mesures](benchmarks/recits/camp/README.md).
+
 - 2026-12-23 — **Après le combat.** Le geste qui ferme les plaies encore
   ouvertes fixe le duo, même en cas de relève. Une page par camp après
   rétablissement, sans immobiliser les colons en attente de réponse.
