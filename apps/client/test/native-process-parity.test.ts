@@ -159,6 +159,34 @@ describe("le vrai processus natif produit le même état que le WASM", () => {
     }
   });
 
+  it("retrouve le secouriste et reprend le trajet dans les deux sens", async () => {
+    const browser = wasm.WasmSim.new_scaled(4n, 64, 64, 4, 1);
+    const map = "merci";
+    try {
+      browser.trigger_raid();
+      browser.step(5641);
+      expect(Array.from(browser.reunion().slice(0, 3))).toEqual([0, 1, 3]);
+      await native.restore(map, browser.snapshot());
+      for (const n of [1, 120, 250, 400]) {
+        const commands = [1, 0].map(choice => wasm.WasmSim.encode_reunion(1, 3, choice));
+        for (const command of commands) browser.apply_encoded(command);
+        await native.step(map, browser.tick(), Array.from({ length: n }, (_, i) => i ? [] : commands));
+        browser.step(n);
+        const snapshot = (await native.snapshot(map)).data;
+        expect(Buffer.from(snapshot).equals(browser.snapshot())).toBe(true);
+        const copy = wasm.WasmSim.restore(snapshot);
+        expect(copy.hash()).toBe(browser.hash());
+        copy.free();
+        await native.remove(map);
+        await native.restore(map, snapshot);
+      }
+      expect(browser.reunion()[0]).toBe(3);
+    } finally {
+      browser.free();
+      await native.remove(map);
+    }
+  });
+
   it("reprend la nuit en chemin puis sous les étoiles", async () => {
     const browser = wasm.WasmSim.new_scaled(3n, 48, 48, 4, 1);
     const map = "etoiles";

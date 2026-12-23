@@ -12,12 +12,13 @@ export function saveStorySpeed(enabled: boolean): void {
   catch { /* Le réglage reste valable pour cette session. */ }
 }
 
-type Pages = { stars?: number[] } & Pick<FrameMessage, "lesson" | "harvestMeal" | "story" | "contract" | "traveler" | "beacon" | "frost">;
+type Pages = { reunion?: number[]; stars?: number[] } & Pick<FrameMessage, "lesson" | "harvestMeal" | "story" | "contract" | "traveler" | "beacon" | "frost">;
 
 // Les compteurs, les motifs d'attente et la disponibilité des boutons
 // évoluent sans ouvrir de nouvelle décision.
-export function timedChoices({ stars, lesson, harvestMeal: basket, story, contract, traveler, beacon, frost }: Pages) {
+export function timedChoices({ reunion, stars, lesson, harvestMeal: basket, story, contract, traveler, beacon, frost }: Pages) {
   const choices = new Map<string, string>();
+  if (reunion?.[0] === 0) choices.set("reunion", "Après le combat");
   if (stars?.[18] === 10 && stars[38] === 0) choices.set("stoneRelay", "Passer la piste");
   if (stars?.[18] === 0) choices.set("stone", "La pierre du matin");
   if (stars?.[0] === 0) choices.set("stars", "La nuit des étoiles filantes");

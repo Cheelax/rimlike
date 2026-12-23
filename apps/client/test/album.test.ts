@@ -5,6 +5,18 @@ const empty: AlbumSource = {
   lesson: [], basket: [], notes: {}, entries: [], ticksPerDay: 14400, clockOffsetTicks: 0,
 };
 
+it("ne garde que le duo réuni et ses portraits, sans identifiant ni texte libre", () => {
+  const notes = { patient: ["Victor"], medic: ["Zoe"], reunion: ["privé"] };
+  const source = { ...empty, notes, reunion: [3, 123456, 234567] };
+  const [pin] = keepsakes(source);
+  expect(restoreFact(pin.facts)).toEqual(pin);
+  expect(pin.body).toContain("Victor");
+  expect(pin.body).toContain("Zoe");
+  expect(JSON.stringify(pin)).not.toMatch(/123456|234567|privé/);
+  for (const phase of [0, 1, 2, 4, 5, 6, 7, 8]) expect(keepsakes({ ...source, reunion: [phase] })).toEqual([]);
+  expect(() => restoreFact([62, 1, 2, 8, 0])).toThrow();
+});
+
 function build(status: number) {
   const lesson = Array(26).fill(0);
   lesson[0] = 4;

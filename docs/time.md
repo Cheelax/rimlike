@@ -394,3 +394,7 @@ puis limite de sortie indépendante de 2 400 ticks.
 Un jour glissant de besoins, soit 14 400 × K ticks à partir de la commande
 incluse. L’échéance est exclue. Les ticks de gel rattrapés comptent.
 Un deuxième ordre d’activation pendant ce délai ne le prolonge pas.
+
+Retrouvailles après compression. La mémoire attend deux jours locaux.
+Le choix (1 800 ticks), la marche et la conversation (240 ticks) sont
+physiques comme la veille des étoiles, indépendants de K.

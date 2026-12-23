@@ -4,7 +4,8 @@ import { BeaconPage } from "./BeaconPage";
 import { HarvestPage } from "./HarvestPage";
 import { StarPage } from "./StarPage";
 import { StonePage } from "./StonePage";
-import { encodeStars, encodeStone, encodeRation } from "./sim/commands";
+import { ReunionPage } from "./ReunionPage";
+import { encodeReunion, encodeStars, encodeStone, encodeRation } from "./sim/commands";
 import { LessonPage } from "./LessonPage";
 import { encodeAssignBuild, encodeTeachBuild, encodeHarvestMeal, encodeBringFodder, encodeFrost, encodeBeacon } from "./sim/commands";
 import { MealRoutes } from "./MealRoutes";
@@ -23,7 +24,7 @@ import { factionDefinite } from "./factions";
 import { FactionsPanel } from "./FactionsPanel";
 import { HelpPanel } from "./HelpPanel";
 import { FirstStepsPanel } from "./FirstStepsPanel";
-import { restoredJournal } from "./travelerJournal";
+import { restoredJournal, storyEntry } from "./travelerJournal";
 import { Prairie } from "./Prairie";
 import { AidPanel } from "./AidPanel";
 import { StoryPage } from "./StoryPage";
@@ -450,6 +451,7 @@ interface Stats {
   aidStatus: number[];
   contract: string[];
   storyNotes: Record<string, string[]>;
+  reunion: number[];
   stars: number[];
   lesson: number[];
   harvestMeal: number[];
@@ -553,6 +555,7 @@ const INITIAL: Stats = {
   aidStatus: [],
   contract: [],
   storyNotes: {},
+  reunion: [],
   stars: [],
   lesson: [],
   harvestMeal: [],
@@ -780,7 +783,7 @@ export function App() {
   const setShowOptions = (value: PanelToggle) => setPanel("options", value);
   const showHelp = activePanel === "help";
   const setShowHelp = (value: PanelToggle) => setPanel("help", value);
-  const albumFrame = useRef<Pick<FrameMessage, "stars" | "lesson" | "harvestMeal" | "storyNotes" | "events" | "ticksPerDay" | "tick" | "timeOfDay"> | null>(null);
+  const albumFrame = useRef<Pick<FrameMessage, "reunion" | "stars" | "lesson" | "harvestMeal" | "storyNotes" | "events" | "ticksPerDay" | "tick" | "timeOfDay"> | null>(null);
   const [album, setAlbum] = useState<Keepsake[] | null>(null);
   const albumTick = useRef(0);
   const localPins = useRef<Keepsake[]>([]);
@@ -998,7 +1001,7 @@ export function App() {
     setShowJournal(true);
     albumTick.current = frame.tick;
     setAlbum(keepsakes({
-      stars: frame.stars, lesson: frame.lesson, basket: frame.harvestMeal, notes: frame.storyNotes, entries,
+      reunion: frame.reunion, stars: frame.stars, lesson: frame.lesson, basket: frame.harvestMeal, notes: frame.storyNotes, entries,
       ticksPerDay: frame.ticksPerDay,
       clockOffsetTicks: (frame.timeOfDay - frame.tick % frame.ticksPerDay + frame.ticksPerDay) % frame.ticksPerDay,
     }));
@@ -1010,9 +1013,14 @@ export function App() {
   const stars = stats.stars;
   const starKey = stars.length > 18 ? 20 + Math.max(3, stars[18]) : stars[0] < 3 ? 0 : stars[0];
   useEffect(() => { if (!stars.length) foldStars(-1); }, [stars.length]);
-  const showStars = stars.length > 0 && foldedStars !== starKey && pageVisible && !bookOpen && !showJournal;
-  const showLesson = !showStars && lesson.length > 0 && foldedLesson !== lessonKey && pageVisible && !bookOpen;
-  const showBasket = !showStars && !showLesson && basket.length > 0 && foldedBasket !== basketKey
+  const [foldedReunion, foldReunion] = useState(-1);
+  const reunion = stats.reunion;
+  const reunionKey = reunion[0] < 3 ? 0 : reunion[0];
+  useEffect(() => { if (!reunion.length) foldReunion(-1); }, [reunion.length]);
+  const showReunion = reunion.length > 0 && foldedReunion !== reunionKey && pageVisible && !bookOpen && !showJournal;
+  const showStars = !showReunion && stars.length > 0 && foldedStars !== starKey && pageVisible && !bookOpen && !showJournal;
+  const showLesson = !showReunion && !showStars && lesson.length > 0 && foldedLesson !== lessonKey && pageVisible && !bookOpen;
+  const showBasket = !showReunion && !showStars && !showLesson && basket.length > 0 && foldedBasket !== basketKey
     && pageVisible && !bookOpen && !mealOpen && (!nightOpen || !!stats.frost[14]);
   const multi = session?.mode === "multi";
   /** Case du globe jouée en ce moment, `null` en solo ou en salle nommée. */
@@ -1545,7 +1553,7 @@ export function App() {
         }
         audio.current?.event(kind);
         const arg = events[o + 3];
-        let text = kind >= 51 && kind <= 61 ? [kind === 61 ? "Piste" : kind === 60 ? "Étoiles" : kind === 59 ? "Gel" : kind === 58 ? "Balise" : kind === 57 ? "Secours" : kind === 56 ? "Repas" : kind === 55 ? "Dépeçage" : kind === 54 ? "Relève" : storyLabel(kind, arg), ...(notes["e" + seq] ?? [])].join(" · ") : eventLabel(kind, arg, names, goodwill, previousNames);
+        let text = kind >= 51 && kind <= 62 ? storyEntry(kind, arg, seq, storyLabel, notes) : eventLabel(kind, arg, names, goodwill, previousNames);
         // L'annonce de raid (21) ne porte que la manière d'aborder la colonie
         // (`arg`) : la tribu qui la mène est un champ à part du `frame`
         // (`lastRaidFaction`), posé par le sim au même tick que l'événement —
@@ -1719,12 +1727,12 @@ export function App() {
           speed = 1;
           setSlowdown(f.slowdown);
         }
-        if (f.slowdown || lastFrame?.stars[0] !== f.stars[0] || lastFrame?.stars[18] !== f.stars[18] ||
+        if (lastFrame?.reunion[0] !== f.reunion[0] || f.slowdown || lastFrame?.stars[0] !== f.stars[0] || lastFrame?.stars[18] !== f.stars[18] ||
             (f.stars[18] === 10 && lastFrame?.stars[38] !== f.stars[38]) || lastFrame?.lesson[0] !== f.lesson[0] || lastFrame?.lesson[15] !== f.lesson[15] || lastFrame?.harvestMeal[0] !== f.harvestMeal[0] ||
             contractChanged(lastFrame?.contract ?? INITIAL.contract, f.contract) ||
             (freshSim && f.contract.length)) {
           setStats(prev => ({
-            ...prev, stars: f.stars, lesson: f.lesson, workSkills: f.skills, storyNotes: f.storyNotes,
+            ...prev, reunion: f.reunion, stars: f.stars, lesson: f.lesson, workSkills: f.skills, storyNotes: f.storyNotes,
             harvestMeal: f.harvestMeal, names: f.names, contract: f.contract, story: f.story, paused, speed,
           }));
         }
@@ -2893,7 +2901,7 @@ export function App() {
         aidStatus: f.aidStatus,
         contract: f.contract,
         storyNotes: f.storyNotes,
-        stars: f.stars, lesson: f.lesson,
+        reunion: f.reunion, stars: f.stars, lesson: f.lesson,
         harvestMeal: f.harvestMeal,
         missedMeal: f.missedMeal,
         frost: f.frost,
@@ -3599,9 +3607,10 @@ export function App() {
                 draw={points => rendererRef.current?.setAidRoute(points,points.length/2,true)}
                 send={o => worldRef.current?.orderAid(o)} focus={(x,y) => actionsRef.current?.focusTile(x,y)}
                 follow={id => actionsRef.current?.focusPawn(id)} />}
-            {stars.length > 0 && !showStars && <button onClick={() => { foldStars(-1); closePanel(); actionsRef.current?.clearSelection(); openBook(false); setShowJournal(false); }}>{stars.length > 18 ? "◆ La pierre du matin" : "✦ Nuit des étoiles"}</button>}
+            {reunion.length > 0 && !showReunion && <button onClick={() => { foldReunion(-1); closePanel(); actionsRef.current?.clearSelection(); openBook(false); setShowJournal(false); }}>Après le combat</button>}
+            {stars.length > 0 && !showStars && <button onClick={() => { foldReunion(reunionKey); foldStars(-1); closePanel(); actionsRef.current?.clearSelection(); openBook(false); setShowJournal(false); }}>{stars.length > 18 ? "◆ La pierre du matin" : "✦ Nuit des étoiles"}</button>}
             {lesson.length > 0 && !showLesson && lesson[0] <= 4 &&
-              <button onClick={() => { foldLesson(-1); closePanel(); actionsRef.current?.clearSelection(); openBook(false); }}>
+              <button onClick={() => { foldReunion(reunionKey); foldLesson(-1); closePanel(); actionsRef.current?.clearSelection(); openBook(false); }}>
                 {lesson[0] === 4 ? "Carnet · Premier chantier" : "Premier chantier à deux"}
               </button>}
             {basket.length > 0 && !showBasket && (basket[0] <= 3 || [7, 8].includes(basket[0])) &&
@@ -3780,6 +3789,9 @@ export function App() {
           {ownCamp && bookOpen && globe && worldNet && roomTile !== null &&
             <AidPanel session={net} compare={compare} key={"aid-" + roomTile} tile={roomTile} net={worldNet} globe={globe} contract={stats.contract}
               status={stats.aidStatus} send={o => worldRef.current?.orderAid(o)} close={() => openBook(false)} />}
+          {showReunion && <ReunionPage data={reunion} notes={stats.storyNotes} renderer={rendererRef}
+            order={choice => bridgeRef.current?.issue(encodeReunion(reunion[1], reunion[2], choice))}
+            fold={() => foldReunion(reunionKey)} album={openAlbum} />}
           {showStars && stars.length > 18 && <StonePage data={stars} notes={stats.storyNotes}
             renderer={rendererRef} order={choice => bridgeRef.current?.issue(encodeStone(choice))}
             fold={() => foldStars(starKey)} album={openAlbum} />}
@@ -3798,13 +3810,13 @@ export function App() {
               focus={(x,y) => rendererRef.current?.frameOn(x + .5, y + .5, 1.6)}
               answer={share => bridgeRef.current?.issue(encodeHarvestMeal(share))}
               fold={() => foldBasket(basketKey)} />}
-          {!showStars && !showLesson && !showBasket && meal.length > 0 && activePanel === null && !stats.inspect && !bookOpen &&
+          {!showReunion && !showStars && !showLesson && !showBasket && meal.length > 0 && activePanel === null && !stats.inspect && !bookOpen &&
             (mealOpen ? <MissedMeal data={meal} close={() => foldMeal(meal[7])}
               focus={(x,y) => rendererRef.current?.frameOn(x + .5, y + .5, 1.6)}
               tool={name => { foldMeal(0); setTool(name); }}
               store={(x,y) => bridgeRef.current?.issue(encodeSetZone(ZONE.Stockpile,x,y,x,y))} /> :
               !meal[7] && <button className="meal-return" onClick={() => foldMeal(-1)}>Repas manqué</button>)}
-          {!showStars && !showLesson && !showBasket && !mealOpen && stats.frost.length > 0 && activePanel === null && !stats.inspect && !bookOpen &&
+          {!showReunion && !showStars && !showLesson && !showBasket && !mealOpen && stats.frost.length > 0 && activePanel === null && !stats.inspect && !bookOpen &&
             (nightOpen ? <FrostPage data={stats.frost} names={stats.names}
               read={async () => await bridgeRef.current?.rpc("frost", true) as number[]}
               focus={(x, y) => rendererRef.current?.frameOn(x + .5, y + .5, 1.6)}
@@ -3812,7 +3824,7 @@ export function App() {
               order={(action, id, job) => bridgeRef.current?.issue(encodeFrost(action, id, job))}
               close={() => hideNight(nightKey)} /> :
               !stats.frost[14] && <aside className="first-steps beacon-page frost-return"><button onClick={() => hideNight("")}>La première gelée</button></aside>)}
-          {!showStars && !showLesson && !showBasket && !mealOpen && !nightOpen && stats.beacon.length > 0 && showBeacon && activePanel === null && !stats.inspect && !bookOpen &&
+          {!showReunion && !showStars && !showLesson && !showBasket && !mealOpen && !nightOpen && stats.beacon.length > 0 && showBeacon && activePanel === null && !stats.inspect && !bookOpen &&
             <BeaconPage key={passage ? "lise" : "balise"} data={stats.beacon} weather={stats.weather} names={stats.names}
               overview={() => rendererRef.current?.frameBeaconRoute()}
               close={() => passage ? closeCrossing(true) : closeBeacon(true)}
@@ -3823,14 +3835,14 @@ export function App() {
                 ? rendererRef.current?.frameOn(stats.beacon[7] + .5, stats.beacon[8] + .5, 3)
                 : actionsRef.current?.focusTile(stats.beacon[1], stats.beacon[2])}
               order={(id, job, stop, phase = stats.beacon[0]) => bridgeRef.current?.issue(encodeBeacon(phase, id, job, stop))} />}
-          {!showStars && page.length > 0 && pageVisible && !(ownCamp && bookOpen) &&
+          {!showReunion && !showStars && page.length > 0 && pageVisible && !(ownCamp && bookOpen) &&
             <StoryPage key={page[0]} data={page}
             requested={requested}
             aid={ownCamp ? () => openBook(true) : undefined}
             contract={inContracts} back={() => showContract(undefined)} other={stats.story[1]}
             focus={(x,y) => rendererRef.current?.focusOn(x + 0.5, y + 0.5)}
             choose={(serial, choice) => bridgeRef.current?.issue(encodeChooseStory(serial, choice))} />}
-          {page.length === 0 && stats.traveler.length > 0 && (
+          {!showReunion && page.length === 0 && stats.traveler.length > 0 && (
             <TravelerPage key={travelerVisit} hidden={activePanel !== null || !!stats.inspect || stats.selection.length > 0}
               resume={() => actionsRef.current?.togglePause()} data={stats.traveler} witnesses={stats.witnesses} colonists={stats.colonistBadges}
               biome={BIOME_NAMES[stats.biome as keyof typeof BIOME_NAMES]} paused={stats.paused}

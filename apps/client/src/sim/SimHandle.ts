@@ -190,6 +190,7 @@ export class SimHandle implements SimLike {
     return notes;
   }
 
+  reunion(): number[] { return Array.from(this.inner.reunion()); }
   stars(): number[] { return Array.from(this.inner.stars()); }
   lesson(): number[] { return Array.from(this.inner.lesson()); }
   harvestMeal(): number[] { return Array.from(this.inner.harvest_meal()); }

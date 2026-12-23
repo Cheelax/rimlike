@@ -559,3 +559,7 @@ Contrats ajoutés le 2026-12-23 (rendez-vous à couvert) :
 - Protocole 44, commande 45 avec bits 31 et 30 de danger. Activité 46
   MeetMedic en fin de Job, suivi 128 en attente du premier pansement.
   En état 5 de firstAid, motif sur huit bits puis indice du repli prévu.
+
+Contrats ajoutés le 2026-12-23 (après le combat) :
+- Protocole 45, commande 46 Reunion, activité 47 et événement 62.
+  Lecture reunion dans le Worker, fin facultative 0x525d. Voir docs/protocol.md.

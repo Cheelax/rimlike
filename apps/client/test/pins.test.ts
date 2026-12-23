@@ -37,6 +37,17 @@ it("isole deux sauvegardes identiques et retrouve le point antérieur, sans incl
   expect(loadLocal(store, "AA==")).toEqual({ data: "AA==", pins: [], warning: "" });
 });
 
+it("l’épingle des retrouvailles reste privée pour le profil qui la choisit", async () => {
+  const pin = restoreFact([62, 36, 35, 1, 3]);
+  const store = storage();
+  const a = await roomKey("wss://site", "camp", "a", 9);
+  const b = await roomKey("wss://site", "camp", "b", 9);
+  expect(changeRoom(store, a, 6200, [], [pin])).toBe("");
+  expect(readRoom(store.getItem(b), 6300)).toEqual([]);
+  expect(store.getItem(a)).not.toMatch(/Victor|Zoe|retrouv/);
+  expect(combine([pin], readRoom(store.getItem(a), 6300))).toEqual([pin]);
+});
+
 it("préserve le dernier point si le quota bloque la seconde écriture", () => {
   const store = storage();
   saveLocal(store, "save", "AA==", [visit]);

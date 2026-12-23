@@ -49,3 +49,11 @@ it("sépare les parcours de longueur variable et les deux tronçons", () => {
     [8, 2, 0, 1, 1, 1, 2, 1], [9, 1, 1, 1],
   ]);
 });
+
+it("remplace les retrouvailles à séquence égale lors du chargement", () => {
+  const saved = new Int32Array([10, 6200, 62, 3]);
+  const first = restoredJournal([], saved, {}, [], undefined, { e10: ["Merci"] });
+  saved[3] = 4;
+  const next = restoredJournal(first, saved, {}, [], undefined, { e10: ["Repos"] });
+  expect(next.map(e => e.text)).toEqual(["Retrouvailles · Repos"]);
+});

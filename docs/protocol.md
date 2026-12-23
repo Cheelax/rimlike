@@ -3230,3 +3230,19 @@ contient le renfort, la case et la limite en ticks, activité 46. La
 marche utilise le chemin sérialisé du colon. Le renfort garde Tend,
 seule réservation du patient. Les reprises de suivi gardent leurs
 valeurs 1 et 2. Les checkpoints v8 à v43 restent lisibles.
+
+## Après le combat (v45)
+
+La commande 46 Reunion transporte patient et secouriste (deux u32), puis
+un octet de choix (0 laisser souffler, 1 se retrouver). Seule la première
+réponse valide à la page unique est retenue. La fin facultative 0x525d
+mémorise les compressions puis la page, y compris pendant le trajet.
+Un ancien snapshot sans preuve de compression ne crée aucun duo rétroactif.
+
+La lecture reunion est vide ou contient la phase, les deux identifiants
+dans cet ordre, le délai et la durée passée ensemble en ticks, puis les
+deux couples x,y si les deux colons sont encore présents. Phases 0 offre,
+1 marche, 2 conversation, 3 merci, 4 repos, 5 silence, 6 interruption,
+7 refus, 8 trajet impossible. Activité 47, événement 62 (phase finale),
+prénoms figés dans patient et medic et conclusion dans reunion parmi les
+notes du carnet. Les épingles ne circulent pas dans le protocole.

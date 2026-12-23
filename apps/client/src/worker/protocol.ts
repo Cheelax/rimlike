@@ -250,6 +250,8 @@ export interface FrameMessage {
   readonly aidStatus: number[];
   /** Dette ou retour, au format de story, avec son propre numéro de décision. */
   readonly contract: string[];
+  /** Phase, patient, secouriste, délai, temps ensemble puis positions si présents. */
+  readonly reunion: number[];
   /** Nuit, duo, délai, site, observation, étoiles, période puis deux sites (v36).
    * Dès 18, piste facultative de la pierre du matin (docs/protocol.md, v39, relais en phase 10 dès 37). */
   readonly stars: number[];
