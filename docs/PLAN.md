@@ -670,6 +670,14 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-23 — **La cache sous la dalle.** Un seul rocher accessible,
+  moins de six vivres libres. Le choix mobilise un colon et consomme le
+  bloc uniquement au bout du travail. Le premier essai sur arbre n’est
+  jamais sorti en 72 parties. Le tirage supplémentaire sur une copie
+  du générateur laisse les pages ordinaires inchangées hors rencontre.
+  Protocole 48, refus explicite sur cette page, activité 48.
+  [Campagnes et rejeux](benchmarks/recits/penurie/README.md).
+
 - 2026-12-23 — **Variété du carnet.** Poids locaux multipliés par cinq
   pour les pages encore inédites, après exclusions et priorités.
   Les doublons tirés passent de 83 à 26 en 64 parties rapides.

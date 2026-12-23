@@ -330,6 +330,9 @@ pub enum Job {
         until: u64,
     },
     Reunion,
+    Salvage {
+        remaining: u32,
+    },
 }
 
 impl Job {
@@ -370,6 +373,7 @@ impl Job {
             Job::Apprentice => 43,
             Job::Stargaze => 44,
             Job::SeekStone => 45,
+            Job::Salvage { .. } => 48,
             Job::MeetMedic { .. } => 46,
             Job::Reunion => 47,
             Job::Flee => 13,

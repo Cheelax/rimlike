@@ -2,10 +2,12 @@
 mod bond;
 mod memory;
 mod merchant;
+mod salvage;
 use crate::{Biome, EventKind, ItemKind, Sim};
 pub(crate) use bond::Bond;
 pub(crate) use memory::History;
 pub(crate) use merchant::Contract;
+use salvage::CACHE;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -130,12 +132,12 @@ fn favor_new(weights: &mut [u32], past: u32) {
     }
 }
 
-const _: () = assert!(LOCAL as usize + CAMP.len() <= u32::BITS as usize);
+const _: () = assert!(LOCAL as usize + CAMP.len() == CACHE as usize && CACHE < u32::BITS as u8);
 
 impl Stories {
     pub(super) fn valid(&self) -> bool {
         self.scene.as_ref().is_none_or(|s| {
-            (catalog(s.page).is_some() && s.choice.is_none_or(|c| c < 2))
+            ((s.page == CACHE || catalog(s.page).is_some()) && s.choice.is_none_or(|c| c < 2))
                 || (merchant::valid(s.page) && s.choice.is_none())
         }) && self.recent.len() <= 5
             && self
@@ -176,19 +178,24 @@ impl Sim {
     }
 
     pub(super) fn choose_story(&mut self, serial: u32, choice: u8) {
+        if choice > 1 && !(choice == 2 && self.cache_open()) {
+            return;
+        }
         if self
             .tail
             .contract
             .as_ref()
             .is_some_and(|c| c.serial == serial)
         {
-            self.answer_contract(choice);
+            if choice < 2 {
+                self.answer_contract(choice);
+            }
             return;
         }
         let Some(book) = self.tail.stories.as_ref() else {
             return;
         };
-        if serial != book.serial || choice > 1 || self.tick >= book.due {
+        if serial != book.serial || self.tick >= book.due {
             return;
         }
         let Some(scene) = book.scene.as_ref() else {
@@ -199,6 +206,10 @@ impl Sim {
             return;
         }
         let page = scene.page;
+        if page == CACHE {
+            self.choose_cache(choice);
+            return;
+        }
         if merchant::valid(page) {
             self.answer_merchant(choice);
             return;
@@ -230,6 +241,10 @@ impl Sim {
     pub(super) fn tick_stories(&mut self) {
         self.tick_contract();
         self.tick_bond();
+        if self.cache_open() {
+            self.tick_cache();
+            return;
+        }
         if self.tick < FIRST
             || self
                 .tail
@@ -265,20 +280,23 @@ impl Sim {
                 }
             }
             self.push_event(EventKind::StorySettled, arg);
-            book.due = self.tick + REST + u64::from(self.rng.clone().below(2401));
-            if book.sequel.is_none() {
-                self.tail.history.forget_contact();
-                // Le prologue et les suites gardent leur cadence de dialogue.
-                // Ensuite, espacer les trouvailles avec la durée du jour.
-                if self.tick >= 28800 {
-                    book.due +=
-                        u64::from(self.day_scale() - 1) * u64::from(crate::TICKS_PER_DAY) / 2;
-                }
-            }
+            self.rest_story(&mut book);
         } else {
             self.open_story(&mut book);
         }
         self.tail.stories = Some(book);
+    }
+
+    fn rest_story(&mut self, book: &mut Stories) {
+        book.due = self.tick + REST + u64::from(self.rng.clone().below(2401));
+        if book.sequel.is_none() {
+            self.tail.history.forget_contact();
+            // Le prologue et les suites gardent leur cadence de dialogue.
+            // Ensuite, espacer les trouvailles avec la durée du jour.
+            if self.tick >= 28800 {
+                book.due += u64::from(self.day_scale() - 1) * u64::from(crate::TICKS_PER_DAY) / 2;
+            }
+        }
     }
 
     fn recent_crisis(&self) -> bool {
@@ -374,7 +392,7 @@ impl Sim {
             let scarce =
                 stock[Meal as usize] + stock[Vegetables as usize] + stock[Berries as usize] < 6;
             let harsh = matches!(self.biome(), Biome::Desert | Biome::Tundra | Biome::Ice);
-            let mut weights = [0; LOCAL as usize + CAMP.len()];
+            let mut weights = [0; CACHE as usize + 1];
             for (i, page) in BOOK.iter().enumerate() {
                 if b.recent.contains(&(i as u8)) {
                     continue;
@@ -412,9 +430,25 @@ impl Sim {
                     }
                 }
             }
+            let cache = if !b.recent.contains(&CACHE) {
+                self.cache_site(site)
+            } else {
+                None
+            };
+            if cache.is_some() {
+                weights[CACHE as usize] = 4;
+            }
             favor_new(&mut weights, self.tail.past_pages);
             // Lire le flux sans déplacer les tirages du climat, des raids et des secours.
-            let mut roll = self.rng.clone().below(weights.iter().sum());
+            // Conserver le tirage antérieur si la cache ne gagne pas.
+            // Le second tirage de la copie décide uniquement de son insertion.
+            let mut rng = self.rng.clone();
+            let extra = weights[CACHE as usize];
+            let base: u32 = weights[..CACHE as usize].iter().sum();
+            let mut roll = rng.below(base);
+            if extra > 0 && rng.below(base + extra) < extra {
+                roll = base;
+            }
             let id = weights
                 .iter()
                 .position(|&w| {
@@ -426,7 +460,9 @@ impl Sim {
                     }
                 })
                 .unwrap() as u8;
-            if id >= LOCAL {
+            if id == CACHE {
+                site = cache.unwrap();
+            } else if id >= LOCAL {
                 site = sites[(id - LOCAL) as usize].unwrap();
             }
             id
@@ -435,11 +471,19 @@ impl Sim {
         b.recent.push(page);
         if b.recent.len() > 5 {
             let old = b.recent.remove(0);
-            if catalog(old).is_some() {
+            if old == CACHE || catalog(old).is_some() {
                 self.tail.past_pages |= 1 << old;
             }
         }
-        if page == merchant::OFFER {
+        if page == CACHE {
+            self.tail.history.note(
+                self.next_event_seq,
+                format!(
+                    "Rocher en ({}, {}) · 2 baies ou 15 pierres, un seul bloc.",
+                    site.0, site.1
+                ),
+            );
+        } else if page == merchant::OFFER {
             self.tail.history.note(
                 self.next_event_seq,
                 format!("Basile propose à {witness} deux repas contre six légumes."),
@@ -481,6 +525,9 @@ impl Sim {
     }
 
     pub fn story_label(kind: u8, arg: u32) -> String {
+        if arg as u8 == CACHE {
+            return salvage::TITLE.into();
+        }
         if arg == u32::from(merchant::OFFER) {
             return merchant::TITLE.into();
         }
@@ -512,6 +559,9 @@ impl Sim {
         let Some(s) = &b.scene else {
             return self.bond_page(b.serial);
         };
+        if s.page == CACHE {
+            return self.cache_page(b, s);
+        }
         if merchant::valid(s.page) {
             return if s.page == merchant::OFFER {
                 self.merchant_page(b.serial, b.due, s)

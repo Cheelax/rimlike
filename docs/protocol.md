@@ -3267,3 +3267,14 @@ dernières pages. Tant que ce masque est nul, le format précédent reste
 utilisé. Au chargement d’une ancienne partie, les cinq dernières pages
 restent exclues et alimenteront le masque à leur sortie. Le passé plus
 ancien est inconnu.
+
+### Version 48 · La cache sous la dalle
+
+La page 31 accepte la commande 28 avec 0 pour les baies, 1 pour la pierre
+ou 2 pour refuser. Les autres pages ignorent 2. Le premier ordre valide
+sur le numéro en attente l’emporte. Le délai et le lieu restent dans Scene
+et Stories. L’activité 48 ajoute Salvage en fin de Job, avec le travail
+restant au contact. La version 48 relit les anciennes fins, dont 0x525e.
+Les événements 51 à 53 portent le lieu dans les notes du journal. À la
+clôture, l’octet de branche est nul sans dépôt. Le libellé de refus en
+story[15] indique aussi au client de marquer la case story[7..8].

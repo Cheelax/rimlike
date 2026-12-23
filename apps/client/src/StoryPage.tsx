@@ -14,6 +14,7 @@ export function StoryPage({ data, choose, focus, contract, back, other, aid, req
   const [serial, title, line, left, right, ticks, selected, x, y] = data;
   const person = data[13];
   const deadline = data[14];
+  const refusal = data[15];
   const seconds = Math.ceil(Number(ticks) / 60);
   return <aside className="first-steps traveler" data-open={!folded} aria-label={contract ? "Contrats" : "Récit"}>
     <div className="first-steps-heading">
@@ -33,6 +34,7 @@ export function StoryPage({ data, choose, focus, contract, back, other, aid, req
           <button key={index} className="route" disabled={!!data[11 + index]} onClick={() => choose(Number(serial), index)}>
             <b>{label}</b><br />{data[9 + index]}
           </button>)}
+        {refusal && <button className="route" onClick={() => choose(Number(serial), 2)}>{refusal}</button>}
         <button className="route" onClick={contract ? back : () => fold(true)}>{deadline ? "Décider plus tard" : "Laisser passer · replier"}</button>
       </>}
       <button className="route" onClick={() => focus(Number(x), Number(y))}>{person ?? "Voir le lieu du dépôt"}</button>
