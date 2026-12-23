@@ -1695,6 +1695,7 @@ export function App() {
         albumFrame.current = f;
         renderer.setStars(f.stars);
         renderer.setLesson(f.lesson);
+        renderer.setStorySite(f.story[15] ? { x: Number(f.story[7]), y: Number(f.story[8]) } : null);
         renderer.setBeacon(f.beacon);
         const now = performance.now();
         if (freshSim) {
@@ -3840,7 +3841,7 @@ export function App() {
             requested={requested}
             aid={ownCamp ? () => openBook(true) : undefined}
             contract={inContracts} back={() => showContract(undefined)} other={stats.story[1]}
-            focus={(x,y) => rendererRef.current?.focusOn(x + 0.5, y + 0.5)}
+            focus={(x,y) => page[15] ? rendererRef.current?.frameOn(x + .5, y + .5, 1.6) : rendererRef.current?.focusOn(x + 0.5, y + 0.5)}
             choose={(serial, choice) => bridgeRef.current?.issue(encodeChooseStory(serial, choice))} />}
           {!showReunion && page.length === 0 && stats.traveler.length > 0 && (
             <TravelerPage key={travelerVisit} hidden={activePanel !== null || !!stats.inspect || stats.selection.length > 0}

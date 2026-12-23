@@ -1049,6 +1049,30 @@ describe("le vrai processus natif produit le même état que le WASM", () => {
     } finally { sim.free(); await native.remove(map); }
   });
 
+  it.each([0, 1])("exploite une seule fois la cache, choix %i", async choice => {
+    const map = "cache-" + choice;
+    const sim = wasm.WasmSim.restore(readFileSync(new URL("../../../crates/sim/tests/fixtures/cache-v48.bin", import.meta.url)));
+    try {
+      await native.restore(map, sim.snapshot());
+      expect(sim.story()[1]).toBe("La cache sous la dalle");
+      expect((await native.inspect(map)).hash).toBe(sim.hash());
+      const commands = [choice, 1 - choice].map(c => wasm.WasmSim.encode_choose_story(Number(sim.story()[0]), c));
+      commands.forEach(c => sim.apply_encoded(c));
+      sim.step(1);
+      await native.step(map, 59_822, [commands]);
+      const copy = wasm.WasmSim.restore((await native.snapshot(map)).data);
+      try {
+        expect(copy.story()).toEqual(sim.story());
+        copy.step(1200);
+        sim.step(1200);
+        await native.step(map, 59_823, Array.from({ length: 1200 }, () => []));
+        expect(copy.story_notes().filter(t => t.includes(choice ? "15 pierres au sol" : "2 baies au sol"))).toHaveLength(1);
+        expect(copy.hash()).toBe(sim.hash());
+        expect(Buffer.from((await native.snapshot(map)).data).equals(sim.snapshot())).toBe(true);
+      } finally { copy.free(); }
+    } finally { sim.free(); await native.remove(map); }
+  });
+
   it.each([0, 1])("tire le coffre et conserve son dépôt unique, choix %i", async choice => {
     const map = "coffre-" + choice;
     const sim = wasm.WasmSim.new_scaled(15n, 64, 64, 4, 1);

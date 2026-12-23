@@ -24,8 +24,9 @@ function wrap(sim: WasmSim, offset: number, places: number[]) {
   };
 }
 
-it.each([70_000, 13_202, 5_641, 2_148, 18_001, 16_081, 8_281, 500, 22_166, 100_603, 655_561, 6_483, 6_482, 6_480, 0, 28_920, 57_721, 19_801, 13_201, 47_204, 100_800, 24_401, 7_600, 9_027, 10_799])("retrouve le même choix et le même hash après coupure au tick %i", async (offset) => {
+it.each([59_822, 70_000, 13_202, 5_641, 2_148, 18_001, 16_081, 8_281, 500, 22_166, 100_603, 655_561, 6_483, 6_482, 6_480, 0, 28_920, 57_721, 19_801, 13_201, 47_204, 100_800, 24_401, 7_600, 9_027, 10_799])("retrouve le même choix et le même hash après coupure au tick %i", async (offset) => {
   const { memory } = initSync({ module: readFileSync(new URL("../src/wasm/sim_bg.wasm", import.meta.url)) });
+  const cache = offset === 59_822;
   const weighted = offset === 70_000;
   const camp = offset === 13_202;
   const reunion = offset === 5_641;
@@ -47,7 +48,7 @@ it.each([70_000, 13_202, 5_641, 2_148, 18_001, 16_081, 8_281, 500, 22_166, 100_6
   const rain = offset === 7_600 || lise;
   const beacon = rain || offset === 24_401;
   const quick = offset === 100_800;
-  const server = await startServer({ port: 0, worldDayScale: weighted || camp || reunion || meal || relief || stone || stars || lesson || early || secondBasket || frost || merchant || quick || relay || beacon || offset === 13_201 ? 1 : 30, log: () => {}, roomOptions: { tickRate: 1200, bundleTicks: 18 } });
+  const server = await startServer({ port: 0, worldDayScale: cache || weighted || camp || reunion || meal || relief || stone || stars || lesson || early || secondBasket || frost || merchant || quick || relay || beacon || offset === 13_201 ? 1 : 30, log: () => {}, roomOptions: { tickRate: 1200, bundleTicks: 18 } });
   const clients: LockstepClient[] = [];
   const sims: WasmSim[] = [];
   const errors: string[] = [];
@@ -62,7 +63,7 @@ it.each([70_000, 13_202, 5_641, 2_148, 18_001, 16_081, 8_281, 500, 22_166, 100_6
     const client = new LockstepClient({
       transport,
       createSim: async (seed, width, height, biome, scale) => {
-        sim = weighted ? WasmSim.restore(readFileSync(new URL("../../../crates/sim/tests/fixtures/carnet-v47.bin", import.meta.url)))
+        sim = cache ? WasmSim.restore(readFileSync(new URL("../../../crates/sim/tests/fixtures/cache-v48.bin", import.meta.url))) : weighted ? WasmSim.restore(readFileSync(new URL("../../../crates/sim/tests/fixtures/carnet-v47.bin", import.meta.url)))
           : meal ? desertMeal(memory) : relief ? desertTrail() : stone ? WasmSim.restore(readFileSync(new URL("../../../crates/sim/tests/fixtures/stone-v36.bin", import.meta.url))) : lesson ? WasmSim.restore(readFileSync(new URL("../../../crates/sim/tests/fixtures/lesson-v34.bin", import.meta.url))) : basket ? WasmSim.restore(readFileSync(new URL(early ? "../../../crates/sim/tests/fixtures/first-v32.bin" : secondBasket
           ? "../../../crates/sim/tests/fixtures/return-v32.bin"
           : "../../../crates/sim/tests/fixtures/basket-v31.bin", import.meta.url))) : frost ? WasmSim.restore(readFileSync(new URL(feed ? "../../../crates/sim/tests/fixtures/feed-v29.bin" : "../../../crates/sim/tests/fixtures/frost-v27.bin", import.meta.url))) : relay ? WasmSim.restore(readFileSync(new URL("../../../crates/sim/tests/fixtures/lise-v26.bin", import.meta.url))) : quick
@@ -101,7 +102,7 @@ it.each([70_000, 13_202, 5_641, 2_148, 18_001, 16_081, 8_281, 500, 22_166, 100_6
           sim.step(398);
           sim.apply_encoded(WasmSim.encode_beacon(2, 3, 1, false));
           sim.step(1029);
-        } else if (!meal && !relief && !lesson && !basket && !quick && !frost) sim.step(offset);
+        } else if (!cache && !meal && !relief && !lesson && !basket && !quick && !frost) sim.step(offset);
         return wrap(sim, offset, places);
       },
       restoreSim: async (bytes) => {
@@ -131,7 +132,8 @@ it.each([70_000, 13_202, 5_641, 2_148, 18_001, 16_081, 8_281, 500, 22_166, 100_6
     await until(() => a.client.state.phase === "lobby");
     const b = join("bob");
     await until(() => a.client.state.players.length === 2);
-    if (weighted) a.client.startGame(1, 48, 48);
+    if (cache) a.client.startGame(5, 48, 48);
+    else if (weighted) a.client.startGame(1, 48, 48);
     else if (reunion) a.client.startGame(4, 64, 64);
     else if (meal) a.client.startGame(4, 48, 48);
     else if (relief) a.client.startGame(11, 48, 48);
@@ -141,6 +143,21 @@ it.each([70_000, 13_202, 5_641, 2_148, 18_001, 16_081, 8_281, 500, 22_166, 100_6
     else if (rain) a.client.startGame(4, 128, 128);
     else a.client.startGame(relay || camp ? 15 : beacon ? 38 : quick ? 1 : offset === 47_204 ? 7 : offset === 13_201 ? 5 : 42, 64, 64);
     await until(() => clients.every((c) => c.tick >= 3 && c.sim !== null));
+    if (cache) {
+      expect(a.sim().story()[1]).toBe("La cache sous la dalle");
+      const serial = Number(a.sim().story()[0]);
+      a.client.issue(WasmSim.encode_choose_story(serial, 1));
+      b.client.issue(WasmSim.encode_choose_story(serial, 0));
+      await until(() => !!a.sim().story()[6] && a.client.tick === b.client.tick);
+      expect(b.sim().story()[6]).toBe(a.sim().story()[6]);
+      b.drop();
+      await until(() => b.restored() > 0 && b.client.state.phase === "running");
+      await until(() => !a.sim().story().length && a.client.tick === b.client.tick);
+      expect(b.sim().story_notes().filter(t => /Dalle brisée|Bloc taillé/.test(t))).toHaveLength(1);
+      expect(b.sim().snapshot()).toEqual(a.sim().snapshot());
+      expect(errors).toEqual([]);
+      return;
+    }
     if (weighted) {
       // Reprendre avec la mémoire des tirages avant la huitième page.
       b.drop();

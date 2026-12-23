@@ -571,3 +571,8 @@ Contrats ajoutés le 2026-12-23 (trouvailles du camp) :
 Contrats ajoutés le 2026-12-23 (variété du carnet) :
 - Protocole 47, fin facultative 0x525e pour les pages sorties de la
   fenêtre récente. Indices persistants sur 32 bits, voir docs/protocol.md.
+
+Contrats ajoutés le 2026-12-23 (La cache sous la dalle) :
+- Protocole 48, page 31, commande 28 étendue au refus 2 pour cette page.
+- Job Salvage en fin de liste, activité 48. story[15] porte le refus et
+  signale le repère au sol. Aucune nouvelle fin de snapshot.

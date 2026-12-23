@@ -264,6 +264,7 @@ export class Renderer {
     new THREE.RingGeometry(.62, .72, 32).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ color: 0xffd25c, depthTest: false, transparent: true, depthWrite: false }),
   );
+  private readonly storyMark = this.buildMark.clone();
   private readonly inspectMark: THREE.Mesh;
   /**
    * Sélection courante (ids), réutilisé (jamais réalloué) par `setSelection` :
@@ -450,7 +451,8 @@ export class Renderer {
     this.gatheringMark.visible = false;
     this.scene.add(this.gatheringMark);
     this.buildMark.visible = false;
-    this.scene.add(this.buildMark);
+    this.storyMark.visible = false;
+    this.scene.add(this.buildMark, this.storyMark);
     const brass = new THREE.MeshStandardMaterial({ color: 0x86552b });
     const post = new THREE.Mesh(new THREE.CylinderGeometry(.19,.42,1.7,8), brass);
     post.position.y = .85;
@@ -1716,6 +1718,11 @@ export class Renderer {
   setInspected(tile: TilePos | null): void {
     this.inspectMark.visible = tile !== null;
     if (tile) this.inspectMark.position.set(tile.x + 0.5, 0.023, tile.y + 0.5);
+  }
+
+  setStorySite(tile: TilePos | null): void {
+    this.storyMark.visible = tile !== null;
+    if (tile) this.storyMark.position.set(tile.x + .5, .08, tile.y + .5);
   }
 
   frameBeaconRoute(): void {
