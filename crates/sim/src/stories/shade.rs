@@ -10,6 +10,16 @@ use serde::{Deserialize, Serialize};
 pub(super) const SHADE: u8 = 33;
 pub(super) const TITLE: &str = "Une place à l’ombre";
 const PAUSE: u32 = 360;
+const RELIEF: i32 = 60;
+
+fn seconds(ticks: u32) -> String {
+    let tenths = ticks.div_ceil(6);
+    format!("{},{}", tenths / 10, tenths % 10)
+}
+
+fn degrees(t: i32) -> String {
+    format!("{},{} °C", t / 10, t % 10)
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) struct Pair {
@@ -158,9 +168,9 @@ impl Sim {
         let [a, b] = &p.names;
         let (x, y) = p.seats[0];
         format!(
-            "{a} et {b} · {} °C dehors, {} °C dans la pièce ({x}, {y}).",
-            self.outdoor_temperature() / 10,
-            self.tile_temperature(x, y) / 10
+            "{a} et {b} · {} dehors. Pièce ({x}, {y}) plus chaude · {}.",
+            degrees(self.outdoor_temperature()),
+            degrees(self.tile_temperature(x, y))
         )
     }
     fn finish_shade(&mut self, reason: &str, success: bool) {
@@ -211,6 +221,41 @@ impl Sim {
             u32::from(SHADE) + 256 * u32::from(success),
         );
     }
+    fn shade_refused(&self, p: &Pair, idx: [usize; 2]) -> bool {
+        (0..2).any(|j| self.pawns[idx[j]].opinion_of(p.ids[1 - j]) < 0)
+    }
+    // Projection à parcours et santé constants, sans avancer le monde.
+    fn shade_warning(&self, p: &Pair, idx: [usize; 2], ticks: u32) -> Option<String> {
+        if p.start.is_none() && self.shade_refused(p, idx) {
+            return Some("Invitation refusée en l’état · avis négatif.".into());
+        }
+        let k = u64::from(self.day_scale());
+        let steps =
+            (self.tick.saturating_add(u64::from(ticks)).div_ceil(k) - self.tick.div_ceil(k)) as u32;
+        for i in idx {
+            let q = &self.pawns[i];
+            let cause = if q
+                .hunger
+                .saturating_sub(steps.saturating_mul(Self::hunger_loss(q, false)))
+                < crate::pawn::HUNGRY
+            {
+                "faim"
+            } else if q
+                .rest
+                .saturating_sub(steps.saturating_mul(crate::pawn::REST_DECAY))
+                < crate::pawn::TIRED
+            {
+                "fatigue"
+            } else {
+                continue;
+            };
+            return Some(format!(
+                "Interruption probable · {cause} de {} avant la fin.",
+                q.name
+            ));
+        }
+        None
+    }
     pub(super) fn choose_shade(&mut self, choice: u8) {
         if choice == 1 {
             self.finish_shade("les activités continuent", false);
@@ -224,7 +269,7 @@ impl Sim {
                 return;
             }
         };
-        if (0..2).any(|j| self.pawns[idx[j]].opinion_of(p.ids[1 - j]) < 0) {
+        if self.shade_refused(p, idx) {
             self.finish_shade("invitation refusée", false);
             return;
         }
@@ -296,7 +341,7 @@ impl Sim {
                 .as_ref()
                 .is_some_and(|p| p.together > 0 && p.ids.contains(&q.id))
         {
-            -60
+            -RELIEF
         } else {
             self.indoor_bonus(x, y)
         };
@@ -318,28 +363,37 @@ impl Sim {
         row[5] = b.due.saturating_sub(self.tick).to_string();
         row[7] = x.to_string();
         row[8] = y.to_string();
-        row[9] = "6 s ensemble · ressenti extérieur −6 °C hors habits. Repos et avis +6 max. chacun à la fin.".into();
+        row[9] = "Attente au chaud. Pendant 6 s à deux, ressenti extérieur −6 °C avant vêtements. À la fin seulement, repos et avis +6 points maximum chacun.".into();
         row[18] = format!("{} et {} · repos et lien", p.names[0], p.names[1]);
         row[10] = "Aucune interruption ni prime.".into();
         row[13] = format!("Voir l’abri ({x}, {y})");
         row[14] = format!("Encore {left} s à ×1. Sans réponse, chacun continue.");
         if let Ok(idx) = self.shade_pair(p) {
             if let Some(paths) = self.shade_paths(p, idx) {
-                let mut longest = 0;
+                let times = [0, 1].map(|j| {
+                    self.walk_ticks(&mut self.pawns[idx[j]].clone(), &paths[j])
+                        .unwrap_or_default()
+                });
+                let longest = times[0].max(times[1]);
                 for j in 0..2 {
                     let q = &self.pawns[idx[j]];
                     let (a, b) = q.tile();
-                    let ticks = self
-                        .walk_ticks(&mut q.clone(), &paths[j])
-                        .unwrap_or_default();
-                    longest = longest.max(ticks);
+                    let ticks = times[j];
+                    let felt = self.outdoor_temperature() - RELIEF + q.insulation_tenths();
                     row[2] += &format!(
-                        " {} {} · {} s, repos {} %, avis {}.",
+                        "\n{} · {} · trajet {} s, attente {} s. Repos {} %, avis {}. Ressenti en pause ≈ {}{}.",
                         if j == 0 { "Bleu" } else { "Or" },
                         q.name,
-                        ticks.div_ceil(60),
+                        seconds(ticks),
+                        seconds(longest - ticks),
                         q.rest / 10000,
-                        q.opinion_of(p.ids[1 - j])
+                        q.opinion_of(p.ids[1 - j]),
+                        degrees(felt),
+                        if felt > HOT_MOOD_TEMP {
+                            " (encore chaud)"
+                        } else {
+                            ""
+                        }
                     );
                     row.extend([a.to_string(), b.to_string()]);
                     for (a, b) in &paths[j] {
@@ -349,7 +403,11 @@ impl Sim {
                         row[19] = ((row.len() - 20) / 2).to_string();
                     }
                 }
-                let cost = (longest + PAUSE - p.together).div_ceil(60);
+                let remaining = longest + PAUSE - p.together;
+                let cost = seconds(remaining);
+                if let Some(warning) = self.shade_warning(p, idx, remaining) {
+                    row[2] += &format!("\n{warning}");
+                }
                 if let Some(t) = p.start {
                     row[6] = format!(
                         "{} s engagées chacun · pause {}/6 s",
@@ -391,7 +449,11 @@ impl Sim {
 }
 
 #[cfg(test)]
+#[path = "shade_audit.rs"]
+mod audit;
+#[cfg(test)]
 mod tests {
+    use super::audit;
     use super::*;
     use crate::{BuildKind, Command, Designation, Feature, Material, Zone, climate::Climate};
     const YES: Command = Command::ChooseStory {
@@ -481,6 +543,25 @@ mod tests {
             assert!(s.tail.shade.memory.is_some(), "{:?}", s.story_notes());
             assert!(s.pawns.iter().all(|q| q.job != Job::Shade));
         }
+    }
+    #[test]
+    fn preview_shows_heat_before_the_order() {
+        let mut s = prepared(1);
+        let before = s.snapshot();
+        let data = s.story();
+        assert_eq!(before, s.snapshot());
+        for text in ["plus chaude", "attente", "36,0 °C", "42,0 °C", "30,0 °C"] {
+            assert!(data[2].contains(text), "{data:?}");
+        }
+        assert!(data[9].contains("À la fin seulement"));
+        s.set_climate(Climate::new(450, 0));
+        assert!(s.story()[2].contains("encore chaud"));
+        let p = s.tail.shade.active.clone().unwrap();
+        let [i, _] = s.shade_pair(&p).unwrap();
+        s.pawns[i].hunger = crate::pawn::HUNGRY + 100;
+        assert!(s.story()[2].contains("faim"));
+        s.pawns[i].remember(p.ids[1], -100, s.tick);
+        assert!(s.story()[2].contains("avis négatif"));
     }
     #[test]
     fn legacy_and_priority() {
@@ -594,6 +675,94 @@ mod tests {
         }
     }
 
+    fn manage(s: &mut Sim) -> (u32, u32) {
+        let mut orders = vec![
+            Command::SetZone {
+                zone: Zone::Growing,
+                x0: 4,
+                y0: 4,
+                x1: 27,
+                y1: 27,
+            },
+            Command::Designate {
+                kind: Designation::Harvest,
+                x0: 0,
+                y0: 0,
+                x1: 31,
+                y1: 31,
+            },
+            Command::SetZone {
+                zone: Zone::Stockpile,
+                x0: 12,
+                y0: 12,
+                x1: 17,
+                y1: 18,
+            },
+            Command::Designate {
+                kind: Designation::Chop,
+                x0: 0,
+                y0: 0,
+                x1: 31,
+                y1: 31,
+            },
+        ];
+        let (ox, oy) = (18..=25)
+            .flat_map(|x| (7..=22).map(move |y| (x, y)))
+            .filter(|&(x, y)| {
+                (x..x + 4).all(|a| {
+                    (y..y + 3).all(|b| crate::build::can_place(&s.map, BuildKind::Wall, a, b))
+                })
+            })
+            .min_by_key(|&pt| (chebyshev(pt, (18, 15)), pt))
+            .unwrap_or((19, 14));
+        for x in 19..=22 {
+            for y in 14..=16 {
+                if y == 15 && (20..=21).contains(&x) {
+                    continue;
+                }
+                orders.push(Command::Build {
+                    kind: if (x, y) == (19, 15) {
+                        BuildKind::Door
+                    } else {
+                        BuildKind::Wall
+                    },
+                    material: Material::Wood,
+                    x0: (x + ox - 19) as i32,
+                    y0: (y + oy - 14) as i32,
+                    x1: (x + ox - 19) as i32,
+                    y1: (y + oy - 14) as i32,
+                });
+            }
+        }
+        s.step(&orders);
+        (ox, oy)
+    }
+    #[test]
+    #[ignore = "rejeu des pauses naturelles et des refus"]
+    fn shade_diagnostics() {
+        for (k, seed, climate) in [
+            (1, 13, Climate::new(380, 0)),
+            (30, 16, Climate::new(380, 0)),
+            (1, 23, Climate::new(380, 0)),
+            (1, 25, Climate::new(380, 0)),
+            (1, 30, Climate::new(380, 0)),
+            (1, 31, Climate::new(380, 0)),
+            (1, 3065882319, Climate::new(259, 114)),
+        ] {
+            let mut s = Sim::new_scaled_with_climate(seed, 32, 32, Biome::Desert, climate, k);
+            manage(&mut s);
+            while s.tick < 6 * u64::from(s.ticks_per_day()) && s.tail.shade.active.is_none() {
+                s.step(&[]);
+            }
+            assert!(s.tail.shade.active.is_some());
+            println!(
+                "diagnostic K{k} graine {seed} tick {} {:?}",
+                s.tick,
+                s.story()[2]
+            );
+            audit::trace(&s, k, seed);
+        }
+    }
     #[test]
     #[ignore = "campagne appariée et export de la scène Chromium"]
     fn shade_campaign() {
@@ -608,99 +777,48 @@ mod tests {
                 )
                 .unwrap();
             }
-            for biome in [Biome::Desert, Biome::TemperateForest] {
-                let (mut rooms, mut seen, mut pages, mut possible) = (0, 0, 0, 0);
-                for seed in 1..=32 {
-                    let mut s =
-                        Sim::new_scaled_with_climate(seed, 32, 32, biome, Climate::new(380, 0), k);
-                    let mut orders = vec![
-                        Command::SetZone {
-                            zone: Zone::Growing,
-                            x0: 4,
-                            y0: 4,
-                            x1: 27,
-                            y1: 27,
-                        },
-                        Command::Designate {
-                            kind: Designation::Harvest,
-                            x0: 0,
-                            y0: 0,
-                            x1: 31,
-                            y1: 31,
-                        },
-                        Command::SetZone {
-                            zone: Zone::Stockpile,
-                            x0: 12,
-                            y0: 12,
-                            x1: 17,
-                            y1: 18,
-                        },
-                        Command::Designate {
-                            kind: Designation::Chop,
-                            x0: 0,
-                            y0: 0,
-                            x1: 31,
-                            y1: 31,
-                        },
-                    ];
-                    let (ox, oy) = (18..=25)
-                        .flat_map(|x| (7..=22).map(move |y| (x, y)))
-                        .filter(|&(x, y)| {
-                            (x..x + 4).all(|a| {
-                                (y..y + 3)
-                                    .all(|b| crate::build::can_place(&s.map, BuildKind::Wall, a, b))
-                            })
-                        })
-                        .min_by_key(|&pt| (chebyshev(pt, (18, 15)), pt))
-                        .unwrap_or((19, 14));
-                    for x in 19..=22 {
-                        for y in 14..=16 {
-                            if y == 15 && (20..=21).contains(&x) {
-                                continue;
-                            }
-                            orders.push(Command::Build {
-                                kind: if (x, y) == (19, 15) {
-                                    BuildKind::Door
-                                } else {
-                                    BuildKind::Wall
-                                },
-                                material: Material::Wood,
-                                x0: (x + ox - 19) as i32,
-                                y0: (y + oy - 14) as i32,
-                                x1: (x + ox - 19) as i32,
-                                y1: (y + oy - 14) as i32,
-                            });
-                        }
-                    }
-                    s.step(&orders);
-                    let mut room = false;
-                    let mut serial = 0;
-                    for _ in 1..s.ticks_per_day() * if k == 1 { 6 } else { 3 } {
-                        s.step(&[]);
-                        room |= s.map.is_indoor(ox + 1, oy + 1);
-                        if let Some(b) = &s.tail.stories {
-                            if b.serial != serial {
-                                serial = b.serial;
-                                pages += 1;
-                                if b.scene.as_ref().is_some_and(|s| {
-                                    s.page >= 3 && !super::super::merchant::valid(s.page)
-                                }) && s.shade_candidate().is_some()
-                                {
-                                    possible += 1;
-                                }
-                                if s.tail.shade.active.is_some() {
-                                    seen += 1;
-                                    println!("naturel K{k} {biome:?} {seed} tick {}", s.tick);
-                                    compare(&s);
+            for series in ["chaud", "globe", "défaut"] {
+                for biome in [Biome::Desert, Biome::TemperateForest] {
+                    let (mut rooms, mut seen, mut pages, mut possible) = (0, 0, 0, 0);
+                    let mut hot_maps = 0;
+                    for (seed, climate) in audit::maps(series, biome) {
+                        let mut s = Sim::new_scaled_with_climate(seed, 32, 32, biome, climate, k);
+                        let mut hot = false;
+                        let (ox, oy) = manage(&mut s);
+                        let mut room = false;
+                        let mut serial = 0;
+                        for _ in 1..s.ticks_per_day() * if k == 1 { 6 } else { 3 } {
+                            s.step(&[]);
+                            hot |= s.outdoor_temperature() > HOT_MOOD_TEMP;
+                            room |= s.map.is_indoor(ox + 1, oy + 1);
+                            if let Some(b) = &s.tail.stories {
+                                if b.serial != serial {
+                                    serial = b.serial;
+                                    pages += 1;
+                                    if b.scene.as_ref().is_some_and(|s| {
+                                        s.page >= 3 && !super::super::merchant::valid(s.page)
+                                    }) && s.shade_candidate().is_some()
+                                    {
+                                        possible += 1;
+                                    }
+                                    if s.tail.shade.active.is_some() {
+                                        seen += 1;
+                                        println!("naturel K{k} {biome:?} {seed} tick {}", s.tick);
+                                        compare(&s);
+                                        if series == "chaud" {
+                                            audit::trace(&s, k, seed);
+                                        }
+                                    }
                                 }
                             }
                         }
+                        rooms += usize::from(room);
+                        hot_maps += usize::from(hot);
                     }
-                    rooms += usize::from(room);
+                    println!(
+                        "{series} K{k} {biome:?} cartes chaudes {hot_maps} abris {rooms}/32 pages {pages} éligibles après ouverture {possible} pauses {seen}"
+                    );
                 }
-                println!(
-                    "K{k} {biome:?} abris {rooms}/32 pages {pages} éligibles après ouverture {possible} pauses {seen}"
-                );
             }
         }
     }

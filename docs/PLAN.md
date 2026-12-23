@@ -676,6 +676,10 @@ est un joueur de plus, présent partout.
   peuvent coûter davantage que le répit. Le tirage suit les priorités du
   carnet et utilise une copie du flux. Protocole 52.
   [Comparaisons et captures](benchmarks/recits/ombre/README.md).
+  Sur 32 déserts du globe, une seule proposition à K1 et aucune à K30 dans
+  les fenêtres étudiées. Le carnet annonce l’attente au chaud, le ressenti
+  et les refus ou besoins prévisibles. Le départ décalé reste un essai
+  de mesure. [Trajectoires et témoins](benchmarks/recits/ombre/trajectoires.md).
 
 - 2026-12-23 — **Reprendre le seuil.** En forêt 6 à K30, 10 800 ticks
   de minage dépassent les 4 200 ticks de réponse. Report volontaire

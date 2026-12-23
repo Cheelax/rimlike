@@ -1,7 +1,10 @@
 # Une place à l’ombre
 
-Le repos vaut surtout le détour quand l’abri est proche. En désert 13 à
-K1, la pause retire 720 ticks au-dessus de 32 °C mais l’excès cumulé passe
+[Détail par colon, refus, interruptions, départ décalé et climats ordinaires](trajectoires.md)
+
+Le coût dépend de la marche, de l’attente et du temps passé dans la pièce
+après le repos. En désert 13 à K1, la pause retire 720 ticks au-dessus
+de 32 °C mais l’excès cumulé passe
 de 21 390 à 49 842 dixièmes de degré × tick. La pièce ajoute 6 °C avant
 l’arrivée du second colon. La pause terminée rapporte jusqu’à 60 000 unités
 de repos et 6 d’avis à chacun, sans prélèvement en stock.
@@ -65,8 +68,9 @@ des écarts positifs au seuil en dixièmes de degré × tick.
 | Préparée K1 | 824 / 1 232 | 976 / 0 | 1 080 / 1 800 | 58 820 / 80 440 | +120 000 |
 | Préparée K30 | 824 / 1 800 | 976 / 0 | 1 080 / 1 800 | 50 580 / 72 000 | +120 000 |
 
-À K1 les graines 4, 8, 13, 19, 21, 22 et 29 terminent. Les graines 23,
-25, 30 et 31 ne gagnent aucun repos supplémentaire. À K30 la proposition
+À K1 les graines 4, 8, 13, 19, 21, 22 et 29 terminent. La faim
+interrompt les graines 23 et 31. Les graines 25 et 30 donnent un refus
+immédiat. À K30 la proposition
 arrive au tick 1 125 177. Les scènes préparées aménagent directement la
 pièce et sollicitent le tirage au tick 2 pendant la coupe. Elles servent
 à tester la mécanique et ne comptent jamais dans la fréquence naturelle.
@@ -80,6 +84,10 @@ un autre lieu accessible. L’album propose le dernier succès jusqu’à son
 remplacement, les épingles restent privées et manuelles.
 
 ## Partie Chromium, scène préparée K1
+
+Les captures de cette scène précèdent l’ajout des prévisions. Les
+[captures des scènes naturelles](trajectoires.md#contrôle-dans-chromium)
+montrent le carnet mis à jour.
 
 Lancer le client de développement après le build WASM. En solo, mettre
 en pause et charger les octets de shade1.bin avec
@@ -96,7 +104,7 @@ choisir l’album local, sélectionner la scène et l’épingler.
 Leurs avis passent de 0 à 6. Le souvenir retient les 37 °C de la fin de
 la pause, et non les 36 °C de la proposition.
 
-Contrôles locaux Windows GNU, une compilation à la fois. 621 tests Rust,
+Contrôles locaux Windows GNU, une compilation à la fois. 622 tests Rust,
 Clippy avec avertissements interdits, fuzz de quatre graines de 4 000 ticks
 à six ordres par tick, puis builds natif et WASM. Vérifications de types
 protocole, serveur et client, 78 tests protocole, 304 serveur et 774 client,
