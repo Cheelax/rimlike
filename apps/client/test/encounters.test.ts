@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHOICE, choiceWaits, contractDue, ENDED, frontSheet, heldSheet, newsOf, rankOf, RUNNING, storyRank, type Sheet, type SheetId } from "../src/encounters";
+import { CHOICE, choiceLeft, choiceWaits, contractDue, ENDED, frontSheet, heldSheet, newsOf, rankOf, RUNNING, storyRank, type Sheet, type SheetId } from "../src/encounters";
 
 const sheet = (id: SheetId, rank: number, open = true): Sheet => ({ id, rank, open });
 /** Tampon de `n` zéros avec quelques valeurs posées. */
@@ -152,6 +152,30 @@ describe("doigt posé sur la carte", () => {
     expect(heldSheet("lesson", "lesson", list, true)).toBe("lesson");
     expect(heldSheet(undefined, "meal", list, true)).toBeUndefined();
     expect(heldSheet("lesson", "reunion", list, true)).toBeUndefined();
+  });
+
+  it("retient aussi Basile, premier de la liste, jusqu’à la demande du joueur", () => {
+    // App place le contrat en tête et lève `busy` quand le joueur ouvre l’annonce.
+    const back = [sheet("story", CHOICE), ...list];
+    const front = frontSheet(back, undefined, true);
+    expect(front).toBe("story");
+    expect(heldSheet(front, undefined, back, true)).toBeUndefined();
+    expect(heldSheet(frontSheet(back, "story", true), undefined, back, false)).toBe("story");
+  });
+
+  it("annonce le délai du choix, celui que montre sa page", () => {
+    expect(choiceLeft("reunion", row(9, { 3: 900 }))).toBe(900);
+    expect(choiceLeft("stars", row(18, { 3: 1200 }))).toBe(1200);
+    expect(choiceLeft("stars", row(40, { 3: 1, 24: 600 }))).toBe(600);
+    expect(choiceLeft("basket", row(14, { 9: 3600 }))).toBe(3600);
+    expect(choiceLeft("beacon", row(6, { 3: 800 }))).toBe(800);
+    expect(choiceLeft("beacon", row(15, { 3: 1, 6: 1, 9: 700 }))).toBe(700);
+    expect(choiceLeft("traveler", row(9, { 3: 500 }))).toBe(500);
+    expect(choiceLeft("frost", row(28, { 4: 300 }))).toBe(300);
+    // La garde déjà en poste, la leçon et le repas manqué n’ont pas d’échéance chiffrée.
+    expect(choiceLeft("frost", row(28, { 0: 2, 4: 300, 13: 1 }))).toBeUndefined();
+    expect(choiceLeft("lesson", row(16, {}))).toBeUndefined();
+    expect(choiceLeft("meal", row(8, {}))).toBeUndefined();
   });
 });
 

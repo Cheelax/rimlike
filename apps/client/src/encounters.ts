@@ -46,14 +46,30 @@ export function contractDue(contract: readonly string[]): string | undefined {
   return contract[3] && !contract[6] ? contract[0] : undefined;
 }
 
+/** Ticks avant l'expiration d'un choix ouvert. La leçon et le repas manqué n'en ont pas. */
+const LEFT: Partial<Record<keyof typeof RANKS, (d: Row) => number | undefined>> = {
+  reunion: (d) => d[3],
+  stars: (d) => d.length > 18 ? d[24] : d[3],
+  // Après minuit, le second choix de la garde n'a pas d'échéance propre.
+  frost: (d) => d[0] ? undefined : d[4],
+  basket: (d) => d[9],
+  beacon: (d) => d[6] ? d[9] : d[3],
+  traveler: (d) => d[3],
+};
+
+export function choiceLeft(kind: keyof typeof RANKS, data: Row): number | undefined {
+  return LEFT[kind]?.(data);
+}
+
 /** Un autre choix ouvert que la page `leaf` attend-il ? Sinon, la replier rend la carte. */
 export function choiceWaits(sheets: readonly Sheet[], leaf?: SheetId): boolean {
   return sheets.some((s) => s.open && s.rank === CHOICE && s.id !== leaf);
 }
 
 /**
- * Feuillet affiché pendant qu'un doigt trace sur la carte (`busy`) : celui qui
- * l'était déjà (`shown`), s'il est encore ouvert. Un nouveau attend le doigt levé.
+ * Feuillet affiché pendant que la carte sert (`busy` : doigt posé, outil de pose
+ * en main) : celui qui l'était déjà (`shown`), s'il est encore ouvert. Un nouveau
+ * attend, annoncé en bas par App.
  */
 export function heldSheet(front: SheetId | undefined, shown: SheetId | undefined, sheets: readonly Sheet[], busy: boolean): SheetId | undefined {
   if (!busy) return front;

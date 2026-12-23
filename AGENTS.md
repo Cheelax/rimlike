@@ -231,8 +231,11 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   `App.tsx`, sans condition d'affichage à part. Le voyageur reparti ne s'y rouvre que sur
   demande, par son étiquette du bas, même pendant un récit. Le contrat dont le marchand attend
   la réponse (`contractDue`) s'ouvre seul et passe en tête, son étiquette aussi. Sur petit
-  écran, aucun nouveau feuillet ne s'ouvre sous un doigt posé sur la carte (`heldSheet`), et
-  celui qui vient de s'ouvrir laisse passer les appuis 350 ms (`sheet-lands`, `fieldbook.css`).
+  écran, aucun nouveau feuillet ne s'ouvre sous un doigt posé sur la carte ni tant qu'un outil
+  de pose est actif (`heldSheet`) : son choix est annoncé sous l'urgence (`held` de
+  `StatusBar`), avec son délai (`choiceLeft`), et s'ouvre à la demande ou en quittant l'outil.
+  Celui qui vient de s'ouvrir absorbe les appuis 350 ms, sans les rendre à la carte
+  (`sheet-lands`, `fieldbook.css`).
 - « Petit écran » veut dire `ui/compact.ts::COMPACT` : 760 px de large au plus, ou 500 px de
   haut au plus (téléphone couché, feuillets et panneaux à droite, carte à gauche). Les feuilles
   de style reprennent ce texte tel quel, un test le vérifie.

@@ -632,10 +632,39 @@ impl Sim {
         }
     }
 
+    /// Reste-t-il un colon au camp pour lire le carnet et répondre ?
+    fn has_reader(&self) -> bool {
+        self.pawns.iter().any(|p| p.is_colonist() && p.is_alive())
+    }
+
+    /// Qui parle : le témoin, ou un colon présent s'il n'est plus là. Affichage
+    /// seul, la scène et le journal gardent le nom d'origine.
+    fn page_voice(&self, witness: &str) -> String {
+        let here: Vec<_> = self
+            .pawns
+            .iter()
+            .filter(|p| p.is_colonist() && p.is_alive())
+            .collect();
+        if here.iter().any(|p| p.name == witness) {
+            return witness.into();
+        }
+        here.iter()
+            .find(|p| !p.is_downed())
+            .or(here.first())
+            .map_or_else(String::new, |p| {
+                format!("{} reprend la page de {witness}", p.name)
+            })
+    }
+
+    /// Page à lire, vide sans colon vivant : personne ne parle ni ne choisit,
+    /// et la scène suit son délai.
     pub fn story(&self) -> Vec<String> {
         let Some(b) = &self.tail.stories else {
             return vec![];
         };
+        if !self.has_reader() {
+            return vec![];
+        }
         let Some(s) = &b.scene else {
             return self.bond_page(b.serial);
         };
@@ -693,7 +722,7 @@ impl Sim {
                 } else {
                     format!("{lead}\n")
                 },
-                s.witness,
+                self.page_voice(&s.witness),
                 p.1,
                 if s.page == 0 && self.milo_gain() > 0 {
                     format!(
@@ -841,6 +870,51 @@ mod tests {
             expired.choose_story(1, 0);
             assert!(!expired.story_notes().join(" ").contains("250 XP"));
         }
+    }
+
+    #[test]
+    fn the_dead_keep_their_past_but_no_longer_speak() {
+        let fall = |s: &mut Sim, all: bool, name: &str| {
+            for p in &mut s.pawns {
+                if p.is_colonist() && (all || p.name == name) {
+                    p.hp = 0;
+                }
+            }
+            s.remove_dead();
+        };
+        let mut s = Sim::new(1, 32, 32);
+        s.tick = 28800;
+        let mut book = Stories {
+            sequel: Some(4),
+            ..Stories::default()
+        };
+        s.open_story(&mut book);
+        let witness = book.scene.as_ref().unwrap().witness.clone();
+        s.tail.stories = Some(book);
+        assert_eq!(s.story()[1], "Les passeurs");
+        assert!(s.story()[2].contains(&format!("{witness} — « Milo")));
+
+        fall(&mut s, false, &witness);
+        let next = s.pawns.iter().find(|p| p.is_colonist()).unwrap();
+        let voice = format!("{} reprend la page de {witness} — « Milo", next.name);
+        assert!(s.story()[2].contains(&voice));
+
+        fall(&mut s, true, "");
+        let bytes = s.snapshot();
+        assert!(s.story().is_empty());
+        assert_eq!(s.snapshot(), bytes);
+        let mut resumed = Sim::restore(&bytes).unwrap();
+        assert!(resumed.story().is_empty());
+        assert_eq!(resumed.story_notes(), s.story_notes());
+        let count = |s: &Sim, kind| s.events().iter().filter(|e| e.kind == kind).count();
+        for state in [&mut s, &mut resumed] {
+            assert_eq!(count(state, EventKind::StoryOpened), 1);
+            state.tick += WINDOW;
+            state.tick_stories();
+            assert_eq!(count(state, EventKind::StorySettled), 1);
+            assert!(state.tail.stories.as_ref().unwrap().scene.is_none());
+        }
+        assert_eq!(s.snapshot(), resumed.snapshot());
     }
 
     #[test]

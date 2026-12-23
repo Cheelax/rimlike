@@ -33,7 +33,7 @@ import { restoredJournal, storyEntry } from "./travelerJournal";
 import { Prairie } from "./Prairie";
 import { AidPanel } from "./AidPanel";
 import { StoryPage } from "./StoryPage";
-import { CHOICE, choiceWaits, contractDue, ENDED, frontSheet, heldSheet, newsOf, rankOf, storyRank, type Sheet, type SheetId } from "./encounters";
+import { CHOICE, choiceLeft, choiceWaits, contractDue, ENDED, frontSheet, heldSheet, newsOf, rankOf, storyRank, type Sheet, type SheetId } from "./encounters";
 import { clearBand, hudRects, useCompact, useTouch } from "./ui/compact";
 import { StatusBar } from "./ui/StatusBar";
 import { contractChanged, contractClock } from "./contractClock";
@@ -1077,15 +1077,40 @@ export function App() {
   const due = compact ? contractDue(stats.contract) : undefined;
   const before = due !== undefined && inContracts ? 0 : 3;
   const order = compact ? [...sheets.slice(0, before), storySheet, ...sheets.slice(before)] : sheets;
+  const news = newsOf(sheets, stats.story[0], rankOf("traveler", stats.traveler), due);
+  const seenNews = useRef(news);
+  /** Une nouvelle annule la demande du joueur dès ce rendu, avant l'effet qui l'efface. */
+  const wanted = news.every((n) => seenNews.current.includes(n)) ? asked : undefined;
+  const nextLeaf = frontSheet(order, wanted, compact);
+  /** Petit écran, outil de pose en main : la carte sert à poser, rien ne s'y ouvre sans demande. */
+  const placing = compact && tool !== "select";
   const shownLeaf = useRef<SheetId>(undefined);
-  const leaf = heldSheet(frontSheet(order, asked, compact), shownLeaf.current, order, compact && tracing);
+  const leaf = heldSheet(nextLeaf, shownLeaf.current, order, (compact && tracing) || (placing && wanted !== nextLeaf));
   shownLeaf.current = leaf;
+  /** Choix retenu, annoncé en bas avec son délai jusqu'à ce que le joueur l'ouvre ou quitte l'outil. */
+  const held = compact && leaf !== nextLeaf && order.some((s) => s.id === nextLeaf && s.rank === CHOICE) ? nextLeaf : undefined;
   const storyFolded = foldedStory === storyKey || (compact && leaf !== storySheet.id);
   const storyBeside = compact || storySheet.rank === CHOICE;
   /** Petit écran : sans choix à faire, le récit attend dans une étiquette du bas, pas dans une languette de plus. */
-  const storyTucked = compact && leaf !== storySheet.id && (storySheet.rank === ENDED || (leaf !== undefined && storySheet.rank !== CHOICE));
+  const storyTucked = compact && leaf !== storySheet.id && (placing || held === storySheet.id || storySheet.rank === ENDED || (leaf !== undefined && storySheet.rank !== CHOICE));
   const storyAway = !pageVisible || storyTucked;
   const waiting = (id: SheetId) => leaf !== id && sheets.some((s) => s.id === id && s.open);
+  /** Titres des feuillets dans les étiquettes du bas. */
+  const labels: Record<SheetId, string> = {
+    reunion: "Après le combat",
+    stars: stars.length > 18 ? "◆ La pierre du matin" : "✦ Nuit des étoiles",
+    lesson: lesson[0] === 4 ? "Carnet · Premier chantier" : "Premier chantier à deux",
+    basket: basket[0] === 7 ? "Panier reporté" : basket[10] ? "Retour du panier" : basket[0] === 3 ? "Carnet · Premier panier" : "Premier panier",
+    meal: meal[7] ? "Le troupeau" : "Repas manqué",
+    frost: "La première gelée",
+    beacon: passage ? "Le miroir de Lise" : "La lanterne du col",
+    story: page[1],
+    traveler: "Le foulard rouge",
+  };
+  /** Ni ouvert, ni annoncé : le feuillet garde son étiquette dans la rangée. */
+  const shelved = (id: SheetId) => leaf !== id && held !== id;
+  const rows = { reunion, stars, lesson, basket, meal, frost: stats.frost, beacon: stats.beacon, traveler: stats.traveler };
+  const heldLeft = held === undefined ? undefined : held === "story" ? Number(page[5]) : choiceLeft(held, rows[held]);
   /** Rouvre un feuillet depuis les étiquettes du bas. */
   const bring = (id: SheetId) => {
     ask(id);
@@ -1110,8 +1135,6 @@ export function App() {
     bring(id);
   };
   const backToStory = () => { showContract(undefined); showReturn(undefined); foldStory(""); };
-  const news = newsOf(sheets, stats.story[0], rankOf("traveler", stats.traveler), due);
-  const seenNews = useRef(news);
   useEffect(() => {
     const fresh = news.filter((n) => !seenNews.current.includes(n));
     if (fresh.length) ask(undefined);
@@ -3842,6 +3865,11 @@ export function App() {
     <strong aria-live="polite">Contrats · {stats.contract[3] ? "Basile est de retour" : "Basile"}</strong>
     <span>{contractClock(stats.contract, stats.speed, stats.paused)}</span>
   </button>;
+  const heldTag = held !== undefined && (held === "story" && inContracts ? contractTag
+    : <button key={held} className="contract-clock contract-return" onClick={() => bring(held)}>
+      <strong aria-live="polite">{labels[held]}</strong>
+      <span>{heldLeft === undefined ? "À décider" : `À décider sous ${Math.ceil(heldLeft / 60)} s à ×1`} · Ouvrir →</span>
+    </button>);
   if (error) return <div className="error">{error}</div>;
   return (
     <div onKeyDown={(event) => {
@@ -3986,9 +4014,9 @@ export function App() {
             {[0, 1, 2, 3, 4].map((kind) => <button key={kind} onClick={() => setPanel("stock", true)} title="Voir toutes les réserves"><span aria-hidden="true" className="resource-art" style={{ backgroundPositionX: `${kind * 25}%` }} /><span>{ITEM_NAMES[kind]}</span><b>{stats.stored[kind] ?? 0}</b></button>)}
             <button className="all-stock" aria-label="Toutes les réserves" aria-expanded={activePanel === "stock"} onClick={() => setPanel("stock", (v) => !v)}><Icon name="box" size={16} /><span>{compact ? "Réserves" : "Toutes les réserves"}</span></button>
           </div>
-          <StatusBar alarm={compact && alarm}>
+          <StatusBar alarm={compact && alarm} held={heldTag}>
             {compact && alerts}
-            {due !== undefined && contractTag}
+            {due !== undefined && heldTag !== contractTag && contractTag}
             {compact && hunger}
             {compact && pavingTag}
             {compact && due === undefined && contractTag}
@@ -4016,29 +4044,25 @@ export function App() {
                 draw={points => rendererRef.current?.setAidRoute(points,points.length/2,true)}
                 send={o => worldRef.current?.orderAid(o)} focus={(x,y) => actionsRef.current?.focusTile(x,y)}
                 follow={id => actionsRef.current?.focusPawn(id)} />}
-            {reunion.length > 0 && leaf !== "reunion" && <button onClick={() => { foldReunion(-1); bring("reunion"); }}>Après le combat</button>}
-            {stars.length > 0 && leaf !== "stars" && <button onClick={() => { foldStars(-1); bring("stars"); }}>{stars.length > 18 ? "◆ La pierre du matin" : "✦ Nuit des étoiles"}</button>}
-            {lesson.length > 0 && leaf !== "lesson" && (lesson[0] <= 4 || waiting("lesson")) &&
-              <button onClick={() => { foldLesson(-1); bring("lesson"); }}>
-                {lesson[0] === 4 ? "Carnet · Premier chantier" : "Premier chantier à deux"}
-              </button>}
-            {basket.length > 0 && leaf !== "basket" && (basket[0] <= 3 || [7, 8].includes(basket[0]) || waiting("basket")) &&
-              <button onClick={() => { foldBasket(-1); bring("basket"); }}>
-                {basket[0] === 7 ? "Panier reporté" : basket[10] ? "Retour du panier" : basket[0] === 3 ? "Carnet · Premier panier" : "Premier panier"}
-              </button>}
-            {meal.length > 0 && leaf !== "meal" && (waiting("meal") || (compact && !meal[7])) &&
-              <button onClick={() => { foldMeal(-1); bring("meal"); }}>{meal[7] ? "Le troupeau" : "Repas manqué"}</button>}
-            {stats.frost.length > 0 && leaf !== "frost" && (waiting("frost") || (compact && !stats.frost[14])) &&
-              <button onClick={() => { hideNight(""); bring("frost"); }}>La première gelée</button>}
-            {waiting("beacon") && <button onClick={() => bring("beacon")}>{passage ? "Le miroir de Lise" : "La lanterne du col"}</button>}
+            {reunion.length > 0 && shelved("reunion") && <button onClick={() => { foldReunion(-1); bring("reunion"); }}>{labels.reunion}</button>}
+            {stars.length > 0 && shelved("stars") && <button onClick={() => { foldStars(-1); bring("stars"); }}>{labels.stars}</button>}
+            {lesson.length > 0 && shelved("lesson") && (lesson[0] <= 4 || waiting("lesson")) &&
+              <button onClick={() => { foldLesson(-1); bring("lesson"); }}>{labels.lesson}</button>}
+            {basket.length > 0 && shelved("basket") && (basket[0] <= 3 || [7, 8].includes(basket[0]) || waiting("basket")) &&
+              <button onClick={() => { foldBasket(-1); bring("basket"); }}>{labels.basket}</button>}
+            {meal.length > 0 && shelved("meal") && (waiting("meal") || (compact && !meal[7])) &&
+              <button onClick={() => { foldMeal(-1); bring("meal"); }}>{labels.meal}</button>}
+            {stats.frost.length > 0 && shelved("frost") && (waiting("frost") || (compact && !stats.frost[14])) &&
+              <button onClick={() => { hideNight(""); bring("frost"); }}>{labels.frost}</button>}
+            {waiting("beacon") && shelved("beacon") && <button onClick={() => bring("beacon")}>{labels.beacon}</button>}
             {ownCamp && <button aria-expanded={bookOpen} onClick={() => openBook(!bookOpen)}>
               <strong>Entraide{requests ? " · " + requests + (requests === 1 ? " demande" : " demandes") : ""}</strong>
             </button>}
             {!compact && pavingTag}
             {!compact && contractTag}
-            {stats.story.length > 0 && (storyAway || recalled) && <button onClick={() => bringStory("story")}>{stats.story[1]}</button>}
-            {stats.traveler.length > 0 && (compact && page.length > 0 || storyAway && !stats.story.length) &&
-              <button onClick={() => bringStory("traveler")}>Le foulard rouge</button>}
+            {stats.story.length > 0 && (storyAway || recalled) && !(held === "story" && page === stats.story) && <button onClick={() => bringStory("story")}>{stats.story[1]}</button>}
+            {stats.traveler.length > 0 && shelved("traveler") && (compact && page.length > 0 || storyAway && !stats.story.length) &&
+              <button onClick={() => bringStory("traveler")}>{labels.traveler}</button>}
             <span>{stats.colonists} {stats.colonists === 1 ? "colon" : "colons"}{stats.livestockCount === 1 ? " · 1 animal apprivoisé" : stats.livestockCount > 0 ? ` · ${stats.livestockCount} animaux apprivoisés` : ""}</span>
             {stats.blueprints > 0 && <span>{stats.blueprints} {stats.blueprints === 1 ? "chantier" : "chantiers"}</span>}
             {!compact && alarm}

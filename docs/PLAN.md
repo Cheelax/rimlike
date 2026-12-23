@@ -670,6 +670,22 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-23 — **Un mort ne parle plus dans le carnet.** Une page ouverte
+  avant le dernier décès restait affichée jusqu'à son délai, citation et
+  choix compris. `story()` et `contract()` sont désormais vides sans colon
+  vivant : la page expire seule et la dette de Basile court toujours. S'il
+  reste du monde, un colon présent « reprend la page de » l'absent. Lecture
+  seule : le journal, les souvenirs, le hash, les sauvegardes et le
+  protocole ne changent pas. Un choix déjà parti au moment du dernier décès
+  reste accepté par le moteur, le refuser demanderait un nouveau protocole.
+
+- 2026-12-23 — **Un refus d'entrée se voit.** Une erreur reçue avant
+  `welcome` ferme la connexion et montre la raison du serveur, avec « Retour
+  au monde » pour une case : l'écran « Connexion à la salle… » n'attend plus
+  sans fin. Seule une salle pleine au retour d'une coupure est réessayée. Une
+  case libre ne s'ouvre toujours pas par son adresse. Le rejoignant lit
+  l'échelle du jour dans la carte reçue, plus dans le seul message.
+
 - 2026-12-23 — **Le temps gelé se valide à l'échelle de la salle.** Le serveur
   le calcule à l'échelle 30, le codec le bornait encore aux 60 jours de
   l'échelle 1 (864 000 ticks) : au bout de quatre heures réelles d'absence, le
@@ -713,8 +729,11 @@ est un joueur de plus, présent partout.
   minicarte s’arrête sous la barre des colons et le globe se cadre entier à
   gauche de son panneau.
   Un nouveau feuillet attend que le doigt posé sur la carte se lève, et
-  laisse passer les appuis pendant 350 ms : poser des lits à la suite ne
-  répond plus à sa place.
+  absorbe les appuis pendant 350 ms, sans les rendre à la carte. Tant qu'un
+  outil de pose est actif, un nouveau choix ne s'ouvre pas : une ligne sous
+  l'urgence l'annonce avec son délai et l'ouvre à la demande, Basile en tête.
+  Quitter l'outil l'ouvre. Poser des lits à la suite ne répond plus à la
+  place du joueur, quel que soit le rythme.
 
 - 2026-12-23 — **Case ouverte par son adresse.** Une salle `tile-N` reste
   accessible sans passer par le globe, mais sans identité de monde la
