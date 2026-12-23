@@ -772,6 +772,7 @@ export function App() {
   returningRef.current = returning;
   const compact = useCompact();
   const touch = useTouch();
+  const [guideFolded, foldGuide] = useState(false);
   /** Feuillet demandé par le joueur, ou la carte seule après « Voir » sur petit écran. */
   const [asked, ask] = useState<SheetId | "map">();
   /** Un doigt est posé sur la carte : aucun nouveau feuillet ne s'ouvre sous lui. */
@@ -3798,9 +3799,12 @@ export function App() {
     actionsRef.current?.focusPawn(urgent);
   }}>
     <strong>{stats.names[urgent] ?? "Colon " + urgent} · Hémorragie fatale ≈ {aidTime(emergency[3], stats.speed)} au débit actuel · ×{stats.speed}{stats.paused && " en pause"}</strong>
-    <span>{emergency[2] === 5 ? "Secouriste blessé · pansement de " + stats.names[emergency[4]] + " en cours" : emergency[2] === 4 ? "Transport en cours" : aidComparison(emergency[10], emergency[3], stats.speed)} · {emergency[2] === 1 && emergency.length > 4 ? "Choisir le secouriste" : "Secours"} →</span>
+    <span>{emergency[2] === 5 ? "Secouriste blessé · pansement de " + stats.names[emergency[4]] + " en cours" : emergency[2] === 4 ? "Transport en cours" : aidComparison(emergency[10], emergency[3], stats.speed)} · {emergency[2] === 1 && emergency.length > 4 ? "Choisir le secouriste"
+      : compact && faster ? stats.names[faster.id] + " peut arriver plus tôt · Comparer"
+        : compact && support ? "Choisir un renfort" : "Secours"} →</span>
   </button>;
-  const alerts = <>
+  // Un appui y donne l'ordre. Petit écran : la rangée les couperait, l'urgence ouvre la fiche, qui dit tout avant le bouton.
+  const orders = <>
     {urgent !== undefined && emergency && support && support.cover > 0 && <button className="raid-status danger"
       onClick={() => sendSupport(emergency, urgent, support, true)}>
       <strong>Rendez-vous à couvert · {stats.names[urgent]} rejoint {stats.names[support.id]}</strong>
@@ -3821,6 +3825,8 @@ export function App() {
       <span>Gain incertain si le blessé bouge ou reçoit un coup.</span>
       <span>{stats.names[faster.id]} cesse de se défendre. Le trajet initial sera abandonné.</span>
     </button>}
+  </>;
+  const alerts = <>
     {raid && <button className="raid-status danger" title={raid.detail}
       aria-label={`Observer le raid : ${raid.label}. ${raid.posture}`}
       onClick={() => raid.target !== null && actionsRef.current?.focusPawn(raid.target)}>
@@ -4014,12 +4020,11 @@ export function App() {
             {[0, 1, 2, 3, 4].map((kind) => <button key={kind} onClick={() => setPanel("stock", true)} title="Voir toutes les réserves"><span aria-hidden="true" className="resource-art" style={{ backgroundPositionX: `${kind * 25}%` }} /><span>{ITEM_NAMES[kind]}</span><b>{stats.stored[kind] ?? 0}</b></button>)}
             <button className="all-stock" aria-label="Toutes les réserves" aria-expanded={activePanel === "stock"} onClick={() => setPanel("stock", (v) => !v)}><Icon name="box" size={16} /><span>{compact ? "Réserves" : "Toutes les réserves"}</span></button>
           </div>
-          <StatusBar alarm={compact && alarm} held={heldTag}>
+          <StatusBar alarm={compact && alarm} held={heldTag} onGuide={foldGuide}>
             {compact && alerts}
-            {due !== undefined && heldTag !== contractTag && contractTag}
+            {compact && heldTag !== contractTag && contractTag}
             {compact && hunger}
             {compact && pavingTag}
-            {compact && due === undefined && contractTag}
             {Array.from({ length: (risks.length - 1) / 5 }, (_, n) => {
               const [, planId, x, y, id, size] = risks.subarray(5 * n);
               return <div key={bridgeRef.current?.scene + "-" + planId + "-" + id} className="passage-risk danger">
@@ -4066,6 +4071,7 @@ export function App() {
             <span>{stats.colonists} {stats.colonists === 1 ? "colon" : "colons"}{stats.livestockCount === 1 ? " · 1 animal apprivoisé" : stats.livestockCount > 0 ? ` · ${stats.livestockCount} animaux apprivoisés` : ""}</span>
             {stats.blueprints > 0 && <span>{stats.blueprints} {stats.blueprints === 1 ? "chantier" : "chantiers"}</span>}
             {!compact && alarm}
+            {!compact && orders}
             {!compact && alerts}
             {stats.hasCarcass && <button className="raid-status relief-alert" aria-expanded={butcherOpen} onClick={() => {
               closePanel();
@@ -4161,7 +4167,7 @@ export function App() {
           </StockPanel>}
 
           {session?.mode === "solo" && worldSession === null && firstStepsVisible && (
-            <FirstStepsPanel plans={stats.shelterPlans} emptyFood={emptyFoodStocks(stats.stored)}
+            <FirstStepsPanel folded={guideFolded} plans={stats.shelterPlans} emptyFood={emptyFoodStocks(stats.stored)}
               shortageShown={!!hungry}
               hasCrops={stats.hasCrops} onInspect={() => actionsRef.current?.inspectCrops()}
               completed={firstStepsCompleted} onHide={hideFirstSteps} onTool={setTool} onCraft={() => setShowCraft(true)} speed={stats.speed} onSpeed={(value) => actionsRef.current?.changeSpeed(value)} />
@@ -4381,7 +4387,7 @@ export function App() {
                   {aidState && bleed !== 0xffffffff && <div>Au débit actuel, hémorragie fatale dans ≈ {aidTime(bleed, stats.speed)} à ×{stats.speed}{stats.paused && " · en pause"}. Estimations si le blessé reste sur place, sans nouvelle plaie ni interruption.</div>}
                   {aidState === 3 && <div>{helpers[0]?.walk > 0 && "Le secouriste peut s’arrêter près du blessé ou changer de trajet si celui-ci tombe. "}
                     {helpers.length === 1 && helpers[0].reason === 0 && "Aucun autre secouriste disponible avec un trajet praticable."}
-                    {helpers.length > 1 && "Le remplaçant cesse de se défendre. Le premier trajet est abandonné. Après deux détours, le secours peut échouer."}</div>}
+                    {helpers.length > 1 && "Après deux détours, le secours peut échouer."}</div>}
                   {helpers.map(h => (
                     <div className="portion-event" key={h.id}>
                       <b>{stats.names[h.id]}</b> · {(aidState === 1 || aidState === 5 || (aidState === 3 && h !== helpers[0])) && h.job !== 0 ? "interrompt son activité" : "activité"} · {JOB_LABELS[h.job]}
@@ -4392,6 +4398,9 @@ export function App() {
                       {!!h.reason && <div>{aidState === 5 ? "Soutien" : "Remplacement"} impossible · {medicReasons[h.reason]}</div>}
                       {aidState === 5 && h.reason === 0 && <div>{h.cover ? "En bleu, arrivée du renfort. En orange, repli prévu après le pansement. L’abri est vérifié au départ." : "Pas de repli court hors de portée. Soutien direct uniquement."}</div>}
                       {aidState === 5 && h.reason === 0 && <div className="aid-warning">{supportRisk(h.id, h.job)}</div>}
+                      {aidState === 3 && h.reason === 0 && h !== helpers[0] && <div className="aid-warning">
+                        {stats.names[h.id]} cesse de se défendre. Le trajet de {stats.names[helpers[0].id]} sera abandonné. Gain incertain si le blessé bouge ou reçoit un coup.
+                      </div>}
                       <div className="aid-buttons">
                         {aidState === 5 && h.reason === 0 && h.cover > 0 && <button className="portion-go"
                           onClick={() => sendSupport(aid, patient, h, true)}>Rendez-vous à couvert · après le soin, repli vers ({h.points[2*h.cover]}, {h.points[2*h.cover+1]}) tant que la case reste hors de portée</button>}

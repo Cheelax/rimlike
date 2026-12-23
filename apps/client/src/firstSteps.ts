@@ -109,7 +109,7 @@ export const FIRST_STEPS: readonly FirstStep[] = [
   },
   {
     id: "bow", title: "Préparer un arc",
-    instruction: "Construisez un poste de fabrication, puis réglez l’objectif d’arcs à au moins un pour préparer la défense.",
+    instruction: "Construisez un poste de fabrication, puis réglez l’objectif d’arcs à un ou plus.",
     tools: ["craftingSpot"], craft: true,
     isComplete: (frame, layers) => layers.features.includes(FEATURE.CraftingSpot) && frame.craftTargets[BOW] > 0,
   },

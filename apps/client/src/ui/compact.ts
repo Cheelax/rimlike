@@ -21,6 +21,74 @@ export const useCompact = () => useMedia(COMPACT);
 /** Vrai quand le pointeur principal est un doigt : ni clic droit, ni clavier. */
 export const useTouch = () => useMedia("(pointer: coarse)");
 
+/** Ce qui se replie quand la hauteur manque, dans l'ordre, et revient dès qu'elle suffit. */
+export type Fold = "portraits" | "hint" | "resources" | "guide";
+/** Titre, consigne de deux lignes et bouton de « Premiers pas ». En dessous, il se réduit à son titre. */
+export const GUIDE_ROOM = 172;
+/** Une étiquette de deux lignes : la rangée du bas ne descend jamais sous cette hauteur. */
+export const TAG = 52;
+
+/** Hauteurs mesurées en px. `alerts` (urgence et annonce) et `hint` (consigne de l'outil) comptent leurs 5 px d'écart. */
+export interface Heights {
+  readonly window: number;
+  readonly alerts: number;
+  readonly row: number;
+  readonly hint: number;
+}
+
+/**
+ * Partage la hauteur réelle du petit écran : alertes et étiquettes d'abord,
+ * indications secondaires ensuite. `beside` : téléphone couché, un feuillet ou un
+ * panneau tient la droite, les alertes sont donc à gauche. `room` : place de
+ * « Premiers pas ». Les repères fixes sont ceux des feuilles de style.
+ * `before` : replis en place. Il faut une ligne de plus pour en sortir, sinon une
+ * alerte dont le texte change à chaque seconde ferait clignoter le HUD.
+ */
+export function foldsFor(h: Heights, sideways: boolean, beside: boolean, narrow: boolean, before = ""): { folds: Fold[]; room: number } {
+  const folds: Fold[] = [];
+  const fold = (name: Fold, need: number, free: number) => {
+    if (need + (before.split(" ").includes(name) ? 20 : 0) > free) folds.push(name);
+  };
+  let room: number;
+  if (sideways) {
+    const free = (roof: number) => h.window - 65 - roof;
+    const alerts = beside ? h.alerts : 0, least = alerts + Math.min(h.row, TAG);
+    fold("portraits", alerts + h.row + h.hint, free(162));
+    if (h.hint > 0) fold("hint", least + h.hint, free(104));
+    fold("resources", least, free(104));
+    room = beside ? Infinity : h.window - 120 - h.alerts;
+  } else {
+    room = h.window - (narrow ? 221 + 87 : 205 + 101) - h.alerts - h.row - h.hint;
+  }
+  fold("guide", GUIDE_ROOM, room);
+  return { folds, room };
+}
+
+/** Mesure le HUD, applique les replis aux feuilles de style et dit si « Premiers pas » se réduit à son titre. */
+export function fitHud(): boolean {
+  const root = document.documentElement, compact = query().matches;
+  const tall = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)]
+    .reduce((sum, e) => sum + (e.offsetHeight && e.offsetHeight + 5), 0);
+  const row = document.querySelector<HTMLElement>(".status-stack > .colony-status");
+  const heights = {
+    window: window.innerHeight, alerts: tall(".status-alarm"), hint: tall(".tool-hint"),
+    // Sa hauteur naturelle, même quand elle est bornée et défile.
+    row: row ? row.scrollHeight + row.offsetHeight - row.clientHeight : 0,
+  };
+  const { folds, room }: ReturnType<typeof foldsFor> = compact
+    ? foldsFor(heights, window.matchMedia(SIDEWAYS).matches,
+      document.querySelector(".traveler, .beacon-page, .aid-panel, .has-panel") !== null, window.innerWidth <= 560, root.dataset.fold)
+    : { folds: [], room: Infinity };
+  root.dataset.fold = folds.join(" ");
+  const set = (name: string, px: number) => root.style.setProperty(name, `${px}px`);
+  set("--alert-height", heights.alerts);
+  set("--hint", folds.includes("hint") ? 0 : heights.hint);
+  set("--guide-room", Math.min(room, window.innerHeight));
+  // En dernier : les replis viennent de changer la place de la pile.
+  set("--status-height", document.querySelector<HTMLElement>(".status-stack")?.offsetHeight ?? 0);
+  return folds.includes("guide");
+}
+
 /** Carte libre entre les feuillets et les étiquettes, ou null si rien ne gêne la vue. */
 export function clearBand(): ClearBand | null {
   if (!query().matches) return null;
@@ -52,7 +120,8 @@ export function hudRects(): Rect[] {
   // Grand écran ou panneau ouvert : les messages gardent leur place, hors du panneau sur petit écran.
   // Téléphone couché, la hauteur manque : un message n'y monte pas non plus sur les colons, les ressources ou l'en-tête.
   const above = window.matchMedia(SIDEWAYS).matches ? rects(".colony-header, .resource-strip, .colonist-bar") : [];
-  const covers = compact && !document.querySelector(".has-panel") ? [...sheets, ...above] : [];
+  // À côté d'un panneau, un message cède seulement devant l'urgence et l'annonce.
+  const covers = !compact ? [] : document.querySelector(".has-panel") ? rects(".status-alarm") : [...sheets, ...above];
   for (const toast of all(".toast")) {
     const box = toast.getBoundingClientRect();
     toast.style.visibility = covers.some((s) => overlaps(s, box)) ? "hidden" : "";

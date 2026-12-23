@@ -1,23 +1,29 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { fitHud } from "./compact";
 
 /**
  * Étiquettes et alertes du bas. `alarm` occupe sa propre ligne au-dessus de la
  * rangée : sur petit écran celle-ci défile, l'urgence reste en place. `held`,
  * juste dessous, annonce le choix qui attend que la carte soit libre. Téléphone
  * couché, les deux passent en haut à droite si aucun feuillet n'y est.
+ * `onGuide` dit si « Premiers pas » doit se réduire à son titre.
  */
-export function StatusBar({ alarm, held, children }: { alarm?: ReactNode; held?: ReactNode; children: ReactNode }) {
+export function StatusBar({ alarm, held, onGuide, children }: {
+  alarm?: ReactNode; held?: ReactNode; onGuide?: (folded: boolean) => void; children: ReactNode;
+}) {
   const stack = useRef<HTMLDivElement>(null), alerts = useRef<HTMLDivElement>(null);
+  // À chaque rendu : l'outil, un feuillet ou une alerte ont pu changer la place.
+  useLayoutEffect(() => { onGuide?.(fitHud()); });
   useEffect(() => {
-    // Petit écran : feuillets et messages s’arrêtent au-dessus, quelle que soit la hauteur des alertes.
-    const watch = new ResizeObserver((entries) => {
-      for (const { target, contentRect } of entries) {
-        document.documentElement.style.setProperty(target === alerts.current ? "--alert-height" : "--status-height", `${contentRect.height}px`);
-      }
-    });
+    const fit = () => { onGuide?.(fitHud()); };
+    const watch = new ResizeObserver(fit);
     for (const box of [stack.current, alerts.current]) if (box) watch.observe(box);
-    return () => watch.disconnect();
-  }, []);
+    window.addEventListener("resize", fit);
+    return () => {
+      watch.disconnect();
+      window.removeEventListener("resize", fit);
+    };
+  }, [onGuide]);
   return <div ref={stack} className="status-stack">
     <div ref={alerts} className="status-alerts">
       {alarm && <div className="colony-status status-alarm">{alarm}</div>}

@@ -739,6 +739,14 @@ est un joueur de plus, présent partout.
   d'autant. Un feuillet ouvert garde la droite : elles restent alors à gauche.
   La rangée, la consigne de l'outil et les messages s'arrêtent sous les
   portraits.
+  À 320 px de haut, des hauteurs fixes poussaient encore le délai de Basile
+  sous la barre et coupaient l'ordre de remplacement du secouriste. La place
+  est maintenant mesurée. L'urgence, l'annonce et la rangée passent d'abord,
+  puis les portraits, la consigne et les ressources se replient dans cet
+  ordre. « Premiers pas » se réduit à son titre et s'ouvre à la demande.
+  Sur petit écran, l'ordre de secours se donne depuis la fiche du blessé,
+  après sa conséquence, plus depuis une étiquette qui défile. Un panneau
+  ouvert ne couvre plus l'urgence.
 
 - 2026-12-23 — **Case ouverte par son adresse.** Une salle `tile-N` reste
   accessible sans passer par le globe, mais sans identité de monde la

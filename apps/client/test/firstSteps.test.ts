@@ -233,6 +233,15 @@ describe("proposition de passer à ×2", () => {
     expect(panel(false)).not.toContain("Réserves alimentaires vides");
     expect(panel(false)).toContain("Vitesse ×2");
   });
+  it("se réduit à son titre quand la place manque, sans bouton d'action", () => {
+    const panel = (emptyFood: boolean) => renderToStaticMarkup(createElement(FirstStepsPanel, {
+      folded: true, shortageShown: false, completed: [], speed: 1, plans: false, emptyFood, hasCrops: false,
+      onInspect: vi.fn(), onTool: vi.fn(), onSpeed: vi.fn(), onHide: vi.fn(), onCraft: vi.fn(),
+    }));
+    expect(panel(false)).toContain(FIRST_STEPS[0].title);
+    expect(panel(false).match(/<button.*?<\/button>/g)).toEqual(['<button aria-expanded="false">Ouvrir</button>']);
+    expect(panel(true)).toContain("Réserves alimentaires vides");
+  });
   it("vient après les premiers travaux et s'efface dès ×2 ou plus", () => {
     expect(SPEED_UP_AFTER).toBe("chop");
     expect(suggestSpeedUp([], 1)).toBe(false);

@@ -246,6 +246,14 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   vitale passe par `alarm`, sa propre ligne, et les autres alertes par `alerts`, en tête.
   Téléphone couché, `alarm` et `held` (`.status-alerts`) passent en haut à droite, au-dessus de
   « Premiers pas », sauf si un feuillet ou un panneau y est. `--roof` borne la pile de gauche.
+  Panneau ouvert, elles passent au-dessus de lui (`--panel-alerts`), sauf couché à côté d'un
+  panneau étroit.
+- `ui/compact.ts::foldsFor` partage la hauteur d'un petit écran, `fitHud` la mesure à chaque
+  rendu. Si elle manque, il replie dans l'ordre portraits, consigne de l'outil, ressources
+  (`data-fold` sur `:root`), et « Premiers pas » se réduit à son titre. Tout revient avec la
+  place. Ne pas ajouter de seuil de hauteur dans les feuilles de style pour cela.
+- Petit écran : aucun bouton qui donne un ordre de secours dans la rangée du bas. L'urgence
+  ouvre la fiche du blessé, qui écrit la conséquence juste avant le bouton.
 - `App.tsx` possède la boucle à pas fixe (60 ticks/s, rattrapage borné), les entrées et
   le HUD. L'état de jeu affiché est relu depuis les tampons, pas dupliqué en React.
 - Toute action du joueur devient des octets postcard via `apps/client/src/sim/commands.ts`

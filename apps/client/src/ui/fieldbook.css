@@ -100,7 +100,7 @@
   .resource-strip button { padding: 3px 5px; gap: 1px 3px; }
   .colonist-bar { top: 158px; right: 48px; }
   /* Jusqu'à la minicarte dépliée, pas plus bas. */
-  .first-steps { max-height: max(172px, calc(100dvh - 495px)); }
+  .first-steps { max-height: min(max(172px, calc(100dvh - 495px)), var(--guide-room, 100dvh)); }
 }
 
 /* Feuillet du voyageur, à droite du guide et au-dessus de la minicarte. */
@@ -244,8 +244,7 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
   body:has(.status-stack):not(:has(.has-panel)) .toasts { inset: auto auto calc(101px + var(--status-height, 47px) + var(--hint, 0px)) 10px; width: min(340px, var(--beside-map)); flex-direction: column-reverse; align-items: flex-start; z-index: 4; }
   body:has(.status-stack):not(:has(.has-panel)) .toast { text-align: left; }
   .colony-status > button { min-height: 44px; }
-  /* Consigne de l'outil : au-dessus des étiquettes, sous les messages. */
-  body:has(.tool-hint):not(:has(.command-drawer, .has-panel)) { --hint: 84px; }
+  /* Consigne de l'outil : au-dessus des étiquettes, sous les messages. `ui/compact.ts::fitHud` mesure sa hauteur. */
   .tool-hint { left: 10px; bottom: calc(101px + var(--status-height, 47px)); transform: none; max-width: var(--beside-map); text-align: left; font-size: 11px; line-height: 1.4; }
   /* Panneau ouvert : les messages restent au-dessus de lui. */
   body:has(.has-panel) .toasts { inset: 92px 16px auto auto; max-height: 108px; overflow: hidden; }
@@ -257,6 +256,11 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
   .first-steps-now .first-steps-success { order: 1; }
   .first-steps-do { position: sticky; bottom: 0; margin-top: 4px; background: #f8edd2; }
   :is(.first-steps-actions, .first-steps-speed, .aid-panel) button { min-height: 44px; min-width: 44px; }
+  /* Place insuffisante : le guide se réduit à son titre. Ouvert à la demande, il cache la consigne et les portraits. */
+  .guide-tab strong { display: block; color: var(--ui-text); font: bold 13px/1.3 Georgia, serif; }
+  :is(.guide-tab, .guide-open) .first-steps-heading span { flex: 1; min-width: 0; }
+  :is(.guide-tab, .guide-open) .first-steps-heading button { flex: none; }
+  body:has(.guide-open) :is(.tool-hint, .colonist-bar, .field-compass) { visibility: hidden; }
 }
 /* Tablette : le feuillet commence sous la barre des colons et la boussole. */
 @media (min-width: 561px) and (max-width: 760px) and (min-height: 581px) {
@@ -269,6 +273,7 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
 @media (max-width: 560px) {
   /* Jamais plus bas que les étiquettes et alertes, dont StatusBar mesure la hauteur. */
   body .first-steps:is(.traveler, .beacon-page) { inset: 155px 8px auto; width: auto; max-height: clamp(160px, calc(100dvh - 247px - var(--status-height, 47px)), 47dvh); }
+  body .first-steps.guide-open { inset: 155px 8px auto; width: auto; max-height: clamp(160px, calc(100dvh - 247px - var(--status-height, 47px)), 47dvh); z-index: 5; }
   /* Seule et repliée, la languette passe sous la barre des colons. */
   body .first-steps:is(.traveler, .beacon-page)[data-open="false"] { top: 221px; }
   /* Languette d'un choix en attente : sous les ressources, la page juste après. */
@@ -297,7 +302,16 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
   body:has(.first-steps):has(.minimap-canvas) { --beside-map: calc(100% - var(--side) - var(--map) - 44px); }
   body:has(.traveler[data-open="true"], .beacon-page[data-open="true"], .aid-panel, .has-panel) { --beside-map: calc(100% - var(--side) - 24px); }
   .colony-header { top: 6px; left: 8px; right: 8px; height: 48px; padding: 1px 10px; }
-  .colony-heading { min-width: 0; }
+  .colony-header { gap: 8px; }
+  .colony-heading { flex: none; min-width: 0; }
+  .colony-heading h1 { font-size: clamp(16px, 2vw, 25px); white-space: nowrap; }
+  .colony-heading .eyebrow { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: .05em; }
+  /* L'annonce de température tient à côté de l'heure, pas sur une quatrième ligne. */
+  .colony-calendar { flex-flow: row wrap; justify-content: flex-end; align-items: baseline; gap: 1px 6px; min-width: 0; line-height: 1.2; }
+  .colony-calendar strong { white-space: nowrap; }
+  .colony-calendar strong span { padding-left: 8px; }
+  .colony-calendar > span { order: 1; flex: 0 0 100%; text-align: right; }
+  .temperature-notice { flex-basis: auto; font-size: 10px; white-space: nowrap; }
   .time-controls button { min-width: 36px; }
   .header-menu { width: 44px; }
   .resource-strip { top: 60px; left: 8px; width: min(460px, calc(100% - var(--side) - 24px)); }
@@ -308,33 +322,44 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
   .command-dock { bottom: 4px; width: min(870px, calc(100% - 16px)); }
   .dock-bar { padding: 3px; }
   .dock-bar button { flex-direction: row; gap: 5px; min-height: 44px; }
-  /* La pile s'arrête sous la barre des colons, ou sous les ressources quand la barre est cachée : la rangée défile. */
-  body { --roof: 162px; }
-  body:has(:is(.traveler, .beacon-page)[data-open="true"], .aid-panel), body:has(.status-alarm + .status-held):has(.traveler, .beacon-page) { --roof: 104px; }
-  body:has(.tool-hint):not(:has(.command-drawer, .has-panel)) { --hint: 72px; }
-  .status-stack { left: 8px; bottom: 60px; max-height: calc(100dvh - 65px - var(--roof) - var(--hint, 0px)); }
+  /* La pile s'arrête sous la barre des colons, puis sous ce que `ui/compact.ts::foldsFor` laisse
+     quand la hauteur manque : portraits, consigne de l'outil, ressources. Tout revient avec la place. */
+  body { --roof: 162px; --panel-top: 60px; }
+  body:has(:is(.traveler, .beacon-page)[data-open="true"], .aid-panel) { --roof: 104px; }
+  :root[data-fold~="portraits"] body { --roof: 104px; }
+  :root[data-fold~="resources"] body { --roof: 56px; }
+  :root[data-fold~="portraits"] .colonist-bar, :root[data-fold~="hint"] .tool-hint, :root[data-fold~="resources"] .resource-strip { visibility: hidden; }
+  .status-stack { left: 8px; bottom: 60px; justify-content: flex-end; max-height: calc(100dvh - 65px - var(--roof) - var(--hint, 0px)); }
   .status-stack > .colony-status { min-height: 44px; }
   .status-alarm { flex: none; }
   /* Urgence et annonce : en haut à droite, « Premiers pas » descend d'autant. */
-  body:has(.status-alarm):not(:has(.traveler, .beacon-page, .aid-panel, .has-panel)) { --alerts: calc(var(--alert-height, 0px) + 5px); }
+  body:has(.status-alarm):not(:has(.traveler, .beacon-page, .aid-panel, .has-panel)) { --alerts: var(--alert-height, 0px); }
   body:not(:has(.traveler, .beacon-page, .aid-panel, .has-panel)) .status-alerts { position: fixed; top: 60px; right: 8px; width: var(--side); display: flex; flex-direction: column; gap: 5px; }
   body:has(.status-alarm):not(:has(.traveler, .beacon-page, .aid-panel, .has-panel)) .field-compass { visibility: hidden; }
   /* Sans « Premiers pas », la minicarte est dessous : elle cède la hauteur. */
   body:has(.status-alarm):not(:has(.first-steps, .has-panel)) { --map: clamp(48px, min(100dvh - 290px, 100dvh - 187px - var(--alerts)), 136px); }
-  /* Un feuillet tient la droite : urgence et annonce restent à gauche, la consigne et la barre leur laissent la place. */
-  body:has(.status-alarm + .status-held):has(.traveler, .beacon-page, .aid-panel) { --hint: 0px; }
-  body:has(.status-alarm + .status-held):has(.traveler, .beacon-page, .aid-panel) :is(.tool-hint, .colonist-bar) { visibility: hidden; }
+  /* Un panneau de côté laisse urgence et annonce à gauche. Travail et Troc prennent la largeur : elles passent au-dessus d'eux. */
+  body:has(.has-panel):not(:has(.work-panel, .trade-panel)) { --panel-alerts: 0px; }
+  body:has(.has-panel):not(:has(.work-panel, .trade-panel)) .status-alerts { display: contents; }
+  body:has(.work-panel, .trade-panel) .status-stack { z-index: 6; }
+  body:has(.work-panel, .trade-panel) .status-stack > .colony-status { visibility: hidden; }
   /* Bouton en bas : il ne passe jamais sous la barre et ne bouge pas quand la carte s'ouvre. */
   .minimap { right: 8px; bottom: 60px; flex-direction: column-reverse; }
   .minimap-canvas { width: var(--map); height: var(--map); }
   body:has(.first-steps) .minimap { right: calc(var(--side) + 16px); }
   .first-steps { inset: calc(60px + var(--alerts, 0px)) 8px auto auto; width: var(--side); max-height: calc(100dvh - 120px - var(--alerts, 0px)); }
   .first-steps.aid-panel, body .first-steps:is(.traveler, .beacon-page) { inset: 60px 8px auto auto; width: var(--side); max-height: calc(100dvh - 120px); }
+  /* « Premiers pas » : le bouton suit le texte, sans jamais le couvrir. */
+  .first-steps-do { position: static; }
+  .first-steps-now .first-steps-success { display: none; }
+  /* Ouvert à la demande, il prend la gauche au-dessus des étiquettes : l'urgence et l'annonce ne bougent pas. */
+  body .first-steps.guide-open { inset: 60px auto auto 8px; width: calc(100% - var(--side) - 24px); max-height: calc(100dvh - 125px - var(--status-height, 47px)); z-index: 5; }
+  body:has(.guide-open) :is(.resource-strip, .minimap) { visibility: hidden; }
   body:has(.beacon-page) .first-steps.traveler { top: 60px; }
   body:has(.traveler) .first-steps.beacon-page { top: 124px; max-height: calc(100dvh - 184px); }
   body:has(:is(.traveler, .beacon-page)[data-open="true"], .aid-panel) :is(.colonist-bar, .field-compass, .minimap) { visibility: hidden; }
   .relief-panel { left: 8px; bottom: 60px; width: min(390px, calc(100% - var(--side) - 24px)); max-height: calc(100dvh - 120px); }
-  .panel, .work-panel, .craft-panel, .research-panel, .factions-panel, .journal-panel, .trade-panel, .options-panel, .help-panel, .caravan-panel, .stock-panel { top: 60px; right: 8px; bottom: 60px; width: var(--side); max-height: calc(100dvh - 120px); padding: 12px; }
+  .panel, .work-panel, .craft-panel, .research-panel, .factions-panel, .journal-panel, .trade-panel, .options-panel, .help-panel, .caravan-panel, .stock-panel { right: 8px; bottom: 60px; width: var(--side); max-height: calc(100dvh - 120px - var(--panel-alerts, 0px)); padding: 12px; }
   .work-panel, .trade-panel { width: min(680px, calc(100% - 16px)); }
   body:has(.status-stack):not(:has(.has-panel)) .toasts { left: 8px; bottom: calc(65px + var(--status-height, 47px) + var(--hint, 0px)); }
   body:has(.has-panel) .toasts { inset: 108px auto auto 8px; width: calc(100% - var(--side) - 24px); align-items: flex-start; }

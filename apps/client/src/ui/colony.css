@@ -103,10 +103,12 @@ kbd { padding: 2px 5px; border: 1px solid #8e94714d; border-radius: 4px; color: 
 .material-choice button { color: var(--ui-muted); padding: 6px 14px; border: 1px solid var(--ui-line); background: transparent; border-radius: 5px; }
 .material-choice button[aria-pressed="true"] { color: var(--ui-accent); border-color: var(--ui-accent); background: #ddbb7515; }
 .command-empty { grid-column: 1 / -1; color: var(--ui-muted); font-size: 12px; }
-/* Les panneaux occupent le même emplacement : la navigation n'en ouvre qu'un. */
+/* Les panneaux occupent le même emplacement : la navigation n'en ouvre qu'un.
+   `--panel-alerts` : petit écran, urgence et annonce posées au-dessus du panneau. */
+body { --panel-top: 205px; }
 .panel, .work-panel, .craft-panel, .research-panel, .factions-panel, .journal-panel, .trade-panel, .options-panel, .help-panel, .caravan-panel, .stock-panel {
-  position: fixed; z-index: 5; top: 205px; right: 16px; bottom: 100px; left: auto; transform: none;
-  width: min(380px, calc(100% - 32px)); max-height: none; height: fit-content; max-height: calc(100dvh - 305px);
+  position: fixed; z-index: 5; top: calc(var(--panel-top) + var(--panel-alerts, 0px)); right: 16px; bottom: 100px; left: auto; transform: none;
+  width: min(380px, calc(100% - 32px)); max-height: none; height: fit-content; max-height: calc(100dvh - 305px - var(--panel-alerts, 0px));
   display: flex; flex-direction: column; gap: 8px; padding: 16px; overflow: auto;
   background: var(--ui-panel); color: var(--ui-text); border: 1px solid var(--ui-line); border-radius: 11px;
   font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; box-shadow: var(--ui-shadow);
@@ -201,6 +203,12 @@ body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-hei
   .colony-status { position: static; max-width: 100%; flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; pointer-events: auto; }
   .colony-status > * { flex: none; }
   .status-alarm > * { flex: 1; }
+  /* Une alerte à boutons se lit en entier, sans défiler de côté. */
+  .colony-status :is(.passage-risk, .prairie) { max-width: 100%; }
+  /* Un panneau ne couvre ni l'urgence ni l'annonce : elles passent au-dessus, il commence dessous. */
+  body:has(.has-panel) { --panel-alerts: var(--alert-height, 0px); }
+  body:has(.has-panel) .status-stack { z-index: 3; }
+  body:has(.has-panel) .status-alerts { position: fixed; top: var(--panel-top); left: 8px; right: 8px; display: flex; flex-direction: column; gap: 5px; }
   .minimap { right: 8px; }
   .minimap-canvas { width: 136px; height: 136px; }
   .minimap .minimap-toggle, .first-steps-heading button { min-height: 44px; }
@@ -248,7 +256,8 @@ body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-hei
   .command-card { min-height: 86px; padding: 9px; }
   .command-card-title { font-size: 12px; }
   .command-card-title kbd { font-size: 9px; }
-  .panel, .work-panel, .craft-panel, .research-panel, .factions-panel, .journal-panel, .trade-panel, .options-panel, .help-panel, .caravan-panel, .stock-panel { top: 221px; right: 8px; bottom: 82px; width: calc(100% - 16px); max-height: calc(100dvh - 303px); padding: 13px; }
+  body { --panel-top: 221px; }
+  .panel, .work-panel, .craft-panel, .research-panel, .factions-panel, .journal-panel, .trade-panel, .options-panel, .help-panel, .caravan-panel, .stock-panel { right: 8px; bottom: 82px; width: calc(100% - 16px); max-height: calc(100dvh - 303px - var(--panel-alerts, 0px)); padding: 13px; }
   .panel-title { font-size: 18px; }
   .trade-columns { flex-direction: column; }
   .toasts { top: 220px; }
@@ -257,7 +266,8 @@ body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-hei
   .colonist-bar { top: 126px; }
   .colonist-badge { padding: 4px 6px; grid-template-rows: 18px 4px; }
   .colonist-initial { height: 25px; }
-  .panel, .work-panel, .craft-panel, .research-panel, .factions-panel, .journal-panel, .trade-panel, .options-panel, .help-panel, .caravan-panel, .stock-panel { top: 170px; max-height: calc(100dvh - 258px); }
+  body { --panel-top: 170px; }
+  .panel, .work-panel, .craft-panel, .research-panel, .factions-panel, .journal-panel, .trade-panel, .options-panel, .help-panel, .caravan-panel, .stock-panel { max-height: calc(100dvh - 258px - var(--panel-alerts, 0px)); }
   .command-drawer { max-height: calc(100dvh - 98px); }
   .toasts { top: 130px; }
 }
