@@ -29,6 +29,7 @@ import { AidPanel } from "./AidPanel";
 import { StoryPage } from "./StoryPage";
 import { contractChanged, contractClock } from "./contractClock";
 import { TravelerPage } from "./TravelerPage";
+import { aidComparison, aidTime } from "./aidTiming";
 import { raidNotice } from "./raidStatus";
 import { idleContext } from "./idleContext";
 import { colonyCenter, START_ZOOM } from "./framing";
@@ -738,6 +739,8 @@ export function App() {
   const [tool, setToolState] = useState<Tool>("select");
   const [material, setMaterialState] = useState<number>(0);
   const [stats, setStats] = useState<Stats>(INITIAL);
+  const [aidRevision, setAidRevision] = useState(0);
+  const [overview, setOverview] = useState<ReturnType<SimHandle["aidOverview"]>>();
   const pickCamp = useRef<((tile: { x: number; y: number } | null) => void) | null>(null);
   const [contractId, showContract] = useState<string>();
   const inContracts = !!stats.contract.length && contractId === stats.contract[0];
@@ -1533,6 +1536,12 @@ export function App() {
         lastEventSeq = seq;
         const tick = events[o + 1];
         const kind = events[o + 2];
+        // Une reprise ou une interruption rend le trajet précédent caduc,
+        // sans attendre la prochaine lecture périodique à grande vitesse.
+        if (kind === 57) {
+          setOverview(undefined);
+          setAidRevision(v => v + 1);
+        }
         audio.current?.event(kind);
         const arg = events[o + 3];
         let text = kind >= 51 && kind <= 61 ? [kind === 61 ? "Piste" : kind === 60 ? "Étoiles" : kind === 59 ? "Gel" : kind === 58 ? "Balise" : kind === 57 ? "Secours" : kind === 56 ? "Repas" : kind === 55 ? "Dépeçage" : kind === 54 ? "Relève" : storyLabel(kind, arg), ...(notes["e" + seq] ?? [])].join(" · ") : eventLabel(kind, arg, names, goodwill, previousNames);
@@ -1680,6 +1689,8 @@ export function App() {
         renderer.setBeacon(f.beacon);
         const now = performance.now();
         if (freshSim) {
+          setOverview(undefined);
+          setAidRevision(v => v + 1);
           setAlbum(null);
           renderer.resetMeals();
           eventLogRef.current = restoredJournal(eventLogRef.current, f.events, f.names, f.witnesses, storyLabel, f.storyNotes)
@@ -3153,24 +3164,24 @@ export function App() {
 
   const sel = stats.selected;
   const diner = sel && !sel.hostile ? sel.id : undefined;
-  const [aid, setAid] = useState<Uint32Array>(new Uint32Array());
+  const { urgent, alert: emergency, selected: aid = new Uint32Array() } = overview ?? {};
   const [preview, setPreview] = useState<number>();
   const patient = activePanel === null && stats.selection.length === 1 && sel && !sel.hostile && !sel.animal && !sel.trader && !sel.livestock ? sel.id : undefined;
   useEffect(() => {
-    setAid(new Uint32Array());
+    setOverview(undefined);
     setPreview(undefined);
-    if (patient === undefined || !session) return;
+    if (!session) return;
     let disposed = false;
     let timer: number;
     const inspect = async () => {
-      const row = await bridgeRef.current?.rpc("firstAid", patient).catch(() => undefined) as Uint32Array | undefined;
+      const row = await bridgeRef.current?.rpc("aidOverview", patient).catch(() => undefined) as ReturnType<SimHandle["aidOverview"]> | undefined;
       if (disposed) return;
-      setAid(row ?? new Uint32Array());
-      timer = window.setTimeout(inspect, 250);
+      setOverview(row?.alert || row?.selected?.length ? row : undefined);
+      timer = window.setTimeout(inspect, row?.alert || row?.selected?.length ? 100 : 250);
     };
     void inspect();
     return () => { disposed = true; window.clearTimeout(timer); };
-  }, [patient, session]);
+  }, [patient, session, aidRevision]);
   const [aidSerial, seen, aidState, bleed] = aid;
   const helpers = useMemo(() => {
     const rows = [];
@@ -3609,6 +3620,16 @@ export function App() {
             )}
             <span>{stats.colonists} colons{stats.livestockCount === 1 ? " · 1 animal apprivoisé" : stats.livestockCount > 0 ? ` · ${stats.livestockCount} animaux apprivoisés` : ""}</span>
             {stats.blueprints > 0 && <span>{stats.blueprints} chantiers</span>}
+            {urgent !== undefined && emergency && <button className="raid-status danger" onClick={() => {
+              closePanel();
+              setReliefOpen(false);
+              setButcherOpen(false);
+              actionsRef.current?.selectPawn(urgent);
+              actionsRef.current?.focusPawn(urgent);
+            }}>
+              <strong>{stats.names[urgent] ?? "Colon " + urgent} · Hémorragie fatale ≈ {aidTime(emergency[3], stats.speed)} au débit actuel · ×{stats.speed}{stats.paused && " en pause"}</strong>
+              <span>{emergency[2] === 4 ? "Transport en cours" : aidComparison(emergency[10], emergency[3], stats.speed)} · {emergency[2] === 1 && emergency.length > 4 ? "Choisir le secouriste" : "Secours"} →</span>
+            </button>}
             {raid && <button className="raid-status danger" title={raid.detail}
               aria-label={`Observer le raid : ${raid.label}. ${raid.posture}`}
               onClick={() => raid.target !== null && actionsRef.current?.focusPawn(raid.target)}>
@@ -3914,13 +3935,14 @@ export function App() {
                   {aidLog.map(e => <div className="portion-event" key={e.seq}>{e.tick} · {e.text.replace(/^Secours · /, "")}</div>)}
                   {aidState === 2 && <div>Le secouriste peut corriger son trajet deux fois. Annulez pour rendre la main au triage.</div>}
                   {aidState === 1 && <div>Sans ordre, le triage continue. Sur ordre, le secouriste cesse de se défendre.{!helpers.length && " Personne de disponible avec un trajet praticable."}</div>}
-                  {helpers.length > 0 && <div>Estimations en ticks · 60 par seconde à ×1. {bleed !== 0xffffffff && "Sang épuisé dans ≈ " + bleed + "."}</div>}
+                  {aidState && bleed !== 0xffffffff && <div>Au débit actuel, hémorragie fatale dans ≈ {aidTime(bleed, stats.speed)} ({bleed} ticks à ×{stats.speed}{stats.paused && ", en pause"}). Estimations si le blessé reste sur place, sans nouvelle plaie ni interruption.</div>}
                   {helpers.map(h => (
                     <div className="portion-event" key={h.id}>
                       <b>{stats.names[h.id]}</b> · {aidState === 1 && h.job !== 0 ? "interrompt son activité" : "activité"} · {JOB_LABELS[h.job]}
                       <div>Mêlée {h.melee} · manipulation {h.hands} %</div>
                       <div className={h.danger ? "aid-warning" : ""}>{h.points.length / 2 - 1} {h.points.length === 4 ? "case" : "cases"} · {h.danger} {h.danger > 1 ? "ennemis" : "ennemi"} à portée du trajet</div>
-                      <div>Marche restante {h.walk} · {bleed !== 0xffffffff && <b className={h.first >= bleed ? "aid-warning" : ""}>compression {h.first} · </b>}fin {h.finish}</div>
+                      {(bleed !== 0xffffffff || h.first === 0xffffffff) && <b className={h.first >= bleed ? "aid-warning" : ""}>{aidComparison(h.first, bleed, stats.speed)}</b>}
+                      {h.first !== 0xffffffff && <div>Ticks · marche {h.walk}{bleed !== 0xffffffff && " · compression " + h.first} · fin {h.finish}</div>}
                       <div className="aid-buttons">
                         <button onClick={() => { setPreview(h.id); rendererRef.current?.frameAidRoute(h.points); }}>{route === h ? "Cadrer le trajet" : "Voir le trajet"}</button>
                         {aidState !== 3 && <button className="portion-go" onClick={() => bridgeRef.current?.issue(encodeFirstAid(aidSerial, seen, patient, h.id, h.job, aidState === 2))}>

@@ -921,6 +921,9 @@ impl WasmSim {
     pub fn has_carcass(&self) -> bool {
         self.inner.has_carcass()
     }
+    pub fn urgent_patient(&self) -> Option<u32> {
+        self.inner.urgent_patient()
+    }
     pub fn first_aid(&self, id: u32) -> Vec<u32> {
         self.inner.first_aid(id)
     }

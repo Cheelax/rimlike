@@ -454,7 +454,9 @@ describe("le vrai processus natif produit le même état que le WASM", () => {
     try {
       browser.trigger_raid();
       browser.step(900);
-      const [serial, seen, , , helper, job] = browser.first_aid(1);
+      expect(browser.urgent_patient()).toBe(1);
+      const [serial, seen, , due, helper, job] = browser.first_aid(1);
+      expect(due).toBe(3801); // 1 000 de sang, perte de 26 dès le pas suivant.
       const order = wasm.WasmSim.encode_first_aid(serial, seen, 1, helper, job, false);
       for (const n of [100, 250]) {
         await native.restore(map, browser.snapshot());
@@ -466,6 +468,11 @@ describe("le vrai processus natif produit le même état que le WASM", () => {
         await native.step(map, browser.tick(), frames);
         browser.step(n);
         expect((await native.inspect(map)).hash).toBe(browser.hash());
+        const copy = wasm.WasmSim.restore((await native.snapshot(map)).data);
+        try {
+          expect(copy.urgent_patient()).toBe(browser.urgent_patient());
+          expect(copy.first_aid(1)).toEqual(browser.first_aid(1));
+        } finally { copy.free(); }
         await native.remove(map);
       }
       expect(browser.story_notes().join(" ")).toContain("pansement terminé");

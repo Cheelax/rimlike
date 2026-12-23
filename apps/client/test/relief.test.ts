@@ -131,6 +131,8 @@ it.each([
     }
     if (mission === "secours") {
       expect(sims.at(-1)!.first_aid(1)[2]).toBe(2);
+      expect(sims.at(-1)!.urgent_patient()).toBe(sims[0].urgent_patient());
+      expect(sims.at(-1)!.first_aid(1)).toEqual(sims[0].first_aid(1));
       expect(sims.at(-1)!.story_notes().filter(t => t.includes("ordre reçu"))).toHaveLength(1);
     }
     if (mission === "apport") {
