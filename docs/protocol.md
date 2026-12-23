@@ -2448,6 +2448,14 @@ d'ennemis à portée géométrique, marche, premier soin, fin, nombre de points
 puis couples x,y depuis la case actuelle. Les durées restantes sont en
 ticks. Événement 57, argument patient et texte figé dans story_notes.
 
+Depuis le 23 décembre, le délai de perte totale compte le pas fatal inclus
+à débit constant, selon la phase des pertes par tranches. Premier soin à
+MAX indique un trajet qui ne rejoint plus le blessé, ignorer alors la fin.
+La lecture locale aidOverview(patient?) regroupe urgent (id exposé par
+urgent_patient, délai minimal puis id), alert et selected (premiers secours
+du plus urgent et de la sélection, au même tick). Valeurs absentes sans
+urgence ou sélection. Aucun octet supplémentaire sur le réseau.
+
 ### Version 16 — rejoindre un blessé mobile
 
 Commande 33 et lecture firstAid inchangées. Les clients v15 divergent dès

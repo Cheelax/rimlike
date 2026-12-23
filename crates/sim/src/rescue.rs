@@ -83,6 +83,26 @@ impl Sim {
             .find(|p| p.id == id && p.is_colonist() && p.is_alive() && p.needs_tending())
     }
 
+    // État après le pas : le prochain débit peut être dès le pas suivant.
+    // Projection à débit constant, sans prédire les fermetures spontanées.
+    fn bleed_deadline(&self, p: &Pawn) -> u32 {
+        let rate = p.bleed_rate();
+        if rate == 0 {
+            return u32::MAX;
+        }
+        let next = (BLEED_INTERVAL - self.tick % BLEED_INTERVAL) % BLEED_INTERVAL;
+        1 + next as u32 + (p.blood.div_ceil(rate) - 1) * BLEED_INTERVAL as u32
+    }
+
+    /// Une seule alerte, le délai le plus court puis le plus petit id.
+    pub fn urgent_patient(&self) -> Option<u32> {
+        self.pawns
+            .iter()
+            .filter(|p| p.is_colonist() && p.is_alive() && p.is_bleeding())
+            .min_by_key(|p| (self.bleed_deadline(p), p.id))
+            .map(|p| p.id)
+    }
+
     /// Série, tick, état (1 libre, 2 choisi, 3 automatique, 4 transport),
     /// délai d'hémorragie, puis lignes décrites dans docs/protocol.md.
     pub fn first_aid(&self, id: u32) -> Vec<u32> {
@@ -100,7 +120,7 @@ impl Sim {
             self.tail.aid.serial,
             self.tick as u32,
             state,
-            patient.ticks_to_bleed_out(),
+            self.bleed_deadline(patient),
         ];
         if state == 4 {
             return out;
@@ -135,17 +155,22 @@ impl Sim {
                 .iter()
                 .any(|r| r.0 == p.id)
                 .then(|| patient.tile());
-            let Some(walk) = self.walk_until(&mut p.clone(), &route, contact) else {
+            let mut arrival = p.clone();
+            let Some(walk) = self.walk_until(&mut arrival, &route, contact) else {
                 continue;
             };
             let finish = walk
                 + (self.scaled(TEND_TICKS) * 100)
                     .saturating_sub(progress)
                     .div_ceil(step);
-            let first = if patient.is_bleeding() {
+            let first = if chebyshev(arrival.tile(), patient.tile()) > 1 {
+                // Le rendez-vous est périmé. Une éventuelle reprise reste inconnue.
+                u32::MAX
+            } else if patient.is_bleeding() {
                 walk + (HEMOSTASIS_TICKS * 100)
                     .saturating_sub(progress)
                     .div_ceil(step)
+                    .max(1)
             } else {
                 finish
             };

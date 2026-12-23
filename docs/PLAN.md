@@ -670,6 +670,13 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-23 — **Délai de compression.** Une seule alerte d’hémorragie
+  ouvre la fiche existante du colon le plus urgent. Le calcul tient compte
+  du prochain débit de sang et signale les trajets devenus caducs. Le
+  triage conserve son classement et ses réservations. En forêt 2, les
+  fenêtres libres durent un tick et un ordre interrompu peut précéder
+  un soin automatique. [Mesures et limites](benchmarks/recits/compression.md).
+
 - 2026-12-23 — **Quand partager.** Sur demande, les réserves indiquent
   si une prise crue en cours pourrait laisser un reste accessible à
   un autre colon qui a faim, ou si les portions libres suffisent à tous.

@@ -715,3 +715,121 @@ fn forest_trace(initial: &Sim, fixed: &Trace) {
         }
     }
 }
+
+#[test]
+#[ignore = "Mesure des délais sur les mêmes états de combat"]
+fn aid_window() {
+    SUPPLY.set(true);
+    let mut s = Sim::new_scaled(2, 48, 48, Biome::TemperateForest, 1);
+    let mut fixed = Trace::default();
+    fixed.run(&mut s.clone(), 22081, 1, 1);
+    let start = fixed.tape.get_mut(&0).unwrap();
+    let Command::Build { x0, y0, x1, y1, .. } = &mut start[1] else {
+        panic!()
+    };
+    (*x0, *y0, *x1, *y1) = (21, 24, 21, 24);
+    start.push(Command::Ration { enabled: true });
+    for t in 0..28911 {
+        s.step(fixed.tape.get(&t).map_or(&[], Vec::as_slice));
+    }
+    compare_aid(s, 3, "camp");
+    for seed in [2, 3, 30] {
+        let mut s = Sim::new_in_biome(
+            seed,
+            64,
+            64,
+            if seed == 30 {
+                Biome::Desert
+            } else {
+                Biome::TemperateForest
+            },
+        );
+        s.step(&[Command::TriggerRaid]);
+        while s.tick() < 4000 {
+            s.step(&[]);
+            if let Some(id) = s
+                .pawns()
+                .iter()
+                .find(|p| p.is_colonist() && p.is_bleeding())
+                .map(|p| p.id)
+            {
+                compare_aid(s, id, &seed.to_string());
+                break;
+            }
+        }
+    }
+}
+
+fn compare_aid(mut s: Sim, id: u32, label: &str) {
+    println!("{label} départ {} patient {id}", s.tick());
+    let mut last = None;
+    for dt in 0..=1800 {
+        let Some(p) = s.pawns().iter().find(|p| p.id == id) else {
+            println!("{label} mort +{dt}");
+            break;
+        };
+        let row = s.first_aid(id);
+        let state = (
+            p.blood,
+            p.bleed_rate(),
+            p.is_downed(),
+            row.get(2).copied(),
+            row.get(4).copied(),
+        );
+        let sample = matches!(
+            dt,
+            0 | 60 | 120 | 180 | 300 | 600 | 653 | 900 | 959 | 960 | 1200
+        );
+        if sample || last != Some(state) {
+            println!("{label} +{dt} {:?} {state:?} {:?}", p.tile(), row.get(3));
+            last = Some(state);
+        }
+        if sample && p.is_bleeding() {
+            if let Ok(dir) = std::env::var("AID_DIR") {
+                std::fs::write(format!("{dir}/{label}-{dt}.bin"), s.snapshot()).unwrap();
+            }
+            let mut k = 4;
+            while k < row.len() {
+                let mut t = Sim::restore(&s.snapshot()).unwrap();
+                let mut stop = None;
+                let mut end = None;
+                for d in 1..=1800 {
+                    if d == 1 && row[2] == 1 {
+                        t.step(&[Command::FirstAid {
+                            serial: row[0],
+                            seen: row[1],
+                            patient: id,
+                            helper: row[k],
+                            job: row[k + 1] as u8,
+                            cancel: false,
+                        }]);
+                    } else {
+                        t.step(&[])
+                    }
+                    if let Some(q) = t.pawns().iter().find(|q| q.id == id) {
+                        if !q.is_bleeding() && stop.is_none() {
+                            let medic = t
+                                .pawns()
+                                .iter()
+                                .find(|h| matches!(h.job,Job::Tend{target,..} if target==id))
+                                .map(|h| h.id);
+                            stop = Some((d, medic))
+                        }
+                    } else {
+                        end = Some(d);
+                        break;
+                    }
+                }
+                if label == "camp" && row[2] == 1 {
+                    println!("{:?}", t.story_notes());
+                }
+                println!(
+                    "{label} +{dt} candidat {:?} arrêt {stop:?} mort {end:?}",
+                    &row[k..k + 9]
+                );
+                k += 9 + 2 * row[k + 8] as usize;
+            }
+        }
+        s.step(&[]);
+    }
+}

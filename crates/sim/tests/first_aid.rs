@@ -202,3 +202,21 @@ fn patient_behind_walls_releases_the_order() {
     assert!(s.story_notes().join(" ").contains("blessé inaccessible"));
     assert_ne!(s.first_aid(1).get(2), Some(&2));
 }
+
+#[test]
+fn alert_follows_blood_pulses_and_compression() {
+    let mut s = raid();
+    let before = s.snapshot();
+    assert_eq!(s.urgent_patient(), Some(1));
+    let p = s.pawns().iter().find(|p| p.id == 1).unwrap();
+    let due = 1 + 100 * (p.blood.div_ceil(p.bleed_rate()) - 1);
+    assert_eq!(s.first_aid(1)[3], due);
+    assert_eq!(s.snapshot(), before);
+    s.step(&[order(&s, false)]);
+    assert_eq!(s.first_aid(1)[3], due - 1);
+    for _ in 1..157 {
+        s.step(&[])
+    }
+    assert_ne!(s.urgent_patient(), Some(1));
+    assert_eq!(s.first_aid(1)[3], u32::MAX);
+}

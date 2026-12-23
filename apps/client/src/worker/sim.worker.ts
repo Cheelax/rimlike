@@ -120,7 +120,7 @@ const SIM_API: ReadonlySet<string> = new Set([
   "rations",
   "kitchen",
   "butcherOffer",
-  "firstAid", "portionOffer", "mealPlan", "frost", "beacon", "beaconRoute",
+  "aidOverview", "firstAid", "portionOffer", "mealPlan", "frost", "beacon", "beaconRoute",
   "reliefOffer",
   "tileTemperature",
   "blueprints",
@@ -491,7 +491,7 @@ function debug(message: Extract<MainToWorker, { type: "debug" }>): void {
       throw new Error("step est refusé en multijoueur : seul lockstep.pump avance le sim");
     }
     post({ type: "debugResult", id, value: callOn(sim, method, args) });
-    runner?.requestFrame();
+    if (method !== "aidOverview") runner?.requestFrame();
   } catch (e) {
     post({ type: "debugResult", id, value: null, error: e instanceof Error ? e.message : String(e) });
   }
