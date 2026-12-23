@@ -884,8 +884,9 @@ mod tests {
         };
         let mut s = Sim::new(1, 32, 32);
         s.tick = 28800;
+        let page = BOOK.iter().position(|p| p.0 == "Les passeurs").unwrap();
         let mut book = Stories {
-            sequel: Some(4),
+            sequel: Some(page as u8),
             ..Stories::default()
         };
         s.open_story(&mut book);
