@@ -21,5 +21,6 @@ export const siteMessages: Record<SiteResult, string> = {
   moved: "Votre ordre a changé le poste",
   cancelled: "Votre ordre a annulé ce chantier",
   refused: "Votre ordre a été refusé",
+  received: "Ordre reçu · effet incertain, vérifier le chantier partagé",
   unknown: "Ordre non confirmé · vérifier le chantier partagé",
 };

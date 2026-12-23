@@ -428,9 +428,9 @@ function handle(message: MainToWorker): void {
           const client = lockstep;
           post({ type: "siteResult", plan, tick, result: "pending" });
           const timeout = setTimeout(() => client.forgetSite(), 10000);
-          client.issueSite(message.bytes, plan, result => {
+          client.issueSite(message.bytes, plan, (result, appliedAt) => {
             clearTimeout(timeout);
-            post({ type: "siteResult", plan, tick: sim?.tick() ?? tick, result });
+            post({ type: "siteResult", plan, tick: appliedAt ?? runner?.sim?.tick() ?? tick, result });
           });
           return;
         }

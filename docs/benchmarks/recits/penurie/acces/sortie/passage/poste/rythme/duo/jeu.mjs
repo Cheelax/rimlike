@@ -8,16 +8,25 @@ import { WebSocketServer } from "../../../../../../../../../../apps/server/node_
 import { Room } from "../../../../../../../../../../apps/server/src/room.ts";
 import { decodeClientMessage } from "../../../../../../../../../../packages/protocol/src/codec.ts";
 
-const dir = fileURLToPath(new URL(".", import.meta.url));
+const before = process.argv.includes("--avant");
+const base = fileURLToPath(new URL(".", import.meta.url));
+const dir = base + "reprise/";
+const output = dir + (before ? "avant.json" : "mesures.json");
 const { memory } = initSync({ module: readFileSync("apps/client/src/wasm/sim_bg.wasm") });
 const vite = await createServer({ root: "apps/client", server: { host: "127.0.0.1", port: 5289, strictPort: true } });
 await vite.listen();
 const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] });
-const results = process.argv.includes("--suite") ? JSON.parse(readFileSync(dir+"mesures.json")) : [];
+const results = process.argv.includes("--suite") ? JSON.parse(readFileSync(output)) : [];
 
 async function run(map, scenario) {
+  const lost = scenario.startsWith("echo");
+  const disk = scenario==="echo-disque";
+  const observed = disk || scenario==="echo-vu";
+  let reopened;
+  const costs = { extraBytes: 0, proofBytes: 0, cadence: 0 };
+  let first, last;
   const desert = map === "desert";
-  const sim = WasmSim.restore(readFileSync(dir + "../" + map + ".bin"));
+  const sim = WasmSim.restore(readFileSync(base + "../" + map + ".bin"));
   sim.step(120);
   const [,plan,x,y,pawn] = sim.passage_risks();
   const offer = sim.build_post(plan, pawn);
@@ -26,36 +35,63 @@ async function run(map, scenario) {
   const room = new Room({ name: "duo", dayScale: 1, log: () => {},
     restore: { data: initial, tick: start, width: 48, height: 48, seed: desert ? 28 : 16 },
     onBundle(bundle) {
+      first ??= { tick: bundle.from, ms: performance.now() };
+      last = { tick: bundle.from, ms: performance.now() };
       for (const row of bundle.ticks) if (row.commands.length)
         rows.push({ tick: row.tick, commands: row.commands.map(c => ({ player: c.player, bytes: [...c.payload] })) });
     },
   });
   const wss = new WebSocketServer({ host: "127.0.0.1", port: 0 });
   await new Promise(resolve => wss.once("listening", resolve));
-  const two = ["identiques","opposes","inverses"].includes(scenario);
-  const cut = ["avant","apres","echo"].includes(scenario);
+  const two = ["identiques","opposes","inverses","echo-identiques","echo-opposes"].includes(scenario);
+  const offline = scenario==="hors-ligne";
+  const cut = offline || lost || ["avant","apres"].includes(scenario);
   const delay = scenario === "tard" ? 1200 : 650;
   const control = WasmSim.restore(initial);
   while (control.tick() < start+1000 && new Int32Array(memory.buffer,control.blueprints_ptr(),control.blueprints_len()).some((id,i)=>i%8===0 && id===plan)) control.step(1);
   const end = control.tick();
   control.free();
   wss.on("connection", socket => {
-    let id;
-    socket.on("close", () => room.leave(id));
+    const current = reopened ?? room;
+    let id, mute = false;
+    socket.on("close", () => current.leave(id));
     socket.on("message", data => {
       const m = decodeClientMessage(data.toString());
       if (m.type === "join") {
-        id = room.join(m.name, text => {
+        id = current.join(m.name, text => {
+          if (mute) return;
           const msg = JSON.parse(text);
-          if (scenario==="echo" && id===2 && msg.type==="bundle" && msg.ticks.some(t=>t.commands.length)) {
-            socket.close();
+          if (msg.siteHistory) {
+            assert.equal(m.name,"Bob");
+            costs.proofBytes = Buffer.byteLength(JSON.stringify(msg.siteHistory))+15;
+          }
+          if (incoming.some(c => c.m.siteKey && text.includes(c.m.siteKey))) throw Error("Clé divulguée");
+          if (lost && id===2 && msg.type==="bundle" && msg.ticks.some(t=>t.commands.length)) {
+            mute = true;
+            if (!observed) socket.close();
+            else void (async () => {
+              await pages[0].waitForFunction(() => !!trace.removed);
+              costs.witness = await pages[0].evaluate(() => trace.removed.tick);
+              if (disk) {
+                const state = await pages[0].evaluate(async () => [...await window.__rimlike.rpc("snapshot")]);
+                writeFileSync("target/reprise.bin",Uint8Array.from(state));
+                const data = readFileSync("target/reprise.bin");
+                const copy = WasmSim.restore(data);
+                reopened = new Room({ name: "duo", dayScale: 1, log: () => {},
+                  restore: { data, tick: copy.tick(), width: 48, height: 48, seed: desert ? 28 : 16 } });
+                copy.free();
+              }
+              socket.close();
+            })();
             return;
           }
           if (JSON.parse(text).type === "error") errors.push(JSON.parse(text).code);
           socket.send(text);
-        });
+        }, m.siteResume);
+        if (m.siteResume) costs.extraBytes += JSON.stringify(m.siteResume).length+14;
         sockets[m.name] = socket;
       } else if (m.type === "command" && m.payload[0] === 47) {
+        if (m.siteKey) costs.extraBytes += JSON.stringify(m.siteKey).length+11;
         incoming.push({ id, m });
         if (incoming.length !== (two ? 2 : 1)) return;
         setTimeout(() => {
@@ -67,7 +103,7 @@ async function run(map, scenario) {
           for (const c of incoming.sort((a,b) => a.id - b.id)) room.handle(c.id, c.m);
 
         }, delay);
-      } else room.handle(id, m);
+      } else current.handle(id, m);
     });
   });
   const pages = [];
@@ -106,6 +142,19 @@ async function run(map, scenario) {
         }
         requestAnimationFrame(observe);
       },{plan,pawn,x,y});
+      if (offline && name==="Bob") {
+        await page.context().route("**/sim.worker.ts*", async route => {
+          const response = await route.fetch();
+          const body = await response.text();
+          await route.fulfill({ response, body: `
+            const transmit = WebSocket.prototype.send;
+            WebSocket.prototype.send = function(text) {
+              if (typeof text==="string" && JSON.parse(text).type==="command") return this.close();
+              return transmit.call(this,text);
+            };
+          ` + body });
+        });
+      }
       await page.goto("http://127.0.0.1:5289/?server=ws://127.0.0.1:"+wss.address().port+"&room=duo&name="+name);
       await page.waitForFunction(() => window.__rimlike?.frame?.tick > 0);
     }
@@ -120,7 +169,7 @@ async function run(map, scenario) {
       trace.clickedAt = window.__rimlike.frame.tick;
       button.click();
       button.click();
-    },{active:two || i===1, cancel: scenario==="opposes" ? i===1 : scenario==="inverses" ? i===0 : false}));
+    },{active:two || i===1, cancel: scenario==="echo-annulation" || scenario.endsWith("opposes") ? i===1 : scenario==="inverses" ? i===0 : false}));
     const capture = (p, suffix) => p.screenshot({path:dir+map+"-"+scenario+"-"+suffix+".jpg",quality:76});
     if (scenario==="identiques") {
       await pages[1].waitForFunction(() => trace.notices.length >= 1);
@@ -131,16 +180,16 @@ async function run(map, scenario) {
     if (cut) await pages[1].waitForFunction(() => window.__rimlike.net?.lastReconnectAt && window.__rimlike.net.lag < 5);
     if (two) await pages[0].waitForFunction(() => trace.notices.length >= 2);
     if (["identiques","inverses"].includes(scenario)) await each((p,i) => capture(p,i));
-    if (["avant","apres","echo","remplace","tard"].includes(scenario)) await capture(pages[1],1);
+    if (offline || lost || ["avant","apres","remplace","tard"].includes(scenario)) await capture(pages[1],1);
     await each(p => p.waitForFunction(() => !!trace.removed));
     const traces = await each(p => p.evaluate(() => {
       const {click,...data} = trace;
       return {...data, reconnect:window.__rimlike.net?.lastReconnectAt};
     }));
-    assert.equal(incoming.length,two?2:1);
+    assert.equal(incoming.length,offline?0:two?2:1);
     assert.deepEqual(errors,[]);
     const actions = rows.filter(r => r.commands.some(c => c.bytes[0]===47));
-    assert.equal(actions.length,scenario==="avant"?0:1);
+    assert.equal(actions.length,offline || scenario==="avant"?0:1);
     if (two) assert.deepEqual(actions[0].commands.map(c => c.player),[1,2]);
     if (cut) assert.equal(traces[1].reconnect,1);
     if (scenario==="tard") {
@@ -148,7 +197,7 @@ async function run(map, scenario) {
       assert.ok(actions[0].tick >= end);
     }
     const expected = two ? (scenario==="inverses"?["cancelled","refused"]:["moved","refused"])
-      : [null,["avant","echo"].includes(scenario)?"unknown":["remplace","tard"].includes(scenario)?"refused":"moved"];
+      : [null,offline || disk || scenario==="avant" || (lost && before)?"unknown":scenario==="echo-annulation"?"cancelled":["remplace","tard"].includes(scenario)?"refused":"moved"];
     // Contre-épreuve au tick de l’ordre, avec le pas ordinaire sans observation.
     // On compare chaque préfixe avec et sans sa dernière commande.
     const effects = [];
@@ -167,7 +216,7 @@ async function run(map, scenario) {
         if (c.bytes[0]!==47) return;
         const full = replay(j+1), without = replay(j);
         effects.push({player:c.player,full,without});
-        const expectedChange = ["moved","cancelled"].includes(expected[c.player-1]) || scenario==="echo";
+        const expectedChange = ["moved","cancelled"].includes(expected[c.player-1]) || (lost && !two && scenario!=="echo-annulation");
         assert.equal(full!==without,expectedChange);
       });
     }
@@ -182,9 +231,11 @@ async function run(map, scenario) {
         assert.ok(t.notices[1].text.includes({moved:"changé le poste",cancelled:"annulé",refused:"refusé",unknown:"non confirmé"}[expected[i]]));
       }
       if (scenario==="remplace") assert.ok(t.replacement && t.replacement!==plan);
-      if (expected.includes("moved") || scenario==="echo") assert.deepEqual([t.removed.x,t.removed.y],[offer[1],offer[2]]);
+      if ((!observed || i===0) && (expected.includes("moved") || (lost && scenario!=="echo-annulation"))) assert.deepEqual([t.removed.x,t.removed.y],[offer[1],offer[2]]);
       const data = await p.evaluate(async () => [...await window.__rimlike.rpc("snapshot")]);
-      const saved = WasmSim.restore(Uint8Array.from(data));
+      const path = "target/duo-"+i+".bin";
+      writeFileSync(path,Uint8Array.from(data));
+      const saved = WasmSim.restore(readFileSync(path));
       const reference = WasmSim.restore(initial);
       for (const row of rows) {
         if (row.tick >= saved.tick()) break;
@@ -199,13 +250,17 @@ async function run(map, scenario) {
       reference.free();
       return proof;
     });
-    results.push({map,scenario,plan,start,end,delay,rows,effects,traces,saves});
-    writeFileSync(dir+"mesures.json",JSON.stringify(results,null,2)+"\n");
+    if (observed) assert.ok(costs.witness > actions[0].tick);
+    if (!before) assert.equal(costs.proofBytes>0,lost && !disk);
+    costs.cadence = Math.round(10000*(last.tick-first.tick)/(last.ms-first.ms))/10;
+    results.push({costs,map,scenario,plan,start,end,delay,rows,effects,traces,saves});
+    writeFileSync(output,JSON.stringify(results,null,2)+"\n");
     console.log(map,scenario,expected);
   } catch(e) {
     console.error(JSON.stringify([rows,errors,await Promise.all(pages.map(p=>p.evaluate(()=>[window.trace,document.body.innerText.slice(0,320)])))]));
     throw e;
   } finally {
+    reopened?.stop();
     room.stop();
     await Promise.all(pages.map(p => p.close()));
     for (const socket of wss.clients) socket.terminate();
@@ -215,8 +270,12 @@ async function run(map, scenario) {
 }
 
 try {
+  const scenarios = before ? ["echo-vu","echo","avant","identiques"] : [
+    "hors-ligne","echo-vu","echo-disque","echo","echo-annulation","echo-identiques","echo-opposes",
+    "remplace","avant","apres","tard","identiques","opposes","inverses",
+  ];
   for (const map of ["desert","foret"])
-    for (const scenario of ["remplace","avant","apres","echo","tard","identiques","opposes","inverses"])
+    for (const scenario of scenarios)
       if (!results.some(r=>r.map===map && r.scenario===scenario)) await run(map,scenario);
 } finally {
   await browser.close();

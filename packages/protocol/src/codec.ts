@@ -10,6 +10,7 @@
 
 import {
   BIOME_COUNT,
+  SITE_HISTORY_TICKS,
   CLIMATE_AMPLITUDE_MAX,
   CLIMATE_AMPLITUDE_MIN,
   CLIMATE_BASE_MAX,
@@ -608,6 +609,12 @@ export function validateClientMessage(value: unknown): ClientMessage | null {
       if (value.protocol !== undefined && !isTick(value.protocol)) {
         return null;
       }
+      const resume = value.siteResume;
+      if (resume !== undefined) {
+        if (!isRecord(resume) || !isReceipt(resume.key) || !isTick(resume.from)) return null;
+        return { type: "join", room: value.room, name: value.name, protocol: value.protocol,
+          siteResume: { key: resume.key, from: resume.from } };
+      }
       return value.protocol === undefined
         ? { type: "join", room: value.room, name: value.name }
         : { type: "join", room: value.room, name: value.name, protocol: value.protocol };
@@ -625,7 +632,9 @@ export function validateClientMessage(value: unknown): ClientMessage | null {
       }
       const receipt = value.receipt;
       if (receipt !== undefined && !isReceipt(receipt)) return null;
-      return { type: "command", payload, ...(receipt && { receipt }) };
+      const key = value.siteKey;
+      if (key !== undefined && (!isReceipt(key) || !receipt || key === receipt || payload[0] !== 47)) return null;
+      return { type: "command", payload, ...(receipt && { receipt }), ...(key && { siteKey: key }) };
     }
     case "hash": {
       if (!isTick(value.tick) || !isHash(value.hash)) {
@@ -867,8 +876,13 @@ export function validateServerMessage(value: unknown): ServerMessage | null {
         }
         restored = parsed;
       }
+      // Une preuve facultative illisible ne bloque jamais la reprise du jeu.
+      const history = isRecord(value.siteHistory) ? asBundle(value.siteHistory) : null;
       return {
         type: "snapshot",
+        ...(history && history.to + 1 === value.tick && history.to - history.from < SITE_HISTORY_TICKS &&
+          history.ticks.every((row, i) => !i || row.tick > history.ticks[i - 1]!.tick)
+          && { siteHistory: history }),
         tick: value.tick,
         data,
         ...(value.frozenTicks === undefined ? {} : { frozenTicks: value.frozenTicks }),

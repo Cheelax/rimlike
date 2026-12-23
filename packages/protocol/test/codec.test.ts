@@ -995,3 +995,20 @@ describe("domaines des champs postcard", () => {
     expect(isWellFormedCommand(million, 32, 16, 30)).toBe(true);
   });
 });
+
+it("valide la clé de reprise et ignore une preuve ambiguë sans perdre le snapshot", () => {
+  const key = "a".repeat(32);
+  const receipt = "b".repeat(32);
+  const command = { type: "command" as const, payload: new Uint8Array([47]), siteKey: key, receipt };
+  expect(decodeClientMessage(encodeMessage(command))).toEqual(command);
+  expect(decodeClientMessage(encodeMessage({ ...command, siteKey: receipt }))).toBeNull();
+  const join = { type: "join" as const, room: "duo", name: "Bob", siteResume: { key, from: 0 } };
+  expect(decodeClientMessage(encodeMessage(join))).toEqual(join);
+  expect(decodeClientMessage(encodeMessage({ ...join, siteResume: { key: "x", from: 0 } }))).toBeNull();
+  const snap = { type: "snapshot" as const, tick: 4, data: new Uint8Array([1]) };
+  const row = { tick: 1, commands: [] };
+  for (const siteHistory of [
+    { from: 0, to: 3, ticks: [row, row] },
+    { from: 0, to: 4, ticks: [row] },
+  ]) expect(decodeServerMessage(encodeMessage({ ...snap, siteHistory }))).toEqual(snap);
+});

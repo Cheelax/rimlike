@@ -1715,7 +1715,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
           rooms.set(message.room, room);
           log(`[${message.room}] salle créée — ${rooms.size} salle(s) active(s)`);
         }
-        const playerId = room.join(message.name, (text) => send(socket, text));
+        const playerId = room.join(message.name, (text) => send(socket, text), message.siteResume);
         if (playerId === null) {
           fail(socket, "room_full", "salle pleine");
           dropRoomIfEmpty(room);

@@ -1,5 +1,7 @@
 # Dernière issue à deux
 
+Résultats historiques de la PR 98. Voir la [reprise après coupure](reprise/README.md) pour le banc actuel et ses commandes.
+
 Sur les deux cartes, **seul le premier ordre valable change le chantier**.
 Même quand les deux joueurs demandent exactement le même poste, le second
 lit un refus. Le moteur peut aussi appliquer un ordre dont son auteur

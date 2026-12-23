@@ -27,6 +27,7 @@ import {
   type StartClimate, NO_PLAYER } from "@rimlike/protocol";
 
 import type { CreateSim, RestoreSim, SimLike, SiteEffect } from "./SimLike";
+import { recoverSite } from "./recoverSite";
 import type { Transport } from "./Transport";
 
 /**
@@ -344,11 +345,13 @@ export class LockstepClient {
   private unconfirmed = 0;
   private siteReady = false;
   private site?: {
+    key: string;
+    checkpoint?: { from: number; data: Uint8Array };
     receipt: string;
     player: PlayerId;
     bytes: Uint8Array;
     plan: number;
-    done: (result: SiteEffect) => void;
+    done: (result: SiteEffect, appliedAt?: number) => void;
   };
 
   forgetSite(): void {
@@ -357,16 +360,16 @@ export class LockstepClient {
     pending?.done("unknown");
   }
 
-  issueSite(bytes: Uint8Array, plan: number, done: (result: SiteEffect) => void): void {
+  issueSite(bytes: Uint8Array, plan: number, done: (result: SiteEffect, appliedAt?: number) => void): void {
     if (this.site || !this.siteReady || this.phase !== "running" || this.playerId === null ||
         this.reconnectingFlag || this.transport.reconnecting) {
       done("unknown");
       return;
     }
     const receipt = this.newReceipt();
-    this.site = { receipt, player: this.playerId, bytes: bytes.slice(), plan, done };
+    this.site = { key: this.newReceipt(), receipt, player: this.playerId, bytes: bytes.slice(), plan, done };
     try {
-      this.sendCommand(bytes, receipt);
+      this.sendCommand(bytes, receipt, this.site.key);
     } catch {
       this.forgetSite();
     }
@@ -397,7 +400,6 @@ export class LockstepClient {
     // revient ici qu'à l'abandon définitif (§8, doc de `ReconnectingTransport`).
     this.transport.onInterrupted?.(() => {
       this.siteReady = false;
-      this.forgetSite();
     });
     this.transport.onClose(() => {
       this.forgetSite();
@@ -431,6 +433,7 @@ export class LockstepClient {
 
   /** Premier message de la connexion. Crée la salle si elle n'existe pas. */
   join(room: string, name: string): void {
+    this.forgetSite();
     this.roomName = room;
     this.playerName = name;
     this.send({ type: "join", room, name, protocol: PROTOCOL_VERSION });
@@ -456,10 +459,20 @@ export class LockstepClient {
     if (this.roomName === "" || this.playerName === "") return;
     this.phase = "connecting";
     this.siteReady = false;
-    this.forgetSite();
+    const order = this.site;
+    if (order && this.simInstance && !this.state.roomDesynced && !order.checkpoint) {
+      try {
+        order.checkpoint = { from: this.nextTick, data: this.simInstance.snapshot() };
+      } catch {
+        this.forgetSite();
+      }
+    }
     this.reconnectingFlag = true;
     this.attemptsValue += 1;
-    this.send({ type: "join", room: this.roomName, name: this.playerName, protocol: PROTOCOL_VERSION });
+    this.send({
+      type: "join", room: this.roomName, name: this.playerName, protocol: PROTOCOL_VERSION,
+      ...(order?.checkpoint && { siteResume: { key: order.key, from: order.checkpoint.from } }),
+    });
     this.emit();
   }
 
@@ -492,20 +505,20 @@ export class LockstepClient {
     this.sendCommand(bytes);
   }
 
-  private sendCommand(bytes: Uint8Array, tracked?: string): void {
+  private sendCommand(bytes: Uint8Array, tracked?: string, siteKey?: string): void {
     if (this.reconnectingFlag) {
       this.lostCommandsValue += 1;
       return;
     }
     this.unconfirmed++;
     if (!this.roomName.startsWith("tile-")) {
-      this.send({ type: "command", payload: bytes, ...(tracked && { receipt: tracked }) });
+      this.send({ type: "command", payload: bytes, siteKey, ...(tracked && { receipt: tracked }) });
       return;
     }
     const receipt = tracked ?? this.newReceipt();
     this.outstanding.add(receipt);
     if (this.outstanding.size > 64) this.outstanding.delete(this.outstanding.values().next().value!);
-    this.send({ type: "command", payload: bytes, receipt });
+    this.send({ type: "command", payload: bytes, receipt, siteKey });
   }
 
   /**
@@ -664,8 +677,9 @@ export class LockstepClient {
       while (this.nextTick <= bundle.to && executed < maxTicks) {
         // Le reçu identifie l’envoi, pas son effet. Le rang est celui de
         // la file décodée, même après une commande illisible dans le bundle.
-        const pending = this.site;
+        const pending = this.site?.checkpoint ? undefined : this.site;
         let rank: number | undefined;
+        let ambiguous = false;
         for (const command of commandsAt(bundle, this.nextTick)) {
           // Tous les clients reçoivent les mêmes octets et les ignorent tous :
           // le lockstep reste cohérent, le Worker ne s'arrête pas.
@@ -674,7 +688,10 @@ export class LockstepClient {
               command.payload.length === pending.bytes.length && command.payload.every((b, i) => b === pending.bytes[i]);
             const index = own ? sim.pendingLen?.() : undefined;
             sim.applyEncoded(command.payload);
-            if (own) rank = index;
+            if (own) {
+              ambiguous = rank !== undefined;
+              rank = index;
+            }
           } catch (e) {
             this.fail("bad_command", `commande illisible ignorée au tick ${this.nextTick} : ${String(e)}`);
           }
@@ -682,7 +699,7 @@ export class LockstepClient {
         if (pending && rank !== undefined && sim.stepWithSite) {
           const result = sim.stepWithSite(rank, pending.plan);
           this.site = undefined;
-          pending.done(this.state.roomDesynced ? "unknown" : result);
+          pending.done(ambiguous || this.state.roomDesynced ? "unknown" : result);
         } else {
           sim.step(1);
         }
@@ -715,6 +732,7 @@ export class LockstepClient {
   private handle(message: ServerMessage): void {
     switch (message.type) {
       case "welcome":
+        if (message.state !== "running") this.forgetSite();
         this.foundedAt = message.foundedAt;
         this.playerId = message.playerId;
         this.players = message.players;
@@ -793,7 +811,8 @@ export class LockstepClient {
         return;
       case "snapshot":
         this.phase = "running";
-        this.resetTo(message.tick);
+        this.resumeSite(message.siteHistory, message.data);
+        this.resetTo(message.tick, true);
         // Réouverture d'une colonie gelée (§11.6) : stocké, jamais appliqué
         // ici. `consumeFrozenTicks` est le seul chemin qui le consomme, dès
         // que le sim restauré est adopté (voir le Worker).
@@ -826,6 +845,7 @@ export class LockstepClient {
         this.serveSnapshot(message.forPlayer);
         return;
       case "desync":
+        this.forgetSite();
         this.desyncInfo = Object.freeze({
           tick: message.tick,
           hashes: Object.freeze({ ...message.hashes }),
@@ -920,10 +940,23 @@ export class LockstepClient {
     this.lastReceivedTick = Math.max(this.lastReceivedTick, bundle.to);
   }
 
+  private resumeSite(history: Bundle | undefined, data: Uint8Array): void {
+    const order = this.site;
+    if (!order?.checkpoint || !history || this.state.roomDesynced) {
+      this.forgetSite();
+      return;
+    }
+    void recoverSite(this.restoreSim, order.checkpoint, order, history, data).then(({ result, tick }) => {
+      if (this.site !== order) return;
+      this.site = undefined;
+      order.done(result, tick);
+    });
+  }
+
   /** Repart d'un tick connu : nouvelle partie ou snapshot reçu. */
-  private resetTo(tick: number): void {
+  private resetTo(tick: number, snapshot = false): void {
     this.siteReady = false;
-    this.forgetSite();
+    if (!snapshot) this.forgetSite();
     this.nextTick = tick;
     this.queue.length = 0;
     this.expectFrom = null;

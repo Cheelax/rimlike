@@ -556,8 +556,12 @@ export interface Bundle {
 
 // --- Client → serveur ---
 
+/** Reconstitution locale du résultat de chantier, huit secondes à 60 ticks/s. */
+export const SITE_HISTORY_TICKS = 480;
+
 /** Premier message d'une connexion. Crée la salle si elle n'existe pas. */
 export interface JoinMessage {
+  readonly siteResume?: { key: string; from: number };
   readonly type: "join";
   readonly room: string;
   readonly name: string;
@@ -575,6 +579,7 @@ export interface ClientStartMessage {
 
 /** Une commande du joueur. Le serveur ne la décode jamais. */
 export interface CommandMessage {
+  readonly siteKey?: string;
   readonly receipt?: string;
   readonly type: "command";
   readonly payload: Uint8Array;
@@ -993,6 +998,7 @@ export interface RequestSnapshotMessage {
  * client qui l'ignore restent compatibles.
  */
 export interface ServerSnapshotMessage {
+  readonly siteHistory?: Bundle;
   readonly type: "snapshot";
   readonly tick: number;
   readonly data: Uint8Array;
