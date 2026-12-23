@@ -814,6 +814,8 @@ pub struct Sim {
     /// ni hash, ni égalité. C'est une mesure, pas une donnée de jeu.
     #[serde(skip)]
     haul_scans: WorkCounter,
+    #[serde(skip)]
+    pub nutrition_taken: WorkCounter,
     /// Observation du dernier règlement depuis la restauration, pour le relais.
     #[serde(skip)]
     settlement: SettlementObservation,
@@ -1055,6 +1057,7 @@ impl Sim {
             last_raid_faction: u8::MAX,
             raid_unresolved: false,
             haul_scans: WorkCounter::default(),
+            nutrition_taken: WorkCounter::default(),
             settlement: SettlementObservation::default(),
             bury_scans: WorkCounter::default(),
             firefight_paths: WorkCounter::default(),
