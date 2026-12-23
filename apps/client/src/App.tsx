@@ -3188,6 +3188,10 @@ export function App() {
   const helpers = useMemo(() => aidRows(aid), [aid]);
   const rescue = useMemo(() => emergency?.[2] === 3 ? aidRows(emergency) : [], [emergency]);
   const faster = rescue.slice(1).find(h => h.reason === 0);
+  function supportRisk(id: number, job: number) {
+    const cost = job === 12 ? "quitte le combat" : job === 0 ? "part en renfort" : "interrompt son activité";
+    return stats.names[id] + " " + cost + " et risque de rester à portée sans se défendre.";
+  }
   const support = emergency?.[2] === 5 ? aidRows(emergency).find(h => h.reason === 0) : undefined;
   const [supportRequest, setSupportRequest] = useState<{id: number, tick: number, seq: number}>();
   function sendSupport(row: Uint32Array, id: number, h: typeof helpers[number]) {
@@ -3643,7 +3647,7 @@ export function App() {
               <strong>Envoyer {stats.names[support.id]} soigner {stats.names[urgent]}</strong>
               <span>{stats.names[urgent]} termine le pansement de {stats.names[emergency[4]]} · {emergency[5]} ticks restants</span>
               <span>Compression ≈ {aidTime(support.first, stats.speed)} · {support.first} ticks (+60 max au départ) · {support.danger} ennemi à portée</span>
-              <span>Interrompt son activité ({JOB_LABELS[support.job]}) · soins sans défense. Risque de perdre le contact.</span>
+              <span>{supportRisk(support.id, support.job)}</span>
             </button>}
             {urgent !== undefined && emergency && faster && <button className="raid-status danger"
               onClick={() => bridgeRef.current?.issue(encodeReplaceMedic(emergency[0], emergency[1], urgent, rescue[0].id, faster))}>
@@ -3974,6 +3978,7 @@ export function App() {
                       {(bleed !== 0xffffffff || h.first === 0xffffffff) && <b className={h.first >= bleed ? "aid-warning" : ""}>{aidComparison(h.first, bleed, stats.speed)}</b>}
                       {h.first !== 0xffffffff && <div>Ticks · marche {h.walk}{bleed !== 0xffffffff && " · compression " + h.first} · fin {h.finish}</div>}
                       {!!h.reason && <div>{aidState === 5 ? "Soutien" : "Remplacement"} impossible · {medicReasons[h.reason]}</div>}
+                      {aidState === 5 && h.reason === 0 && <div className="aid-warning">{supportRisk(h.id, h.job)}</div>}
                       <div className="aid-buttons">
                         {aidState === 5 && h.reason === 0 && <button className="portion-go"
                           onClick={() => sendSupport(aid, patient, h)}>Envoyer {stats.names[h.id]} soigner {sel.name}</button>}
@@ -4283,7 +4288,7 @@ export function App() {
                     saveStorySpeed(enabled);
                     bridgeRef.current?.setStorySpeed(enabled);
                   }} />
-                  Revenir à ×1 pour les choix à durée limitée, y compris le remplacement d’un secouriste
+                  Revenir à ×1 pour les choix à durée limitée, y compris le remplacement et le soutien d’un secouriste
                 </label>
               </>}
               <div className="panel-section">Pause automatique</div>
