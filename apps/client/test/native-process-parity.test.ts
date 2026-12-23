@@ -1184,7 +1184,7 @@ describe("le vrai processus natif produit le même état que le WASM", () => {
     } finally { sim.free(); await native.remove(map); }
   });
 
-  it("retrouve le repère de pierre puis le dallage dans les deux moteurs", async () => {
+  it.each([false, true])("retrouve le repère de pierre puis le dallage dans les deux moteurs, report %s", async deferred => {
     const map = "pierre";
     const sim = wasm.WasmSim.restore(readFileSync(new URL("../../../crates/sim/tests/fixtures/pierre-v50.bin", import.meta.url)));
     try {
@@ -1198,15 +1198,17 @@ describe("le vrai processus natif produit le même état que le WASM", () => {
         const copy = wasm.WasmSim.restore((await native.snapshot(map)).data);
         try {
           expect(copy.story()).toEqual(sim.story());
+          expect(copy.deferred_paving()).toEqual(sim.deferred_paving());
           expect(copy.hash()).toBe(sim.hash());
           expect(Buffer.from(copy.snapshot()).equals(sim.snapshot())).toBe(true);
         } finally { copy.free(); }
       };
       expect(sim.story().slice(17)).toEqual(["21", "27", "mine"]);
+      if (deferred) await advance(wasm.WasmSim.encode_choose_story(serial, 3), 1);
       await advance(wasm.WasmSim.encode_designate(2, 21, 27, 21, 27), 600);
-      expect(sim.story().slice(17)).toEqual(["21", "27", "stockpile"]);
+      expect((deferred ? sim.deferred_paving() : sim.story()).slice(17)).toEqual(["21", "27", "stockpile"]);
       await advance(wasm.WasmSim.encode_set_zone(1, 21, 27, 21, 27), 60);
-      await advance(wasm.WasmSim.encode_choose_story(serial, 1), 1200);
+      await advance(wasm.WasmSim.encode_choose_story(serial, deferred ? 4 : 1), 1200);
       expect(sim.story_notes().filter(t => t.includes("Dallage incombustible"))).toHaveLength(1);
     } finally { sim.free(); await native.remove(map); }
   });

@@ -670,6 +670,12 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-23 — **Reprendre le seuil.** En forêt 6 à K30, 10 800 ticks
+  de minage dépassent les 4 200 ticks de réponse. Report volontaire
+  de cinq minutes à ×1, indépendant du carnet et sans réservation.
+  Le joueur confirme la pose. Le constructeur et les piles libres sont
+  vérifiés à nouveau. Protocole 51. [Rejeux](benchmarks/recits/reprise-seuil/README.md).
+
 - 2026-12-23 — **Préparer le dallage.** Sept seuils sans pierre en
   réserve, dont deux avec une pile au sol. Le carnet repère une source
   accessible et propose un outil. Le clic sur la carte reste indispensable.

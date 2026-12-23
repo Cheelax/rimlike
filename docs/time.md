@@ -404,3 +404,8 @@ La cache sous la dalle. Fenêtre de 4 200 ticks, trajet et geste physiques (120 
 Les pieds au sec. Exposition retenue jusqu’à un jour local inclus après
 l’éclaircie. Fenêtre de 4 200 ticks, marche puis 180 ou 600 ticks sur le
 seuil, limite de 1 200 ticks après accord, indépendants de K. Repos du carnet.
+
+Report manuel du seuil. 18 000 ticks à partir du report (5 minutes à ×1),
+indépendants de K. Cette limite couvre deux minages de base à K1 et laisse
+7 200 ticks après un minage de base à K30. Aucun ordre implicite. La reprise
+validée ouvre les 1 200 ticks habituels pour marcher et poser.

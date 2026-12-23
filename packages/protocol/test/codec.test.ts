@@ -577,7 +577,8 @@ describe("validation", () => {
     expect(isWellFormedCommand(new Uint8Array([36, 11, 3, 9, 0]))).toBe(false);
     expect(isWellFormedCommand(new Uint8Array([33, 1, 2, 3, 4, 0, 1]))).toBe(true);
     expect(isWellFormedCommand(new Uint8Array([28, 1, 2]))).toBe(true);
-    expect(isWellFormedCommand(new Uint8Array([28, 1, 3]))).toBe(false);
+    for (const choice of [3, 4, 5]) expect(isWellFormedCommand(new Uint8Array([28, 1, choice]))).toBe(true);
+    expect(isWellFormedCommand(new Uint8Array([28, 1, 6]))).toBe(false);
     expect(isWellFormedCommand(new Uint8Array([COMMAND_VARIANT_COUNT]))).toBe(false);
     expect(isWellFormedCommand(new Uint8Array([0xff]))).toBe(false);
     expect(isWellFormedCommand(new Uint8Array([]))).toBe(false);

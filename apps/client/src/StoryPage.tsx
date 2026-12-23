@@ -1,10 +1,11 @@
 import { useState } from "react";
 
-export function StoryPage({ data, choose, focus, tool, contract, back, other, aid, requested }: {
+export function StoryPage({ data, returning, choose, focus, tool, contract, back, other, aid, requested }: {
   data: string[];
+  returning?: boolean;
   aid?: () => void;
   requested?: boolean;
-  tool: (name: "mine" | "stockpile") => void;
+  tool: (name: "mine" | "stockpile" | "select") => void;
   contract: boolean;
   back: () => void;
   other?: string;
@@ -20,10 +21,10 @@ export function StoryPage({ data, choose, focus, tool, contract, back, other, ai
   return <aside className="first-steps traveler" data-open={!folded} aria-label={contract ? "Contrats" : "Récit"}>
     <div className="first-steps-heading">
       <strong>{contract ? "Contrats" : "Carnet"} · {title}</strong>
-      {contract ? <button onClick={back}>Fermer</button> :
+      {contract || returning ? <button onClick={back}>Fermer</button> :
         <button onClick={() => fold(!folded)}>{folded ? "Ouvrir" : "Replier"}</button>}
     </div>
-    {contract && other && <button className="route" onClick={back}>Récit en cours · {other}</button>}
+    {(contract || returning) && other && <button className="route" onClick={back}>Récit en cours · {other}</button>}
     {!folded && <>
       <p className="leaf">{line}</p>
       {contract && aid && <button className="route" onClick={aid}>{requested ? "Suivre l’entraide" : "Demander des légumes · Entraide"}</button>}
@@ -31,8 +32,8 @@ export function StoryPage({ data, choose, focus, tool, contract, back, other, ai
         <span>{deadline ?? (person
           ? `Encore ${seconds} s à ×1. Sans réponse, la vie reprend son cours.`
           : `Dépôt 20 s après le choix à ×1. Sans réponse dans ${seconds} s, vous gardez vos réserves.`)}</span>
-        {[left, right].map((label, index) =>
-          <button key={index} className="route" disabled={!!data[11 + index]} onClick={() => choose(Number(serial), index)}>
+        {[left, right].map((label, index) => returning && index === 0 ? null :
+          <button key={index} className="route" disabled={!!data[11 + index]} onClick={() => choose(Number(serial), returning ? 4 : index)}>
             <b>{label}</b><br />{data[9 + index]}
             {data[11 + index] && <><br />{data[11 + index]}</>}
           </button>)}
@@ -41,14 +42,17 @@ export function StoryPage({ data, choose, focus, tool, contract, back, other, ai
           {data[17] && <button className="route" onClick={() => {
             focus(Number(data[17]), Number(data[18]));
             const name = data[19];
-            if (name === "mine" || name === "stockpile") tool(name);
+            tool(name === "mine" || name === "stockpile" ? name : "select");
           }}>
             {data[19] === "mine" ? "Viser avec Miner" : data[19] === "stockpile" ? "Viser avec Stockage" : "Voir"}
             {" "}({data[17]}, {data[18]}){data[19] && " · confirmer sur la carte"}
           </button>}
         </div>}
-        {refusal && <button className="route" onClick={() => choose(Number(serial), 2)}>{refusal}</button>}
-        <button className="route" onClick={contract ? back : () => fold(true)}>{deadline ? "Décider plus tard" : "Laisser passer · replier"}</button>
+        {title === "Les pieds au sec" && <button className="route" onClick={() => choose(Number(serial), 3)}>
+          Reporter le dallage · 5 min à ×1<br />Sans réservation · reprise manuelle
+        </button>}
+        {refusal && <button className="route" onClick={() => choose(Number(serial), returning ? 5 : 2)}>{refusal}</button>}
+        <button className="route" onClick={contract || returning ? back : () => fold(true)}>{returning || title === "Les pieds au sec" ? "Replier · le délai continue" : deadline ? "Décider plus tard" : "Laisser passer · replier"}</button>
       </>}
       <button className="route" onClick={() => focus(Number(x), Number(y))}>{person ?? "Voir le lieu du dépôt"}</button>
     </>}

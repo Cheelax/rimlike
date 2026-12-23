@@ -242,6 +242,7 @@ class FakeSim implements RunnerSim {
 
   raidStatusValue = new Uint32Array([0, 0, 0, 0, 0, 0xffffffff]);
 
+  deferredPaving(): string[] { return []; }
   story(): string[] { return []; }
   aidStatus() { return []; }
   contract() { return []; }

@@ -705,6 +705,10 @@ impl WasmSim {
     pub fn contract(&self) -> Vec<String> {
         self.inner.contract()
     }
+    pub fn deferred_paving(&self) -> Vec<String> {
+        self.inner.deferred_paving()
+    }
+
     pub fn story(&self) -> Vec<String> {
         self.inner.story()
     }

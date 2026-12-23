@@ -452,6 +452,7 @@ interface Stats {
   wealth: number;
   /** Posture et préavis calculés dans le sim. */
   story: string[];
+  deferredPaving: string[];
   aidStatus: number[];
   contract: string[];
   storyNotes: Record<string, string[]>;
@@ -555,7 +556,7 @@ const INITIAL: Stats = {
   clockOffsetTicks: 0,
   difficulty: DIFFICULTY.Normal,
   wealth: 0,
-  story: [],
+  story: [], deferredPaving: [],
   aidStatus: [],
   contract: [],
   storyNotes: {},
@@ -753,7 +754,13 @@ export function App() {
   const pickCamp = useRef<((tile: { x: number; y: number } | null) => void) | null>(null);
   const [contractId, showContract] = useState<string>();
   const inContracts = !!stats.contract.length && contractId === stats.contract[0];
-  const page = inContracts ? stats.contract : stats.story;
+  const [returnId, showReturn] = useState<string>();
+  const deferred = stats.deferredPaving;
+  const returning = !inContracts && !!deferred.length && returnId === deferred[0];
+  const returningRef = useRef(false);
+  returningRef.current = returning;
+  const page = inContracts ? stats.contract : returning ? deferred : stats.story;
+  const paving = returning ? deferred : stats.story;
   const [travelerVisit, openTraveler] = useState(0);
   const [butcherOpen, setButcherOpen] = useState(false);
   const [cut, setCut] = useState<number[]>([]);
@@ -1717,8 +1724,9 @@ export function App() {
         }
         renderer.setStars(f.stars);
         renderer.setLesson(f.lesson);
-        renderer.setStoneSource(f.story[17] ? { x: Number(f.story[17]), y: Number(f.story[18]) } : null);
-        renderer.setStorySite(f.story[15] ? { x: Number(f.story[7]), y: Number(f.story[8]) } : null);
+        const site = returningRef.current || !f.story[15] ? f.deferredPaving : f.story;
+        renderer.setStoneSource(site[17] ? { x: Number(site[17]), y: Number(site[18]) } : null);
+        renderer.setStorySite(site[15] ? { x: Number(site[7]), y: Number(site[8]) } : null);
         renderer.setBeacon(f.beacon);
         const now = performance.now();
         if (freshSim) {
@@ -1887,6 +1895,7 @@ export function App() {
         showSeed(currentSeed);
         loadingSeed = null;
         showContract(undefined);
+        showReturn(undefined);
         freshSim = true;
         applySelection([]);
         setToasts([]);
@@ -2934,7 +2943,7 @@ export function App() {
         clockOffsetTicks,
         difficulty: f.difficulty,
         wealth: f.wealth,
-        story: f.story,
+        story: f.story, deferredPaving: f.deferredPaving,
         aidStatus: f.aidStatus,
         contract: f.contract,
         storyNotes: f.storyNotes,
@@ -3510,9 +3519,9 @@ export function App() {
       if (isTextEntry(event.target) || (event.key.startsWith("Arrow") && event.target instanceof HTMLElement && event.target.closest("button, [tabindex]"))) event.stopPropagation();
     }}>
       <div ref={sceneHostRef} className="scene" />
-      {running && stats.story[1] === "Les pieds au sec" && (stats.story[17] || stats.story[6] || !stats.story[12]) &&
-        <div ref={supplyRef} className="stone-note" data-x={stats.story[17] ?? stats.story[7]} data-y={stats.story[18] ?? stats.story[8]}>
-          {stats.story[16] ?? <>{stats.story[6] || stats.story[4]} · {stats.story[6] === stats.story[3] ? stats.story[9] : stats.story[10]}</>}
+      {running && (returning || paving[1] === "Les pieds au sec") && (paving[17] || paving[6] || !paving[12]) &&
+        <div ref={supplyRef} className="stone-note" data-x={paving[17] ?? paving[7]} data-y={paving[18] ?? paving[8]}>
+          {paving[16] ?? <>{paving[6] || paving[4]} · {paving[6] === paving[3] ? paving[9] : paving[10]}</>}
         </div>}
       {running && <div className={`ui-layout-marker${activePanel || stats.selected || stats.inspect || multiSelection ? " has-panel" : ""}`} aria-hidden="true" />}
       {/* Hors du bloc `running` exprès : l'aide (touche `?`/`F1`) doit rester
@@ -3676,12 +3685,24 @@ export function App() {
             {ownCamp && <button aria-expanded={bookOpen} onClick={() => openBook(!bookOpen)}>
               <strong>Entraide{requests ? " · " + requests + (requests === 1 ? " demande" : " demandes") : ""}</strong>
             </button>}
+            {deferred.length > 0 && <button className="contract-clock" aria-expanded={returning && pageVisible}
+              onClick={() => {
+                actionsRef.current?.clearSelection();
+                closePanel();
+                openBook(false);
+                showContract(undefined);
+                showReturn(returning && pageVisible ? undefined : deferred[0]);
+              }}>
+              <strong>Seuil · {deferred[6] ? "Pose en cours" : deferred[12] || "Prêt à daller"}</strong>
+              <span>{returning ? stats.story[1] || "Fermer" : "Reprendre"} · {Math.ceil(Number(deferred[5]) / 60)} s à ×1</span>
+            </button>}
             {stats.contract.length > 0 && <button aria-expanded={inContracts && pageVisible}
               className={stats.contract[3] ? "contract-clock contract-return" : "contract-clock"}
               onClick={() => {
                 actionsRef.current?.clearSelection();
                 closePanel();
                 openBook(false);
+                showReturn(undefined);
                 showContract(inContracts && pageVisible ? undefined : stats.contract[0]);
               }}>
               <strong aria-live="polite">Contrats · {stats.contract[3] ? "Basile est de retour" : "Basile"}</strong>
@@ -3692,6 +3713,7 @@ export function App() {
                 actionsRef.current?.clearSelection();
                 closePanel();
                 showContract(undefined);
+                showReturn(undefined);
                 openTraveler((n) => n + 1);
               }}>{stats.story[1] ?? "Le foulard rouge"}</button>
             )}
@@ -3892,12 +3914,15 @@ export function App() {
                 : actionsRef.current?.focusTile(stats.beacon[1], stats.beacon[2])}
               order={(id, job, stop, phase = stats.beacon[0]) => bridgeRef.current?.issue(encodeBeacon(phase, id, job, stop))} />}
           {!showReunion && !showStars && page.length > 0 && pageVisible && !(ownCamp && bookOpen) &&
-            <StoryPage key={page[0]} data={page} tool={setTool}
+            <StoryPage returning={returning} key={page[1] + page[0]} data={page} tool={setTool}
             requested={requested}
             aid={ownCamp ? () => openBook(true) : undefined}
-            contract={inContracts} back={() => showContract(undefined)} other={stats.story[1]}
+            contract={inContracts} back={() => { showContract(undefined); showReturn(undefined); }} other={stats.story[1]}
             focus={(x,y) => page[15] ? rendererRef.current?.frameOn(x + .5, y + .5, 1.6) : rendererRef.current?.focusOn(x + 0.5, y + 0.5)}
-            choose={(serial, choice) => bridgeRef.current?.issue(encodeChooseStory(serial, choice))} />}
+            choose={(serial, choice) => {
+              if (choice === 3) showReturn(String(serial));
+              bridgeRef.current?.issue(encodeChooseStory(serial, choice));
+            }} />}
           {!showReunion && page.length === 0 && stats.traveler.length > 0 && (
             <TravelerPage key={travelerVisit} hidden={activePanel !== null || !!stats.inspect || stats.selection.length > 0}
               resume={() => actionsRef.current?.togglePause()} data={stats.traveler} witnesses={stats.witnesses} colonists={stats.colonistBadges}
