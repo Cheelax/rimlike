@@ -670,6 +670,15 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-23 — **Du temps pour la dernière issue.** En solo, l’option
+  de retour à ×1 couvre aussi le premier risque de chaque plan encore
+  actif, y compris au chargement, avant le premier pas. Une reprise ou
+  un changement de colon ne réarme pas le même plan. La pause reste
+  manuelle. Le Worker distingue le plan déjà retiré à réception d’un
+  ordre en file, sans garantir la pose. En coopération, aucune action
+  sur l’horloge et aucune confirmation locale d’exécution.
+  [Essais Chromium](benchmarks/recits/penurie/acces/sortie/passage/poste/rythme/README.md).
+
 - 2026-12-23 — **Finir du côté libre.** L’alerte propose un poste cardinal
   sur la plus grande zone prouvée. Le joueur seul déclenche le détour.
   Le plan conserve son travail et son titulaire. Le moteur revalide le

@@ -52,10 +52,12 @@ export type InitMessage =
       readonly name: string;
     };
 
+export type SiteResult = "late" | "queued" | "unknown";
+
 export type MainToWorker =
   | InitMessage
   /** Commande encodée (voir `sim/commands.ts`). Seul chemin des actions du joueur. */
-  | { readonly type: "issue"; readonly bytes: Uint8Array }
+  | { readonly type: "issue"; readonly bytes: Uint8Array; readonly site?: number }
   | { readonly type: "setPaused"; readonly paused: boolean }
   | { readonly type: "storySpeed"; readonly enabled: boolean }
   | { readonly type: "setSpeed"; readonly speed: number }
@@ -332,6 +334,7 @@ export type WorkerToMain =
   /** À chaque changement d'état du `LockstepClient` (lobby, joueurs, désync…). */
   | { readonly type: "net"; readonly state: LockstepState }
   | { readonly type: "saved"; readonly bytes: Uint8Array }
+  | { readonly type: "siteResult"; plan: number; tick: number; result: SiteResult }
   /** Fin d'un `load`. `error` non vide si la sauvegarde était illisible. */
   | { readonly type: "loaded"; readonly error?: string }
   | { readonly type: "error"; readonly message: string }

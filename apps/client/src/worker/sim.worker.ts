@@ -13,6 +13,7 @@
  * arrière-plan »).
  */
 
+import { queueSiteOrder } from "./siteOrder";
 import { LockstepClient } from "../net/LockstepClient";
 import { ReconnectingTransport, WebSocketTransport } from "../net/Transport";
 import {
@@ -419,7 +420,13 @@ function handle(message: MainToWorker): void {
     case "issue":
       // Seul chemin des actions du joueur. En multi la commande part au
       // serveur et revient dans un bundle : jamais appliquée au clic.
-      if (lockstep) lockstep.issue(message.bytes);
+      if (message.site !== undefined) {
+        const sim = runner?.sim;
+        const tick = sim?.tick() ?? 0;
+        if (lockstep) lockstep.issue(message.bytes);
+        const result = !lockstep && sim ? queueSiteOrder(sim, message.bytes, message.site) : "unknown";
+        post({ type: "siteResult", plan: message.site, tick, result });
+      } else if (lockstep) lockstep.issue(message.bytes);
       else runner?.sim?.applyEncoded(message.bytes);
       return;
     case "setPaused":

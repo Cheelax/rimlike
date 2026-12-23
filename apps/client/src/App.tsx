@@ -1,3 +1,4 @@
+import { siteMessages } from "./worker/siteOrder";
 import { BuildPost } from "./BuildPost";
 import { MissedMeal } from "./MissedMeal";
 import { FrostPage } from "./FrostPage";
@@ -785,6 +786,12 @@ export function App() {
   const setShowOptions = (value: PanelToggle) => setPanel("options", value);
   const showHelp = activePanel === "help";
   const setShowHelp = (value: PanelToggle) => setPanel("help", value);
+  const [siteNotice, setSiteNotice] = useState<{ text: string }>();
+  useEffect(() => {
+    if (!siteNotice) return;
+    const timeout = window.setTimeout(() => setSiteNotice(undefined), 5000);
+    return () => window.clearTimeout(timeout);
+  }, [siteNotice]);
   const [risks, setRisks] = useState<Uint32Array>(() => new Uint32Array([0]));
   const latestRisks = useRef(risks);
   const albumFrame = useRef<Pick<FrameMessage, "reunion" | "stars" | "lesson" | "harvestMeal" | "storyNotes" | "events" | "ticksPerDay" | "tick" | "timeOfDay"> | null>(null);
@@ -1277,6 +1284,7 @@ export function App() {
     const isMulti = session.mode === "multi";
     localPins.current = [];
     albumFrame.current = null;
+    setSiteNotice(undefined);
     latestRisks.current = new Uint32Array([0]);
     setRisks(latestRisks.current);
     setAlbum(null);
@@ -1854,13 +1862,20 @@ export function App() {
           flash(`Sauvegarde impossible : ${String(e)}`);
         }
       },
+      onSiteResult: (plan, result) => {
+        setSiteNotice({ text: "Plan n°" + plan + " · " + siteMessages[result] });
+      },
       onLoaded: (failure) => {
         loading = false;
         if (failure !== undefined) {
           flash(`Chargement impossible : ${failure}`);
           return;
         }
-        setSlowdown(undefined);
+        setSiteNotice(undefined);
+        latestRisks.current = new Uint32Array([0]);
+        setRisks(latestRisks.current);
+        renderer.setPassageRisks(latestRisks.current);
+        setSlowdown(prev => prev && { ...prev, reason: "Partie chargée" });
         loadedId = loadingAlbum?.id;
         localPins.current = loadingAlbum?.pins ?? [];
         warnAlbum(loadingAlbum?.warning ?? "");
@@ -3613,12 +3628,13 @@ export function App() {
           <div className="colony-status">
             {Array.from({ length: (risks.length - 1) / 5 }, (_, n) => {
               const [, planId, x, y, id, size] = risks.subarray(5 * n);
-              return <div key={planId + "-" + id} className="passage-risk danger">
+              return <div key={bridgeRef.current?.scene + "-" + planId + "-" + id} className="passage-risk danger">
                 <strong>{stats.names[id] ?? "Colon"} n°{id} risque de rester enfermé · {size} case{size > 1 && "s"}</strong>
                 <button onClick={() => actionsRef.current?.focusTile(x, y)}>Voir la dernière issue ({x}, {y})</button>
                 <BuildPost renderer={rendererRef.current} bridge={bridgeRef.current} plan={planId} pawn={id} speed={stats.speed} />
               </div>;
             })}
+            {siteNotice && <div role="status" className="passage-risk danger"><strong>{siteNotice.text}</strong></div>}
             {risks[0] === 1 && <span>Autres issues · examen incomplet</span>}
             {!multi && slowdown && <button className="contract-clock" aria-live="polite"
               onClick={() => actionsRef.current?.changeSpeed(slowdown.previous, true)}>
@@ -4362,7 +4378,7 @@ export function App() {
                     saveStorySpeed(enabled);
                     bridgeRef.current?.setStorySpeed(enabled);
                   }} />
-                  Revenir à ×1 pour les choix à durée limitée, y compris le remplacement et le soutien d’un secouriste
+                  Revenir à ×1 pour les choix à durée limitée, y compris les secours et la dernière issue d’un chantier
                 </label>
               </>}
               <div className="panel-section">Pause automatique</div>
