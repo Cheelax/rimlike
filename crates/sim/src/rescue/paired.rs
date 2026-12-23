@@ -236,3 +236,171 @@ impl Sim {
         }
     }
 }
+
+// Cohorte fixée par le banc de triage, y compris les ordres de remplacement.
+// Copier aussi ce test sur la v42 pour comparer les hashes sans soutien.
+#[test]
+#[ignore]
+fn support_cohort() {
+    let dir = std::env::var("AID_DIR").unwrap();
+    let mut count = 0;
+    for line in include_str!("../../../../docs/benchmarks/recits/triage.csv")
+        .lines()
+        .filter(|l| l.starts_with("42,"))
+    {
+        let c: Vec<_> = line.split(',').collect();
+        let label = c[1];
+        let transfer = c[2];
+        let mut s = if let Some(offset) = label.strip_prefix("C2-") {
+            let mut camp = Sim::restore(include_bytes!(
+                "../../../../docs/benchmarks/recits/remplacement-avant.bin"
+            ))
+            .unwrap();
+            for _ in 0..offset.parse::<usize>().unwrap() {
+                camp.step(&[]);
+            }
+            camp
+        } else {
+            Sim::restore(&std::fs::read(format!("{dir}/{label}.bin")).unwrap()).unwrap()
+        };
+        assert_eq!(format!("{:016x}", s.state_hash()), c[13]);
+        let order: Vec<Command> = if transfer == "1" {
+            let bytes: Vec<_> = (0..c[14].len())
+                .step_by(2)
+                .map(|k| u8::from_str_radix(&c[14][k..k + 2], 16).unwrap())
+                .collect();
+            vec![postcard::from_bytes(&bytes).unwrap()]
+        } else {
+            vec![]
+        };
+        let mut first = 0;
+        let mut available = 0;
+        let mut offered = 0;
+        let mut alert = 0;
+        let mut hash = 0;
+        for d in 1..=5000 {
+            s.step(if d == 1 { &order } else { &[] });
+            if d == 1800 {
+                hash = s.state_hash();
+            }
+            if d > 1800 {
+                continue;
+            }
+            if label == "F4-60" && transfer == "1" && d == 700 {
+                std::fs::write(format!("{dir}/avant.bin"), s.snapshot()).unwrap();
+            }
+            let mut seen = false;
+            let mut valid = false;
+            for p in s
+                .pawns
+                .iter()
+                .filter(|p| p.is_colonist() && p.is_bleeding() && matches!(p.job, Job::Tend { .. }))
+            {
+                let r = s.first_aid(p.id);
+                if r.get(2) != Some(&5) {
+                    continue;
+                }
+                seen = true;
+                let mut k = 6;
+                while k < r.len() && r[k + 9] != 0 {
+                    k += 10 + 2 * r[k + 8] as usize;
+                }
+                if k == r.len() {
+                    continue;
+                }
+                valid = true;
+                if first == 0 {
+                    first = d;
+                    alert = u8::from(s.urgent_patient() == Some(p.id));
+                    let cmd = Command::ReplaceMedic {
+                        serial: r[0],
+                        seen: r[1],
+                        patient: p.id,
+                        owner: r[4],
+                        helper: r[k],
+                        job: r[k + 1] as u8,
+                        delay: r[k + 6] + 60,
+                        danger: r[k + 4] | (1 << 31),
+                    };
+                    compare_support(&s, label, transfer, d, p, cmd);
+                }
+            }
+            available += u32::from(seen);
+            offered += u32::from(valid);
+        }
+        println!(
+            "cohort,{label},{transfer},{hash:016x},{:016x},{available},{offered},{first},{alert}",
+            s.state_hash()
+        );
+        count += 1;
+    }
+    assert_eq!(count, 100);
+}
+
+fn compare_support(s: &Sim, label: &str, transfer: &str, d: u32, p: &Pawn, cmd: Command) {
+    let Command::ReplaceMedic {
+        owner: patient,
+        helper,
+        ..
+    } = cmd
+    else {
+        unreachable!()
+    };
+    for support in [false, true] {
+        let mut t = s.clone();
+        if support {
+            t.order_aid(&cmd);
+            assert_eq!(t.medic(p.id).unwrap().id, helper);
+            assert_eq!(t.medic(patient).unwrap(), p);
+            assert_eq!(t.patient(patient).unwrap(), s.patient(patient).unwrap());
+            let after = t.snapshot();
+            t.order_aid(&cmd);
+            assert_eq!(after, t.snapshot());
+        }
+        let mut exposed = 0;
+        let mut busy = 0;
+        let mut finish = 0;
+        for n in d + 1..=5000 {
+            t.step(&[]);
+            for id in [p.id, patient] {
+                let assignments = t.pawns.iter().filter(|q| {
+                    matches!(q.job, Job::Tend { target, .. } | Job::Rescue { target, .. } if target == id)
+                });
+                assert!(assignments.count() <= 1);
+            }
+            if finish == 0
+                && t.pawns
+                    .iter()
+                    .any(|q| q.id == patient && q.is_alive() && !q.needs_tending())
+            {
+                finish = n;
+            }
+            if let Some(q) = t.pawns.iter().find(|q| q.id == helper && q.is_alive()) {
+                exposed += u32::from(t.route_danger(&[q.tile()]) > 0);
+                busy += u32::from(matches!(q.job, Job::Tend { target, .. } if target == p.id));
+            }
+            if n == 1800 || n == 5000 {
+                let mut row = format!(
+                    "duo,{label},{transfer},{d},{},{n},{finish},{exposed},{busy}",
+                    u8::from(support)
+                );
+                for id in [patient, p.id, helper] {
+                    row.push_str(&format!(",{id}"));
+                    if let Some(q) = t.pawns.iter().find(|q| q.id == id && q.is_alive()) {
+                        row.push_str(&format!(
+                            ",1,{},{},{},{},{}",
+                            u8::from(q.is_downed()),
+                            q.hp,
+                            q.blood,
+                            q.bleed_rate(),
+                            q.injuries.len()
+                        ));
+                    } else {
+                        row.push_str(",0,,,,,");
+                    }
+                }
+                println!("{row}");
+            }
+        }
+    }
+}
