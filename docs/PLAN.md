@@ -670,6 +670,12 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-23 — **Soutien après compression.** Le secouriste qui saigne
+  peut devenir le patient d'un second Tend. Le premier reste au chevet
+  et conserve son travail. Commande 45 conditionnelle, protocole 43.
+  En [forêt 4](benchmarks/recits/soutien.md), le soutien précoce garde
+  Zoe debout mais expose Thomas. Aucun automatisme supplémentaire.
+
 - 2026-12-23 — **Rendez-vous du triage.** Un trajet automatique périmé
   s'arrête au contact. À terre, après un débit, une recherche locale
   bornée peut corriger le trajet sans changer le titulaire. La poursuite

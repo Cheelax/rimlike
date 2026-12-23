@@ -550,3 +550,7 @@ Contrats ajoutés le 2026-12-23 (remplacement en marche) :
 Contrats ajoutés le 2026-12-23 (trajet du triage) :
 - Protocole 42. Même commande 45, même snapshot. firstAid en état 3
   décrit le trajet corrigé, avec arrêt au contact sur un rendez-vous périmé.
+
+Contrats ajoutés le 2026-12-23 (soutien après compression) :
+- Protocole 43. Commande 45, bit fort de danger pour soigner le
+  secouriste. firstAid en état 5, voir docs/protocol.md. Snapshot inchangé.

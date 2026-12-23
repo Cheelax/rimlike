@@ -4,6 +4,8 @@ import { desertTrail } from "./desertTrail";
  * Preuve directe, sans hash recopié : le processus Rust piloté depuis Node
  * reçoit exactement les mêmes octets postcard que le WASM.
  */
+import { aidRows } from "../src/aidTiming";
+import { encodeMedicSupport } from "../src/sim/commands";
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { NativeSimProcess } from "../../server/src/native-sim";
@@ -446,6 +448,35 @@ describe("le vrai processus natif produit le même état que le WASM", () => {
     } finally {
       browser.free();
     }
+  });
+
+  it("garde les deux soins depuis la compression v42 et après reprise", async () => {
+    const bytes = readFileSync(new URL("../../../crates/sim/tests/fixtures/compression-v42.bin", import.meta.url));
+    const browser = wasm.WasmSim.restore(bytes);
+    const map = "soutien";
+    try {
+      const row = browser.first_aid(3);
+      expect(Array.from(row.slice(2, 6))).toEqual([5, 7536, 1, 180]);
+      const order = encodeMedicSupport(row, 3, aidRows(row)[0]);
+      for (const n of [100, 210, 250, 250, 210]) {
+        await native.restore(map, browser.snapshot());
+        const frames: Uint8Array[][] = Array.from({ length: n }, () => []);
+        if (n === 100) {
+          frames[0] = [order, order];
+          for (const cmd of frames[0]) browser.apply_encoded(cmd);
+        }
+        await native.step(map, browser.tick(), frames);
+        browser.step(n);
+        expect((await native.inspect(map)).hash).toBe(browser.hash());
+        const copy = wasm.WasmSim.restore((await native.snapshot(map)).data);
+        try {
+          expect(copy.first_aid(3)).toEqual(browser.first_aid(3));
+          if (n === 100) expect(copy.first_aid(3)[4]).toBe(2);
+          if (browser.tick() === 2275) expect(copy.first_aid(3)[3]).toBe(0xffffffff);
+        } finally { copy.free(); }
+        await native.remove(map);
+      }
+    } finally { browser.free(); }
   });
 
   it("transfère le secours de Louis à Hugo et reprend en marche", async () => {

@@ -53,7 +53,8 @@
 // Version 40 : rationnement volontaire des aliments crus.
 // Version 41 : remplacement du secouriste automatique en marche.
 // Version 42 : correction des trajets de triage automatique.
-export const PROTOCOL_VERSION = 42;
+// Version 43 : secours au titulaire après compression.
+export const PROTOCOL_VERSION = 43;
 
 /** Ticks de simulation par seconde. Contrat partagé par tous les clients. */
 export const TICK_RATE = 60;

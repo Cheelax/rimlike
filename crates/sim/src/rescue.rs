@@ -30,6 +30,9 @@ impl Orders {
         self.active.iter().any(|m| m.helper == id)
     }
 }
+// Commande 45 : le bit fort distingue un second soin du transfert.
+const SUPPORT: u32 = 1 << 31;
+
 struct Estimate {
     danger: u32,
     walk: u32,
@@ -239,6 +242,29 @@ impl Sim {
             .map(|p| p.id)
     }
 
+    // Le premier Tend garde son travail et sa réservation. Le second
+    // vise son titulaire uniquement tant que celui-ci termine au contact.
+    fn dressing(&self, medic: &Pawn) -> Option<(u32, u32)> {
+        let Job::Tend { target, progress } = medic.job else {
+            return None;
+        };
+        if !medic.is_bleeding()
+            || medic.is_downed()
+            || medic.is_moving()
+            || progress < HEMOSTASIS_TICKS * 100
+        {
+            return None;
+        }
+        let patient = self.patient(target)?;
+        if patient.is_bleeding() || chebyshev(medic.tile(), patient.tile()) > 1 {
+            return None;
+        }
+        Some((
+            target,
+            self.aid_estimate(medic, patient, &[], progress)?.finish,
+        ))
+    }
+
     /// Série, tick, état (1 libre, 2 choisi, 3 automatique, 4 transport),
     /// délai d'hémorragie, puis lignes décrites dans docs/protocol.md.
     pub fn first_aid(&self, id: u32) -> Vec<u32> {
@@ -262,6 +288,11 @@ impl Sim {
             return out;
         }
 
+        let dressing = owner.is_none().then(|| self.dressing(patient)).flatten();
+        if let Some((target, remaining)) = dressing {
+            out[2] = 5;
+            out.extend([target, remaining]);
+        }
         let mut rows = Vec::new();
         let mut baseline = None;
         if let Some(p) = owner {
@@ -303,7 +334,10 @@ impl Sim {
             let Some(row) = self.aid_estimate(p, patient, &route, 0) else {
                 continue;
             };
-            let reason = baseline.map(|limit| self.replacement_reason(p, &row, limit));
+            let reason = dressing
+                .map(|_| u32::MAX)
+                .or(baseline)
+                .map(|limit| self.replacement_reason(p, &row, limit));
             rows.push(row.encode(p, reason));
         }
         rows.sort_unstable_by_key(|r| (r[6], r[0]));
@@ -436,8 +470,24 @@ impl Sim {
         // Aucun abandon avant validation complète des deux trajets au tick courant.
         let previous = match (self.medic(patient), replace) {
             (None, None) => None,
+            (None, Some((target, delay, danger))) if danger & SUPPORT != 0 => {
+                if self.dressing(v).map(|d| d.0) != Some(target) {
+                    return;
+                }
+                let Some(row) = self.aid_estimate(p, v, &route, 0) else {
+                    return;
+                };
+                if self.replacement_reason(p, &row, u32::MAX) != 0
+                    || row.first > delay
+                    || row.danger > (danger & !SUPPORT)
+                {
+                    return;
+                }
+                None
+            }
             (Some(current), Some((owner, delay, danger)))
-                if current.id == owner
+                if danger & SUPPORT == 0
+                    && current.id == owner
                     && matches!(current.job, Job::Tend { progress: 0, .. })
                     && current.is_moving()
                     && v.is_bleeding()
@@ -710,6 +760,132 @@ mod tests {
         assert!(!s.patient(1).unwrap().is_bleeding());
         assert_eq!(s.snapshot(), restored.snapshot());
         println!("compression {:016x}", s.state_hash());
+    }
+
+    fn support(s: &Sim) -> Command {
+        let r = s.first_aid(3);
+        assert_eq!(r[2], 5);
+        assert_eq!(r[15], 0);
+        Command::ReplaceMedic {
+            serial: r[0],
+            seen: r[1],
+            patient: 3,
+            owner: r[4],
+            helper: r[6],
+            job: r[7] as u8,
+            delay: r[12],
+            danger: SUPPORT | r[10],
+        }
+    }
+
+    #[test]
+    fn support_preserves_both_reservations_and_rejects_stale_orders() {
+        let mut s = Sim::restore(include_bytes!("../tests/fixtures/compression-v42.bin")).unwrap();
+        assert_eq!(s.state_hash(), 0x56e42ac921ceb328);
+        let c = support(&s);
+        for n in 0..5 {
+            let mut bad = c.clone();
+            if let Command::ReplaceMedic {
+                owner,
+                job,
+                delay,
+                danger,
+                seen,
+                ..
+            } = &mut bad
+            {
+                match n {
+                    0 => *owner = 2,
+                    1 => *job = 0,
+                    2 => *delay -= 1,
+                    3 => *danger = SUPPORT,
+                    _ => *seen -= 121,
+                }
+            }
+            refused(&mut s, bad);
+        }
+        let mut late = s.clone();
+        for _ in 0..163 {
+            late.step(&[]);
+        }
+        let expired = support(&late);
+        for _ in 0..17 {
+            late.step(&[]);
+        }
+        refused(&mut late, expired);
+        let before = s.pawns.clone();
+        s.order_aid(&c);
+        assert_eq!(s.pawns[2], before[2]);
+        assert_eq!(s.pawns[1].tile(), before[1].tile());
+        assert_eq!(s.medic(3).unwrap().id, 2);
+        refused(&mut s, c);
+        let mut copy = Sim::restore(&s.snapshot()).unwrap();
+        for d in 781..=1800 {
+            s.step(&[]);
+            copy.step(&[]);
+            if d < 960 {
+                assert_eq!(s.medic(1).unwrap().id, 3);
+            }
+            if d == 960 {
+                assert!(s.patient(1).is_none());
+            }
+            if d == 1090 {
+                assert!(!s.pawns[2].is_bleeding());
+            }
+        }
+        assert_eq!(s.snapshot(), copy.snapshot());
+    }
+
+    #[test]
+    #[ignore]
+    fn support_comparison() {
+        for at in [0, 780, 943] {
+            let mut s = fallen();
+            let mut exposure = [0; 3];
+            let mut busy = 0;
+            let mut fighting = 0;
+            let mut bleeding = true;
+            for d in 617..=5000 {
+                if d == at + 1 {
+                    s.order_aid(&support(&s));
+                }
+                s.step(&[]);
+                if d <= 780 {
+                    continue;
+                }
+                for (i, p) in s.pawns[..3].iter().enumerate() {
+                    exposure[i] += u32::from(s.route_danger(&[p.tile()]) > 0);
+                }
+                busy += u32::from(matches!(s.pawns[1].job, Job::Tend { target: 3, .. }));
+                fighting += u32::from(matches!(
+                    s.pawns[1].job,
+                    Job::Attack { .. } | Job::Defend { .. }
+                ));
+                if bleeding != s.pawns[2].is_bleeding() {
+                    bleeding = !bleeding;
+                    println!("{at},{d},saigne={bleeding}");
+                }
+                if [943, 960, 1800, 3000, 5000].contains(&d) {
+                    for (i, p) in s.pawns[..3].iter().enumerate() {
+                        assert_eq!(p.id, i as u32 + 1);
+                        println!(
+                            "{at},{d},{},{},{},{},{},{},{},{},{},{},{}",
+                            p.name,
+                            p.hp,
+                            p.blood,
+                            p.bleed_rate(),
+                            p.injuries.len(),
+                            p.is_alive(),
+                            p.is_downed(),
+                            exposure[i],
+                            busy,
+                            fighting,
+                            p.job.code()
+                        );
+                    }
+                }
+            }
+        }
     }
 
     fn fallen() -> Sim {

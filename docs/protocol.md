@@ -3187,3 +3187,24 @@ les délais tiennent compte du contact sur la route périmée. Le motif 3
 reste possible avant une bifurcation ou en cas de refus. Le nouveau
 trajet est celui de Tend, visible dès la lecture suivant la décision.
 La commande 45 reprend le même calcul pour comparer le titulaire.
+
+## Secouriste blessé · v43
+
+La v42 ne sait pas jouer le soutien. Même format de sauvegarde et
+d'IPC, checkpoints v8 à v42 lisibles. Dans firstAid du secouriste,
+état 5 si aucune réservation sur lui, saignement en cours et pansement
+au contact après hémostase d'un premier blessé stabilisé. Après le
+délai fatal viennent l'id de ce premier blessé et les ticks restants
+de pansement, puis les candidats au format de l'état 3 sans titulaire.
+Le motif 4 interdit les trajets trop exposés.
+
+Commande 45, bit 31 de danger à 1 pour demander un second soin.
+patient désigne le secouriste, owner le premier blessé, helper le
+renfort. Les bits bas plafonnent les ennemis à portée. Le client
+tolère 60 ticks de plus que l'estimation de compression au moment
+de recalculer la marche. Ce plafond ne garantit pas l'arrivée.
+Mêmes contrôles de série, âge (120 ticks), activité et trajet.
+Le premier soin doit toujours satisfaire les conditions de l'état 5.
+Un refus ne produit aucun événement et ne modifie aucun travail.
+Une acceptation lance la mission ordinaire sur le secouriste. Seul
+le renfort quitte son activité, avec les mêmes limites de poursuite.
