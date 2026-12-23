@@ -18,7 +18,7 @@ export function StoryPage({ data, returning, choose, focus, tool, contract, back
   const deadline = data[14];
   const refusal = data[15];
   const seconds = Math.ceil(Number(ticks) / 60);
-  return <aside className="first-steps traveler" data-open={!folded} aria-label={contract ? "Contrats" : "Récit"}>
+  return <aside className="first-steps traveler" data-shade={title === "Une place à l’ombre" || undefined} data-open={!folded} aria-label={contract ? "Contrats" : "Récit"}>
     <div className="first-steps-heading">
       <strong>{contract ? "Contrats" : "Carnet"} · {title}</strong>
       {contract || returning ? <button onClick={back}>Fermer</button> :
@@ -26,7 +26,7 @@ export function StoryPage({ data, returning, choose, focus, tool, contract, back
     </div>
     {(contract || returning) && other && <button className="route" onClick={back}>Récit en cours · {other}</button>}
     {!folded && <>
-      {title === "Une place à l’ombre" && !selected && <p>« Le sable me brûle les pieds. Il y a de la place pour deux à l’abri. On souffle un peu ? »</p>}
+      {title === "Une place à l’ombre" && !selected && <p>« Le sable me brûle les pieds. On souffle un peu ? »</p>}
       <p className="leaf">{line}</p>
       {contract && aid && <button className="route" onClick={aid}>{requested ? "Suivre l’entraide" : "Demander des légumes · Entraide"}</button>}
       {selected ? <p><b>{selected}</b><br />{deadline ?? `Dépôt dans ${seconds} s à ×1.`}</p> : <>
