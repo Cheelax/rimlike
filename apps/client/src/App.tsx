@@ -8,6 +8,7 @@ import { ReunionPage } from "./ReunionPage";
 import { encodeReunion, encodeStars, encodeStone, encodeRation } from "./sim/commands";
 import { LessonPage } from "./LessonPage";
 import { encodeAssignBuild, encodeTeachBuild, encodeHarvestMeal, encodeBringFodder, encodeFrost, encodeBeacon } from "./sim/commands";
+import { summarizeFood } from "./foodAccess";
 import { MealRoutes } from "./MealRoutes";
 import { CommandDock } from "./ui/CommandDock";
 import { Icon } from "./ui/Icon";
@@ -3222,16 +3223,20 @@ export function App() {
   const aidLog = eventLogRef.current.filter(e => e.kind === 57 && e.arg === patient).slice(-3);
   const pending = supportRequest && supportRequest.id === patient && stats.tick >= supportRequest.tick &&
     !aidLog.some(e => e.seq > supportRequest.seq);
+  const [foodAccess, setFoodAccess] = useState<number[]>([]);
   const [portion, setPortion] = useState<number[]>([]);
   useEffect(() => {
     setPortion([]);
+    setFoodAccess([]);
     if (diner === undefined || !session) return;
     let disposed = false;
     let timer: number;
     const inspect = async () => {
-      const row = await bridgeRef.current?.rpc("mealPlan", diner).catch(() => undefined) as Uint32Array | undefined;
+      const row = await bridgeRef.current?.rpc("mealReview", diner).catch(() => undefined) as
+        { plan: Uint32Array; access: Uint32Array } | undefined;
       if (disposed) return;
-      setPortion(Array.from(row ?? []));
+      setPortion(Array.from(row?.plan ?? []));
+      setFoodAccess(Array.from(row?.access ?? []));
       timer = window.setTimeout(inspect, 400);
     };
     void inspect();
@@ -3242,11 +3247,12 @@ export function App() {
   }, [diner, session]);
   const [mealState, , beneficiary, , , food, amount, foodX, foodY, distance, fresh] = portion;
   const mealLog = diner === undefined ? [] : eventLogRef.current.filter(e => e.kind === 56 && e.arg === diner).slice(-3);
+  const supplies = summarizeFood(foodAccess);
   const mealStatus = [
     "", "Portion disponible", "Réservée · en route", "Remise · en attente du repas",
     "Réservée · repas autonome", "Pile introuvable", "Pas faim",
     "Retrait en cours pour " + (stats.names[portion[1]] ?? "un autre colon"), "Indisponible pour le retrait",
-    "Aucun aliment au sol", "Aucune part libre", "Aucun trajet parmi les piles examinées",
+    "Aucun aliment au sol", "Aucune part libre", supplies.units ? "Recherche limitée à 8 piles · autre trajet possible" : "Trajet impossible vers les parts libres",
     "En route vers la pile", "Repas en chemin",
   ][mealState];
   const idle = sel && sel.job === JOB_LABELS[0]
@@ -4053,10 +4059,27 @@ export function App() {
                     {sel.moodLabel}
                     {sel.breaking ? <b> · craque !</b> : ""}
                   </div>
-                  {!!mealState && (mealState !== 6 || mealLog.length > 0) && (
+                  {!!mealState && (
                     <section className="portion" aria-label="Suivi du repas">
                       <strong>{sel.name} · {mealStatus}</strong>
-                      {mealState === 11 && <button onClick={() => actionsRef.current?.focusTile(portion[1], portion[2])}>Voir le passage bloqué ({portion[1]}, {portion[2]}) vers ({portion[3]}, {portion[4]})</button>}
+                      <details open={mealState === 11 || mealState === 10 || undefined}>
+                        <summary>Parts disponibles · {supplies.units} sur {supplies.total} au sol · {supplies.points / 10000} % de satiété</summary>
+                        <div>Valeur brute avant plafonnement · 100 % = une jauge. Hors portée {supplies.blocked} · réservées {supplies.held}.</div>
+                        <div style={{maxHeight: 150, overflowY: "auto"}}>
+                          {supplies.rows.map(([id, kind, x, y, count, unit, owner, free, reachable]) =>
+                            <button key={id} onClick={() => actionsRef.current?.focusTile(x, y)}>
+                              {count} × {ITEM_NAMES[kind]} ({x}, {y}) · {unit / 10000} % chacun
+                              <br />{reachable ? "Trajet possible" : "Sans trajet"} · part libre {free}
+                              {owner !== 0xffffffff && <> · réservation de {stats.names[owner] ?? "colon " + owner} ({count - free} unités)</>}
+                            </button>)}
+                        </div>
+                      </details>
+                      {mealState === 11 && <button onClick={() => actionsRef.current?.focusTile(portion[1], portion[2])}>Voir la limite du trajet ({portion[1]}, {portion[2]}) vers ({portion[3]}, {portion[4]})</button>}
+                      {mealState === 11 && portion[5] === 1 && <button onClick={() => {
+                        const [, x, y] = portion;
+                        actionsRef.current?.focusTile(x, y);
+                        bridgeRef.current?.issue(encodeDesignate(DESIGNATION.Mine, x, y, x, y));
+                      }}>Désigner le rocher à miner ({portion[1]}, {portion[2]})</button>}
                       {mealState !== 11 && beneficiary === sel.id && <>
                         {mealState === 1 && <MealRoutes row={portion} names={stats.names} send={(id, job) => bridgeRef.current?.issue(encodeBringMeal(portion, id, job))} />}
                         {mealState >= 12 && <div>{stats.names[portion[11]]} apporte la portion.</div>}

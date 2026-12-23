@@ -670,6 +670,13 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-23 — **Accès aux vivres.** Le diagnostic par colon calcule à la
+  demande la composante accessible avec le marcheur du travail. Le test
+  borné du retrait reste distinct. La réservation ne laisse disponible que
+  le surplus déjà partageable. La limite du trajet peut être désignée par
+  le joueur pour minage ordinaire. Aucun nouvel ordre ni changement du
+  directeur. [Campagnes et rejeu](benchmarks/recits/penurie/acces/README.md).
+
 - 2026-12-23 — **La cache sous la dalle.** Un seul rocher accessible,
   moins de six vivres libres. Le choix mobilise un colon et consomme le
   bloc uniquement au bout du travail. Le premier essai sur arbre n’est

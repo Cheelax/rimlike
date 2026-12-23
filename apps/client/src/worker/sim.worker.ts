@@ -120,7 +120,7 @@ const SIM_API: ReadonlySet<string> = new Set([
   "rations",
   "kitchen",
   "butcherOffer",
-  "aidOverview", "firstAid", "portionOffer", "mealPlan", "frost", "beacon", "beaconRoute",
+  "aidOverview", "firstAid", "portionOffer", "mealPlan", "mealReview", "frost", "beacon", "beaconRoute",
   "reliefOffer",
   "tileTemperature",
   "blueprints",

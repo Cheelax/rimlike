@@ -233,8 +233,9 @@ fn same_bow_different_priorities() {
 // Toutes les ouvertures du directeur, y compris les disputes et Basile.
 // Alterner les côtés par numéro de page, sans optimiser selon le gain.
 pub fn director() -> u8 {
+    let consult = std::env::var_os("ACCES").is_some();
     println!(
-        "biome,k,days,seed,ms,opened,distinct,repeats5,left,right,delivered,alive,food10,wood,stone,value,pages,hash,checkpoints,raids,fires,down,deaths,crises,hungry,free,stored,intake,busy,fast,slow"
+        "biome,k,days,seed,ms,opened,distinct,repeats5,left,right,delivered,alive,food10,wood,stone,value,pages,hash,checkpoints,raids,fires,down,deaths,crises,hungry,free,stored,intake,busy,fast,slow,meals,urgent,delay,max_delay,checks,blocked,weak,reserved,access_us"
     );
     let output = std::env::var_os("CARNET_DIR").map(std::path::PathBuf::from);
     let mut exported = std::collections::BTreeSet::new();
@@ -264,10 +265,42 @@ pub fn director() -> u8 {
                 let mut checkpoints = Vec::new();
                 let (mut hungry, mut free, mut stored, mut busy, mut fast, mut slow) =
                     (0, 0u64, 0u64, 0, 0, 0);
+                let mut history = Vec::<(u32, u32, Option<u64>)>::new();
+                let (mut meals, mut urgent, mut delay, mut max_delay) = (0, 0, 0, 0);
+                let (mut checks, mut blocked, mut weak, mut reserved, mut access_us) =
+                    (0, 0, 0, 0, 0);
                 let (mut raids, mut fires, mut down, mut deaths, mut crises) = (0, 0, 0, 0, 0);
                 let now = Instant::now();
                 for tick in 0..u64::from(s.ticks_per_day()) * days {
                     if tick % PLAN_INTERVAL == 0 {
+                        if consult {
+                            let start = Instant::now();
+                            for p in s
+                                .pawns()
+                                .iter()
+                                .filter(|p| p.is_colonist() && p.is_alive() && p.is_hungry())
+                            {
+                                checks += 1;
+                                let mut free = 0u64;
+                                let mut available = 0u64;
+                                let mut value = 0u64;
+                                let mut held = 0u64;
+                                for r in s.food_access(p.id).chunks_exact(9) {
+                                    if r[6] == u32::MAX {
+                                        free += u64::from(r[4])
+                                    }
+                                    held += u64::from(r[4] - r[7]);
+                                    if r[8] == 1 {
+                                        available += u64::from(r[7]);
+                                        value += u64::from(r[7]) * u64::from(r[5]);
+                                    }
+                                }
+                                blocked += u32::from(free >= 6 && available == 0);
+                                weak += u32::from(free >= 6 && available > 0 && value < 900_000);
+                                reserved += u32::from(held > 0 && available == 0);
+                            }
+                            access_us += start.elapsed().as_micros();
+                        }
                         hungry += u32::from(
                             s.pawns()
                                 .iter()
@@ -298,6 +331,26 @@ pub fn director() -> u8 {
                         s.step(&commands);
                     } else {
                         s.step(&[]);
+                    }
+                    // Une prise par colon et par tick de hausse réelle, toutes sources.
+                    for p in s.pawns().iter().filter(|p| p.is_colonist() && p.is_alive()) {
+                        if let Some((_, previous, since)) = history.iter_mut().find(|r| r.0 == p.id)
+                        {
+                            if p.hunger > *previous {
+                                meals += 1;
+                                if let Some(t) = since.take() {
+                                    urgent += 1;
+                                    delay += tick - t;
+                                    max_delay = max_delay.max(tick - t);
+                                }
+                            }
+                            if p.is_starving() {
+                                since.get_or_insert(tick);
+                            }
+                            *previous = p.hunger;
+                        } else {
+                            history.push((p.id, p.hunger, p.is_starving().then_some(tick)));
+                        }
                     }
                     busy += u32::from(s.pawns().iter().any(|p| p.job.code() == 48));
                     if last == s.events().last().map(|e| e.seq) {
@@ -377,7 +430,7 @@ pub fn director() -> u8 {
                 }
                 let stock = s.stored_totals();
                 println!(
-                    "{biome:?},{k},{days},{seed},{},{},{},{repeats},{},{},{delivered},{},{},{},{},{},{},{:016x},{},{raids},{fires},{down},{deaths},{crises},{hungry},{free},{stored},{},{busy},{fast},{slow}",
+                    "{biome:?},{k},{days},{seed},{},{},{},{repeats},{},{},{delivered},{},{},{},{},{},{},{:016x},{},{raids},{fires},{down},{deaths},{crises},{hungry},{free},{stored},{},{busy},{fast},{slow},{meals},{urgent},{delay},{max_delay},{checks},{blocked},{weak},{reserved},{access_us}",
                     now.elapsed().as_millis(),
                     pages.len(),
                     seen.len(),

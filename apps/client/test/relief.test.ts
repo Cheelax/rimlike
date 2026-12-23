@@ -43,6 +43,7 @@ const fallen = Buffer.from(forest.snapshot());
 forest.free();
 
 it.each([
+  ["minage", readFileSync(new URL("../../../crates/sim/tests/fixtures/access-v48.bin", import.meta.url)), 0],
   ["rendez-vous", readFileSync(new URL("../../../crates/sim/tests/fixtures/compression-v42.bin", import.meta.url)), 1965],
   ["soutien", readFileSync(new URL("../../../crates/sim/tests/fixtures/compression-v42.bin", import.meta.url)), 1965],
   ["triage", fallen, 1801],
@@ -82,7 +83,7 @@ it.each([
   const b = new LockstepClient({ ...options, transport: guest });
   guest.onReconnect(() => b.reconnect());
   async function until(done: () => boolean) {
-    const deadline = Date.now() + (mission === "portion" || mission === "apport" || mission === "soutien" || meeting ? 10000 : 4000);
+    const deadline = Date.now() + (mission === "minage" ? 22000 : mission === "portion" || mission === "apport" || mission === "soutien" || meeting ? 10000 : 4000);
     while (!done()) {
       if (Date.now() > deadline) throw Error("Délai dépassé " + errors.join(", "));
       if (a.sim && b.sim) {
@@ -100,7 +101,12 @@ it.each([
     a.startGame(25, 64, 64);
     await until(() => !!a.sim && !!b.sim);
     expect(Buffer.from(sims[0].snapshot()).equals(initial)).toBe(true);
-    if (mission === "soutien" || meeting) {
+    if (mission === "minage") {
+      const mine = WasmSim.encode_designate(2, 16, 16, 16, 16);
+      a.issue(mine);
+      b.issue(mine);
+      await until(() => a.tick >= 15 && b.tick >= 15);
+    } else if (mission === "soutien" || meeting) {
       if (meeting) await until(() => a.tick >= 42 && b.tick >= 42);
       const row = sims[0].first_aid(3);
       const cmd = encodeMedicSupport(row, 3, aidRows(row)[0], meeting);
@@ -163,6 +169,13 @@ it.each([
     raw.simulateDrop();
     await until(() => sims.length > 2 && b.state.phase === "running" && a.tick === b.tick && b.tick >= 45);
     expect(b.state.lastReconnectAt).not.toBeNull();
+    if (mission === "minage") {
+      const restored = sims.at(-1)!;
+      expect(restored.food_access(6)[8]).toBe(0);
+      await until(() => a.tick === b.tick && b.tick >= 900);
+      expect(restored.food_access(6)).toEqual(sims[0].food_access(6));
+      expect(restored.food_access(6)[4] ?? 0).toBeLessThan(6);
+    }
     expect(b.sim!.hash()).toBe(a.sim!.hash());
     if (mission === "soutien" || meeting) {
       const restored = sims.at(-1)!;

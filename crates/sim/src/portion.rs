@@ -377,11 +377,56 @@ fn route(out: &mut Vec<u32>, from: Point, path: &[crate::path::Tile]) {
 }
 
 impl Sim {
+    /// Une seule composante par consultation, hors de la boucle du jeu.
+    /// Les diagonales de A* exigent les deux côtés libres, elles ne
+    /// changent donc pas la composante à quatre voisins.
+    pub fn food_access(&self, id: u32) -> Vec<u32> {
+        let Some(p) = self
+            .pawns
+            .iter()
+            .find(|p| p.id == id && p.is_colonist() && p.is_alive())
+        else {
+            return vec![];
+        };
+        let from = p.tile();
+        let mut out = vec![];
+        let mut reached = vec![];
+        for (k, s) in self.items.iter().enumerate() {
+            let Some(unit) = s.kind.nutrition() else {
+                continue;
+            };
+            if s.count == 0 {
+                continue;
+            }
+            if reached.is_empty() {
+                reached = self.meal_area(from, None).0;
+            }
+            let accessible = reached[self.map.index(s.x, s.y)] == 1;
+            out.extend([
+                s.id,
+                s.kind as u32,
+                s.x,
+                s.y,
+                s.count,
+                unit,
+                s.reserved_by.unwrap_or(u32::MAX),
+                self.shareable(k),
+                u32::from(accessible),
+            ]);
+        }
+        out
+    }
+
     // Frontière accessible la plus proche de la pile. Aucune hypothèse sur
     // la possibilité de creuser ce mur ou de franchir cette eau.
-    fn meal_frontier(&self, from: Point, to: Point) -> Point {
+    fn meal_area(&self, from: Point, target: Option<Point>) -> (Vec<u8>, Option<Point>) {
         let walker = self.work_walker(from);
-        let mut seen = std::collections::BTreeSet::from([from]);
+        let mut seen = vec![0; self.map.tiles().len()];
+        seen[self.map.index(from.0, from.1)] = if self.map.passable_for(from.0, from.1, walker) {
+            1
+        } else {
+            2
+        };
         let mut todo = vec![from];
         let mut best = None;
         while let Some((x, y)) = todo.pop() {
@@ -391,18 +436,24 @@ impl Sim {
                 (x, y.saturating_sub(1)),
                 (x, y + 1),
             ] {
-                if pos.0 >= self.map.width() || pos.1 >= self.map.height() || !seen.insert(pos) {
+                if pos.0 >= self.map.width()
+                    || pos.1 >= self.map.height()
+                    || seen[self.map.index(pos.0, pos.1)] != 0
+                {
                     continue;
                 }
                 if self.map.passable_for(pos.0, pos.1, walker) {
+                    seen[self.map.index(pos.0, pos.1)] = 1;
                     todo.push(pos)
                 } else {
-                    let key = (chebyshev(pos, to), pos);
+                    seen[self.map.index(pos.0, pos.1)] = 2;
+                    let Some(to) = target else { continue };
+                    let key = (pos.0.abs_diff(to.0) + pos.1.abs_diff(to.1), pos);
                     best = Some(best.map_or(key, |v| key.min(v)));
                 }
             }
         }
-        best.map_or(to, |v| v.1)
+        (seen, best.map(|v| v.1))
     }
 
     /// Aperçu à la demande. Même pile, même quantité pour les deux choix.
@@ -421,8 +472,11 @@ impl Sim {
                 .map(|(_, s)| s)
                 .min_by_key(|s| (chebyshev(from, (s.x, s.y)), s.kind.food_rank(), s.x, s.y))
             {
-                let (x, y) = self.meal_frontier(from, (s.x, s.y));
-                out.extend([x, y, s.x, s.y]);
+                let (x, y) = self
+                    .meal_area(from, Some((s.x, s.y)))
+                    .1
+                    .unwrap_or((s.x, s.y));
+                out.extend([x, y, s.x, s.y, u32::from(self.map.feature(x, y).is_rock())]);
             }
         }
         if out[0] != 1 {
@@ -858,6 +912,80 @@ mod tests {
             }
             assert!(!s.story_notes().iter().any(|n| n.contains("se souvient")));
         }
+    }
+
+    #[test]
+    fn access_after_mining() {
+        let mut s = Sim::from_map(5, map_from(&["................................"; 32]));
+        s.pawns.clear();
+        s.items.clear();
+        let id = s.spawn_pawn(13, 16, Faction::Colony);
+        s.pawns[0].hunger = 200_000;
+        for y in 0..32 {
+            s.map.set_feature(16, y, crate::Feature::Rock);
+        }
+        s.spawn_item(ItemKind::Vegetables, 6, 19, 16);
+        let before = s.snapshot();
+        if let Ok(path) = std::env::var("FOOD_FIXTURE") {
+            std::fs::write(path, &before).unwrap();
+        }
+        assert_eq!(s.food_access(id)[4..], [6, 150_000, u32::MAX, 6, 0]);
+        assert_eq!(s.meal_plan(id), [11, 16, 16, 19, 16, 1]);
+        assert_eq!(s.snapshot(), before);
+        let mine = Command::Designate {
+            kind: crate::Designation::Mine,
+            x0: 16,
+            y0: 16,
+            x1: 16,
+            y1: 16,
+        };
+        s.step(&[mine.clone(), mine]);
+        for _ in 0..100 {
+            s.step(&[]);
+        }
+        let mut resumed = Sim::restore(&s.snapshot()).unwrap();
+        for _ in 0..900 {
+            s.step(&[]);
+            resumed.step(&[]);
+            if s.pawns[0].hunger > 200_000 {
+                break;
+            }
+        }
+        assert_eq!(s.snapshot(), resumed.snapshot());
+        assert!(s.pawns[0].hunger > 200_000);
+        assert!(
+            s.items
+                .iter()
+                .filter(|v| v.kind.is_food())
+                .map(|v| v.count)
+                .sum::<u32>()
+                < 6
+        );
+    }
+
+    #[test]
+    fn ninth_stack_is_reachable() {
+        let (mut s, id) = scene();
+        for y in 0..7 {
+            s.map.set_feature(4, y, crate::Feature::Rock);
+        }
+        for y in 0..7 {
+            s.spawn_item(ItemKind::Berries, 1, 5, y);
+        }
+        s.spawn_item(ItemKind::Berries, 1, 6, 1);
+        s.spawn_item(ItemKind::Vegetables, 2, 1, 6);
+        s.map.set_feature(4, 6, crate::Feature::Rock);
+        // Huit piles de l'autre côté plus proches que la dernière.
+        s.spawn_item(ItemKind::Berries, 1, 5, 0);
+        let rows = s.food_access(id);
+        for r in rows.chunks_exact(9) {
+            assert_eq!(
+                r[8] == 1,
+                s.colonist_path(s.pawns[0].tile(), (r[2], r[3])).is_some()
+            );
+        }
+        assert_eq!(s.portion_offer(id)[0], 11);
+        assert_eq!(rows.chunks_exact(9).filter(|r| r[8] == 1).count(), 1);
     }
 
     #[test]

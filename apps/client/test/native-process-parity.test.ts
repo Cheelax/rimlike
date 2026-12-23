@@ -767,6 +767,31 @@ describe("le vrai processus natif produit le même état que le WASM", () => {
     }
   });
 
+  it("retrouve le même repas après le percement et la reprise du chantier", async () => {
+    const initial = readFileSync(new URL("../../../crates/sim/tests/fixtures/access-v48.bin", import.meta.url));
+    const browser = wasm.WasmSim.restore(initial);
+    const map = "passage";
+    try {
+      await native.restore(map, initial);
+      expect(Array.from(browser.food_access(6))).toEqual([7, 3, 19, 16, 6, 150000, 0xffffffff, 6, 0]);
+      for (const n of [100, 800]) {
+        const frames: Uint8Array[][] = Array.from({ length: n }, () => []);
+        if (n === 100) frames[0] = [wasm.WasmSim.encode_designate(2, 16, 16, 16, 16)];
+        for (const order of frames[0]) browser.apply_encoded(order);
+        await native.step(map, browser.tick(), frames);
+        browser.step(n);
+        expect((await native.inspect(map)).hash).toBe(browser.hash());
+        if (n === 100) {
+          await native.remove(map);
+          await native.restore(map, browser.snapshot());
+        }
+      }
+    } finally {
+      browser.free();
+      await native.remove(map);
+    }
+  });
+
   it.each([false, true])("reprend le repas porté, annulation %s", async cancel => {
     const initial = readFileSync(new URL("../../../crates/sim/tests/fixtures/meal-4.bin", import.meta.url));
     const browser = wasm.WasmSim.restore(initial);
