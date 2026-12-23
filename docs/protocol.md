@@ -3208,3 +3208,25 @@ Le premier soin doit toujours satisfaire les conditions de l'état 5.
 Un refus ne produit aucun événement et ne modifie aucun travail.
 Une acceptation lance la mission ordinaire sur le secouriste. Seul
 le renfort quitte son activité, avec les mêmes limites de poursuite.
+
+## Rendez-vous à couvert · v44
+
+Commande 45. Le bit 30 de danger demande le repli uniquement avec
+le bit 31 de soutien. Les autres bits plafonnent le nombre d’ennemis.
+La commande 33 annule toujours la mission du renfort. Le premier soin
+reste indépendant. Une demande périmée ou sans case hors de portée
+ne change rien. Série et seuils identiques au soutien simple.
+
+En état 5 de firstAid, les huit bits faibles du motif gardent le motif
+v43. Les suivants donnent l’indice du point de jonction prévu dans
+le trajet, départ numéroté zéro. Zéro signifie repli indisponible.
+L’estimation temporelle décrit le soutien direct. À la fin du premier
+pansement, le moteur recalcule une fois le point sur le trajet restant.
+Une impossibilité laisse le soutien direct suivre son cours.
+
+La valeur 128 dans le suivi du renfort signale le choix en attente.
+Le départ consomme ce marqueur. Job::MeetMedic ajouté en fin d’enum
+contient le renfort, la case et la limite en ticks, activité 46. La
+marche utilise le chemin sérialisé du colon. Le renfort garde Tend,
+seule réservation du patient. Les reprises de suivi gardent leurs
+valeurs 1 et 2. Les checkpoints v8 à v43 restent lisibles.

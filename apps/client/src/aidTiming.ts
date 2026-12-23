@@ -18,10 +18,11 @@ export function aidRows(aid: Uint32Array) {
   const width = aid[2] === 3 || aid[2] === 5 ? 10 : 9;
   for (let i = aid[2] === 5 ? 6 : 4; i < aid.length;) {
     const [id, job, melee, hands, danger, walk, first, finish, count] = aid.subarray(i, i + 9);
-    const reason = width === 10 ? aid[i + 9] : undefined;
+    const reason = width === 10 ? aid[i + 9] & 255 : undefined;
+    const cover = aid[2] === 5 ? aid[i + 9] >>> 8 : 0;
     i += width;
     const points = aid.slice(i, i + count * 2);
-    rows.push({ id, job, melee, hands, danger, walk, first, finish, points, reason });
+    rows.push({ id, job, melee, hands, danger, walk, first, finish, points, reason, cover });
     i += count * 2;
   }
   return rows;

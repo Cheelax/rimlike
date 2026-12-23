@@ -43,6 +43,7 @@ const fallen = Buffer.from(forest.snapshot());
 forest.free();
 
 it.each([
+  ["rendez-vous", readFileSync(new URL("../../../crates/sim/tests/fixtures/compression-v42.bin", import.meta.url)), 1965],
   ["soutien", readFileSync(new URL("../../../crates/sim/tests/fixtures/compression-v42.bin", import.meta.url)), 1965],
   ["triage", fallen, 1801],
   ["remplacement", readFileSync(new URL("../../../crates/sim/tests/fixtures/medic-v40.bin", import.meta.url)), 28971],
@@ -54,6 +55,7 @@ it.each([
   ["dépeçage", prairie, 102000],
 ] as const)("garde la mission de %s après une coupure de la seconde connexion", async (mission, initial, offset) => {
   const server = await startServer({ port: 0, log: () => {} });
+  const meeting = mission === "rendez-vous";
   const errors: string[] = [];
   const sims: WasmSim[] = [];
   const load = async (data: Uint8Array) => {
@@ -80,7 +82,7 @@ it.each([
   const b = new LockstepClient({ ...options, transport: guest });
   guest.onReconnect(() => b.reconnect());
   async function until(done: () => boolean) {
-    const deadline = Date.now() + (mission === "portion" || mission === "apport" || mission === "soutien" ? 10000 : 4000);
+    const deadline = Date.now() + (mission === "portion" || mission === "apport" || mission === "soutien" || meeting ? 10000 : 4000);
     while (!done()) {
       if (Date.now() > deadline) throw Error("Délai dépassé " + errors.join(", "));
       if (a.sim && b.sim) {
@@ -98,12 +100,14 @@ it.each([
     a.startGame(25, 64, 64);
     await until(() => !!a.sim && !!b.sim);
     expect(Buffer.from(sims[0].snapshot()).equals(initial)).toBe(true);
-    if (mission === "soutien") {
+    if (mission === "soutien" || meeting) {
+      if (meeting) await until(() => a.tick >= 42 && b.tick >= 42);
       const row = sims[0].first_aid(3);
-      const cmd = encodeMedicSupport(row, 3, aidRows(row)[0]);
+      const cmd = encodeMedicSupport(row, 3, aidRows(row)[0], meeting);
       a.issue(cmd);
       b.issue(cmd);
-      await until(() => a.tick >= 24 && b.tick >= 24);
+      const cut = meeting ? 210 : 24;
+      await until(() => a.tick >= cut && b.tick >= cut);
       expect(sims[0].first_aid(3)[2]).toBe(2);
     } else if (mission === "triage") {
       await until(() => a.tick >= 3 && b.tick >= 3);
@@ -160,12 +164,14 @@ it.each([
     await until(() => sims.length > 2 && b.state.phase === "running" && a.tick === b.tick && b.tick >= 45);
     expect(b.state.lastReconnectAt).not.toBeNull();
     expect(b.sim!.hash()).toBe(a.sim!.hash());
-    if (mission === "soutien") {
+    if (mission === "soutien" || meeting) {
       const restored = sims.at(-1)!;
       expect(restored.first_aid(3)).toEqual(sims[0].first_aid(3));
-      expect(restored.first_aid(1)[4]).toBe(3);
+      if (meeting) expect(restored.story_notes().join(" ")).toContain("repli de 6 cases");
+      else expect(restored.first_aid(1)[4]).toBe(3);
       expect(restored.story_notes().filter(t => t.includes("Thomas → Zoe · ordre reçu"))).toHaveLength(1);
       await until(() => a.tick === b.tick && b.tick >= 400);
+      if (meeting) expect(restored.story_notes().join(" ")).toContain("saignement arrêté");
       expect(b.sim!.hash()).toBe(a.sim!.hash());
     }
     if (mission === "suivi") {

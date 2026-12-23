@@ -3194,20 +3194,20 @@ export function App() {
   }
   const support = emergency?.[2] === 5 ? aidRows(emergency).find(h => h.reason === 0) : undefined;
   const [supportRequest, setSupportRequest] = useState<{id: number, tick: number, seq: number}>();
-  function sendSupport(row: Uint32Array, id: number, h: typeof helpers[number]) {
+  function sendSupport(row: Uint32Array, id: number, h: typeof helpers[number], meet = false) {
     closePanel();
     setReliefOpen(false);
     setButcherOpen(false);
     actionsRef.current?.selectPawn(id);
     setSupportRequest({ id, tick: row[1], seq: eventLogRef.current.at(-1)?.seq ?? -1 });
-    bridgeRef.current?.issue(encodeMedicSupport(row, id, h));
+    bridgeRef.current?.issue(encodeMedicSupport(row, id, h, meet));
   }
   useEffect(() => { setSupportRequest(undefined); }, [session]);
   const route = helpers.find(h => h.id === preview) ?? helpers[0];
   useEffect(() => {
     const renderer = rendererRef.current;
     if (!renderer || !route) return;
-    renderer.setAidRoute(route.points, route.points.length / 2, true);
+    renderer.setAidRoute(route.points, route.cover || route.points.length / 2, true);
     return () => renderer.setAidRoute(new Uint32Array(), 0);
   }, [route]);
   const aidLog = eventLogRef.current.filter(e => e.kind === 57 && e.arg === patient).slice(-3);
@@ -3642,6 +3642,12 @@ export function App() {
               <strong>{stats.names[urgent] ?? "Colon " + urgent} · Hémorragie fatale ≈ {aidTime(emergency[3], stats.speed)} au débit actuel · ×{stats.speed}{stats.paused && " en pause"}</strong>
               <span>{emergency[2] === 5 ? "Secouriste blessé · pansement de " + stats.names[emergency[4]] + " en cours" : emergency[2] === 4 ? "Transport en cours" : aidComparison(emergency[10], emergency[3], stats.speed)} · {emergency[2] === 1 && emergency.length > 4 ? "Choisir le secouriste" : "Secours"} →</span>
             </button>}
+            {urgent !== undefined && emergency && support && support.cover > 0 && <button className="raid-status danger"
+              onClick={() => sendSupport(emergency, urgent, support, true)}>
+              <strong>Rendez-vous à couvert · {stats.names[urgent]} rejoint {stats.names[support.id]}</strong>
+              <span>Après {stats.names[emergency[4]]} · repli prévu vers ({support.points[2*support.cover]}, {support.points[2*support.cover+1]}) · {support.points.length/2-1-support.cover} cases</span>
+              <span>{supportRisk(support.id, support.job)} Si le danger revient, fin du repli.</span>
+            </button>}
             {urgent !== undefined && emergency && support && <button className="raid-status danger"
               onClick={() => sendSupport(emergency, urgent, support)}>
               <strong>Envoyer {stats.names[support.id]} soigner {stats.names[urgent]}</strong>
@@ -3978,8 +3984,11 @@ export function App() {
                       {(bleed !== 0xffffffff || h.first === 0xffffffff) && <b className={h.first >= bleed ? "aid-warning" : ""}>{aidComparison(h.first, bleed, stats.speed)}</b>}
                       {h.first !== 0xffffffff && <div>Ticks · marche {h.walk}{bleed !== 0xffffffff && " · compression " + h.first} · fin {h.finish}</div>}
                       {!!h.reason && <div>{aidState === 5 ? "Soutien" : "Remplacement"} impossible · {medicReasons[h.reason]}</div>}
+                      {aidState === 5 && h.reason === 0 && <div>{h.cover ? "En bleu, arrivée du renfort. En orange, repli prévu après le pansement. L’abri est vérifié au départ." : "Pas de repli court hors de portée. Soutien direct uniquement."}</div>}
                       {aidState === 5 && h.reason === 0 && <div className="aid-warning">{supportRisk(h.id, h.job)}</div>}
                       <div className="aid-buttons">
+                        {aidState === 5 && h.reason === 0 && h.cover > 0 && <button className="portion-go"
+                          onClick={() => sendSupport(aid, patient, h, true)}>Rendez-vous à couvert · après le soin, repli vers ({h.points[2*h.cover]}, {h.points[2*h.cover+1]}) tant que la case reste hors de portée</button>}
                         {aidState === 5 && h.reason === 0 && <button className="portion-go"
                           onClick={() => sendSupport(aid, patient, h)}>Envoyer {stats.names[h.id]} soigner {sel.name}</button>}
                         {aidState === 3 && h.reason === 0 && h !== helpers[0] && <button className="portion-go"

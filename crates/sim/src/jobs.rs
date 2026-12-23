@@ -245,7 +245,7 @@ impl Sim {
         // Comme un déplacement manuel, un pansement ordonné expose le
         // secouriste. Les besoins vitaux et la mise à terre restent prioritaires.
         let ordered = self.tail.aid.assigned(self.pawns[i].id);
-        if !ordered {
+        if !ordered && !matches!(self.pawns[i].job, Job::MeetMedic { .. }) {
             self.defend_if_threatened(i);
         }
         if self.pawns[i].is_starving()
@@ -286,6 +286,7 @@ impl Sim {
         }
         self.break_if_desperate(i);
         match self.pawns[i].job.clone() {
+            Job::MeetMedic { helper, at, until } => self.meet_step(i, helper, at, until),
             Job::AwaitMeal { .. } => {}
             Job::Bring { .. } => self.tick_bring(i),
             Job::Idle => self.find_job(i, salvo, check),
@@ -1080,6 +1081,9 @@ impl Sim {
             self.abandon_job(i);
             return;
         }
+        if self.wait_for_meeting(i, k) {
+            return;
+        }
         self.redirect_triage(i, k);
         let distance = chebyshev(self.pawns[i].tile(), self.pawns[k].tile());
         if self.pawns[i].is_moving() {
@@ -1127,6 +1131,7 @@ impl Sim {
         self.tend_illness(k);
         self.pawns[i].job = Job::Idle;
         self.finish_aid(i, target);
+        self.start_meeting(i);
         self.push_event(EventKind::ColonistTended, target);
     }
 

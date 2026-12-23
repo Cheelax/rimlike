@@ -450,15 +450,16 @@ describe("le vrai processus natif produit le même état que le WASM", () => {
     }
   });
 
-  it("garde les deux soins depuis la compression v42 et après reprise", async () => {
+  it.each([false, true])("garde les deux soins depuis la compression v42 et après reprise, repli %s", async meet => {
     const bytes = readFileSync(new URL("../../../crates/sim/tests/fixtures/compression-v42.bin", import.meta.url));
     const browser = wasm.WasmSim.restore(bytes);
     const map = "soutien";
+    if (meet) browser.step(42);
     try {
       const row = browser.first_aid(3);
-      expect(Array.from(row.slice(2, 6))).toEqual([5, 7536, 1, 180]);
-      const order = encodeMedicSupport(row, 3, aidRows(row)[0]);
-      for (const n of [100, 210, 250, 250, 210]) {
+      expect(Array.from(row.slice(2, 6))).toEqual([5, meet ? 7494 : 7536, 1, meet ? 138 : 180]);
+      const order = encodeMedicSupport(row, 3, aidRows(row)[0], meet);
+      for (const n of [100, 70, 140, 250, 250, 210]) {
         await native.restore(map, browser.snapshot());
         const frames: Uint8Array[][] = Array.from({ length: n }, () => []);
         if (n === 100) {
@@ -472,6 +473,8 @@ describe("le vrai processus natif produit le même état que le WASM", () => {
         try {
           expect(copy.first_aid(3)).toEqual(browser.first_aid(3));
           if (n === 100) expect(copy.first_aid(3)[4]).toBe(2);
+          if (meet && n === 70) expect(copy.story_notes().join(" ")).toContain("repli de 6 cases");
+          if (meet && n === 250) expect(copy.story_notes().join(" ")).toContain("saignement arrêté");
           if (browser.tick() === 2275) expect(copy.first_aid(3)[3]).toBe(0xffffffff);
         } finally { copy.free(); }
         await native.remove(map);

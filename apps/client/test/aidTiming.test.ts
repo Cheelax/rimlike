@@ -19,3 +19,12 @@ test("le titulaire précède les alternatives et chaque motif reste hors du traj
   expect(chosen.reason).toBeUndefined();
   expect([...chosen.points]).toEqual([6, 8]);
 });
+
+test("le point de repli distingue la marche du renfort sans masquer un refus", () => {
+  const [offer, refused] = aidRows(Uint32Array.of(0, 60, 5, 800, 1, 180,
+    2, 12, 0, 100, 1, 50, 110, 290, 3, 1 << 8, 4, 8, 5, 8, 6, 8,
+    4, 0, 7, 100, 2, 0, 60, 240, 1, 4, 6, 8));
+  expect(offer.reason).toBe(0);
+  expect([...offer.points.slice(offer.cover * 2)]).toEqual([5, 8, 6, 8]);
+  expect([refused.cover, refused.reason]).toEqual([0, 4]);
+});

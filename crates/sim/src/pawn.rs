@@ -324,6 +324,11 @@ pub enum Job {
     Apprentice,
     Stargaze,
     SeekStone,
+    MeetMedic {
+        helper: u32,
+        at: crate::path::Tile,
+        until: u64,
+    },
 }
 
 impl Job {
@@ -364,6 +369,7 @@ impl Job {
             Job::Apprentice => 43,
             Job::Stargaze => 44,
             Job::SeekStone => 45,
+            Job::MeetMedic { .. } => 46,
             Job::Flee => 13,
             Job::Break { .. } => 14,
             Job::Downed => 15,
