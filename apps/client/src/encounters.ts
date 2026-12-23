@@ -2,7 +2,7 @@
  * Quel feuillet passe devant quand plusieurs rencontres se croisent. Lit les
  * tampons déjà reçus, ne décide rien du jeu.
  */
-export type SheetId = "reunion" | "stars" | "lesson" | "meal" | "frost" | "basket" | "beacon" | "story";
+export type SheetId = "reunion" | "stars" | "lesson" | "meal" | "frost" | "basket" | "beacon" | "story" | "traveler";
 
 /** Page terminée, rencontre en cours, choix ouvert. */
 export const ENDED = 0, RUNNING = 1, CHOICE = 2;
@@ -46,16 +46,24 @@ export function choiceWaits(sheets: readonly Sheet[], leaf?: SheetId): boolean {
   return sheets.some((s) => s.open && s.rank === CHOICE && s.id !== leaf);
 }
 
+/** Ce qui reprend la main sur la demande du joueur : un choix, un nouveau récit, un voyageur présent. Jamais une fin. */
+export function newsOf(sheets: readonly Sheet[], story: string | undefined, traveler: number): string[] {
+  const news: string[] = sheets.filter((s) => s.rank === CHOICE).map((s) => s.id);
+  if (story !== undefined) news.push("récit " + story);
+  if (traveler !== ENDED) news.push("voyageur");
+  return news;
+}
+
 /**
  * Feuillet à déplier : le premier de la liste, sauf une page terminée, qui
  * attend la fin des choix ouverts. `asked` est la demande du joueur (`"map"` :
  * aucun feuillet, il regarde la carte). `alone` : petit écran, un choix passe
  * devant une rencontre en cours, qui passe devant une page terminée ; replié, il
- * garde la carte libre.
+ * garde la carte libre. Le voyageur reparti n'y revient que sur demande.
  */
 export function frontSheet(sheets: readonly Sheet[], asked?: SheetId | "map", alone = false): SheetId | undefined {
   if (alone && asked === "map") return undefined;
-  const open = sheets.filter((s) => s.open);
+  const open = sheets.filter((s) => s.open && !(alone && s.id === "traveler" && s.rank === ENDED && asked !== s.id));
   const wanted = open.find((s) => s.id === asked);
   if (wanted) return wanted.id;
   const choice = open.find((s) => s.rank === CHOICE);

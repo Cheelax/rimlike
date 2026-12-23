@@ -33,15 +33,15 @@ import { restoredJournal, storyEntry } from "./travelerJournal";
 import { Prairie } from "./Prairie";
 import { AidPanel } from "./AidPanel";
 import { StoryPage } from "./StoryPage";
-import { CHOICE, choiceWaits, ENDED, frontSheet, rankOf, storyRank, type Sheet, type SheetId } from "./encounters";
-import { clearBand, useCompact } from "./ui/compact";
+import { CHOICE, choiceWaits, ENDED, frontSheet, newsOf, rankOf, storyRank, type Sheet, type SheetId } from "./encounters";
+import { clearBand, hudRects, useCompact } from "./ui/compact";
 import { StatusBar } from "./ui/StatusBar";
 import { contractChanged, contractClock } from "./contractClock";
 import { TravelerPage } from "./TravelerPage";
 import { aidComparison, aidTime, aidRows, medicReasons } from "./aidTiming";
 import { raidNotice } from "./raidStatus";
 import { idleContext } from "./idleContext";
-import { colonyCenter, keepInside, START_ZOOM } from "./framing";
+import { colonyCenter, keepInside, noteTop, START_ZOOM, type Rect } from "./framing";
 import { addToast, pruneToasts, toastLabel, visibleToasts, withoutPage, type QueuedToast } from "./toastQueue";
 import { craftingPlan, emptyFoodStocks, hasShelter, hasShelterPlans, FIRST_STEPS, loadFirstSteps, nextStep, saveFirstSteps, type FirstStepId } from "./firstSteps";
 import { AlbumPage } from "./AlbumPage";
@@ -1057,17 +1057,15 @@ export function App() {
     { id: "beacon", rank: rankOf("beacon", stats.beacon), open: stats.beacon.length > 0 && showBeacon && free },
   ];
   const storySheet: Sheet = {
-    id: "story", rank: page.length ? storyRank(page) : rankOf("traveler", stats.traveler),
+    id: page.length ? "story" : "traveler", rank: page.length ? storyRank(page) : rankOf("traveler", stats.traveler),
     open: page.length + stats.traveler.length > 0 && foldedStory !== storyKey && pageVisible,
   };
   // Grand écran : le carnet garde sa colonne à droite. Petit écran : un seul feuillet ouvert.
-  // Un récit terminé passe en dernier : l'issue d'une autre rencontre se lit avant lui.
-  const beforeStory = storySheet.rank === ENDED ? sheets.length : 3;
-  const leaf = frontSheet(compact ? [...sheets.slice(0, beforeStory), storySheet, ...sheets.slice(beforeStory)] : sheets, asked, compact);
-  const storyFolded = foldedStory === storyKey || (compact && leaf !== "story");
+  const leaf = frontSheet(compact ? [...sheets.slice(0, 3), storySheet, ...sheets.slice(3)] : sheets, asked, compact);
+  const storyFolded = foldedStory === storyKey || (compact && leaf !== storySheet.id);
   const storyBeside = compact || storySheet.rank === CHOICE;
   /** Petit écran : sans choix à faire, le récit attend dans une étiquette du bas, pas dans une languette de plus. */
-  const storyTucked = compact && leaf !== undefined && leaf !== "story" && storySheet.rank !== CHOICE;
+  const storyTucked = compact && leaf !== storySheet.id && (storySheet.rank === ENDED || (leaf !== undefined && storySheet.rank !== CHOICE));
   // Petit écran : le carnet et l'étiquette de carte disent déjà ce que répéterait un message par-dessus.
   const toastView = visibleToasts(compact && pageVisible ? withoutPage(toasts, paving[1]) : toasts);
   const waiting = (id: SheetId) => leaf !== id && sheets.some((s) => s.id === id && s.open);
@@ -1085,11 +1083,10 @@ export function App() {
   const foldStoryPage = (folded: boolean) => {
     foldStory(folded ? storyKey : "");
     if (folded) rest();
-    else ask("story");
+    else ask(storySheet.id);
   };
   const backToStory = () => { showContract(undefined); showReturn(undefined); foldStory(""); };
-  // Un nouveau choix, ou un nouveau récit, reprend la main sur la demande précédente.
-  const news = [...sheets.filter((s) => s.rank === CHOICE).map((s) => s.id), "récit " + (stats.story[0] ?? stats.traveler.length)];
+  const news = newsOf(sheets, stats.story[0], rankOf("traveler", stats.traveler));
   const seenNews = useRef(news);
   useEffect(() => {
     if (news.some((n) => !seenNews.current.includes(n))) ask(undefined);
@@ -1520,6 +1517,9 @@ export function App() {
      */
     const sickById = new Map<number, number>();
     let lastRenderAt = performance.now();
+    let hud: Rect[] = [];
+    let hudAt = 0;
+    let noteRect: Rect[] = [];
     let framesInWindow = 0;
     let windowStart = lastRenderAt;
 
@@ -1562,7 +1562,7 @@ export function App() {
         applySelection([]);
         closePanel();
         openTraveler((n) => n + 1);
-        ask("story");
+        ask(lastFrame.story.length ? "story" : "traveler");
         return;
       }
       const layers = { ...map, zones: firstStepsOverlays?.zones ?? null, designations: firstStepsOverlays?.designations ?? null, indoor: lastIndoor, fire: lastFire };
@@ -2018,12 +2018,26 @@ export function App() {
           ? 1
           : Math.min((now - lastFrameAt) / Math.max(frameIntervalMs, 1), 1);
       if (!paused) gestureTime += dt / 1000;
+      // Dix lectures par seconde suffisent : l'interface bouge au rythme du joueur.
+      if (now - hudAt > 100) {
+        hudAt = now;
+        hud = hudRects();
+      }
+      renderer.blocked = [...hud, ...noteRect];
       renderer.syncPawns(curPawns, prevPawns, alpha, gestureTime);
       renderer.render(dt / 1000);
       const note = supplyRef.current;
+      noteRect = [];
       if (note) {
         const [u, v] = renderer.starPoint(Number(note.dataset.x) - .5, Number(note.dataset.y));
-        note.style.transform = `translate(${keepInside(u, note.offsetWidth / 2, window.innerWidth)}px,${v + 38}px) translateX(-50%)`;
+        const width = note.offsetWidth, height = note.offsetHeight;
+        const x = keepInside(u, width / 2, window.innerWidth) - width / 2;
+        const y = noteTop(x, v, width, height, hud);
+        note.style.visibility = y === null ? "hidden" : "";
+        if (y !== null) {
+          note.style.transform = `translate(${x}px,${y}px)`;
+          noteRect = [{ x: x - 4, y: y - 4, width: width + 8, height: height + 8 }];
+        }
       }
       if (compassRef.current) {
         const transform = `rotate(${renderer.northRotation}rad)`;
@@ -2067,7 +2081,7 @@ export function App() {
           closePanel();
           applySelection([]);
           openTraveler((n) => n + 1);
-          ask("story");
+          ask(lastFrame?.story.length ? "story" : "traveler");
         }
         return;
       }
@@ -3571,6 +3585,8 @@ export function App() {
       { id: "ignite", group: "game" as const, label: "Mettre le feu", hint: "Développement : choisir une case", active: igniteArmed, run: () => setIgniteArmed(!igniteArmed) },
     ] : []),
   ];
+  // Petit écran : le carnet ouvert affiche déjà le texte de l'étiquette de carte.
+  const noted = running && !(compact && !storyFolded);
   // Alertes du bas. Grand écran : près de la barre d'outils. Petit écran : en tête, l'hémorragie sur sa propre ligne.
   const alarm = urgent !== undefined && emergency && <button className="raid-status danger" onClick={() => {
     closePanel();
@@ -3627,11 +3643,11 @@ export function App() {
       if (isTextEntry(event.target) || (event.key.startsWith("Arrow") && event.target instanceof HTMLElement && event.target.closest("button, [tabindex]"))) event.stopPropagation();
     }}>
       <div ref={sceneHostRef} className="scene" />
-      {running && paving[1] === "Une place à l’ombre" &&
+      {noted && paving[1] === "Une place à l’ombre" &&
         <div ref={supplyRef} className="stone-note" data-x={paving[7]} data-y={paving[8]}>
           {paving[18]} · {paving[6] || paving[3]}
         </div>}
-      {running && (returning || paving[1] === "Les pieds au sec") && (paving[17] || paving[6] || !paving[12]) &&
+      {noted && (returning || paving[1] === "Les pieds au sec") && (paving[17] || paving[6] || !paving[12]) &&
         <div ref={supplyRef} className="stone-note" data-x={paving[17] ?? paving[7]} data-y={paving[18] ?? paving[8]}>
           {paving[16] ?? <>{paving[6] || paving[4]} · {paving[6] === paving[3] ? paving[9] : paving[10]}</>}
         </div>}
@@ -3839,7 +3855,7 @@ export function App() {
                 showReturn(undefined);
                 openTraveler((n) => n + 1);
                 foldStory("");
-                ask("story");
+                ask(stats.story.length ? "story" : "traveler");
               }}>{stats.story[1] ?? "Le foulard rouge"}</button>
             )}
             <span>{stats.colonists} colons{stats.livestockCount === 1 ? " · 1 animal apprivoisé" : stats.livestockCount > 0 ? ` · ${stats.livestockCount} animaux apprivoisés` : ""}</span>
@@ -4025,8 +4041,10 @@ export function App() {
                 if (fn) { setTool("select"); setIgniteArmed(false); }
                 pickCamp.current = fn;
               }}
-              order={(action, id, site) => bridgeRef.current?.issue(site
-                ? encodeHostTraveler(id, site.x, site.y) : encodeAidTraveler(action, id))} />
+              order={(action, id, site) => {
+                ask("traveler"); // l'issue reste affichée jusqu'au départ
+                bridgeRef.current?.issue(site ? encodeHostTraveler(id, site.x, site.y) : encodeAidTraveler(action, id));
+              }} />
           )}
           <ColonistBar
             colonists={stats.colonistBadges}

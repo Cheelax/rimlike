@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { overlaps, type Rect } from "../framing";
 
 export const NOTE_WIDTH = 142;
 export const NOTE_HEIGHT = 75;
@@ -6,8 +7,9 @@ export type Side = "left" | "right" | "leftBelow" | "rightBelow";
 type Box = { x: number; y: number };
 
 /** Les cartouches gardent une taille écran fixe. Essayer l'autre côté avant
- * de masquer une étiquette en cas de foule ou en bord de carte. */
-export function placeNote(x: number, y: number, width: number, height: number, used: Box[], gap = 0): Side | null {
+ * de masquer une étiquette en cas de foule ou en bord de carte. `blocked` :
+ * éléments de l'interface à ne pas recouvrir. */
+export function placeNote(x: number, y: number, width: number, height: number, used: Box[], gap = 0, blocked: readonly Rect[] = []): Side | null {
   if (x < 0 || x > width || y < 0 || y > height || used.length >= 32) return null;
   const preferred = x < width / 2 ? "left" : "right";
   for (let i = 0; i < 4; i++) {
@@ -17,6 +19,7 @@ export function placeNote(x: number, y: number, width: number, height: number, u
     const start = side === "left" ? x - NOTE_WIDTH - gap : x + 36 + gap;
     if (start < 8 || start + 106 > width - 8) continue;
     if (used.some(b => Math.abs(b.x - start) < 109 && Math.abs(b.y - top) < 43)) continue;
+    if (blocked.some(b => overlaps(b, { x: start, y: top, width: 106, height: 43 }))) continue;
     used.push({ x: start, y: top });
     if (i < 2) return side;
     return side === "left" ? "leftBelow" : "rightBelow";

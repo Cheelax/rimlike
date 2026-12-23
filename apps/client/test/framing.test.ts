@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bandShift, CAMERA_ELEVATION, colonyCenter, keepInside, START_ZOOM, zoomAround } from "../src/framing";
+import { bandShift, CAMERA_ELEVATION, colonyCenter, keepInside, noteTop, START_ZOOM, zoomAround } from "../src/framing";
 import { FACTION } from "../src/render/terrain";
 import { PAWN_STRIDE } from "../src/render/Renderer";
 
@@ -42,6 +42,16 @@ describe("étiquette de carte", () => {
       expect(u - half).toBeGreaterThanOrEqual(8);
       expect(u + half).toBeLessThanOrEqual(390 - 8);
     }
+  });
+
+  it("passe au-dessus de sa cible devant un message, s’efface sans place", () => {
+    const top = (blocked: Parameters<typeof noteTop>[4]) => noteTop(73, 408, 244, 50, blocked);
+    const toast = { x: 10, y: 470, width: 340, height: 60 };
+    expect(top([])).toBe(446);
+    expect(top([{ ...toast, y: 496 }])).toBe(446); // bord à bord
+    expect(top([toast])).toBe(320);
+    expect(top([toast, { x: 8, y: 155, width: 374, height: 240 }])).toBeNull();
+    expect(top([{ ...toast, x: 317 }])).toBe(446); // minicarte à côté
   });
 
   it("sort avec sa cible, sans saut au bord", () => {

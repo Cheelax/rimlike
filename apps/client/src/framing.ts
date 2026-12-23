@@ -22,6 +22,18 @@ export function bandShift(band: ClearBand | null, height: number, pxPerTile: num
   return band ? (band[0] + band[1] - height) / 2 / (pxPerTile * Math.sin(CAMERA_ELEVATION)) : 0;
 }
 
+/** Rectangle écran en pixels CSS ; un `DOMRect` convient. */
+export interface Rect { readonly x: number; readonly y: number; readonly width: number; readonly height: number }
+
+export function overlaps(a: Rect, b: Rect): boolean {
+  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+}
+
+/** Haut de l'étiquette d'une cible à l'ordonnée `y` : dessous, sinon dessus, hors des rectangles `blocked` ; null sans place. */
+export function noteTop(x: number, y: number, width: number, height: number, blocked: readonly Rect[]): number | null {
+  return [y + 38, y - 38 - height].find((top) => !blocked.some((b) => overlaps(b, { x, y: top, width, height }))) ?? null;
+}
+
 /** Abscisse du centre d'une étiquette de demi-largeur `half`, gardée entière à l'écran tant que sa cible `x` y est. */
 export function keepInside(x: number, half: number, width: number): number {
   const room = half + 8;

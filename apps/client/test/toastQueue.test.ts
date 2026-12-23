@@ -40,6 +40,10 @@ describe("file des notifications", () => {
     expect(withoutPage(list, "Une place à l’ombre").map((t) => t.id)).toEqual([2]);
     expect(withoutPage(list, "Les pieds au sec")).toHaveLength(2);
     expect(withoutPage(list, undefined)).toBe(list);
+    // Le dallage reporté s'ouvre sous un autre titre que ses messages.
+    list = push(list, 3, "Les pieds au sec · Lea · (26, 30) · Report de 5 min · rien réservé", 2);
+    expect(withoutPage(list, "Reprendre le seuil").map((t) => t.id)).toEqual([1, 2]);
+    expect(withoutPage(list, "Les pieds au sec").map((t) => t.id)).toEqual([1, 2]);
   });
 
   it("rend la même liste quand rien n'est échu", () => {

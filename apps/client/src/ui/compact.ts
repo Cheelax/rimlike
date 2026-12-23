@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { overlaps, type Rect } from "../framing";
 
 /** Même seuil que les feuilles de style du HUD. */
 const query = () => window.matchMedia("(max-width: 760px)");
@@ -20,4 +21,23 @@ export function clearBand(): readonly [number, number] | null {
   const top = Math.max(...sheets.map((s) => s.getBoundingClientRect().bottom));
   const bottom = document.querySelector(".colony-status")?.getBoundingClientRect().top ?? window.innerHeight;
   return bottom > top ? [top, bottom] : null;
+}
+
+/**
+ * Petit écran : rectangles de l'interface que les étiquettes de la carte évitent.
+ * Un message qui déborderait sous un feuillet attend, caché, que la place se libère.
+ */
+export function hudRects(): Rect[] {
+  const compact = query().matches;
+  const all = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)];
+  const rects = (selector: string) => all(selector)
+    .filter((e) => getComputedStyle(e).visibility !== "hidden").map((e) => e.getBoundingClientRect());
+  const sheets = rects(".first-steps, .relief-panel");
+  // Grand écran ou panneau ouvert : les messages gardent leur place, devant tout.
+  const covers = compact && !document.querySelector(".has-panel") ? sheets : [];
+  for (const toast of all(".toast")) {
+    const box = toast.getBoundingClientRect();
+    toast.style.visibility = covers.some((s) => overlaps(s, box)) ? "hidden" : "";
+  }
+  return compact ? [...sheets, ...rects(".toast, .minimap, .colony-status, .colonist-bar, .resource-strip, .colony-header, .command-dock")] : [];
 }

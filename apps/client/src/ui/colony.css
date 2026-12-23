@@ -193,14 +193,17 @@ body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-hei
   .command-grid { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
   .colonist-bar { right: 16px; }
   /* La rangée défile à côté de la minicarte ; l'alerte vitale reste au-dessus. */
-  .status-stack { position: fixed; left: 10px; bottom: 96px; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; max-width: calc(100% - 172px); pointer-events: none; }
-  body:not(:has(.minimap-canvas)) .status-stack { max-width: calc(100% - 104px); }
-  body:has(.traveler[data-open="true"], .has-panel) .status-stack { max-width: calc(100% - 20px); }
+  body { --beside-map: calc(100% - 172px); }
+  body:not(:has(.minimap-canvas)) { --beside-map: calc(100% - 104px); }
+  body:has(.traveler[data-open="true"], .has-panel) { --beside-map: calc(100% - 20px); }
+  .status-stack { position: fixed; left: 10px; bottom: 96px; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; max-width: var(--beside-map); pointer-events: none; }
   .colony-status { position: static; max-width: 100%; flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; pointer-events: auto; }
   .colony-status > * { flex: none; }
   .status-alarm > * { flex: 1; }
   .minimap { right: 8px; }
   .minimap-canvas { width: 136px; height: 136px; }
+  .minimap .minimap-toggle, .first-steps-heading button { min-height: 44px; }
+  .panel-close { width: 44px; height: 44px; }
   .command-drawer { padding: 13px; gap: 10px; }
 }
 @media (max-width: 560px) {

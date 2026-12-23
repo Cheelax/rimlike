@@ -5,7 +5,7 @@ import { stackPlates } from "./stacks";
 import groveUrl from "./grove.webp";
 import soilUrl from "./soil.webp";
 import { Portraits, portraitIndex, Structures } from "./illustrations";
-import { bandShift, CAMERA_ELEVATION, zoomAround, type ClearBand } from "../framing";
+import { bandShift, CAMERA_ELEVATION, zoomAround, type ClearBand, type Rect } from "../framing";
 import { hatch, NOTE_HEIGHT, NOTE_WIDTH, paintNote, placeNote, type Side } from "./annotations";
 import { Ground } from "./ground";
 import * as THREE from "three";
@@ -1199,6 +1199,8 @@ export class Renderer {
 
   /** Bande de carte libre, fournie par l'interface ; null : tout l'écran. */
   clearBand: () => ClearBand | null = () => null;
+  /** Rectangles de l'interface que les noms des colons évitent. */
+  blocked: readonly Rect[] = [];
 
   /** Part de la hauteur d'écran offerte à un tracé par la bande libre. */
   private bandSpace(): number | null {
@@ -1377,7 +1379,7 @@ export class Renderer {
         const point = this.notePoint.set(x, lyingDown ? 0.35 : 0.6, z).project(this.camera);
         const gap = Math.min(0.21 * pxPerTile, 26);
         const side = placeNote((point.x + 1) * this.viewportWidth / 2,
-          (1 - point.y) * this.viewportHeight / 2, this.viewportWidth, this.viewportHeight, used, gap);
+          (1 - point.y) * this.viewportHeight / 2, this.viewportWidth, this.viewportHeight, used, gap, this.blocked);
         if (side) {
           const caption = seeking ? ["", "Suit la piste", "Fouille la terre", fragment ? "Rapporte le minerai" : "Rentre à vide"][leg]
             : watching ? (watch === 1 ? "Vers le point de vue" : id === first ? "Scrute le ciel" : "Compte les étoiles") : inLesson && phase > 0
@@ -1527,7 +1529,8 @@ export class Renderer {
     const nameMat = new THREE.SpriteMaterial({ transparent: true, depthWrite: false });
     const nameSprite = new THREE.Sprite(nameMat);
     nameMat.depthTest = false;
-    nameSprite.renderOrder = 3;
+    // Au-dessus des trajets et de leurs repères (20 et 21).
+    nameSprite.renderOrder = 22;
     nameSprite.scale.set(1.4, 0.35, 1);
     nameSprite.position.set(0, 1.24, 0);
     nameSprite.visible = false;

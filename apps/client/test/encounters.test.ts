@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHOICE, choiceWaits, ENDED, frontSheet, rankOf, RUNNING, storyRank, type Sheet, type SheetId } from "../src/encounters";
+import { CHOICE, choiceWaits, ENDED, frontSheet, newsOf, rankOf, RUNNING, storyRank, type Sheet, type SheetId } from "../src/encounters";
 
 const sheet = (id: SheetId, rank: number, open = true): Sheet => ({ id, rank, open });
 /** Tampon de `n` zéros avec quelques valeurs posées. */
@@ -71,13 +71,33 @@ describe("feuillet déplié", () => {
   it("garde le suivi en cours devant un récit terminé sur petit écran", () => {
     // « Partager le repas » accepté : « Le foulard rouge », clos, est avant le panier dans la liste.
     const basket = sheet("basket", rankOf("basket", [1]));
-    const done = sheet("story", rankOf("traveler", [6]));
+    const done = sheet("traveler", rankOf("traveler", [6]));
     expect(frontSheet([done, basket], undefined, true)).toBe("basket");
     expect(frontSheet([sheet("lesson", ENDED), done, sheet("frost", ENDED), basket], undefined, true)).toBe("basket");
-    expect(frontSheet([done, basket], "story", true)).toBe("story"); // rouvert par le joueur
-    // Suivi replié ou fini : le récit reprend son tour.
-    expect(frontSheet([done, sheet("basket", RUNNING, false)], undefined, true)).toBe("story");
-    expect(frontSheet([done, sheet("basket", ENDED)], undefined, true)).toBe("story");
+    expect(frontSheet([done, basket], "traveler", true)).toBe("traveler"); // rouvert par le joueur
+    // Suivi replié ou fini : le voyageur reparti ne revient pas de lui-même.
+    expect(frontSheet([done, sheet("basket", RUNNING, false)], undefined, true)).toBeUndefined();
+    expect(frontSheet([done, sheet("basket", ENDED)], undefined, true)).toBe("basket");
+  });
+
+  it("laisse la carte libre à la fin d’un récit quand le voyageur est reparti", () => {
+    const gone = rankOf("traveler", [6]);
+    const during = newsOf([], "7", gone);
+    const after = newsOf([], undefined, gone);
+    expect(during).toEqual(["récit 7"]);
+    expect(after.filter((n) => !during.includes(n))).toEqual([]); // la demande « carte » tient
+    // Récit replié, ouvert ou jamais touché avant sa fin : aucun feuillet ensuite.
+    for (const asked of ["map", "story", undefined] as const) {
+      expect(frontSheet([sheet("traveler", gone)], asked, true)).toBeUndefined();
+    }
+    expect(frontSheet([sheet("traveler", gone)], "traveler", true)).toBe("traveler");
+  });
+
+  it("rend la main à un choix, un nouveau récit ou un voyageur présent", () => {
+    const sheets = [sheet("basket", CHOICE), sheet("lesson", RUNNING)];
+    expect(newsOf(sheets, "8", rankOf("traveler", [0]))).toEqual(["basket", "récit 8", "voyageur"]);
+    expect(newsOf(sheets, undefined, rankOf("traveler", []))).toEqual(["basket"]);
+    expect(frontSheet([sheet("traveler", RUNNING)], undefined, true)).toBe("traveler");
   });
 
   it("rend la carte au repli, sauf si un autre choix attend", () => {
