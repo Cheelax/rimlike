@@ -913,25 +913,35 @@ export class Renderer {
 
   /** Pointillés au-dessus des décors. Le dernier disque marque le lieu des soins. */
   setAidRoute(points: Uint32Array, split: number, compact = false): void {
+    this.drawRoute("aidRoute", points, split, compact);
+  }
+
+  private shadeRoute?: THREE.InstancedMesh;
+  setShadeRoute(data: string[]): void {
+    if (!data[19] && !this.shadeRoute) return;
+    this.drawRoute("shadeRoute", Uint32Array.from(data.slice(20), Number), Number(data[19]), true);
+  }
+
+  private drawRoute(layer: "aidRoute" | "shadeRoute", points: Uint32Array, split: number, compact: boolean): void {
     const n = points.length / 2;
-    if (this.aidRoute && this.aidRoute.instanceMatrix.count < n) {
-      this.scene.remove(this.aidRoute);
-      this.aidRoute.geometry.dispose();
-      (this.aidRoute.material as THREE.Material).dispose();
-      this.aidRoute.dispose();
-      this.aidRoute = undefined;
+    if (this[layer] && this[layer].instanceMatrix.count < n) {
+      this.scene.remove(this[layer]);
+      this[layer].geometry.dispose();
+      (this[layer].material as THREE.Material).dispose();
+      this[layer].dispose();
+      this[layer] = undefined;
     }
-    if (!this.aidRoute && n) {
-      this.aidRoute = new THREE.InstancedMesh(
+    if (!this[layer] && n) {
+      this[layer] = new THREE.InstancedMesh(
         new THREE.CylinderGeometry(0.15, 0.15, 0.05, 12),
         new THREE.MeshBasicMaterial({ depthTest: false, depthWrite: false, transparent: true }),
         Math.max(n, 64),
       );
-      this.aidRoute.renderOrder = 20;
-      this.aidRoute.frustumCulled = false;
-      this.scene.add(this.aidRoute);
+      this[layer].renderOrder = 20;
+      this[layer].frustumCulled = false;
+      this.scene.add(this[layer]);
     }
-    const mesh = this.aidRoute;
+    const mesh = this[layer];
     if (!mesh) return;
     mesh.count = n;
     for (let i = 0; i < n; i++) {

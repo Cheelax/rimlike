@@ -4,6 +4,7 @@ mod memory;
 mod merchant;
 mod paving;
 mod salvage;
+mod shade;
 mod supply;
 use crate::{Biome, EventKind, ItemKind, Sim};
 pub(crate) use bond::Bond;
@@ -13,6 +14,8 @@ pub(crate) use paving::Deferred;
 use paving::PAVING;
 use salvage::CACHE;
 use serde::{Deserialize, Serialize};
+use shade::SHADE;
+pub(crate) use shade::Shade;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Theme {
@@ -140,8 +143,13 @@ const _: () = assert!(LOCAL as usize + CAMP.len() == CACHE as usize && CACHE < u
 
 impl Stories {
     pub(super) fn valid(&self) -> bool {
+        self.valid_with_shade(false)
+    }
+    pub(super) fn valid_with_shade(&self, active: bool) -> bool {
         self.scene.as_ref().is_none_or(|s| {
-            ((matches!(s.page, CACHE | PAVING) || catalog(s.page).is_some())
+            (((active && s.page == SHADE)
+                || matches!(s.page, CACHE | PAVING)
+                || catalog(s.page).is_some())
                 && s.choice.is_none_or(|c| c < 2))
                 || (merchant::valid(s.page) && s.choice.is_none())
         }) && self.recent.len() <= 5
@@ -218,6 +226,10 @@ impl Sim {
             return;
         }
         let page = scene.page;
+        if page == SHADE {
+            self.choose_shade(choice);
+            return;
+        }
         if page == PAVING {
             self.choose_paving(choice);
             return;
@@ -258,6 +270,10 @@ impl Sim {
         self.tick_deferred();
         self.tick_contract();
         self.tick_bond();
+        if self.tail.shade.active.is_some() {
+            self.tick_shade();
+            return;
+        }
         if self.paving_open() {
             self.tick_paving();
             return;
@@ -413,7 +429,7 @@ impl Sim {
             let scarce =
                 stock[Meal as usize] + stock[Vegetables as usize] + stock[Berries as usize] < 6;
             let harsh = matches!(self.biome(), Biome::Desert | Biome::Tundra | Biome::Ice);
-            let mut weights = [0; PAVING as usize + 1];
+            let mut weights = [0; SHADE as usize + 1];
             for (i, page) in BOOK.iter().enumerate() {
                 if b.recent.contains(&(i as u8)) {
                     continue;
@@ -465,6 +481,12 @@ impl Sim {
             if paving.is_some() {
                 weights[PAVING as usize] = 4;
             }
+            let shade = (!b.recent.contains(&SHADE))
+                .then(|| self.shade_candidate())
+                .flatten();
+            if shade.is_some() {
+                weights[SHADE as usize] = 6;
+            }
             favor_new(&mut weights, self.tail.past_pages);
             // Lire le flux sans déplacer les tirages du climat, des raids et des secours.
             // Conserver le tirage antérieur si la cache ne gagne pas.
@@ -481,6 +503,10 @@ impl Sim {
             if repair > 0 && rng.below(base + extra + repair) < repair {
                 roll = base + extra;
             }
+            let pause = weights[SHADE as usize];
+            if pause > 0 && rng.below(base + extra + repair + pause) < pause {
+                roll = base + extra + repair;
+            }
             let id = weights
                 .iter()
                 .position(|&w| {
@@ -492,7 +518,11 @@ impl Sim {
                     }
                 })
                 .unwrap() as u8;
-            if id == PAVING {
+            if id == SHADE {
+                let pair = shade.unwrap();
+                site = pair.seats[0];
+                self.tail.shade.active = Some(pair);
+            } else if id == PAVING {
                 site = paving.unwrap();
             } else if id == CACHE {
                 site = cache.unwrap();
@@ -505,11 +535,15 @@ impl Sim {
         b.recent.push(page);
         if b.recent.len() > 5 {
             let old = b.recent.remove(0);
-            if matches!(old, CACHE | PAVING) || catalog(old).is_some() {
+            if matches!(old, CACHE | PAVING | SHADE) || catalog(old).is_some() {
                 self.tail.past_pages |= 1 << old;
             }
         }
-        if page == PAVING {
+        if page == SHADE {
+            self.tail
+                .history
+                .note(self.next_event_seq, self.shade_intro());
+        } else if page == PAVING {
             self.tail.runoff = None;
             self.tail.history.note(self.next_event_seq, format!("Seuil exposé en ({}, {}) · 2 bois en 3 s ou 3 pierres en 10 s, plus trajet. Sans réponse, sol inchangé.", site.0, site.1));
         } else if page == CACHE {
@@ -562,6 +596,9 @@ impl Sim {
     }
 
     pub fn story_label(kind: u8, arg: u32) -> String {
+        if arg as u8 == SHADE {
+            return shade::TITLE.into();
+        }
         if arg as u8 == PAVING {
             return paving::TITLE.into();
         }
@@ -599,6 +636,9 @@ impl Sim {
         let Some(s) = &b.scene else {
             return self.bond_page(b.serial);
         };
+        if s.page == SHADE {
+            return self.shade_page(b);
+        }
         if s.page == PAVING {
             return self.paving_page(b.serial, b.due, s, false);
         }

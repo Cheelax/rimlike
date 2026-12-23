@@ -407,8 +407,7 @@ impl Sim {
     /// vêtement** : tout ce qui lit `comfort` (l'humeur, l'hypothermie
     /// ci-dessous) profite du manteau sans le savoir.
     pub(crate) fn tick_comfort(&mut self, i: usize, outdoor: i32) {
-        let (x, y) = self.pawns[i].tile();
-        let comfort = outdoor + self.indoor_bonus(x, y) + self.pawns[i].insulation_tenths();
+        let comfort = self.shade_comfort(i, outdoor);
         self.pawns[i].comfort = comfort;
         self.pawns[i].in_snow = self.weather() == Weather::Snow;
         // Les bêtes ne souffrent pas du froid ni de la chaleur, apprivoisées
@@ -458,9 +457,7 @@ impl Sim {
             if !self.pawns[i].is_alive() {
                 continue;
             }
-            let (x, y) = self.pawns[i].tile();
-            self.pawns[i].comfort =
-                outdoor + self.indoor_bonus(x, y) + self.pawns[i].insulation_tenths();
+            self.pawns[i].comfort = self.shade_comfort(i, outdoor);
             self.pawns[i].in_snow = snow;
         }
     }

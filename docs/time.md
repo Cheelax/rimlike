@@ -409,3 +409,7 @@ Report manuel du seuil. 18 000 ticks à partir du report (5 minutes à ×1),
 indépendants de K. Cette limite couvre deux minages de base à K1 et laisse
 7 200 ticks après un minage de base à K30. Aucun ordre implicite. La reprise
 validée ouvre les 1 200 ticks habituels pour marcher et poser.
+
+Une place à l’ombre. Fenêtre de 4 200 ticks, marche, attente et pause
+commune de 360 ticks dans une limite de 1 800 ticks après accord. Durées
+physiques indépendantes de K. Les besoins gardent leur cadence à K.

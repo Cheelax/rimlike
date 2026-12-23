@@ -1723,10 +1723,12 @@ export function App() {
           setRisks(next);
         }
         renderer.setStars(f.stars);
+        const shade = f.story[1] === "Une place à l’ombre";
+        renderer.setShadeRoute(shade ? f.story : []);
         renderer.setLesson(f.lesson);
-        const site = returningRef.current || !f.story[15] ? f.deferredPaving : f.story;
+        const site = returningRef.current || (!f.story[15] && !shade) ? f.deferredPaving : f.story;
         renderer.setStoneSource(site[17] ? { x: Number(site[17]), y: Number(site[18]) } : null);
-        renderer.setStorySite(site[15] ? { x: Number(site[7]), y: Number(site[8]) } : null);
+        renderer.setStorySite(site[15] || site[1] === "Une place à l’ombre" ? { x: Number(site[7]), y: Number(site[8]) } : null);
         renderer.setBeacon(f.beacon);
         const now = performance.now();
         if (freshSim) {
@@ -3519,6 +3521,10 @@ export function App() {
       if (isTextEntry(event.target) || (event.key.startsWith("Arrow") && event.target instanceof HTMLElement && event.target.closest("button, [tabindex]"))) event.stopPropagation();
     }}>
       <div ref={sceneHostRef} className="scene" />
+      {running && paving[1] === "Une place à l’ombre" &&
+        <div ref={supplyRef} className="stone-note" data-x={paving[7]} data-y={paving[8]}>
+          {paving[18]} · {paving[6] || paving[3]}
+        </div>}
       {running && (returning || paving[1] === "Les pieds au sec") && (paving[17] || paving[6] || !paving[12]) &&
         <div ref={supplyRef} className="stone-note" data-x={paving[17] ?? paving[7]} data-y={paving[18] ?? paving[8]}>
           {paving[16] ?? <>{paving[6] || paving[4]} · {paving[6] === paving[3] ? paving[9] : paving[10]}</>}
@@ -3918,7 +3924,7 @@ export function App() {
             requested={requested}
             aid={ownCamp ? () => openBook(true) : undefined}
             contract={inContracts} back={() => { showContract(undefined); showReturn(undefined); }} other={stats.story[1]}
-            focus={(x,y) => page[15] ? rendererRef.current?.frameOn(x + .5, y + .5, 1.6) : rendererRef.current?.focusOn(x + 0.5, y + 0.5)}
+            focus={(x,y) => page[15] || page[1] === "Une place à l’ombre" ? rendererRef.current?.frameOn(x + .5, y + .5, 1.6) : rendererRef.current?.focusOn(x + 0.5, y + 0.5)}
             choose={(serial, choice) => {
               if (choice === 3) showReturn(String(serial));
               bridgeRef.current?.issue(encodeChooseStory(serial, choice));

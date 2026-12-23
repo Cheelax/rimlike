@@ -62,7 +62,8 @@
 // Version 51 : report et reprise du seuil.
 // Version 50 : réfection du seuil après les précipitations.
 // Version 49 : poste de montage et annulation par identité.
-export const PROTOCOL_VERSION = 51;
+// Version 52 : pause à l’ombre.
+export const PROTOCOL_VERSION = 52;
 
 /** Ticks de simulation par seconde. Contrat partagé par tous les clients. */
 export const TICK_RATE = 60;

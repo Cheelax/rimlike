@@ -90,6 +90,13 @@ export function restoreFact(facts: number[]): Keepsake {
     return { facts, key: "stone", title: "La pierre du matin", art: b === 4 ? 17 : 18,
       body: (c ? "Après la veille à l’horizon, " : "Après la veille près du camp, ") + first + " " + ending[b - 4] };
   }
+  if (kind === 33 && facts.length === 8 && first && second && c < 65536 && d < 65536
+      && facts[5] > 320 && facts[5] <= 2000 && facts[6] <= 7 && facts[7] <= 7) {
+    return { facts, key: "shade/" + facts.slice(1).join("/"), title: "Une place à l’ombre",
+      art: 100 + 8 * facts[6] + facts[7],
+      body: first + " et " + second + " ont soufflé six secondes ensemble dans l’abri (" + c + ", " + d +
+        "). À la fin de la pause, il faisait " + (facts[5] / 10).toLocaleString("fr-FR") + " °C dehors." };
+  }
   if (kind === 62 && facts.length === 5 && first && second && c <= 7 && d <= 7) {
     return { facts, key: "reunion", title: "Après le combat", art: 100 + 8 * c + d,
       body: first + " a retrouvé " + second + " pour un merci. C’est " + second + " qui avait arrêté le saignement." };
@@ -110,6 +117,14 @@ export function memories(source: AlbumSource): Memory[] {
 
 export function keepsakes({ reunion, stars, lesson, basket, notes, entries, ticksPerDay, clockOffsetTicks }: AlbumSource): Keepsake[] {
   const result: Keepsake[] = [];
+  const shade = notes.shade?.[0]?.match(/^(\w+) (\w+) (\d+) (\d+) (\d+) (\d+) (\d+)$/);
+  if (shade && names.has(shade[1]) && names.has(shade[2])) {
+    const [x, y, temp, a, b] = shade.slice(3).map(Number);
+    if (a <= 0xffffffff && b <= 0xffffffff && x < 65536 && y < 65536 && temp > 320 && temp <= 2000) {
+      result.push(restoreFact([33, person(shade[1]), person(shade[2]), x, y, temp,
+        portraitIndex(a, false, false), portraitIndex(b, false, false)]));
+    }
+  }
   if (reunion?.[0] === 3) {
     const a = person(notes.patient?.[0]), b = person(notes.medic?.[0]);
     if (a && b) result.push(restoreFact([62, a, b, portraitIndex(reunion[1], false, false), portraitIndex(reunion[2], false, false)]));

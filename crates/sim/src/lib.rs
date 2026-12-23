@@ -1080,6 +1080,7 @@ impl Sim {
                 portion: None,
                 aid: Default::default(),
                 relief: None,
+                shade: Default::default(),
                 deferred: None,
                 runoff: None,
                 past_pages: 0,

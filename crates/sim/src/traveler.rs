@@ -39,6 +39,7 @@ pub(super) struct Encounter {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Tail {
     pub past_pages: u64,
+    pub shade: crate::stories::Shade,
     pub deferred: Option<crate::stories::Deferred>,
     pub runoff: Option<(u64, u32, u32)>,
     pub reunion: crate::reunion::Reunion,
@@ -64,6 +65,7 @@ pub(super) struct Tail {
     pub bond: Option<crate::stories::Bond>,
     pub history: crate::stories::History,
 }
+const SHADE_MARKER: u32 = 0x5261;
 const DEFERRED_MARKER: u32 = 0x5260;
 const RUNOFF_MARKER: u32 = 0x525f;
 const PAGES_MARKER: u32 = 0x525e;
@@ -93,7 +95,8 @@ const STORY_MARKER: u32 = 0x5247;
 const MARKER: u32 = 0x5246;
 impl Serialize for Tail {
     fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        if self.deferred.is_some()
+        if !self.shade.empty()
+            || self.deferred.is_some()
             || self.runoff.is_some()
             || self.past_pages != 0
             || !self.reunion.empty()
@@ -120,7 +123,8 @@ impl Serialize for Tail {
                 &self.portion,
                 &self.aid,
             );
-            if self.deferred.is_some()
+            if !self.shade.empty()
+                || self.deferred.is_some()
                 || self.runoff.is_some()
                 || self.past_pages != 0
                 || !self.reunion.empty()
@@ -143,7 +147,21 @@ impl Serialize for Tail {
                     self.frost.as_ref().map(|n| (n, &n.feed)),
                     &self.receipt,
                 );
-                return if let Some(d) = &self.deferred {
+                return if !self.shade.empty() {
+                    (
+                        SHADE_MARKER,
+                        (
+                            &self.shade,
+                            &self.deferred,
+                            self.runoff,
+                            self.past_pages,
+                            &self.reunion,
+                            rest,
+                        ),
+                        common,
+                    )
+                        .serialize(s)
+                } else if let Some(d) = &self.deferred {
                     (
                         DEFERRED_MARKER,
                         (d, self.runoff, self.past_pages, &self.reunion, rest),
@@ -459,7 +477,8 @@ impl<'de> Deserialize<'de> for Tail {
                 let tag = seq.next_element::<u32>().ok().flatten().unwrap_or(1);
                 if matches!(
                     tag,
-                    DEFERRED_MARKER
+                    SHADE_MARKER
+                        | DEFERRED_MARKER
                         | RUNOFF_MARKER
                         | PAGES_MARKER
                         | REUNION_MARKER
@@ -483,6 +502,7 @@ impl<'de> Deserialize<'de> for Tail {
                     || tag == RECEIPT_MARKER
                     || tag == CONTRACT_MARKER
                 {
+                    let mut shade = crate::stories::Shade::default();
                     let mut deferred = None;
                     let mut runoff = None;
                     let mut past_pages = 0;
@@ -505,7 +525,8 @@ impl<'de> Deserialize<'de> for Tail {
                         == AID_MARKER
                         || matches!(
                             tag,
-                            DEFERRED_MARKER
+                            SHADE_MARKER
+                                | DEFERRED_MARKER
                                 | RUNOFF_MARKER
                                 | PAGES_MARKER
                                 | REUNION_MARKER
@@ -527,7 +548,8 @@ impl<'de> Deserialize<'de> for Tail {
                     {
                         let (data, follow) = if matches!(
                             tag,
-                            DEFERRED_MARKER
+                            SHADE_MARKER
+                                | DEFERRED_MARKER
                                 | RUNOFF_MARKER
                                 | PAGES_MARKER
                                 | REUNION_MARKER
@@ -538,7 +560,18 @@ impl<'de> Deserialize<'de> for Tail {
                                 | MEAL_MARKER
                                 | MISSED_MARKER
                         ) {
-                            if tag == DEFERRED_MARKER {
+                            if tag == SHADE_MARKER {
+                                (
+                                    shade,
+                                    deferred,
+                                    runoff,
+                                    past_pages,
+                                    reunion,
+                                    (ration, trail, stars, lesson, feast, missed),
+                                ) = seq
+                                    .next_element()?
+                                    .ok_or_else(|| serde::de::Error::custom("pause absente"))?;
+                            } else if tag == DEFERRED_MARKER {
                                 let d;
                                 (
                                     d,
@@ -765,7 +798,10 @@ impl<'de> Deserialize<'de> for Tail {
                     if contract
                         .as_ref()
                         .is_some_and(|c| stories.as_ref().is_none_or(|b| !c.valid(b)))
-                        || stories.as_ref().is_some_and(|s| !s.valid())
+                        || !shade.valid(stories.as_ref())
+                        || stories
+                            .as_ref()
+                            .is_some_and(|s| !s.valid_with_shade(tag == SHADE_MARKER))
                         || bond
                             .as_ref()
                             .is_some_and(|b| stories.as_ref().is_none_or(|s| !b.valid(s)))
@@ -773,6 +809,7 @@ impl<'de> Deserialize<'de> for Tail {
                         return Err(serde::de::Error::custom("récits invalides"));
                     }
                     return Ok(Tail {
+                        shade,
                         deferred,
                         runoff,
                         past_pages,
@@ -817,6 +854,7 @@ impl<'de> Deserialize<'de> for Tail {
                         receipt: None,
                         contract: None,
                         butchery: None,
+                        shade: Default::default(),
                         deferred: None,
                         runoff: None,
                         past_pages: 0,
@@ -857,6 +895,7 @@ impl<'de> Deserialize<'de> for Tail {
                         receipt: None,
                         contract: None,
                         butchery: None,
+                        shade: Default::default(),
                         deferred: None,
                         runoff: None,
                         past_pages: 0,
@@ -892,6 +931,7 @@ impl<'de> Deserialize<'de> for Tail {
                         receipt: None,
                         contract: None,
                         butchery: None,
+                        shade: Default::default(),
                         deferred: None,
                         runoff: None,
                         past_pages: 0,
@@ -921,6 +961,7 @@ impl<'de> Deserialize<'de> for Tail {
                         receipt: None,
                         contract: None,
                         butchery: None,
+                        shade: Default::default(),
                         deferred: None,
                         runoff: None,
                         past_pages: 0,
@@ -952,6 +993,7 @@ impl<'de> Deserialize<'de> for Tail {
                     receipt: None,
                     contract: None,
                     butchery: None,
+                    shade: Default::default(),
                     deferred: None,
                     runoff: None,
                     past_pages: 0,

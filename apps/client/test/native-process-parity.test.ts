@@ -159,6 +159,32 @@ describe("le vrai processus natif produit le même état que le WASM", () => {
     }
   });
 
+  it.each([1, 30])("reprend la pause à l’ombre à K%i", async k => {
+    const bytes = readFileSync(new URL(`../../../crates/sim/tests/fixtures/shade${k}.bin`, import.meta.url));
+    const browser = wasm.WasmSim.restore(bytes);
+    const map = "ombre";
+    try {
+      await native.restore(map, bytes);
+      for (const n of [1, 45, 180, 400]) {
+        const commands = [0, 1].map(choice => wasm.WasmSim.encode_choose_story(1, choice));
+        for (const command of commands) browser.apply_encoded(command);
+        await native.step(map, browser.tick(), Array.from({ length: n }, (_, i) => i ? [] : commands));
+        browser.step(n);
+        const snapshot = (await native.snapshot(map)).data;
+        expect(Buffer.from(snapshot).equals(browser.snapshot())).toBe(true);
+        const copy = wasm.WasmSim.restore(snapshot);
+        expect(copy.story()).toEqual(browser.story());
+        copy.free();
+        await native.remove(map);
+        await native.restore(map, snapshot);
+      }
+      expect(browser.story_notes()).toContain("shade");
+    } finally {
+      browser.free();
+      await native.remove(map);
+    }
+  });
+
   it("retrouve le secouriste et reprend le trajet dans les deux sens", async () => {
     const browser = wasm.WasmSim.new_scaled(4n, 64, 64, 4, 1);
     const map = "merci";
