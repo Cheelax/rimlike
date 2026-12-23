@@ -40,6 +40,7 @@ pub mod livestock;
 pub mod map;
 pub mod names;
 pub mod noise;
+mod passage;
 pub mod path;
 pub mod pawn;
 mod portion;

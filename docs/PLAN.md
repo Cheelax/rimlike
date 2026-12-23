@@ -670,6 +670,13 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-23 — **Dernière issue.** Dans le désert 28, le constructeur
+  ferme sa propre sortie avec l’établi. Au montage, le sim examine les
+  zones qui seraient séparées à la pose, avec le poste prévu du constructeur
+  et la position actuelle des autres colons. Le joueur peut centrer la carte
+  ou annuler le chantier. Aucun changement de circulation, de snapshot ou
+  de protocole. [Mesures et limites](benchmarks/recits/penurie/acces/sortie/passage/README.md).
+
 - 2026-12-23 — **Sortie vers les vivres.** Les 19 observations concernent
   un seul colon isolé. Le repère pouvait viser l’établi. Une exploration
   depuis les parts partageables vérifie désormais qu’un seul percement

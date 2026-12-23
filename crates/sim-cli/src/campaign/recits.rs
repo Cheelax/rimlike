@@ -276,6 +276,10 @@ pub fn director() -> u8 {
                 let (mut checks, mut blocked, mut weak, mut reserved, mut access_us) =
                     (0, 0, 0, 0, 0);
                 let (mut raids, mut fires, mut down, mut deaths, mut crises) = (0, 0, 0, 0, 0);
+                let mut audit = std::env::var_os("PASSAGES").map(|_| passage::Audit::default());
+                let cancel = std::env::var_os("CANCEL_BENCH").is_some()
+                    && trace.as_deref() == Some("Desert-1-28");
+                let mut prev = String::new();
                 let mut log = trace.map(|_| AccessLog::new());
                 let now = Instant::now();
                 // Un intervalle supplémentaire en option pour suivre la dernière réservation.
@@ -285,8 +289,14 @@ pub fn director() -> u8 {
                     0
                 };
                 for tick in 0..u64::from(s.ticks_per_day()) * days + extra {
+                    if let Some(a) = &mut audit {
+                        a.record(&s, tick);
+                    }
                     if let Some(log) = &mut log {
                         log.record(&s, tick);
+                        if audit.is_some() {
+                            passage::trace(&s, tick, &mut prev);
+                        }
                     }
                     if tick % PLAN_INTERVAL == 0 {
                         if consult {
@@ -359,6 +369,13 @@ pub fn director() -> u8 {
                             }
                         }
                         s.step(&commands);
+                    } else if cancel && tick == 94020 {
+                        s.step(&[Command::CancelBuild {
+                            x0: 16,
+                            y0: 21,
+                            x1: 16,
+                            y1: 21,
+                        }]);
                     } else {
                         s.step(&[]);
                     }
@@ -367,6 +384,15 @@ pub fn director() -> u8 {
                         if let Some((_, previous, since)) = history.iter_mut().find(|r| r.0 == p.id)
                         {
                             if p.hunger > *previous {
+                                if audit.is_some() && log.is_some() && tick >= 94000 {
+                                    eprintln!(
+                                        "repas {} {} {:?} {}",
+                                        tick + 1,
+                                        p.id,
+                                        p.tile(),
+                                        p.hunger
+                                    );
+                                }
                                 meals += 1;
                                 if let Some(t) = since.take() {
                                     urgent += 1;
@@ -457,6 +483,9 @@ pub fn director() -> u8 {
                         }
                     }
                     last = s.events().last().map(|e| e.seq);
+                }
+                if let Some(a) = audit {
+                    a.summary(&format!("{biome:?}-{k}-{seed}"));
                 }
                 let stock = s.stored_totals();
                 println!(

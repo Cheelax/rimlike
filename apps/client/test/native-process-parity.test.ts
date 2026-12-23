@@ -767,6 +767,37 @@ describe("le vrai processus natif produit le même état que le WASM", () => {
     }
   });
 
+  it.each([true, false])("dernière issue, annulation double %s", async cancel => {
+    const initial = readFileSync(new URL("../../../crates/sim/tests/fixtures/bench-v48.bin", import.meta.url));
+    const browser = wasm.WasmSim.restore(initial);
+    const map = "issue";
+    try {
+      await native.restore(map, initial);
+      expect(Array.from(browser.passage_risks())).toEqual([1, 240, 16, 21, 3, 1]);
+      const order = wasm.WasmSim.encode_cancel_build(16, 21, 16, 21);
+      for (const n of [100, 281]) {
+        const frames: Uint8Array[][] = Array.from({ length: n }, () => []);
+        if (cancel && n === 100) frames[0] = [order, order];
+        for (const bytes of frames[0]) browser.apply_encoded(bytes);
+        await native.step(map, browser.tick(), frames);
+        browser.step(n);
+        expect((await native.inspect(map)).hash).toBe(browser.hash());
+        if (n === 100) {
+          await native.remove(map);
+          await native.restore(map, browser.snapshot());
+        }
+      }
+      expect(Array.from(browser.passage_risks())).toHaveLength(1);
+      const ptr = browser.pawns_ptr();
+      const pawns = new Int32Array(memory.buffer, ptr, browser.pawns_len());
+      expect(pawns[24]).toBe(3);
+      expect((pawns[25] >> 8) === 15).toBe(!cancel);
+    } finally {
+      browser.free();
+      await native.remove(map);
+    }
+  });
+
   it("désert : du double ordre de minage au repas, reprise en cours de travail", async () => {
     const initial = readFileSync(new URL("../../../crates/sim/tests/fixtures/desert-access-v48.bin", import.meta.url));
     const browser = wasm.WasmSim.restore(initial);

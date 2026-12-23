@@ -10,7 +10,7 @@ import { initSync, WasmSim } from "../src/wasm/sim.js";
 
 // Ancienne fin 0x524a, produite avant la relève par desert_intervention.
 const scene = readFileSync(new URL("../../../crates/sim/tests/fixtures/relief-25.bin", import.meta.url));
-initSync({ module: readFileSync(new URL("../src/wasm/sim_bg.wasm", import.meta.url)) });
+const { memory } = initSync({ module: readFileSync(new URL("../src/wasm/sim_bg.wasm", import.meta.url)) });
 
 const prairie = readFileSync(new URL("../../../crates/sim/tests/fixtures/butcher-2.bin", import.meta.url));
 
@@ -43,6 +43,7 @@ const fallen = Buffer.from(forest.snapshot());
 forest.free();
 
 it.each([
+  ["établi", readFileSync(new URL("../../../crates/sim/tests/fixtures/bench-v48.bin", import.meta.url)), 94020],
   ["sortie", readFileSync(new URL("../../../crates/sim/tests/fixtures/desert-access-v48.bin", import.meta.url)), 103800],
   ["minage", readFileSync(new URL("../../../crates/sim/tests/fixtures/access-v48.bin", import.meta.url)), 0],
   ["rendez-vous", readFileSync(new URL("../../../crates/sim/tests/fixtures/compression-v42.bin", import.meta.url)), 1965],
@@ -102,7 +103,13 @@ it.each([
     a.startGame(25, 64, 64);
     await until(() => !!a.sim && !!b.sim);
     expect(Buffer.from(sims[0].snapshot()).equals(initial)).toBe(true);
-    if (mission === "sortie") {
+    if (mission === "établi") {
+      for (const [i, client] of [a, b].entries()) {
+        expect(Array.from(sims[i].passage_risks())).toEqual([1, 240, 16, 21, 3, 1]);
+        client.issue(WasmSim.encode_cancel_build(16, 21, 16, 21));
+      }
+      await until(() => a.tick >= 15 && b.tick >= 15);
+    } else if (mission === "sortie") {
       for (const [i, client] of [a, b].entries()) {
         const [, x, y, , , mine] = sims[i].meal_plan(3);
         expect([x, y, mine]).toEqual([15, 22, 1]);
@@ -177,7 +184,15 @@ it.each([
     raw.simulateDrop();
     await until(() => sims.length > 2 && b.state.phase === "running" && a.tick === b.tick && b.tick >= 45);
     expect(b.state.lastReconnectAt).not.toBeNull();
-    if (mission === "sortie") {
+    if (mission === "établi") {
+      expect(Array.from(sims.at(-1)!.passage_risks())).toHaveLength(1);
+      expect(b.sim!.hash()).toBe(a.sim!.hash());
+      const restored = sims.at(-1)!;
+      const ptr = restored.pawns_ptr();
+      const pawns = new Int32Array(memory.buffer, ptr, restored.pawns_len());
+      expect(pawns[24]).toBe(3);
+      expect(pawns[25] >> 8).toBeGreaterThan(15);
+    } else if (mission === "sortie") {
       const restored = sims.at(-1)!;
       expect(restored.meal_plan(3)[7]).toBe(1);
       expect(restored.meal_plan(3)).toEqual(sims[0].meal_plan(3));

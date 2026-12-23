@@ -264,6 +264,7 @@ export class Renderer {
     new THREE.RingGeometry(.62, .72, 32).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ color: 0xffd25c, depthTest: false, transparent: true, depthWrite: false }),
   );
+  private readonly riskMarks: THREE.Mesh[] = [];
   private readonly storyMark = this.buildMark.clone();
   private readonly inspectMark: THREE.Mesh;
   /**
@@ -1718,6 +1719,25 @@ export class Renderer {
   setInspected(tile: TilePos | null): void {
     this.inspectMark.visible = tile !== null;
     if (tile) this.inspectMark.position.set(tile.x + 0.5, 0.023, tile.y + 0.5);
+  }
+
+  setPassageRisks(data: Uint32Array): void {
+    let count = 0;
+    for (let i = 1; i < data.length; i += 5) {
+      if (i > 1 && data[i] === data[i - 5]) continue;
+      if (!this.riskMarks[count]) {
+        const mark = this.buildMark.clone();
+        mark.material = this.buildMark.material.clone();
+        mark.material.color.setHex(0xff724e);
+        mark.renderOrder = 20;
+        this.riskMarks.push(mark);
+        this.scene.add(mark);
+      }
+      const mark = this.riskMarks[count++];
+      mark.visible = true;
+      mark.position.set(data[i + 1] + .5, .15, data[i + 2] + .5);
+    }
+    for (; count < this.riskMarks.length; count++) this.riskMarks[count].visible = false;
   }
 
   setStorySite(tile: TilePos | null): void {

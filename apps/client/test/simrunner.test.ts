@@ -261,6 +261,7 @@ class FakeSim implements RunnerSim {
     return new Uint32Array();
   }
 
+  passageRisks(): Uint32Array { return new Uint32Array([0]); }
   raidStatus(): Uint32Array {
     return this.raidStatusValue.slice();
   }

@@ -23,6 +23,7 @@
 #![allow(clippy::disallowed_types)]
 
 pub mod disputes;
+mod passage;
 pub mod recits;
 use std::io::Write;
 use std::time::Instant;

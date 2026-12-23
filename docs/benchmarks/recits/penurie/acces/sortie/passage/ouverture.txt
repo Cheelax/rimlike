@@ -1,0 +1,431 @@
+0 None/1 None/1 None/1 Rock/0 Rock/0
+2681 None/1 None/1 None/1 Rock/0 Rock/0 2@17,21:8
+2692 None/1 None/1 None/1 Rock/0 Rock/0 2@17,21:0
+2693 None/1 None/1 None/1 Rock/0 Rock/0 2@17,21:9
+3369 None/1 None/1 None/1 Rock/0 Rock/0 2@17,21:0
+3370 None/1 None/1 None/1 Rock/0 Rock/0 2@17,21:8
+3392 None/1 None/1 None/1 Rock/0 Rock/0
+4801 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0
+8683 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0 1@14,23:8
+8714 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0 1@15,23:8
+8746 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0 1@16,23:8
+8805 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0 1@17,23:8
+8891 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0
+9307 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0 3@14,23:8
+9327 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0 3@15,23:8
+9347 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0 3@16,23:8
+9379 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0 3@17,23:8
+9422 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0
+9723 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0 1@17,23:8
+9783 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0 1@16,23:8
+9815 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0 1@15,23:8
+9847 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0 1@14,23:8
+9871 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0 1@14,23:8 3@17,23:8
+9878 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0 3@17,23:8
+9902 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0 3@16,23:8
+9922 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0 1@13,23:9 3@15,23:8
+9942 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0 1@13,23:9 3@14,23:8
+9962 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0 1@13,23:9
+10436 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0 1@13,23:0
+10437 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0 1@13,23:8
+10448 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0 1@13,23:8 3@14,23:8
+10453 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0 1@14,23:8 3@14,23:8
+10485 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0 1@15,23:8 3@14,23:8
+10489 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0 1@15,23:8 3@15,23:8
+10517 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0 1@16,23:8 3@15,23:8
+10521 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0 1@16,23:8 3@16,23:8
+10576 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0 1@17,23:8 3@16,23:8
+10580 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0 1@17,23:8 3@17,23:8
+10662 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0 3@17,23:8
+10666 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0
+11438 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0 1@17,21:8
+11486 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0 1@16,21:8
+11498 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0 1@16,21:8 3@17,23:8
+11518 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0 1@15,21:8 3@17,23:8
+11550 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0 1@14,21:8 3@17,23:8
+11558 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0 1@14,21:8 3@16,23:8
+11581 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0 1@14,22:8 3@16,23:8
+11590 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0 1@14,22:8 3@15,23:8
+11598 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0 1@14,22:0 3@15,23:8
+11599 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0 1@14,22:9 3@15,23:8
+11622 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0 1@14,22:9 3@14,23:8
+11625 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0 1@13,21:9 3@14,23:8
+11638 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0 1@13,21:9 3@14,23:0
+11639 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0 1@13,21:9 3@14,23:9
+11665 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0 1@13,21:9 3@13,22:9
+12119 None/1 None/1 #46Wall 0 None false None/1 Rock/0 Rock/0 1@13,21:0 3@13,22:0
+12120 None/1 None/1 #46Wall 0 Some(3) false None/1 Rock/0 Rock/0 1@13,21:8 3@13,22:8
+12136 None/1 None/1 #46Wall 0 Some(3) false None/1 Rock/0 Rock/0 1@14,21:8 3@13,22:8
+12137 None/1 None/1 #46Wall 0 Some(3) false None/1 Rock/0 Rock/0 1@14,21:8 3@13,21:8
+12168 None/1 None/1 #46Wall 0 Some(3) false None/1 Rock/0 Rock/0 1@15,21:8 3@14,21:8
+12200 None/1 None/1 #46Wall 0 Some(3) false None/1 Rock/0 Rock/0 1@16,21:8 3@15,21:8
+12232 None/1 None/1 #46Wall 0 Some(3) false None/1 Rock/0 Rock/0 1@16,21:8 3@16,21:8
+12248 None/1 None/1 #46Wall 0 Some(3) false None/1 Rock/0 Rock/0 1@17,21:8 3@16,21:8
+12280 None/1 None/1 #46Wall 0 Some(3) false None/1 Rock/0 Rock/0 1@17,21:8 3@17,21:8
+12312 None/1 None/1 #46Wall 0 Some(3) false None/1 Rock/0 Rock/0 3@17,21:8
+12344 None/1 None/1 #46Wall 0 Some(3) false None/1 Rock/0 Rock/0
+13031 None/1 None/1 #46Wall 0 Some(3) false None/1 Rock/0 Rock/0 1@17,19:8
+13063 None/1 None/1 #46Wall 0 Some(3) false None/1 Rock/0 Rock/0 1@16,19:8
+13085 None/1 None/1 #46Wall 0 Some(3) false None/1 Rock/0 Rock/0 1@16,19:8 3@17,21:8
+13095 None/1 None/1 #46Wall 0 Some(3) false None/1 Rock/0 Rock/0 1@15,19:8 3@17,21:8
+13127 None/1 None/1 #46Wall 0 Some(3) false None/1 Rock/0 Rock/0 1@14,19:8 3@17,21:8
+13133 None/1 None/1 #46Wall 0 Some(3) false None/1 Rock/0 Rock/0 1@14,19:8 3@16,21:8
+13158 None/1 None/1 #46Wall 0 Some(3) false None/1 Rock/0 Rock/0 1@14,20:8 3@16,21:8
+13165 None/1 None/1 #46Wall 0 Some(3) false None/1 Rock/0 Rock/0 1@14,20:8 3@15,21:8
+13175 None/1 None/1 #46Wall 0 Some(3) false None/1 Rock/0 Rock/0 1@14,20:0 3@15,21:8
+13176 None/1 None/1 #46Wall 0 Some(3) false None/1 Rock/0 Rock/0 1@14,20:9 3@15,21:8
+13197 None/1 None/1 #46Wall 0 Some(3) false None/1 Rock/0 Rock/0 1@14,20:9 3@14,21:8
+13202 None/1 None/1 #46Wall 0 Some(3) false None/1 Rock/0 Rock/0 1@13,19:9 3@14,21:8
+13213 None/1 None/1 #46Wall 5 None false None/1 Rock/0 Rock/0 1@13,19:9 3@14,21:0
+13214 None/1 None/1 #46Wall 5 Some(3) false None/1 Rock/0 Rock/0 1@13,19:9 3@14,21:9
+13240 None/1 None/1 #46Wall 5 Some(3) false None/1 Rock/0 Rock/0 1@13,19:9 3@13,20:9
+13266 None/1 None/1 #46Wall 5 Some(3) true None/1 Rock/0 Rock/0 1@13,19:9 3@13,20:9
+13694 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@13,19:9 3@13,20:0
+13695 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@13,19:9 3@13,20:26
+13696 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@13,19:0 3@13,20:26
+13697 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@13,19:8 3@13,20:26
+13711 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@13,19:8 3@13,21:26
+13713 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@14,19:8 3@13,21:26
+13743 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@14,19:8 3@13,22:26
+13745 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@15,19:8 3@13,22:26
+13775 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@15,19:8 3@13,23:26
+13777 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@16,19:8 3@13,23:26
+13807 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@16,19:8
+13809 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@17,19:8
+13841 None/1 WallWood/0 None/1 Rock/0 Rock/0
+14570 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@17,19:8
+14602 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@16,19:8
+14634 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@15,19:8
+14675 None/1 WallWood/0 None/1 Rock/0 Rock/0
+14728 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@15,19:7
+14769 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@16,19:7
+14801 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@16,20:7
+14833 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@16,21:7
+14881 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@17,21:7
+15154 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@17,21:7 3@17,19:6
+15186 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@17,21:7 3@16,19:6
+15218 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@17,21:7 3@15,19:6
+15250 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@17,21:7 3@14,19:6
+15282 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@17,21:7 3@13,19:6
+15298 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@17,21:7 3@13,19:0
+15299 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@17,21:7 3@13,19:7
+15309 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@17,21:7 3@14,19:7
+15329 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@17,21:7 3@15,19:7
+15349 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@17,21:7 3@16,19:7
+15369 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@17,21:7 3@17,19:7
+15389 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@17,21:7
+16902 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@17,21:7 2@17,19:9
+16943 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@17,21:7
+17272 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@17,21:0
+17273 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@17,21:9
+17305 None/1 WallWood/0 None/1 Rock/0 Rock/0
+18376 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@17,19:8
+18384 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@17,19:8 3@17,19:8
+18408 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@16,19:8 3@17,19:8
+18409 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@16,19:8
+18449 None/1 WallWood/0 None/1 Rock/0 Rock/0
+19252 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@17,19:8
+19272 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@16,19:8
+19292 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@15,19:8
+19312 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@14,19:8
+19323 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@14,19:0
+19324 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@14,19:9
+19334 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@13,19:9
+19354 None/1 WallWood/0 None/1 Rock/0 Rock/0
+23373 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@17,19:6
+23393 None/1 WallWood/0 None/1 Rock/0 Rock/0
+23657 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@17,19:8
+23677 None/1 WallWood/0 None/1 Rock/0 Rock/0
+31388 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@17,23:21
+31419 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@16,23:21
+31439 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@15,23:21
+31460 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@16,23:21
+31480 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@16,22:21
+31500 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@16,21:21
+31532 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@17,21:21
+31575 None/1 WallWood/0 None/1 Rock/0 Rock/0
+32320 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@17,21:7
+34639 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@17,21:0
+34932 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@17,21:4
+34954 None/1 WallWood/0 None/1 Rock/0 Rock/0
+44360 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@13,22:5
+44384 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@13,23:5
+44404 None/1 WallWood/0 None/1 Rock/0 Rock/0
+45170 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@13,19:5
+45190 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@13,20:5
+45210 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@13,21:5
+45230 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@13,22:5
+45250 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@13,23:5
+45270 None/1 WallWood/0 None/1 Rock/0 Rock/0
+45513 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@13,23:1
+45533 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@13,22:1
+45553 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@13,21:1
+45573 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@13,20:1
+45593 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@13,19:1
+45613 None/1 WallWood/0 None/1 Rock/0 Rock/0
+47414 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@16,23:1
+47438 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@16,22:1
+47448 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@16,22:0
+47613 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@16,22:5
+47623 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@16,21:5
+47655 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@17,21:5
+47698 None/1 WallWood/0 None/1 Rock/0 Rock/0
+48510 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@17,21:1
+48541 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@16,21:1
+48561 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@16,22:1
+48581 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@16,23:1
+48613 None/1 WallWood/0 None/1 Rock/0 Rock/0
+50445 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@17,21:7
+52799 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@17,21:0
+52800 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@17,21:5
+52822 None/1 WallWood/0 None/1 Rock/0 Rock/0
+54207 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@17,19:1
+54227 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@16,19:1
+54247 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@16,20:1
+54257 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@16,20:0
+54349 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@16,20:1
+54359 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@16,19:1
+54379 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@17,19:1
+54399 None/1 WallWood/0 None/1 Rock/0 Rock/0
+59907 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@16,23:1
+59931 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@16,22:1
+59951 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@16,21:1
+59971 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@15,21:1
+59981 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@15,21:0
+60148 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@15,21:1
+60158 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@16,21:1
+60190 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@17,21:1
+60233 None/1 WallWood/0 None/1 Rock/0 Rock/0
+60477 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@13,23:1
+60497 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@13,22:1
+60517 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@13,21:1
+60537 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@13,20:1
+60557 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@13,19:1
+60582 None/1 WallWood/0 None/1 Rock/0 Rock/0
+68757 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@17,21:7
+70487 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@17,21:7 171@13,19:8
+70507 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@17,21:7 171@13,20:8
+70527 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@17,21:7 171@13,21:8
+70547 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@17,21:7 171@13,22:8
+70567 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@17,21:7 171@13,23:8
+70587 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@17,21:7
+71134 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@17,21:0
+71135 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@17,21:18
+71157 None/1 WallWood/0 None/1 Rock/0 Rock/0
+81932 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@13,23:1
+81952 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@13,22:1
+81972 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@13,21:1
+81992 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@13,20:1
+82012 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@13,19:1
+82032 None/1 WallWood/0 None/1 Rock/0 Rock/0
+82207 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@13,22:5
+82231 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@13,23:5
+82251 None/1 WallWood/0 None/1 Rock/0 Rock/0
+82368 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@13,23:20
+82388 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@13,22:20
+82408 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@13,21:20
+82428 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@13,20:20
+82448 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@13,19:20
+82468 None/1 WallWood/0 None/1 Rock/0 Rock/0
+83126 None/1 WallWood/0 None/1 Rock/0 Rock/0 171@13,23:1
+83146 None/1 WallWood/0 None/1 Rock/0 Rock/0 171@13,22:1
+83166 None/1 WallWood/0 None/1 Rock/0 Rock/0 171@13,21:1
+83172 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@13,19:21 171@13,21:1
+83186 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@13,19:21 171@13,20:1
+83192 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@13,20:21 171@13,20:1
+83206 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@13,20:21 171@13,19:1
+83212 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@13,21:21 171@13,19:1
+83226 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@13,21:21
+83232 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@13,22:21
+83252 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@13,23:21
+83272 None/1 WallWood/0 None/1 Rock/0 Rock/0
+83403 None/1 WallWood/0 None/1 Rock/0 Rock/0 171@13,19:6
+83423 None/1 WallWood/0 None/1 Rock/0 Rock/0 171@13,20:6
+83443 None/1 WallWood/0 None/1 Rock/0 Rock/0 171@13,21:6
+83463 None/1 WallWood/0 None/1 Rock/0 Rock/0 171@13,22:6
+83483 None/1 WallWood/0 None/1 Rock/0 Rock/0 171@13,23:6
+83503 None/1 WallWood/0 None/1 Rock/0 Rock/0
+83992 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@13,23:20
+84012 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@13,22:20
+84032 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@13,21:20
+84052 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@13,20:20
+84072 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@13,19:20
+84092 None/1 WallWood/0 None/1 Rock/0 Rock/0
+86926 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@13,19:21
+86946 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@13,20:21
+86966 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@13,21:21
+86986 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@13,22:21
+87005 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@13,22:21 171@13,23:20
+87006 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@13,23:21 171@13,23:20
+87025 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@13,23:21 171@13,22:20
+87026 None/1 WallWood/0 None/1 Rock/0 Rock/0 171@13,22:20
+87045 None/1 WallWood/0 None/1 Rock/0 Rock/0 171@13,21:20
+87065 None/1 WallWood/0 None/1 Rock/0 Rock/0 171@13,20:20
+87085 None/1 WallWood/0 None/1 Rock/0 Rock/0 171@13,19:20
+87105 None/1 WallWood/0 None/1 Rock/0 Rock/0
+87256 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@16,23:7
+87280 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@16,22:7
+87300 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@16,21:7
+87332 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@17,21:7
+87585 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@17,21:7 171@13,19:11
+87605 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@17,21:7 171@13,20:11
+87625 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@17,21:7 171@13,21:11
+87645 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@17,21:7 171@13,22:11
+87665 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@17,21:7 171@13,23:11
+87685 None/1 WallWood/0 None/1 Rock/0 Rock/0 3@17,21:7
+89679 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@13,23:20 3@17,21:7
+89699 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@13,22:20 3@17,21:7
+89707 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@13,22:20 3@17,21:0
+89708 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@13,22:20 3@17,21:5
+89718 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@13,22:20 3@16,21:5
+89719 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@13,21:20 3@16,21:5
+89738 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@13,21:20 3@16,22:5
+89758 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@13,21:20 3@16,23:5
+89778 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@13,21:20 3@15,23:5
+89799 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@13,21:20 3@16,23:5
+89805 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@13,20:20 3@16,23:5
+89825 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@13,19:20 3@16,23:5
+89831 None/1 WallWood/0 None/1 Rock/0 Rock/0 1@13,19:20
+89856 None/1 WallWood/0 None/1 Rock/0 Rock/0
+90454 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@17,21:6
+90485 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@16,21:6
+90505 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@16,22:6
+90525 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@16,23:6
+90557 None/1 WallWood/0 None/1 Rock/0 Rock/0
+92914 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@13,23:5
+92934 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@13,22:5
+92954 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@13,21:5
+92974 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@13,20:5
+92994 None/1 WallWood/0 None/1 Rock/0 Rock/0 2@13,19:5
+93014 None/1 WallWood/0 None/1 Rock/0 Rock/0
+93601 None/1 WallWood/0 None/1 #240ResearchBench 0 None false Rock/0 Rock/0
+93636 None/1 WallWood/0 None/1 #240ResearchBench 0 Some(3) false Rock/0 Rock/0
+93931 None/1 WallWood/0 None/1 #240ResearchBench 0 Some(3) false Rock/0 Rock/0 2@13,19:5
+93951 None/1 WallWood/0 None/1 #240ResearchBench 0 Some(3) false Rock/0 Rock/0 2@13,20:5
+93957 None/1 WallWood/0 None/1 #240ResearchBench 0 Some(3) false Rock/0 Rock/0 2@13,20:5 3@17,21:8
+93971 None/1 WallWood/0 None/1 #240ResearchBench 0 Some(3) false Rock/0 Rock/0 2@13,21:5 3@17,21:8
+93988 None/1 WallWood/0 None/1 #240ResearchBench 0 Some(3) false Rock/0 Rock/0 2@13,21:5 3@16,21:8
+93991 None/1 WallWood/0 None/1 #240ResearchBench 0 Some(3) false Rock/0 Rock/0 2@13,22:5 3@16,21:8
+93999 None/1 WallWood/0 None/1 #240ResearchBench 15 None false Rock/0 Rock/0 2@13,22:5 3@16,21:0
+94000 None/1 WallWood/0 None/1 #240ResearchBench 15 Some(3) false Rock/0 Rock/0 2@13,22:5 3@16,21:9
+94010 None/1 WallWood/0 None/1 #240ResearchBench 15 Some(3) false Rock/0 Rock/0 2@13,22:5 3@15,21:9
+94011 None/1 WallWood/0 None/1 #240ResearchBench 15 Some(3) false Rock/0 Rock/0 2@13,23:5 3@15,21:9
+94021 None/1 WallWood/0 None/1 #240ResearchBench 15 Some(3) true Rock/0 Rock/0 2@13,23:5 3@15,21:9
+94031 None/1 WallWood/0 None/1 #240ResearchBench 15 Some(3) true Rock/0 Rock/0 3@15,21:9
+94401 None/1 WallWood/0 ResearchBench/0 Rock/0 Rock/0 3@15,21:0
+94494 None/1 WallWood/0 ResearchBench/0 Rock/0 Rock/0 1@17,23:3 3@15,21:0
+94525 None/1 WallWood/0 ResearchBench/0 Rock/0 Rock/0 1@16,23:3 3@15,21:0
+94545 None/1 WallWood/0 ResearchBench/0 Rock/0 Rock/0 1@16,22:3 3@15,21:0
+94828 None/1 WallWood/0 ResearchBench/0 Rock/0 Rock/0 1@16,22:3 3@15,21:24
+95050 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 1@16,22:5 3@15,21:24
+95059 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 1@15,22:5 3@15,21:24
+95084 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 1@16,23:5 3@15,21:24
+95120 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 1@17,23:5 3@15,21:24
+95163 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 3@15,21:24
+95401 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 3@15,21:0
+95402 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 3@15,21:24
+96001 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 3@15,21:0
+96002 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 3@15,21:24
+96601 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 3@15,21:0
+96602 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 3@15,21:24
+97201 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 3@15,21:0
+97202 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 3@15,21:24
+97801 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 3@15,21:0
+97802 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 3@15,21:24
+98401 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 3@15,21:0
+98402 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 3@15,21:24
+98484 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 3@15,21:24 171@17,21:7
+99001 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 3@15,21:0 171@17,21:7
+99002 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 3@15,21:24 171@17,21:7
+99601 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 3@15,21:0 171@17,21:7
+99602 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 3@15,21:4 171@17,21:7
+99611 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 3@15,22:4 171@17,21:7
+99635 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 3@16,23:4 171@17,21:7
+99671 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 3@17,23:4 171@17,21:7
+99714 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 171@17,21:7
+100589 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 2@17,21:5 171@17,21:7
+100633 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 171@17,21:7
+100778 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 1@17,21:24 171@17,21:7
+100801 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 1@17,21:0 171@17,21:7
+100802 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 1@17,21:6 171@17,21:7
+100824 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 171@17,21:7
+100890 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 171@17,21:0
+100891 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 171@17,21:24
+repas 101012 2 (23, 26) 1000000
+repas 101143 1 (23, 29) 1000000
+101401 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 171@17,21:0
+101402 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 171@17,21:24
+102001 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 171@17,21:0
+102002 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 171@17,21:24
+102601 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 171@17,21:0
+102602 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 171@17,21:6
+102624 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1
+repas 102943 171 (23, 29) 1000000
+103235 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 3@17,21:24
+103801 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 3@17,21:0
+103802 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 3@17,21:6
+103824 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1
+repas 104143 3 (23, 29) 1000000
+104458 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 2@17,23:24
+104489 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 2@16,23:24
+104509 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 2@16,22:24
+105001 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 2@16,22:0
+105002 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 2@16,22:11
+105012 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 2@16,23:11
+105044 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 2@17,23:11
+105087 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1
+105131 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 3@17,21:7
+105448 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 3@17,21:7 171@17,23:24
+105479 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 3@17,21:7 171@16,23:24
+105499 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 3@17,21:7 171@16,22:24
+105601 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 3@17,21:7 171@16,22:0
+105602 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 3@17,21:7 171@16,22:24
+106201 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 3@17,21:7 171@16,22:0
+106202 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 3@17,21:7 171@16,22:4
+106212 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 3@17,21:7 171@16,23:4
+106244 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 3@17,21:7 171@17,23:4
+106287 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 3@17,21:7
+107429 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 3@17,21:0
+107430 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 3@17,21:10
+107452 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1
+107518 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 171@17,21:24
+108001 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 171@17,21:0
+108002 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 171@17,21:10
+108024 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1
+108291 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 1@17,21:24
+108601 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 1@17,21:0
+108602 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 1@17,21:24
+109201 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 1@17,21:25
+109292 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 1@17,21:0
+109397 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 1@17,21:1
+109419 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1
+109761 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 2@17,23:24
+109792 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 2@16,23:24
+109812 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 2@16,22:24
+110136 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 2@16,22:0
+repas 110626 1 (23, 29) 1000000
+110738 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 2@16,22:4
+110748 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 2@16,23:4
+110780 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 2@17,23:4
+110823 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1
+111171 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 1@17,21:24
+repas 111368 171 (23, 29) 1000000
+111601 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 1@17,21:0
+111602 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 1@17,21:24
+112201 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 1@17,21:0
+112202 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 1@17,21:4
+112224 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1
+112397 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 2@17,21:24
+112801 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 2@17,21:0
+112802 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 2@17,21:6
+112824 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1
+repas 113081 2 (18, 27) 1000000
+113118 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 1@17,21:24
+113177 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 1@17,21:0
+113178 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 1@17,21:5
+113200 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1
+113757 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 2@17,21:24
+114001 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 2@17,21:0
+114002 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 2@17,21:24
+114601 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 2@17,21:0
+114602 None/1 WallWood/0 ResearchBench/0 Rock/0 None/1 2@17,21:24

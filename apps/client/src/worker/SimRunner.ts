@@ -108,6 +108,7 @@ export interface RunnerSim extends SimLike {
   difficulty(): number;
   /** Richesse de la colonie (`sim::Sim::wealth`), en cache côté sim. */
   wealth(): number;
+  passageRisks(): Uint32Array;
   /** [posture, hostiles, préavis, force alliée, force ennemie, id]. */
   raidStatus(): Uint32Array;
   hasCarcass(): boolean;
@@ -450,6 +451,7 @@ export class SimRunner {
       tps: this.tpsValue,
       difficulty: sim.difficulty(),
       wealth: sim.wealth(),
+      passageRisks: sim.passageRisks(),
       raidStatus: sim.raidStatus(),
       foodShortage: sim.foodShortage(),
       hasCarcass: sim.hasCarcass(),

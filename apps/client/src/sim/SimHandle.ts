@@ -224,6 +224,7 @@ export class SimHandle implements SimLike {
     return { urgent, alert, selected };
   }
   firstAid(id: number): Uint32Array { return this.inner.first_aid(id); }
+  passageRisks(): Uint32Array { return this.inner.passage_risks(); }
   mealReview(id: number) {
     return { plan: this.inner.meal_plan(id), access: this.inner.food_access(id) };
   }

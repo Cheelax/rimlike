@@ -784,6 +784,8 @@ export function App() {
   const setShowOptions = (value: PanelToggle) => setPanel("options", value);
   const showHelp = activePanel === "help";
   const setShowHelp = (value: PanelToggle) => setPanel("help", value);
+  const [risks, setRisks] = useState<Uint32Array>(() => new Uint32Array([0]));
+  const latestRisks = useRef(risks);
   const albumFrame = useRef<Pick<FrameMessage, "reunion" | "stars" | "lesson" | "harvestMeal" | "storyNotes" | "events" | "ticksPerDay" | "tick" | "timeOfDay"> | null>(null);
   const [album, setAlbum] = useState<Keepsake[] | null>(null);
   const albumTick = useRef(0);
@@ -1274,6 +1276,8 @@ export function App() {
     const isMulti = session.mode === "multi";
     localPins.current = [];
     albumFrame.current = null;
+    latestRisks.current = new Uint32Array([0]);
+    setRisks(latestRisks.current);
     setAlbum(null);
     warnAlbum("");
     let loadedId: string | undefined;
@@ -1694,6 +1698,12 @@ export function App() {
         renderer.setGathering(f.gathering.length || ![1, 2].includes(f.harvestMeal[0])
           ? f.gathering : f.harvestMeal.slice(3, 5));
         albumFrame.current = f;
+        const next = f.passageRisks;
+        if (next.length !== latestRisks.current.length || next.some((v, i) => v !== latestRisks.current[i])) {
+          latestRisks.current = next;
+          renderer.setPassageRisks(next);
+          setRisks(next);
+        }
         renderer.setStars(f.stars);
         renderer.setLesson(f.lesson);
         renderer.setStorySite(f.story[15] ? { x: Number(f.story[7]), y: Number(f.story[8]) } : null);
@@ -3600,6 +3610,17 @@ export function App() {
             <button className="all-stock" aria-expanded={activePanel === "stock"} onClick={() => setPanel("stock", (v) => !v)}><Icon name="box" size={16} /><span>Toutes les réserves</span></button>
           </div>
           <div className="colony-status">
+            {Array.from({ length: (risks.length - 1) / 5 }, (_, n) => {
+              const [, planId, x, y, id, size] = risks.subarray(5 * n);
+              return <div key={planId + "-" + id} className="passage-risk danger">
+                <strong>{stats.names[id] ?? "Colon"} n°{id} risque de rester enfermé · {size} case{size > 1 && "s"}</strong>
+                <button onClick={() => actionsRef.current?.focusTile(x, y)}>Voir la dernière issue ({x}, {y})</button>
+                <button onClick={() => {
+                  if (latestRisks.current === risks) bridgeRef.current?.issue(encodeCancelBuild(x, y, x, y));
+                }}>Annuler ce chantier</button>
+              </div>;
+            })}
+            {risks[0] === 1 && <span>Autres issues · examen incomplet</span>}
             {!multi && slowdown && <button className="contract-clock" aria-live="polite"
               onClick={() => actionsRef.current?.changeSpeed(slowdown.previous, true)}>
               <strong>×1 · {slowdown.reason}</strong>

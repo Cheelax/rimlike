@@ -1044,6 +1044,10 @@ impl WasmSim {
         self.inner.food_access(pawn)
     }
 
+    pub fn passage_risks(&self) -> Vec<u32> {
+        self.inner.passage_risks()
+    }
+
     pub fn meal_plan(&self, pawn: u32) -> Vec<u32> {
         self.inner.meal_plan(pawn)
     }
