@@ -7,7 +7,7 @@ use crate::{
 
 pub(super) const PAVING: u8 = 32;
 pub(super) const TITLE: &str = "Les pieds au sec";
-type Point = (u32, u32);
+pub(super) type Point = (u32, u32);
 const WORK: [u32; 2] = [180, 600];
 const LABEL: [&str; 2] = ["Poser des planches", "Daller en pierre"];
 const COST: [(ItemKind, u32, &str); 2] =
@@ -271,7 +271,7 @@ impl Sim {
                 blocked.clone()
             }
         };
-        vec![
+        let mut page = vec![
             b.serial.to_string(),
             TITLE.into(),
             format!(
@@ -293,7 +293,15 @@ impl Sim {
             "Voir le seuil".into(),
             deadline,
             "Garder le sol nu".into(),
-        ]
+        ];
+        if s.choice.is_none() && stock[1] < COST[1].1 && self.paving_check(s.site).is_ok() {
+            let supply = self.paving_supply(s.site, ticks);
+            page.push(supply.text);
+            if let Some((x, y)) = supply.target {
+                page.extend([x.to_string(), y.to_string(), supply.tool.into()]);
+            }
+        }
+        page
     }
 }
 
@@ -311,6 +319,79 @@ mod tests {
             data[0].parse().unwrap(),
         )
     }
+    #[test]
+    fn manual_supply_rechecks_each_stage_and_resumes() {
+        let mut s = Sim::restore(include_bytes!("../../tests/fixtures/pierre-v50.bin")).unwrap();
+        let initial = s.snapshot();
+        let page = s.story();
+        assert_eq!(&page[17..], ["21", "27", "mine"]);
+        assert_eq!(initial, s.snapshot());
+        let serial = page[0].parse().unwrap();
+        let pave = Command::ChooseStory { serial, choice: 1 };
+        let mine = Command::Designate {
+            kind: Designation::Mine,
+            x0: 21,
+            y0: 27,
+            x1: 21,
+            y1: 27,
+        };
+        s.step(&[pave.clone(), mine.clone(), mine.clone()]);
+        assert_eq!(s.story()[19], "");
+        assert!(s.story()[6].is_empty());
+        let mut other = Sim::restore(&s.snapshot()).unwrap();
+        for state in [&mut s, &mut other] {
+            for _ in 1..600 {
+                state.step(&[]);
+            }
+            assert_eq!(&state.story()[17..], ["21", "27", "stockpile"]);
+            assert_eq!(state.paving_stock(1), 0);
+            let store = Command::SetZone {
+                zone: Zone::Stockpile,
+                x0: 21,
+                y0: 27,
+                x1: 21,
+                y1: 27,
+            };
+            state.step(&[mine.clone(), pave.clone(), store.clone(), store]);
+            assert_eq!(state.paving_stock(1), 15);
+            assert_eq!(state.story().len(), 16);
+            assert!(state.story()[6].is_empty());
+            state.step(&[
+                Command::ChooseStory {
+                    serial: serial - 1,
+                    choice: 0,
+                },
+                pave.clone(),
+                Command::ChooseStory { serial, choice: 0 },
+            ]);
+            assert_eq!(state.story()[6], LABEL[1]);
+            for _ in 0..1200 {
+                state.step(&[]);
+            }
+            assert_eq!(state.paving_stock(1), 12);
+            assert_eq!(state.map.get(25, 32), Terrain::StoneFloor);
+        }
+        assert_eq!(s.snapshot(), other.snapshot());
+    }
+
+    #[test]
+    fn supply_excludes_ore_and_tracks_reservations_and_emergencies() {
+        let (mut s, site, serial) = offered();
+        for v in &mut s.items {
+            if v.kind == ItemKind::Stone {
+                v.reserved_by = Some(42);
+            }
+        }
+        assert!(s.story()[16].contains("réservées"));
+        s.items.retain(|v| v.kind != ItemKind::Stone);
+        s.map.set_feature(26, 29, Feature::OreRock);
+        assert_ne!(s.paving_supply(site, 4200).target, Some((26, 29)));
+        s.map.set_fire(1, 1, 1);
+        assert_eq!(s.story().len(), 16);
+        s.choose_story(serial, 0);
+        assert!(s.story()[6].is_empty());
+    }
+
     #[test]
     fn one_payment_even_across_resume_and_competing_orders() {
         for c in [0, 1] {

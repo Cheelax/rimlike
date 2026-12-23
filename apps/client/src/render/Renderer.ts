@@ -267,6 +267,10 @@ export class Renderer {
   private readonly postRoutes = new Map<number, Uint32Array>();
   private readonly postMarks: THREE.Mesh[] = [];
   private readonly riskMarks: THREE.Mesh[] = [];
+  private readonly stoneMark = new THREE.Mesh(
+    this.buildMark.geometry,
+    new THREE.MeshBasicMaterial({ color: 0x70faff, depthTest: false, transparent: true, depthWrite: false }),
+  );
   private readonly storyMark = this.buildMark.clone();
   private readonly inspectMark: THREE.Mesh;
   /**
@@ -454,6 +458,8 @@ export class Renderer {
     this.gatheringMark.visible = false;
     this.scene.add(this.gatheringMark);
     this.buildMark.visible = false;
+    this.stoneMark.visible = false;
+    this.scene.add(this.stoneMark);
     this.storyMark.visible = false;
     this.scene.add(this.buildMark, this.storyMark);
     const brass = new THREE.MeshStandardMaterial({ color: 0x86552b });
@@ -1766,6 +1772,11 @@ export class Renderer {
     for (; count < this.riskMarks.length; count++) this.riskMarks[count].visible = false;
   }
 
+  setStoneSource(tile: TilePos | null): void {
+    this.stoneMark.visible = tile !== null;
+    if (tile) this.stoneMark.position.set(tile.x + .5, .15, tile.y + .5);
+  }
+
   setStorySite(tile: TilePos | null): void {
     this.storyMark.visible = tile !== null;
     if (tile) this.storyMark.position.set(tile.x + .5, .08, tile.y + .5);
@@ -1990,6 +2001,7 @@ export class Renderer {
   dispose(): void {
     for (const off of this.offGl) off();
     this.offGl.length = 0;
+    this.stoneMark.material.dispose();
     this.controls.dispose();
     this.mapLights.length = 0;
     this.overlayMeshes.length = 0;

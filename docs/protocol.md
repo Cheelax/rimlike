@@ -3347,6 +3347,12 @@ le travail restant (activité 49). Les événements 51 à 53 et story[0..15]
 gardent le format de la cache. Les matériaux libres en stockage sont
 recomptés avant le débit final. Sans pose, aucun débit.
 
+En lecture seule, si la pierre manque, la page 32 peut ajouter un conseil
+en story[16], puis éventuellement x, y et outil en [17..19] (mine, stockpile
+ou chaîne vide pour suivre). La visée locale n’envoie rien. Le clic sur la
+carte utilise Designate ou SetZone, indépendamment du choix du récit.
+Aucune extension des commandes ni des sauvegardes.
+
 Fin 0x525f si le seuil mémorisé existe ou si un bit au-delà du 31e indice
 est nécessaire. Avant la réunion figurent une option (tick u64, x et y u32)
 puis les anciennes pages en u64. Le reste suit 0x525e. Lecture des fins

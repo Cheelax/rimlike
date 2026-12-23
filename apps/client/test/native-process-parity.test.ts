@@ -1184,6 +1184,33 @@ describe("le vrai processus natif produit le même état que le WASM", () => {
     } finally { sim.free(); await native.remove(map); }
   });
 
+  it("retrouve le repère de pierre puis le dallage dans les deux moteurs", async () => {
+    const map = "pierre";
+    const sim = wasm.WasmSim.restore(readFileSync(new URL("../../../crates/sim/tests/fixtures/pierre-v50.bin", import.meta.url)));
+    try {
+      await native.restore(map, sim.snapshot());
+      const serial = Number(sim.story()[0]);
+      const advance = async (command: Uint8Array, count: number) => {
+        const tick = sim.tick();
+        sim.apply_encoded(command);
+        sim.step(count);
+        await native.step(map, tick, Array.from({ length: count }, (_, i) => i ? [] : [command]));
+        const copy = wasm.WasmSim.restore((await native.snapshot(map)).data);
+        try {
+          expect(copy.story()).toEqual(sim.story());
+          expect(copy.hash()).toBe(sim.hash());
+          expect(Buffer.from(copy.snapshot()).equals(sim.snapshot())).toBe(true);
+        } finally { copy.free(); }
+      };
+      expect(sim.story().slice(17)).toEqual(["21", "27", "mine"]);
+      await advance(wasm.WasmSim.encode_designate(2, 21, 27, 21, 27), 600);
+      expect(sim.story().slice(17)).toEqual(["21", "27", "stockpile"]);
+      await advance(wasm.WasmSim.encode_set_zone(1, 21, 27, 21, 27), 60);
+      await advance(wasm.WasmSim.encode_choose_story(serial, 1), 1200);
+      expect(sim.story_notes().filter(t => t.includes("Dallage incombustible"))).toHaveLength(1);
+    } finally { sim.free(); await native.remove(map); }
+  });
+
   it.each([0, 1])("refait une seule fois le seuil, choix %i", async choice => {
     const map = "seuil-" + choice;
     const sim = wasm.WasmSim.restore(readFileSync(new URL("../../../crates/sim/tests/fixtures/seuil-v50.bin", import.meta.url)));

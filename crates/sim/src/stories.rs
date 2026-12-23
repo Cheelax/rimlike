@@ -4,6 +4,7 @@ mod memory;
 mod merchant;
 mod paving;
 mod salvage;
+mod supply;
 use crate::{Biome, EventKind, ItemKind, Sim};
 pub(crate) use bond::Bond;
 pub(crate) use memory::History;
