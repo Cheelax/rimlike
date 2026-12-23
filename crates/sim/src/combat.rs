@@ -1274,6 +1274,8 @@ impl Sim {
         let damage = self.pawns[k].damage_from(damage);
         let part = health::part_for_roll(self.rng.below(health::HIT_WEIGHT_TOTAL));
         self.pawns[k].add_injury(part, damage, damage / health::BLEED_FRACTION);
+        #[cfg(test)]
+        self.trace_strike(i, k, "contact", damage);
         self.pawns[i].attack_cooldown = ATTACK_COOLDOWN;
         let attacker = self.pawns[i].id;
         self.animal_hit(k, Some(attacker));
@@ -1303,6 +1305,11 @@ impl Sim {
             // bête ; une flèche perdue ne l'inquiète pas.
             let attacker = self.pawns[i].id;
             self.animal_hit(k, Some(attacker));
+            #[cfg(test)]
+            self.trace_strike(i, k, "tir", damage);
+        } else {
+            #[cfg(test)]
+            self.trace_strike(i, k, "tir", 0);
         }
         self.pawns[i].attack_cooldown = RANGED_COOLDOWN;
         self.gain_combat_xp(i, true);

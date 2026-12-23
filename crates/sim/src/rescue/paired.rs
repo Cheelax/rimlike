@@ -89,16 +89,25 @@ fn observe(label: &str, t: Sim, id: u32, owner: u32, candidate: u32, order: Opti
     for replace in 0..=u8::from(order.is_some()) {
         let mut s = t.clone();
 
+        let trace = std::env::var_os("AID_TRACE").is_some();
+        if trace {
+            println!("scene,{label},{replace},{id},{owner},{candidate}");
+        }
         let mut last = None;
         let mut exposure = [0u32; 2];
         let (mut stop, mut lost, mut exposed, mut busy) = (0, 0, 0, 0);
         for d in 1..=1800 {
+            let decision =
+                (trace && label == "F4-60" && replace == 1 && d == 617).then(|| s.clone());
             let bleeding = s.patient(id).is_some_and(Pawn::is_bleeding);
             s.step(if d == 1 && replace == 1 {
                 order.as_slice()
             } else {
                 &[]
             });
+            if let Some(before) = decision {
+                before.trace_routes(&s, owner);
+            }
             for (counter, who) in exposure.iter_mut().zip([owner, candidate]) {
                 if let Some(p) = s.pawns.iter().find(|p| p.id == who) {
                     *counter += u32::from(s.route_danger(&[p.tile()]) > 0);
@@ -110,6 +119,28 @@ fn observe(label: &str, t: Sim, id: u32, owner: u32, candidate: u32, order: Opti
             let h = helpers.next();
             assert!(helpers.next().is_none());
             let current = h.map(|p| p.id);
+            if trace
+                && (label == "F4-60" && replace == 1
+                    || matches!(label, "F16-30" | "F16-60" | "F16-300" | "D4-30" | "D4-60")
+                        && replace == 0)
+            {
+                for who in [owner, id] {
+                    if let Some(p) = s.pawns.iter().find(|p| p.id == who) {
+                        let (x, y) = p.tile();
+                        println!(
+                            "etat,{d},{who},{x},{y},{},{},{},{},{},{},{},{}",
+                            p.hp,
+                            p.blood,
+                            p.bleed_rate(),
+                            p.injuries.len(),
+                            p.job.code(),
+                            s.route_danger(&[p.tile()]),
+                            current.unwrap_or(0),
+                            h.is_some_and(|q| s.route_danger(&[q.tile()]) > 0) as u8
+                        );
+                    }
+                }
+            }
             if last.is_some() && last != current && s.patient(id).is_some() {
                 lost += 1;
             }
@@ -146,5 +177,62 @@ fn observe(label: &str, t: Sim, id: u32, owner: u32, candidate: u32, order: Opti
                 String::new()
             }
         );
+    }
+}
+
+impl Sim {
+    // Réservé au banc. Une flèche ratée compte comme un tir sans dégâts.
+    pub(crate) fn trace_strike(&self, i: usize, k: usize, kind: &str, damage: u32) {
+        if self.pawns[k].is_colonist() && std::env::var_os("AID_TRACE").is_some() {
+            println!(
+                "coup,{},{},{},{kind},{damage},{}",
+                self.tick + 1,
+                self.pawns[i].id,
+                self.pawns[k].id,
+                chebyshev(self.pawns[i].tile(), self.pawns[k].tile())
+            );
+        }
+    }
+
+    fn trace_routes(&self, next: &Sim, owner: u32) {
+        let p = self.pawns.iter().find(|p| p.id == owner).unwrap();
+        let q = next.pawns.iter().find(|p| p.id == owner).unwrap();
+        for (label, h) in [("avant", p), ("après", q)] {
+            let path: Vec<_> = h.path.iter().rev().copied().collect();
+            for e in self
+                .pawns
+                .iter()
+                .filter(|e| e.is_raider_like() && e.is_alive() && !e.is_downed())
+            {
+                let from = e.tile();
+                let mut walker = p.clone();
+                walker.set_path(path.clone());
+                let mut ticks = 0;
+                let mut exposed = 0;
+                let mut visible = 0;
+                while walker.is_moving() && ticks < 1000 {
+                    walker.advance(&self.map);
+                    ticks += 1;
+                    if chebyshev(from, walker.tile())
+                        <= if e.weapon == Some(ItemKind::Bow) {
+                            research::bow_range(
+                                crate::combat::BOW_RANGE,
+                                self.research.is_done(Tech::Archery),
+                            )
+                        } else {
+                            1
+                        }
+                    {
+                        exposed += 1;
+                        visible +=
+                            u32::from(crate::combat::line_of_sight(&self.map, from, walker.tile()));
+                    }
+                }
+                println!(
+                    "trajet,{label},{path:?},{ticks},{},{from:?},{:?},{},{exposed},{visible}",
+                    e.id, e.weapon, e.attack_cooldown
+                );
+            }
+        }
     }
 }
