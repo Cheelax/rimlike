@@ -99,7 +99,8 @@
   .field-compass { top: 163px; right: 5px; width: 36px; }
   .resource-strip button { padding: 3px 5px; gap: 1px 3px; }
   .colonist-bar { top: 158px; right: 48px; }
-  .first-steps { max-height: min(142px, calc(100dvh - 365px)); }
+  /* Jusqu'à la minicarte dépliée, pas plus bas. */
+  .first-steps { max-height: max(172px, calc(100dvh - 495px)); }
 }
 
 /* Feuillet du voyageur, à droite du guide et au-dessus de la minicarte. */
@@ -221,7 +222,7 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
 
 /* Petit écran : App n'ouvre qu'un feuillet à la fois. Il s'arrête à mi-hauteur
    pour laisser la carte, les étiquettes et les messages en dessous. */
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-height: 500px) {
   body .first-steps:is(.traveler, .beacon-page) { max-height: 47dvh; padding: 0 12px 10px; z-index: 5; overscroll-behavior: contain; }
   body .first-steps:is(.traveler, .beacon-page) .first-steps-heading { position: sticky; top: 0; z-index: 1; margin: 0 -12px; padding: 6px 12px; background: #fbf0d7fc; }
   body .first-steps:is(.traveler, .beacon-page) .first-steps-heading strong { flex: 1; min-width: 0; }
@@ -235,9 +236,22 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
   body:has(.beacon-page) .first-steps.traveler { top: 116px; }
   body:has(.traveler) .first-steps:not(.traveler, .beacon-page, .aid-panel) { visibility: hidden; }
   /* Messages au-dessus des étiquettes, à côté de la minicarte, sous les feuillets : le plus récent reste en bas. */
-  body:has(.status-stack):not(:has(.has-panel)) .toasts { inset: auto auto calc(101px + var(--status-height, 47px)) 10px; width: min(340px, var(--beside-map)); flex-direction: column-reverse; align-items: flex-start; z-index: 4; }
+  body:has(.status-stack):not(:has(.has-panel)) .toasts { inset: auto auto calc(101px + var(--status-height, 47px) + var(--hint, 0px)) 10px; width: min(340px, var(--beside-map)); flex-direction: column-reverse; align-items: flex-start; z-index: 4; }
   body:has(.status-stack):not(:has(.has-panel)) .toast { text-align: left; }
   .colony-status > button { min-height: 44px; }
+  /* Consigne de l'outil : au-dessus des étiquettes, sous les messages. */
+  body:has(.tool-hint):not(:has(.command-drawer, .has-panel)) { --hint: 84px; }
+  .tool-hint { left: 10px; bottom: calc(101px + var(--status-height, 47px)); transform: none; max-width: var(--beside-map); text-align: left; font-size: 11px; line-height: 1.4; }
+  /* Panneau ouvert : les messages restent au-dessus de lui. */
+  body:has(.has-panel) .toasts { inset: 92px 16px auto auto; max-height: 108px; overflow: hidden; }
+  /* Premiers pas : le bouton de l'étape reste sous le pouce, le titre en haut. */
+  body .first-steps:not(.traveler, .beacon-page, .aid-panel) { padding: 4px 12px 8px; }
+  .first-steps-now { display: flex; flex-direction: column; }
+  .first-steps-now h2 { margin: 4px 0 0; }
+  .first-steps-now p { margin: 4px 0; }
+  .first-steps-now .first-steps-success { order: 1; }
+  .first-steps-do { position: sticky; bottom: 0; margin-top: 4px; background: #f8edd2; }
+  :is(.first-steps-actions, .first-steps-speed, .aid-panel) button { min-height: 44px; min-width: 44px; }
 }
 /* Tablette : le feuillet commence sous la barre des colons et la boussole. */
 @media (min-width: 561px) and (max-width: 760px) and (min-height: 581px) {
@@ -255,7 +269,9 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
   /* Languette d'un choix en attente : sous les ressources, la page juste après. */
   body:has(.beacon-page) .first-steps.traveler { top: 155px; }
   body:has(.traveler) .first-steps.beacon-page { top: 220px; max-height: clamp(160px, calc(100dvh - 312px - var(--status-height, 47px)), calc(47dvh - 65px)); }
-  body:has(.status-stack):not(:has(.has-panel)) .toasts { bottom: calc(87px + var(--status-height, 47px)); }
+  body:has(.status-stack):not(:has(.has-panel)) .toasts { bottom: calc(87px + var(--status-height, 47px) + var(--hint, 0px)); }
+  .tool-hint { bottom: calc(87px + var(--status-height, 47px)); }
+  body:has(.has-panel) .toasts { inset: 155px 8px auto; width: auto; max-height: 62px; }
   /* Un feuillet couvre la barre des colons : elle ne doit pas dépasser autour ni entre deux feuillets. */
   body:has(:is(.traveler, .beacon-page)[data-open="true"], .aid-panel) :is(.colonist-bar, .field-compass),
   body:has(.traveler):has(.beacon-page) :is(.colonist-bar, .field-compass) { visibility: hidden; }
@@ -266,4 +282,41 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
   /* La page arrive au niveau de la minicarte, qui revient quand on la replie. */
   body:has(.beacon-page[data-open="true"]) .minimap { visibility: hidden; }
   body:has(.beacon-page[data-open="true"]) { --beside-map: calc(100% - 20px); }
+}
+/* Téléphone couché : la colonne de droite porte le feuillet ou le panneau, sur toute
+   la hauteur libre. La carte, les étiquettes et les messages gardent la gauche. */
+@media (max-height: 500px) and (min-width: 561px) {
+  body { --side: min(360px, 46vw); }
+  body:has(.first-steps) { --beside-map: calc(100% - var(--side) - 112px); }
+  body:has(.first-steps):has(.minimap-canvas) { --beside-map: calc(100% - var(--side) - 180px); }
+  body:has(.traveler[data-open="true"], .beacon-page[data-open="true"], .aid-panel, .has-panel) { --beside-map: calc(100% - var(--side) - 24px); }
+  .colony-header { top: 6px; left: 8px; right: 8px; height: 48px; padding: 1px 10px; }
+  .colony-heading { min-width: 0; }
+  .time-controls button { min-width: 36px; }
+  .header-menu { width: 44px; }
+  .resource-strip { top: 60px; left: 8px; width: min(460px, calc(100% - var(--side) - 24px)); }
+  .resource-strip button { padding: 3px 5px; gap: 1px 3px; }
+  .colonist-bar { top: 108px; left: 8px; right: calc(var(--side) + 16px); }
+  .colonist-badge { min-height: 44px; }
+  .field-compass { top: 62px; right: 10px; width: 36px; }
+  .command-dock { bottom: 4px; width: min(870px, calc(100% - 16px)); }
+  .dock-bar { padding: 3px; }
+  .dock-bar button { flex-direction: row; gap: 5px; min-height: 44px; }
+  .status-stack { left: 8px; bottom: 60px; }
+  .minimap { right: 8px; bottom: 60px; }
+  body:has(.first-steps) .minimap { right: calc(var(--side) + 16px); }
+  .first-steps { inset: 60px 8px auto auto; width: var(--side); max-height: calc(100dvh - 120px); }
+  .first-steps.aid-panel, body .first-steps:is(.traveler, .beacon-page) { inset: 60px 8px auto auto; width: var(--side); max-height: calc(100dvh - 120px); }
+  body:has(.beacon-page) .first-steps.traveler { top: 60px; }
+  body:has(.traveler) .first-steps.beacon-page { top: 124px; max-height: calc(100dvh - 184px); }
+  body:has(:is(.traveler, .beacon-page)[data-open="true"], .aid-panel) :is(.colonist-bar, .field-compass, .minimap) { visibility: hidden; }
+  .relief-panel { left: 8px; bottom: 60px; width: min(390px, calc(100% - var(--side) - 24px)); max-height: calc(100dvh - 120px); }
+  .panel, .work-panel, .craft-panel, .research-panel, .factions-panel, .journal-panel, .trade-panel, .options-panel, .help-panel, .caravan-panel, .stock-panel { top: 60px; right: 8px; bottom: 60px; width: var(--side); max-height: calc(100dvh - 120px); padding: 12px; }
+  .work-panel, .trade-panel { width: min(680px, calc(100% - 16px)); }
+  body:has(.status-stack):not(:has(.has-panel)) .toasts { left: 8px; bottom: calc(65px + var(--status-height, 47px) + var(--hint, 0px)); }
+  body:has(.has-panel) .toasts { inset: 108px auto auto 8px; width: calc(100% - var(--side) - 24px); align-items: flex-start; }
+  .tool-hint { left: 8px; bottom: calc(65px + var(--status-height, 47px)); }
+  /* Globe : le panneau passe à droite, le texte d'aide à gauche. */
+  .world-panel { left: auto; top: 8px; width: min(320px, 46vw); max-height: none; }
+  body:has(.world-panel) .hud { max-width: calc(100% - min(320px, 46vw) - 56px); }
 }

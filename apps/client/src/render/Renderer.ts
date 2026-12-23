@@ -5,7 +5,7 @@ import { stackPlates } from "./stacks";
 import groveUrl from "./grove.webp";
 import soilUrl from "./soil.webp";
 import { Portraits, portraitIndex, Structures } from "./illustrations";
-import { bandShift, CAMERA_ELEVATION, zoomAround, type ClearBand, type Rect } from "../framing";
+import { bandShift, CAMERA_ELEVATION, sideShift, zoomAround, type ClearBand, type Rect } from "../framing";
 import { hatch, NOTE_HEIGHT, NOTE_WIDTH, paintNote, placeNote, type Side } from "./annotations";
 import { Ground } from "./ground";
 import * as THREE from "three";
@@ -1156,6 +1156,7 @@ export class Renderer {
   /**
    * Glisser gauche : déplacement de la caméra en mode sélection, tracé de
    * rectangle quand un outil est actif. Le glisser droit déplace toujours.
+   * Au doigt, un seul suit la même règle, deux zooment et déplacent.
    */
   setLeftDragPans(pans: boolean): void {
     this.placementActive = !pans;
@@ -1165,6 +1166,7 @@ export class Renderer {
       MIDDLE: THREE.MOUSE.DOLLY,
       RIGHT: THREE.MOUSE.PAN,
     };
+    this.controls.touches = { ONE: pans ? THREE.TOUCH.PAN : null, TWO: THREE.TOUCH.DOLLY_PAN };
   }
 
   /**
@@ -1187,13 +1189,15 @@ export class Renderer {
    * Centre la caméra sur une position du monde (en cases), sans changer le
    * zoom : seul `controls.target` bouge, `applyCameraOrbit` replace la caméra
    * à la même distance et la même orbite. Sert la barre des colons (double
-   * clic sur une pastille, `App.tsx`). Sous un feuillet de petit écran, la
-   * position tombe au milieu de la bande de carte restée libre.
+   * clic sur une pastille, `App.tsx`). Sous ou à côté d'un feuillet de petit
+   * écran, la position tombe au milieu de la carte restée libre.
    */
   focusOn(x: number, z: number): void {
     const pxPerTile = (this.camera.zoom * this.viewportHeight) / VIEW_HEIGHT;
-    const shift = bandShift(this.clearBand(), this.viewportHeight, pxPerTile);
-    this.controls.target.set(x - Math.sin(this.targetAzimuth) * shift, 0, z - Math.cos(this.targetAzimuth) * shift);
+    const band = this.clearBand();
+    const up = bandShift(band, this.viewportHeight, pxPerTile), side = sideShift(band, this.viewportWidth, pxPerTile);
+    const sin = Math.sin(this.targetAzimuth), cos = Math.cos(this.targetAzimuth);
+    this.controls.target.set(x - sin * up + cos * side, 0, z - cos * up - sin * side);
     this.applyCameraOrbit();
   }
 
@@ -1205,7 +1209,7 @@ export class Renderer {
   /** Part de la hauteur d'écran offerte à un tracé par la bande libre. */
   private bandSpace(): number | null {
     const band = this.clearBand();
-    return band && Math.min(band[1] - band[0], this.viewportWidth) / this.viewportHeight;
+    return band && Math.min(band[1] - band[0], band[2] ?? this.viewportWidth) / this.viewportHeight;
   }
 
   /** Comme `frameOn`, en reculant si le trajet vers la cible ne tient pas dans la vue. */

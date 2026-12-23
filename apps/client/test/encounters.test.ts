@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHOICE, choiceWaits, ENDED, frontSheet, newsOf, rankOf, RUNNING, storyRank, type Sheet, type SheetId } from "../src/encounters";
+import { CHOICE, choiceWaits, contractDue, ENDED, frontSheet, newsOf, rankOf, RUNNING, storyRank, type Sheet, type SheetId } from "../src/encounters";
 
 const sheet = (id: SheetId, rank: number, open = true): Sheet => ({ id, rank, open });
 /** Tampon de `n` zéros avec quelques valeurs posées. */
@@ -136,5 +136,30 @@ describe("feuillet déplié", () => {
     expect(frontSheet([sheet("reunion", CHOICE), sheet("stars", CHOICE)])).toBe("reunion");
     expect(frontSheet([sheet("reunion", ENDED), sheet("stars", CHOICE, false)])).toBe("reunion");
     expect(frontSheet([])).toBeUndefined();
+  });
+});
+
+describe("retour chronométré du marchand", () => {
+  const contract = (back: string, chosen = "") => ["7", "La part du marchand", "", back, "", "4200", chosen];
+
+  it("n’attend une réponse qu’entre son retour et le choix", () => {
+    expect(contractDue([])).toBeUndefined();
+    expect(contractDue(contract(""))).toBeUndefined(); // dette en cours
+    expect(contractDue(contract("Honorer la promesse"))).toBe("7");
+    expect(contractDue(contract("Honorer la promesse", "Promesse tenue"))).toBeUndefined();
+  });
+
+  it("reprend la main une seule fois, au retour", () => {
+    const before = newsOf([], undefined, ENDED, contractDue(contract("")));
+    const back = newsOf([], undefined, ENDED, contractDue(contract("Honorer la promesse")));
+    expect(back.filter((n) => !before.includes(n))).toEqual(["contrat 7"]);
+  });
+
+  it("passe devant une page terminée et un autre choix, qui reste ouvert et se rouvre à la demande", () => {
+    // App place le contrat rouvert en tête de liste tant que Basile attend.
+    const list = [sheet("story", CHOICE), sheet("reunion", ENDED), sheet("lesson", CHOICE)];
+    expect(frontSheet(list, undefined, true)).toBe("story");
+    expect(choiceWaits(list, "story")).toBe(true);
+    expect(frontSheet(list, "lesson", true)).toBe("lesson");
   });
 });

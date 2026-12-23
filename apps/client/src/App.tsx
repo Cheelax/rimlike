@@ -33,8 +33,8 @@ import { restoredJournal, storyEntry } from "./travelerJournal";
 import { Prairie } from "./Prairie";
 import { AidPanel } from "./AidPanel";
 import { StoryPage } from "./StoryPage";
-import { CHOICE, choiceWaits, ENDED, frontSheet, newsOf, rankOf, storyRank, type Sheet, type SheetId } from "./encounters";
-import { clearBand, hudRects, useCompact } from "./ui/compact";
+import { CHOICE, choiceWaits, contractDue, ENDED, frontSheet, newsOf, rankOf, storyRank, type Sheet, type SheetId } from "./encounters";
+import { clearBand, hudRects, useCompact, useTouch } from "./ui/compact";
 import { StatusBar } from "./ui/StatusBar";
 import { contractChanged, contractClock } from "./contractClock";
 import { TravelerPage } from "./TravelerPage";
@@ -46,7 +46,7 @@ import { addToast, pruneToasts, toastLabel, visibleToasts, withoutPage, type Que
 import { craftingPlan, emptyFoodStocks, hasShelter, hasShelterPlans, FIRST_STEPS, loadFirstSteps, nextStep, saveFirstSteps, type FirstStepId } from "./firstSteps";
 import { AlbumPage } from "./AlbumPage";
 import { keepsakes, type Keepsake } from "./album";
-import { loadLocal, saveLocal } from "./pins";
+import { dropRescue, loadLocal, readRescue, saveLocal, saveRescue, type Rescue } from "./pins";
 import { JournalPanel, type JournalEntry, type JournalFilter } from "./JournalPanel";
 import { Minimap, type MinimapHandle } from "./Minimap";
 import { decodeResearch, researchPercent, TECH_METALLURGY, TECHS } from "./research";
@@ -174,12 +174,16 @@ import { TOOLS, type Tool } from "./tools";
 import { SimBridge } from "./worker/SimBridge";
 import { TemperatureNotice } from "./temperature";
 import { loadStorySpeed, saveStorySpeed } from "./storySpeed";
+import { Fingers, tapSlop, throughButton, type Tap } from "./touch";
 import type { FrameMessage } from "./worker/protocol";
 
-const CLICK_TOLERANCE_PX = 5;
 /** Écart de rendu borné : au retour d'un onglet masqué, la pluie ne bondit pas. */
 const MAX_RENDER_DT_MS = 100;
 const SAVE_KEY = "rimlike.save.v1";
+/** Solo : au-delà de dix secondes de jeu à ×1 depuis la dernière sauvegarde, il y a quelque chose à perdre. */
+const UNSAVED_TICKS = 600;
+/** Rythme de la copie de secours : au plus trente secondes de jeu perdues si l'onglet disparaît. */
+const RESCUE_EVERY_MS = 30_000;
 /** Contrat avec `pawn::Faction` et `pawn::HP_MAX`. */
 const FACTION_COLONY = 0;
 const FACTION_RAIDER = 1;
@@ -648,7 +652,7 @@ type Toast = QueuedToast<EventTarget>;
  * le clic et l'effet qui démarre le Worker (voir `HomeScreen`).
  */
 type Session =
-  | { mode: "solo"; seed: number; difficulty: number; biome: SoloBiome; dayScale: SoloDayScale }
+  | { mode: "solo"; seed: number; difficulty: number; biome: SoloBiome; dayScale: SoloDayScale; rescue?: Rescue }
   | { mode: "multi"; server: string; room: string; name: string };
 
 /**
@@ -764,6 +768,7 @@ export function App() {
   const returningRef = useRef(false);
   returningRef.current = returning;
   const compact = useCompact();
+  const touch = useTouch();
   /** Feuillet demandé par le joueur, ou la carte seule après « Voir » sur petit écran. */
   const [asked, ask] = useState<SheetId | "map">();
   /** Petit écran : le joueur a rouvert la page du voyageur, un récit en cours attend dans son étiquette. */
@@ -1063,7 +1068,10 @@ export function App() {
     open: page.length + stats.traveler.length > 0 && foldedStory !== storyKey && pageVisible,
   };
   // Grand écran : le carnet garde sa colonne à droite. Petit écran : un seul feuillet ouvert.
-  const leaf = frontSheet(compact ? [...sheets.slice(0, 3), storySheet, ...sheets.slice(3)] : sheets, asked, compact);
+  /** Petit écran : le retour du marchand s'ouvre seul, devant les autres choix, qui gardent leur étiquette. */
+  const due = compact ? contractDue(stats.contract) : undefined;
+  const before = due !== undefined && inContracts ? 0 : 3;
+  const leaf = frontSheet(compact ? [...sheets.slice(0, before), storySheet, ...sheets.slice(before)] : sheets, asked, compact);
   const storyFolded = foldedStory === storyKey || (compact && leaf !== storySheet.id);
   const storyBeside = compact || storySheet.rank === CHOICE;
   /** Petit écran : sans choix à faire, le récit attend dans une étiquette du bas, pas dans une languette de plus. */
@@ -1094,12 +1102,24 @@ export function App() {
     bring(id);
   };
   const backToStory = () => { showContract(undefined); showReturn(undefined); foldStory(""); };
-  const news = newsOf(sheets, stats.story[0], rankOf("traveler", stats.traveler));
+  const news = newsOf(sheets, stats.story[0], rankOf("traveler", stats.traveler), due);
   const seenNews = useRef(news);
   useEffect(() => {
-    if (news.some((n) => !seenNews.current.includes(n))) ask(undefined);
+    const fresh = news.filter((n) => !seenNews.current.includes(n));
+    if (fresh.length) ask(undefined);
+    if (fresh.includes("contrat " + due)) {
+      showReturn(undefined);
+      showContract(due);
+      foldStory("");
+    }
     seenNews.current = news;
   }, [news.join()]);
+  useEffect(() => {
+    if (contractId === undefined || stats.contract.length) return;
+    // Contrat clos : le feuillet rouvert pour lui rend la main aux autres.
+    showContract(undefined);
+    ask((id) => id === "story" ? undefined : id);
+  }, [contractId, stats.contract.length]);
   const multi = session?.mode === "multi";
   /** Case du globe jouée en ce moment, `null` en solo ou en salle nommée. */
   const roomTile = session?.mode === "multi" ? tileOfRoom(session.room) : null;
@@ -1258,6 +1278,11 @@ export function App() {
 
   /** L'accueil, tel qu'affiché plus bas : ni partie, ni monde en cours. */
   const homeVisible = session === null && worldSession === null;
+  /** Partie solo interrompue sans sauvegarde, proposée à l'accueil. */
+  const interrupted = useMemo(() => {
+    try { return homeVisible ? readRescue(localStorage) : null; }
+    catch { return null; } // stockage refusé par le navigateur
+  }, [homeVisible]);
 
   // --- Salles ouvertes : `GET /rooms` en sondage, adresse serveur débattue à part ---
   useEffect(() => {
@@ -1364,6 +1389,12 @@ export function App() {
     let loadingAlbum: ReturnType<typeof loadLocal> | undefined;
     let currentSeed = session.mode === "solo" ? session.seed : null;
     let loadingSeed: number | null = null;
+    /** Copie de secours à reprendre dès que le sim répond, une seule fois. */
+    let resuming = session.mode === "solo" ? session.rescue : undefined;
+    /** Tick du départ ou de la dernière sauvegarde du joueur ; null : au prochain `frame`. */
+    let savedTick: number | null = null;
+    let rescueTick = -1;
+    let rescueFailed = false;
     showSeed(currentSeed);
     let disposed = false;
     let raf = 0;
@@ -1395,7 +1426,7 @@ export function App() {
     // pas, l'hôte l'a peut-être déjà vu ailleurs.
     if (!isMulti && !hasSeenHelp()) {
       markHelpSeen();
-      setNotice("Appuyez sur ? pour l'aide");
+      setNotice(touch ? "Aide : Menu, puis Aide" : "Appuyez sur ? pour l'aide");
       window.setTimeout(() => setNotice(null), HELP_HINT_MS);
     }
 
@@ -1837,6 +1868,18 @@ export function App() {
           }));
         }
         lastFrame = f;
+        savedTick ??= f.tick;
+        if (resuming && !loading) {
+          loadingAlbum = { ...resuming, id: "", warning: "" }; // aucune sauvegarde du joueur ne lui correspond
+          loadingSeed = resuming.seed;
+          try {
+            bridge.load(base64ToBytes(resuming.data));
+            loading = true;
+          } catch {
+            resuming = undefined;
+            flash("Copie de secours illisible");
+          }
+        }
         if (!framedOnColony) {
           const center = colonyCenter(f.pawns, f.animals);
           if (center) {
@@ -1934,11 +1977,16 @@ export function App() {
             } catch { /* point de reprise illisible */ }
             if (replace && !window.confirm("Remplacer la sauvegarde locale et son album ?")) return;
           }
+          // La copie de secours devient inutile et libère sa place.
+          dropRescue(localStorage);
+          rescueTick = -1;
           loadedId = saveLocal(localStorage, SAVE_KEY, bytesToBase64(bytes), localPins.current, currentSeed);
+          savedTick = lastFrame?.tick ?? null;
           warnAlbum("");
           flash("Partie sauvegardée");
         } catch (e) {
           flash(`Sauvegarde impossible : ${String(e)}`);
+          void keepRescue();
         }
       },
       onSiteResult: (plan, result, action) => {
@@ -1947,6 +1995,8 @@ export function App() {
       },
       onLoaded: (failure) => {
         loading = false;
+        const rescued = resuming !== undefined;
+        resuming = undefined;
         if (failure !== undefined) {
           flash(`Chargement impossible : ${failure}`);
           return;
@@ -1966,9 +2016,13 @@ export function App() {
         showReturn(undefined);
         ask(undefined);
         freshSim = true;
+        // Une partie interrompue n'est toujours pas sauvegardée par le joueur.
+        savedTick = rescued ? 0 : null;
+        rescueTick = -1;
+        if (rescued) framedOnColony = false;
         applySelection([]);
         setToasts([]);
-        flash(loadingAlbum?.warning || "Partie chargée");
+        flash(loadingAlbum?.warning || (rescued ? "Partie interrompue reprise" : "Partie chargée"));
       },
       onError: showError,
     });
@@ -2207,7 +2261,56 @@ export function App() {
     };
     actionsRef.current = actions;
 
+    // --- Partie solo non sauvegardée : copie de secours, puis avertissement du navigateur ---
+    const unsaved = () => !isMulti && !loading && lastFrame !== null && savedTick !== null
+      && lastFrame.tick - savedTick > UNSAVED_TICKS;
+    const keepRescue = async () => {
+      const f = lastFrame;
+      if (!unsaved() || f === null || f.tick === rescueTick) return;
+      try {
+        const bytes = await bridge.rpc("snapshot") as Uint8Array;
+        // Sauvegardée, chargée ou quittée entre-temps : cette copie n'a plus d'objet.
+        if (disposed || !unsaved()) return;
+        const offset = (f.timeOfDay - f.tick % f.ticksPerDay + f.ticksPerDay) % f.ticksPerDay;
+        saveRescue(localStorage, {
+          data: bytesToBase64(bytes), pins: localPins.current, seed: currentSeed, day: gameDay(f.tick, f.ticksPerDay, offset),
+        });
+        rescueTick = f.tick;
+        rescueFailed = false;
+      } catch {
+        if (disposed || rescueFailed) return;
+        rescueFailed = true;
+        pushToast("Copie de secours impossible · Menu, puis Sauvegarder");
+      }
+    };
+    if (!isMulti) {
+      const timer = window.setInterval(() => void keepRescue(), RESCUE_EVERY_MS);
+      const hidden = () => { if (document.hidden) void keepRescue(); };
+      // Rechargement, retour arrière ou fermeture : le navigateur demande confirmation, rien n'est retenu de force.
+      const leaving = (e: BeforeUnloadEvent) => {
+        if (!unsaved()) return;
+        void keepRescue();
+        e.preventDefault();
+        e.returnValue = true; // anciens Chromium
+      };
+      document.addEventListener("visibilitychange", hidden);
+      window.addEventListener("beforeunload", leaving);
+      cleanups.push(() => {
+        clearInterval(timer);
+        document.removeEventListener("visibilitychange", hidden);
+        window.removeEventListener("beforeunload", leaving);
+      });
+    }
+
     // --- Entrées ---
+    const fingers = new Fingers();
+    /** Dernier appui sur l'interface, pour reconnaître une double-touche qui la traverse. */
+    let pressed: Tap | null = null;
+    const notePress = (e: MouseEvent) => {
+      if (!(e.target instanceof Node && host.contains(e.target))) pressed = { x: e.clientX, y: e.clientY, at: e.timeStamp };
+    };
+    window.addEventListener("click", notePress, true);
+    cleanups.push(() => window.removeEventListener("click", notePress, true));
     let down: {
       x: number;
       y: number;
@@ -2361,7 +2464,21 @@ export function App() {
           break;
       }
     };
+    /** Deuxième doigt, ou geste repris par le système : rien n'est tracé ni choisi. */
+    const dropGesture = () => {
+      if (down?.rectSelect) renderer.setPanSuspended(false);
+      down = null;
+      renderer.setDragRect(null);
+    };
+    on(host, "pointercancel", (e: PointerEvent) => {
+      fingers.release(e);
+      dropGesture();
+    });
     on(host, "pointerdown", (e: PointerEvent) => {
+      if (!fingers.press(e) || throughButton(pressed, { x: e.clientX, y: e.clientY, at: e.timeStamp })) {
+        dropGesture();
+        return;
+      }
       const tile = renderer.pickTile(e.clientX, e.clientY);
       // Maj + glisser gauche en mode Sélection : rectangle multi-colons plutôt
       // que panoramique (`AGENTS.md`) ; sans Maj, le glisser gauche continue
@@ -2384,13 +2501,14 @@ export function App() {
       }
     });
     on(host, "pointerup", (e: PointerEvent) => {
+      fingers.release(e);
       if (!down) return;
       const start = down;
       down = null;
       renderer.setDragRect(null);
       if (start.rectSelect) renderer.setPanSuspended(false);
       if (!live()) return;
-      const moved = Math.hypot(e.clientX - start.x, e.clientY - start.y) > CLICK_TOLERANCE_PX;
+      const moved = Math.hypot(e.clientX - start.x, e.clientY - start.y) > tapSlop(e.pointerType);
       // Outil de débogage « Mettre le feu » : prend la main sur le clic quel
       // que soit l'outil courant, puis se désarme (mission incendies §4).
       // Clic droit : annule sans rien émettre, comme le reste des outils.
@@ -3619,8 +3737,8 @@ export function App() {
     {urgent !== undefined && emergency && support && <button className="raid-status danger"
       onClick={() => sendSupport(emergency, urgent, support)}>
       <strong>Envoyer {stats.names[support.id]} soigner {stats.names[urgent]}</strong>
-      <span>{stats.names[urgent]} termine le pansement de {stats.names[emergency[4]]} · {emergency[5]} ticks restants</span>
-      <span>Compression ≈ {aidTime(support.first, stats.speed)} · {support.first} ticks (+60 max au départ) · {support.danger} ennemi à portée</span>
+      <span>{stats.names[urgent]} termine le pansement de {stats.names[emergency[4]]} · encore {aidTime(emergency[5], stats.speed)}</span>
+      <span>Compression ≈ {aidTime(support.first, stats.speed)} (+{aidTime(60, stats.speed)} max au départ) · {support.danger} ennemi à portée</span>
       <span>{supportRisk(support.id, support.job)}</span>
     </button>}
     {urgent !== undefined && emergency && faster && <button className="raid-status danger"
@@ -3646,6 +3764,33 @@ export function App() {
   }}>
     <strong>{hungry.name} a faim · {reserved ? "Tous les vivres au sol sont réservés" : "Aucun aliment au sol"}</strong>
     <span>{hasGame ? "Repérer du gibier" : `Voir ${hungry.name}`} →</span>
+  </button>;
+  const pavingTag = deferred.length > 0 && <button className="contract-clock" aria-expanded={returning && pageVisible && !storyFolded}
+    onClick={() => {
+      actionsRef.current?.clearSelection();
+      closePanel();
+      openBook(false);
+      showContract(undefined);
+      foldStory("");
+      ask("story");
+      showReturn(returning && pageVisible && !storyFolded ? undefined : deferred[0]);
+    }}>
+    <strong>Seuil · {deferred[6] ? "Pose en cours" : deferred[12] || "Prêt à daller"}</strong>
+    <span>{returning ? stats.story[1] || "Fermer" : "Reprendre"} · {Math.ceil(Number(deferred[5]) / 60)} s à ×1</span>
+  </button>;
+  const contractTag = stats.contract.length > 0 && <button aria-expanded={inContracts && pageVisible && !storyFolded}
+    className={stats.contract[3] ? "contract-clock contract-return" : "contract-clock"}
+    onClick={() => {
+      actionsRef.current?.clearSelection();
+      closePanel();
+      openBook(false);
+      showReturn(undefined);
+      foldStory("");
+      ask("story");
+      showContract(inContracts && pageVisible && !storyFolded ? undefined : stats.contract[0]);
+    }}>
+    <strong aria-live="polite">Contrats · {stats.contract[3] ? "Basile est de retour" : "Basile"}</strong>
+    <span>{contractClock(stats.contract, stats.speed, stats.paused)}</span>
   </button>;
   if (error) return <div className="error">{error}</div>;
   return (
@@ -3717,6 +3862,11 @@ export function App() {
           }}
           seed={seed}
           onSeed={setSeed}
+          rescue={interrupted}
+          onResume={() => interrupted && setSession({
+            mode: "solo", seed: interrupted.seed ?? seed, difficulty: homeDifficulty, biome: homeBiome, dayScale: homeDayScale,
+            rescue: interrupted,
+          })}
           onSolo={() => {
             setSession({ mode: "solo", seed, difficulty: homeDifficulty, biome: homeBiome, dayScale: homeDayScale });
             setSeed(newSeed());
@@ -3788,7 +3938,10 @@ export function App() {
           </div>
           <StatusBar alarm={compact && alarm}>
             {compact && alerts}
+            {due !== undefined && contractTag}
             {compact && hunger}
+            {compact && pavingTag}
+            {compact && due === undefined && contractTag}
             {Array.from({ length: (risks.length - 1) / 5 }, (_, n) => {
               const [, planId, x, y, id, size] = risks.subarray(5 * n);
               return <div key={bridgeRef.current?.scene + "-" + planId + "-" + id} className="passage-risk danger">
@@ -3831,33 +3984,8 @@ export function App() {
             {ownCamp && <button aria-expanded={bookOpen} onClick={() => openBook(!bookOpen)}>
               <strong>Entraide{requests ? " · " + requests + (requests === 1 ? " demande" : " demandes") : ""}</strong>
             </button>}
-            {deferred.length > 0 && <button className="contract-clock" aria-expanded={returning && pageVisible && !storyFolded}
-              onClick={() => {
-                actionsRef.current?.clearSelection();
-                closePanel();
-                openBook(false);
-                showContract(undefined);
-                foldStory("");
-                ask("story");
-                showReturn(returning && pageVisible && !storyFolded ? undefined : deferred[0]);
-              }}>
-              <strong>Seuil · {deferred[6] ? "Pose en cours" : deferred[12] || "Prêt à daller"}</strong>
-              <span>{returning ? stats.story[1] || "Fermer" : "Reprendre"} · {Math.ceil(Number(deferred[5]) / 60)} s à ×1</span>
-            </button>}
-            {stats.contract.length > 0 && <button aria-expanded={inContracts && pageVisible && !storyFolded}
-              className={stats.contract[3] ? "contract-clock contract-return" : "contract-clock"}
-              onClick={() => {
-                actionsRef.current?.clearSelection();
-                closePanel();
-                openBook(false);
-                showReturn(undefined);
-                foldStory("");
-                ask("story");
-                showContract(inContracts && pageVisible && !storyFolded ? undefined : stats.contract[0]);
-              }}>
-              <strong aria-live="polite">Contrats · {stats.contract[3] ? "Basile est de retour" : "Basile"}</strong>
-              <span>{contractClock(stats.contract, stats.speed, stats.paused)}</span>
-            </button>}
+            {!compact && pavingTag}
+            {!compact && contractTag}
             {stats.story.length > 0 && (storyAway || recalled) && <button onClick={() => bringStory("story")}>{stats.story[1]}</button>}
             {stats.traveler.length > 0 && (compact && page.length > 0 || storyAway && !stats.story.length) &&
               <button onClick={() => bringStory("traveler")}>Le foulard rouge</button>}
@@ -4172,11 +4300,11 @@ export function App() {
                   {pending && <div role="status">{stats.tick > supportRequest.tick + 120
                     ? "Ordre non confirmé · délai dépassé, soin terminé ou trajet modifié. Vérifiez le journal."
                     : "En attente de confirmation du soutien…"}</div>}
-                  {aidState === 5 && <div>{sel.name} termine le pansement de {stats.names[aid[4]]} dans ≈ {aid[5]} ticks. Sans ordre, le triage continue.
-                    {helpers.length ? " Le renfort cesse de se défendre et peut perdre le contact après deux détours. Délai accepté au départ jusqu’à 60 ticks de plus, sans ennemi supplémentaire." : " Soutien impossible · personne de disponible avec un trajet praticable."}</div>}
+                  {aidState === 5 && <div>{sel.name} termine le pansement de {stats.names[aid[4]]} dans ≈ {aidTime(aid[5], stats.speed)}. Sans ordre, le triage continue.
+                    {helpers.length ? ` Le renfort cesse de se défendre et peut perdre le contact après deux détours. Délai accepté au départ jusqu’à ${aidTime(60, stats.speed)} de plus, sans ennemi supplémentaire.` : " Soutien impossible · personne de disponible avec un trajet praticable."}</div>}
                   {aidState === 2 && <div>Le secouriste peut corriger son trajet deux fois. Annulez pour rendre la main au triage.</div>}
                   {aidState === 1 && <div>Sans ordre, le triage continue. Sur ordre, le secouriste cesse de se défendre.{!helpers.length && " Personne de disponible avec un trajet praticable."}</div>}
-                  {aidState && bleed !== 0xffffffff && <div>Au débit actuel, hémorragie fatale dans ≈ {aidTime(bleed, stats.speed)} ({bleed} ticks à ×{stats.speed}{stats.paused && ", en pause"}). Estimations si le blessé reste sur place, sans nouvelle plaie ni interruption.</div>}
+                  {aidState && bleed !== 0xffffffff && <div>Au débit actuel, hémorragie fatale dans ≈ {aidTime(bleed, stats.speed)} à ×{stats.speed}{stats.paused && " · en pause"}. Estimations si le blessé reste sur place, sans nouvelle plaie ni interruption.</div>}
                   {aidState === 3 && <div>{helpers[0]?.walk > 0 && "Le secouriste peut s’arrêter près du blessé ou changer de trajet si celui-ci tombe. "}
                     {helpers.length === 1 && helpers[0].reason === 0 && "Aucun autre secouriste disponible avec un trajet praticable."}
                     {helpers.length > 1 && "Le remplaçant cesse de se défendre. Le premier trajet est abandonné. Après deux détours, le secours peut échouer."}</div>}
@@ -4186,7 +4314,7 @@ export function App() {
                       <div>Mêlée {h.melee} · manipulation {h.hands} %</div>
                       <div className={h.danger ? "aid-warning" : ""}>{h.points.length / 2 - 1} {h.points.length === 4 ? "case" : "cases"} · {h.danger} {h.danger > 1 ? "ennemis" : "ennemi"} à portée du trajet</div>
                       {(bleed !== 0xffffffff || h.first === 0xffffffff) && <b className={h.first >= bleed ? "aid-warning" : ""}>{aidComparison(h.first, bleed, stats.speed)}</b>}
-                      {h.first !== 0xffffffff && <div>Ticks · marche {h.walk}{bleed !== 0xffffffff && " · compression " + h.first} · fin {h.finish}</div>}
+                      {h.first !== 0xffffffff && <div>Marche ≈ {aidTime(h.walk, stats.speed)}{bleed !== 0xffffffff && " · compression " + aidTime(h.first, stats.speed)} · fin {aidTime(h.finish, stats.speed)}</div>}
                       {!!h.reason && <div>{aidState === 5 ? "Soutien" : "Remplacement"} impossible · {medicReasons[h.reason]}</div>}
                       {aidState === 5 && h.reason === 0 && <div>{h.cover ? "En bleu, arrivée du renfort. En orange, repli prévu après le pansement. L’abri est vérifié au départ." : "Pas de repli court hors de portée. Soutien direct uniquement."}</div>}
                       {aidState === 5 && h.reason === 0 && <div className="aid-warning">{supportRisk(h.id, h.job)}</div>}
@@ -4197,7 +4325,7 @@ export function App() {
                           onClick={() => sendSupport(aid, patient, h)}>Envoyer {stats.names[h.id]} soigner {sel.name}</button>}
                         {aidState === 3 && h.reason === 0 && h !== helpers[0] && <button className="portion-go"
                           onClick={() => bridgeRef.current?.issue(encodeReplaceMedic(aidSerial, seen, patient, helpers[0].id, h))}>
-                          Remplacer {stats.names[helpers[0].id]} par {stats.names[h.id]} (−{helpers[0].first - h.first} ticks)
+                          Remplacer {stats.names[helpers[0].id]} par {stats.names[h.id]} (−{aidTime(helpers[0].first - h.first, stats.speed)})
                         </button>}
                         <button onClick={() => { setPreview(h.id); rendererRef.current?.frameAidRoute(h.points); }}>{route === h ? "Cadrer le trajet" : "Voir le trajet"}</button>
                         {aidState !== 3 && aidState !== 5 && <button className="portion-go" onClick={() => bridgeRef.current?.issue(encodeFirstAid(aidSerial, seen, patient, h.id, h.job, aidState === 2))}>
@@ -4369,6 +4497,7 @@ export function App() {
           )}
           {tool !== "select" && (
             <div className="tool-hint">
+              {compact && <b>{TOOLS.find((t) => t.id === tool)?.label} · </b>}
               {tool === "stockpile"
                 ? "Tracez un rectangle pour créer une zone de stockage"
                 : tool === "growing"
@@ -4378,7 +4507,7 @@ export function App() {
                     : tool in BUILD_TOOL_KIND
                       ? `Tracez un rectangle pour poser des plans de ${TOOLS.find((t) => t.id === tool)?.label.toLowerCase()} en ${WOOD_ONLY.has(tool) ? "bois" : STONE_ONLY.has(tool) ? "pierre" : MATERIAL_NAMES[material]}`
                       : "Tracez un rectangle sur les éléments à traiter"}{" "}
-              · clic droit ou Échap pour revenir à la sélection
+              · {touch ? "« Sélection » pour quitter" : "clic droit ou Échap pour revenir à la sélection"}
             </div>
           )}
           {showWork && (
@@ -4711,6 +4840,7 @@ function HomeScreen({
   dayScale,
   onDayScaleChange,
   seed, onSeed,
+  rescue, onResume,
   onSolo,
   onJoin,
   onWorld,
@@ -4736,6 +4866,9 @@ function HomeScreen({
   onDayScaleChange: (v: SoloDayScale) => void;
   seed: number;
   onSeed: (n: number) => void;
+  /** Copie de secours d'une partie solo quittée sans sauvegarde. */
+  rescue: Rescue | null;
+  onResume: () => void;
   onSolo: () => void;
   onJoin: () => void;
   onWorld: () => void;
@@ -4808,7 +4941,11 @@ function HomeScreen({
               onChange={(e) => onSeed(Math.min(4294967295, Math.max(0, Math.trunc(Number(e.target.value)))))} />
           </label>
         </div>
-        <button className="wide primary" onClick={onSolo}>
+        {rescue && <>
+          <button className="wide primary" onClick={onResume}>Reprendre la partie interrompue · jour {rescue.day}</button>
+          <div className="help">Copie de secours automatique. Une nouvelle partie solo la remplacera. Votre sauvegarde reste à part.</div>
+        </>}
+        <button className={rescue ? "wide" : "wide primary"} onClick={onSolo}>
           Partie solo
         </button>
         <div className="card-sep">ou</div>

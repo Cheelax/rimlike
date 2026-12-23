@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { pageOf, restoreFact } from "../src/album";
-import { changeRoom, combine, decodePins, LIMIT, loadLocal, readRoom, roomKey, saveLocal } from "../src/pins";
+import { changeRoom, combine, decodePins, dropRescue, LIMIT, loadLocal, readRescue, readRoom, roomKey, saveLocal, saveRescue } from "../src/pins";
 
 function storage() {
   const values: Record<string, string> = {};
@@ -85,4 +85,28 @@ it("masque les faits futurs, évite l’écrasement périmé et retire la derni�
   expect(store.getItem("k")).toBeNull();
   store.getItem = () => { throw Error("refus"); };
   expect(() => changeRoom(store, "k", 33, [], [work])).toThrow("refus");
+});
+
+it("garde la copie de secours à part de la sauvegarde du joueur et de son album", () => {
+  const store = storage();
+  saveLocal(store, "save", "AA==", [visit], 7);
+  const saved = store.getItem("save")!;
+  saveRescue(store, { data: "BB==", pins: [work], seed: 9, day: 4 });
+  expect(store.getItem("save")).toBe(saved);
+  expect(loadLocal(store, saved)).toMatchObject({ data: "AA==", pins: [visit], seed: 7, warning: "" });
+  expect(readRescue(store)).toEqual({ data: "BB==", pins: [work], seed: 9, day: 4 });
+  // La plus récente remplace la précédente, la sauvegarde du joueur l'efface sans rien perdre d'autre.
+  saveRescue(store, { data: "CC==", pins: [], seed: null, day: 5 });
+  expect(readRescue(store)).toEqual({ data: "CC==", pins: [], seed: null, day: 5 });
+  dropRescue(store);
+  expect(readRescue(store)).toBeNull();
+  expect(store.getItem("save")).toBe(saved);
+});
+
+it("ne propose jamais une copie de secours illisible", () => {
+  for (const raw of ["", "{", "null", "3", '{"data":1,"pins":"[]","seed":1,"day":1}', '{"data":"AA==","seed":1,"day":1}', '{"data":"AA==","pins":"[]","seed":1}']) {
+    const store = storage();
+    store.setItem("rimlike.rescue.v1", raw);
+    expect(readRescue(store), raw).toBeNull();
+  }
 });

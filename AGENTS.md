@@ -229,7 +229,11 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   masque jamais un choix ouvert, un seul feuillet ouvert sous 760 px, où elle s'efface aussi
   devant une rencontre en cours. Une nouvelle page s'ajoute à sa liste et à `sheets` dans
   `App.tsx`, sans condition d'affichage à part. Le voyageur reparti ne s'y rouvre que sur
-  demande, par son étiquette du bas, même pendant un récit.
+  demande, par son étiquette du bas, même pendant un récit. Le contrat dont le marchand attend
+  la réponse (`contractDue`) s'ouvre seul et passe en tête, son étiquette aussi.
+- « Petit écran » veut dire `ui/compact.ts::COMPACT` : 760 px de large au plus, ou 500 px de
+  haut au plus (téléphone couché, feuillets et panneaux à droite, carte à gauche). Les feuilles
+  de style reprennent ce texte tel quel, un test le vérifie.
 - `ui/compact.ts::hudRects` liste ce que les noms des colons et l'étiquette verte de la carte
   évitent : feuillets, messages et commandes, plus tout le HUD sous 760 px. Un élément fixe
   ajouté au HUD s'y ajoute.
@@ -252,6 +256,11 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
 - Souris : glisser gauche trace un rectangle quand un outil est actif, sinon déplace la
   caméra ; glisser droit et flèches déplacent toujours ; clic droit = ordre en sélection,
   retour à la sélection en mode outil.
+- Doigt (`touch.ts`) : un seul suit la règle du glisser gauche, deux zooment et déplacent sans
+  rien tracer ni choisir. Le second appui d'une double-touche sur un bouton refermé ne vise pas
+  la carte. Un libellé qui cite le clavier ou le clic droit a sa version `useTouch`.
+- Partie solo non sauvegardée : `pins.ts::saveRescue` écrit une copie sous sa propre clé, jamais
+  sous `SAVE_KEY`, et `beforeunload` demande confirmation. Aucune entrée d'historique ajoutée.
 - L'init wasm-bindgen est mémoïsée dans `SimHandle.ts` : React StrictMode monte deux fois
   et deux inits concurrentes corrompent la mémoire. Ne pas contourner.
 

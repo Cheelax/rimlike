@@ -181,14 +181,15 @@ body:has(.has-panel) .minimap { visibility: hidden; }
 .card-subtitle { color: var(--ui-muted); }
 .world-panel { top: 16px; bottom: 16px; right: 16px; width: min(360px, calc(100% - 32px)); background: var(--ui-panel); color: var(--ui-text); border-color: var(--ui-line); padding: 20px; }
 body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-height: calc(100dvh - 32px); z-index: 20; }
-@media (max-width: 760px) {
+/* Téléphone debout, tablette étroite ou téléphone couché : mêmes seuils que `ui/compact.ts`. */
+@media (max-width: 760px), (max-height: 500px) {
   .colony-header { gap: 12px; padding: 10px; }
   .colony-emblem { display: none; }
   .colony-heading { min-width: 110px; }
   .colony-calendar { font-size: 10px; }
-  .time-controls { padding-left: 8px; }
-  .time-controls button { min-width: 27px; }
-  .header-menu { width: 27px; }
+  .time-controls { padding-left: 8px; gap: 0; }
+  .time-controls button { min-width: 30px; height: 44px; }
+  .header-menu { width: 36px; height: 44px; }
   .dock-bar button { flex-direction: column; gap: 3px; font-size: 11px; min-height: 51px; }
   .command-grid { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
   .colonist-bar { right: 16px; }
@@ -205,23 +206,34 @@ body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-hei
   .minimap .minimap-toggle, .first-steps-heading button { min-height: 44px; }
   .panel-close { width: 44px; height: 44px; }
   .command-drawer { padding: 13px; gap: 10px; }
+  /* La consigne de l'outil le nomme déjà. */
+  .active-tool-label { display: none; }
+  /* Globe : le panneau reste en bas, replié sur la case choisie et son bouton. */
+  .world-panel { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 46dvh; padding: 6px 12px 12px; }
+  .world-panel button, .pick-banner button { min-height: 44px; }
+  body:has(.world-panel) .hud { max-width: calc(100% - 48px); }
+}
+@media (pointer: coarse) { .active-tool-label span { display: none; } }
+/* Réserves au doigt, sur une seule ligne : icône et quantité, le nom dessous. */
+@media (max-width: 560px), (max-height: 500px) {
+  .resource-strip { max-width: none; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+  .resource-strip button { display: grid; grid-template-columns: auto 1fr; align-content: center; min-width: 0; height: 44px; font-size: 10px; }
+  .resource-strip b { grid-area: 1 / 2; margin-left: auto; }
+  .resource-strip button > span:not(.resource-art) { grid-area: 2 / 1 / auto / -1; margin: 0 -3px; text-align: center; white-space: nowrap; }
+  .resource-strip .all-stock svg { grid-area: 1 / 1 / auto / -1; justify-self: center; }
 }
 @media (max-width: 560px) {
-  .colony-header { left: 8px; right: 8px; top: 8px; height: 95px; display: grid; grid-template-columns: 1fr auto auto; gap: 7px; }
+  .colony-header { left: 8px; right: 8px; top: 8px; height: 95px; padding: 5px 10px; display: grid; grid-template-columns: 1fr auto auto; gap: 5px 7px; }
   .colony-heading { grid-column: 1; grid-row: 1; }
   .colony-heading h1 { font-size: 16px; }
+  .colony-heading .eyebrow { letter-spacing: .05em; }
   .colony-calendar { grid-column: 1 / 4; grid-row: 2; margin: 0; align-items: center; flex-direction: row; justify-content: space-between; gap: 5px; }
   .colony-calendar strong { font-size: 12px; white-space: nowrap; }
   .colony-calendar strong span { padding-left: 8px; }
   .colony-calendar > span { text-align: right; }
   .time-controls { grid-column: 2; grid-row: 1; padding-left: 6px; }
   .header-menu { grid-column: 3; grid-row: 1; }
-  /* Une seule ligne au doigt : icône et quantité, le nom dessous. */
-  .resource-strip { top: 107px; left: 8px; right: 8px; max-width: none; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
-  .resource-strip button { display: grid; grid-template-columns: auto 1fr; align-content: center; min-width: 0; height: 44px; font-size: 10px; }
-  .resource-strip b { grid-area: 1 / 2; margin-left: auto; }
-  .resource-strip button > span:not(.resource-art) { grid-area: 2 / 1 / auto / -1; margin: 0 -3px; text-align: center; white-space: nowrap; }
-  .resource-strip .all-stock svg { grid-area: 1 / 1 / auto / -1; justify-self: center; }
+  .resource-strip { top: 107px; left: 8px; right: 8px; }
   .status-stack, .minimap { bottom: 82px; }
   .colonist-bar { left: 8px; }
   .colonist-badge { width: 105px; min-width: 105px; padding: 6px; }
@@ -240,7 +252,6 @@ body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-hei
   .panel-title { font-size: 18px; }
   .trade-columns { flex-direction: column; }
   .toasts { top: 220px; }
-  .tool-hint { bottom: 105px; font-size: 10px; }
 }
 @media (max-height: 580px) {
   .colonist-bar { top: 126px; }

@@ -17,6 +17,7 @@
  * le repli (bouton « − ») est un état local, persisté dans `localStorage`.
  */
 
+import { COMPACT } from "./ui/compact";
 import { forwardRef, useImperativeHandle, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 
 import { clampRect, MINIMAP_SCALE, paintBackground, pixelToTile, type Rect } from "./minimapPaint";
@@ -68,7 +69,7 @@ export const Minimap = forwardRef<MinimapHandle, MinimapProps>(function Minimap(
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem(COLLAPSE_KEY);
-      return saved === null ? window.matchMedia("(max-width: 760px)").matches : saved === "1";
+      return saved === null ? window.matchMedia(COMPACT).matches : saved === "1";
     } catch {
       return false; // stockage indisponible : dépliée par défaut, comme au premier lancement
     }

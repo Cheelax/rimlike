@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { hudRects } from "../src/ui/compact";
+import { readFileSync } from "node:fs";
+import { clearBand, COMPACT, hudRects } from "../src/ui/compact";
 
 /** Faux HUD : une classe et un rectangle par élément. */
 function hud(compact: boolean, items: Record<string, readonly [number, number, number, number]>, panel = false) {
@@ -36,6 +37,40 @@ describe("interface évitée par les étiquettes de la carte", () => {
       toast.style.visibility = "hidden"; // reste d'une lecture précédente
       hudRects();
       expect(toast.style.visibility).toBe(expected);
+    }
+  });
+});
+
+describe("carte libre à côté des feuillets", () => {
+  /** `sideways` : téléphone couché, feuillets à droite. */
+  function screen(sideways: boolean, open: readonly DOMRect[], sheets = open) {
+    const box = (r: object) => ({ getBoundingClientRect: () => r });
+    vi.stubGlobal("window", {
+      innerHeight: sideways ? 390 : 667,
+      matchMedia: (text: string) => ({ matches: text === COMPACT || sideways }),
+    });
+    vi.stubGlobal("document", {
+      querySelector: (s: string) => box(s === ".resource-strip" ? { bottom: 104 } : { top: sideways ? 283 : 538 }),
+      querySelectorAll: (s: string) => (s.includes("data-open") ? open : sheets).map(box),
+    });
+  }
+  const at = (left: number, bottom: number) => ({ left, bottom }) as DOMRect;
+
+  it("garde la gauche téléphone couché, le bas téléphone debout", () => {
+    screen(true, [at(476, 330)]);
+    expect(clearBand()).toEqual([104, 283, 476]);
+    screen(false, [at(8, 455)]);
+    expect(clearBand()).toEqual([455, 538]);
+  });
+
+  it("rend toute la carte quand il ne reste qu’une languette, téléphone couché", () => {
+    screen(true, [], [at(476, 120)]);
+    expect(clearBand()).toBeNull();
+  });
+
+  it("garde le même seuil dans les feuilles de style", () => {
+    for (const file of ["colony", "fieldbook"]) {
+      expect(readFileSync(new URL(`../src/ui/${file}.css`, import.meta.url), "utf8")).toContain("@media " + COMPACT + " {");
     }
   });
 });

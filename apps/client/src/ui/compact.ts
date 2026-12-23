@@ -1,25 +1,40 @@
-import { useSyncExternalStore } from "react";
-import { overlaps, type Rect } from "../framing";
+import { useCallback, useSyncExternalStore } from "react";
+import { overlaps, type ClearBand, type Rect } from "../framing";
 
-/** Même seuil que les feuilles de style du HUD. */
-const query = () => window.matchMedia("(max-width: 760px)");
+/** Mêmes seuils que les feuilles de style du HUD : téléphone debout ou tablette étroite, puis téléphone couché. */
+export const COMPACT = "(max-width: 760px), (max-height: 500px)";
+const SIDEWAYS = "(max-height: 500px) and (min-width: 561px)";
+const query = () => window.matchMedia(COMPACT);
 
-function subscribe(change: () => void) {
-  const media = query();
-  media.addEventListener("change", change);
-  return () => media.removeEventListener("change", change);
+function useMedia(text: string): boolean {
+  const subscribe = useCallback((change: () => void) => {
+    const media = window.matchMedia(text);
+    media.addEventListener("change", change);
+    return () => media.removeEventListener("change", change);
+  }, [text]);
+  return useSyncExternalStore(subscribe, () => window.matchMedia(text).matches);
 }
 
-/** Vrai quand un feuillet ouvert occupe la largeur de l'écran. */
-export const useCompact = () => useSyncExternalStore(subscribe, () => query().matches);
+/** Vrai quand la place manque pour plus d'un feuillet ouvert. */
+export const useCompact = () => useMedia(COMPACT);
 
-/** Bande de carte entre le bas des feuillets et les étiquettes, ou null si rien ne gêne la vue. */
-export function clearBand(): readonly [number, number] | null {
+/** Vrai quand le pointeur principal est un doigt : ni clic droit, ni clavier. */
+export const useTouch = () => useMedia("(pointer: coarse)");
+
+/** Carte libre entre les feuillets et les étiquettes, ou null si rien ne gêne la vue. */
+export function clearBand(): ClearBand | null {
   if (!query().matches) return null;
+  const bottom = document.querySelector(".colony-status")?.getBoundingClientRect().top ?? window.innerHeight;
+  if (window.matchMedia(SIDEWAYS).matches) {
+    // Téléphone couché : le feuillet ouvert occupe la droite, la carte reste à gauche.
+    const open = [...document.querySelectorAll('.traveler[data-open="true"], .beacon-page[data-open="true"]')];
+    if (!open.length) return null;
+    const top = document.querySelector(".resource-strip")?.getBoundingClientRect().bottom ?? 0;
+    return bottom > top ? [top, bottom, Math.min(...open.map((s) => s.getBoundingClientRect().left))] : null;
+  }
   const sheets = [...document.querySelectorAll(".traveler, .beacon-page")];
   if (!sheets.length) return null;
   const top = Math.max(...sheets.map((s) => s.getBoundingClientRect().bottom));
-  const bottom = document.querySelector(".colony-status")?.getBoundingClientRect().top ?? window.innerHeight;
   return bottom > top ? [top, bottom] : null;
 }
 
@@ -34,7 +49,7 @@ export function hudRects(): Rect[] {
   const rects = (selector: string) => all(selector)
     .filter((e) => getComputedStyle(e).visibility !== "hidden").map((e) => e.getBoundingClientRect());
   const sheets = rects(".first-steps, .relief-panel");
-  // Grand écran ou panneau ouvert : les messages gardent leur place, devant tout.
+  // Grand écran ou panneau ouvert : les messages gardent leur place, hors du panneau sur petit écran.
   const covers = compact && !document.querySelector(".has-panel") ? sheets : [];
   for (const toast of all(".toast")) {
     const box = toast.getBoundingClientRect();

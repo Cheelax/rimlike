@@ -68,6 +68,35 @@ export function loadLocal(store: Storage, raw: string) {
   }
 }
 
+const RESCUE = "rimlike.rescue.v1";
+
+export interface Rescue {
+  readonly data: string;
+  readonly pins: Keepsake[];
+  readonly seed: number | null;
+  readonly day: number;
+}
+
+/** Copie automatique d'une partie solo jamais enregistrée : sa clé est à elle, la sauvegarde du joueur n'est pas touchée. */
+export function saveRescue(store: Storage, { data, pins, seed, day }: Rescue) {
+  store.setItem(RESCUE, JSON.stringify({ data, pins: encode(pins), seed, day }));
+}
+
+export function dropRescue(store: Storage) {
+  store.removeItem(RESCUE);
+}
+
+/** null sans copie, ou si elle est illisible. */
+export function readRescue(store: Storage): Rescue | null {
+  try {
+    const { data, pins, seed, day } = JSON.parse(store.getItem(RESCUE) ?? "null");
+    if (typeof data !== "string" || !Number.isSafeInteger(day)) return null;
+    return { data, pins: decodePins(pins), seed: Number.isSafeInteger(seed) ? seed : null, day };
+  } catch {
+    return null;
+  }
+}
+
 export async function roomKey(server: string, room: string, player: string, foundedAt: number) {
   const url = new URL(server);
   const bytes = new TextEncoder().encode(JSON.stringify([url.origin, url.pathname, room, player, foundedAt]));

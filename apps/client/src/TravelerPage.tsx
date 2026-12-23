@@ -179,7 +179,7 @@ function AidPlanner({ data, colonists, paused, order, routes, draw, pick, frameR
       {!trail && <>
         <p>{site ? "Soins" : "Camp auto"} ({x}, {y}) · Lit facultatif</p>
         <button onClick={() => setPicking(!picking)}>{picking ? "Annuler le placement" : "Choisir sur la carte"}</button>
-        {picking && <p role="status">Cliquez sur une case libre à 10 cases maximum du centre ou sur un lit accessible. Échap pour revenir.</p>}
+        {picking && <p role="status">Touchez ou cliquez une case libre à 10 cases maximum du centre, ou un lit accessible. « Annuler le placement » ou Échap pour revenir.</p>}
       </>}
     </> : <p><b>Envoyer un renfort</b> · Durée des soins à deux après le trajet</p>}
     <div className="aid-options">

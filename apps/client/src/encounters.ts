@@ -41,16 +41,22 @@ export function storyRank(page: readonly string[]): number {
   return !page.length ? ENDED : page[6] ? RUNNING : CHOICE;
 }
 
+/** Numéro du contrat dont le marchand attend la réponse, délai en cours. */
+export function contractDue(contract: readonly string[]): string | undefined {
+  return contract[3] && !contract[6] ? contract[0] : undefined;
+}
+
 /** Un autre choix ouvert que la page `leaf` attend-il ? Sinon, la replier rend la carte. */
 export function choiceWaits(sheets: readonly Sheet[], leaf?: SheetId): boolean {
   return sheets.some((s) => s.open && s.rank === CHOICE && s.id !== leaf);
 }
 
-/** Ce qui reprend la main sur la demande du joueur : un choix, un nouveau récit, un voyageur présent. Jamais une fin. */
-export function newsOf(sheets: readonly Sheet[], story: string | undefined, traveler: number): string[] {
+/** Ce qui reprend la main sur la demande du joueur : un choix, un nouveau récit, un voyageur présent, un contrat à honorer. Jamais une fin. */
+export function newsOf(sheets: readonly Sheet[], story: string | undefined, traveler: number, due?: string): string[] {
   const news: string[] = sheets.filter((s) => s.rank === CHOICE).map((s) => s.id);
   if (story !== undefined) news.push("récit " + story);
   if (traveler !== ENDED) news.push("voyageur");
+  if (due !== undefined) news.push("contrat " + due);
   return news;
 }
 

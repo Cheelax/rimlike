@@ -14,12 +14,17 @@ export const START_ZOOM = 3;
 /** Élévation de la caméra au-dessus du sol, en radians. */
 export const CAMERA_ELEVATION = (55 * Math.PI) / 180;
 
-/** Haut et bas, en pixels CSS, de la bande de carte qu'aucun feuillet ne couvre. */
-export type ClearBand = readonly [number, number];
+/** Haut et bas, en pixels CSS, de la bande de carte qu'aucun feuillet ne couvre, et sa limite droite si le feuillet est à côté. */
+export type ClearBand = readonly [top: number, bottom: number, right?: number];
 
 /** De combien de cases viser plus haut à l'écran pour qu'un point tombe au milieu de la bande. */
 export function bandShift(band: ClearBand | null, height: number, pxPerTile: number): number {
   return band ? (band[0] + band[1] - height) / 2 / (pxPerTile * Math.sin(CAMERA_ELEVATION)) : 0;
+}
+
+/** De combien de cases viser plus à droite pour qu'un point tombe au milieu de la carte laissée à gauche d'un feuillet. */
+export function sideShift(band: ClearBand | null, width: number, pxPerTile: number): number {
+  return band?.[2] === undefined ? 0 : (width - band[2]) / 2 / pxPerTile;
 }
 
 /** Rectangle écran en pixels CSS ; un `DOMRect` convient. */

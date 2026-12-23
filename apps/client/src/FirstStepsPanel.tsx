@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { FIRST_STEPS, SUGGESTED_SPEED, suggestSpeedUp, type FirstStepId } from "./firstSteps";
 import { KEY, SHORTCUTS } from "./shortcuts";
 import { TOOLS, type Tool } from "./tools";
@@ -19,14 +20,17 @@ interface FirstStepsPanelProps {
 
 export function FirstStepsPanel({ plans, emptyFood, shortageShown, hasCrops, onInspect, completed, onHide, onTool, onCraft, speed, onSpeed }: FirstStepsPanelProps) {
   const step = FIRST_STEPS.find((entry) => !completed.includes(entry.id));
+  const panel = useRef<HTMLElement>(null);
+  // Nouvelle étape : sa consigne se lit depuis le titre, même si la précédente avait défilé.
+  useEffect(() => { panel.current?.scrollTo(0, 0); }, [step?.id]);
   const craftShortcut = SHORTCUTS.find((entry) => entry.group === "panneaux" && entry.keys === KEY.craft);
   return (
-    <aside className="first-steps" aria-label="Premiers pas" onContextMenu={(e) => e.preventDefault()}>
+    <aside ref={panel} className="first-steps" aria-label="Premiers pas" onContextMenu={(e) => e.preventDefault()}>
       <div className="first-steps-heading">
         <span>Premiers pas · {completed.length}/{FIRST_STEPS.length}</span>
         <button onClick={onHide}>Masquer</button>
       </div>
-      <div aria-live="polite" aria-atomic="true">
+      <div className="first-steps-now" aria-live="polite" aria-atomic="true">
         {completed.length > 0 && (
           <p className="first-steps-success">✓ {FIRST_STEPS.find((entry) => entry.id === completed[completed.length - 1])?.title} — Bien joué.</p>
         )}
@@ -34,7 +38,7 @@ export function FirstStepsPanel({ plans, emptyFood, shortageShown, hasCrops, onI
       </div>
       {step?.id === "enclosure" && plans && <p>Plans posés · abri à terminer</p>}
       {step && (
-        <div className="first-steps-actions">
+        <div className="first-steps-actions first-steps-do">
           {step.tools.map((id) => {
             const tool = TOOLS.find((entry) => entry.id === id)!;
             return <button key={id} onClick={() => onTool(id)}>{tool.label}{tool.key && <> <kbd>{tool.key}</kbd></>}</button>;

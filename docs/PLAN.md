@@ -693,6 +693,20 @@ est un joueur de plus, présent partout.
   Sur grand écran, le carnet affiché à côté des retrouvailles ou des étoiles
   monte sous la boussole et laisse la minicarte en place. Entre 561 et
   760 px, les feuillets commencent sous la barre des colons.
+  Un téléphone couché (500 px de haut au plus) suit les mêmes règles, avec
+  les feuillets et panneaux dans la colonne de droite et la carte à gauche.
+  Le retour de Basile s’ouvre seul et passe devant les autres choix, qui
+  gardent leur étiquette. Au doigt, un outil trace avec un doigt, deux
+  doigts zooment et déplacent. Le panneau du globe se replie en bas sur la
+  case choisie et son bouton.
+
+- 2026-12-23 — **Copie de secours du solo.** Recharger ou revenir en
+  arrière perdait la partie sans avertissement. Le navigateur demande
+  confirmation, et le client écrit toutes les 30 s et au passage en
+  arrière-plan une copie sous une clé séparée, proposée à l’accueil. La
+  sauvegarde du joueur n’est jamais remplacée, l’historique du navigateur
+  jamais détourné. Safari iOS et d’autres mobiles n’affichent pas toujours
+  la demande : la copie couvre ce cas. Une seule copie par navigateur.
 
 - 2026-12-23 — **Décaler le départ vers l’ombre.** En désert, le premier
   arrivé peut patienter dans une pièce plus chaude que dehors. Sur la case

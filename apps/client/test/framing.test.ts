@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bandShift, CAMERA_ELEVATION, colonyCenter, keepInside, noteTop, START_ZOOM, zoomAround } from "../src/framing";
+import { bandShift, CAMERA_ELEVATION, colonyCenter, keepInside, noteTop, sideShift, START_ZOOM, zoomAround } from "../src/framing";
 import { FACTION } from "../src/render/terrain";
 import { PAWN_STRIDE } from "../src/render/Renderer";
 
@@ -76,8 +76,17 @@ describe("cadrage sous un feuillet", () => {
     }
   });
 
+  it("place la cible au milieu de la carte laissée à gauche, téléphone couché", () => {
+    const pxPerTile = 28;
+    for (const [width, right] of [[844, 476], [667, 352]] as const) {
+      expect(width / 2 - sideShift([104, 283, right], width, pxPerTile) * pxPerTile).toBeCloseTo(right / 2);
+    }
+  });
+
   it("ne décale rien sans feuillet", () => {
     expect(bandShift(null, 900, 30)).toBe(0);
+    expect(sideShift(null, 844, 30)).toBe(0);
+    expect(sideShift([301, 527], 390, 30)).toBe(0); // feuillet au-dessus de la carte
   });
 
   it("garde le zoom demandé si le trajet tient, recule sinon", () => {
