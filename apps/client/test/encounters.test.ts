@@ -93,6 +93,20 @@ describe("feuillet déplié", () => {
     expect(frontSheet([sheet("traveler", gone)], "traveler", true)).toBe("traveler");
   });
 
+  it("laisse un nouveau choix passer devant l’issue du voyageur, qui se rouvre à la demande", () => {
+    const gone = sheet("traveler", rankOf("traveler", [6]));
+    const lesson = sheet("lesson", CHOICE);
+    const before = newsOf([], undefined, ENDED);
+    // Le choix du chantier, puis un récit : chacun annule la demande « voyageur ».
+    expect(newsOf([lesson], undefined, ENDED).filter((n) => !before.includes(n))).toEqual(["lesson"]);
+    expect(newsOf([], "8", ENDED).filter((n) => !before.includes(n))).toEqual(["récit 8"]);
+    expect(frontSheet([lesson, gone], undefined, true)).toBe("lesson");
+    expect(frontSheet([lesson, gone], "traveler", true)).toBe("traveler");
+    // Choix fait ou replié : aucune réouverture automatique.
+    expect(frontSheet([gone], undefined, true)).toBeUndefined();
+    expect(frontSheet([sheet("lesson", CHOICE, false), gone], undefined, true)).toBeUndefined();
+  });
+
   it("rend la main à un choix, un nouveau récit ou un voyageur présent", () => {
     const sheets = [sheet("basket", CHOICE), sheet("lesson", RUNNING)];
     expect(newsOf(sheets, "8", rankOf("traveler", [0]))).toEqual(["basket", "récit 8", "voyageur"]);

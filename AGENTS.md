@@ -229,9 +229,10 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   masque jamais un choix ouvert, un seul feuillet ouvert sous 760 px, où elle s'efface aussi
   devant une rencontre en cours. Une nouvelle page s'ajoute à sa liste et à `sheets` dans
   `App.tsx`, sans condition d'affichage à part. Le voyageur reparti ne s'y rouvre que sur
-  demande.
-- `ui/compact.ts::hudRects` liste, sous 760 px, ce que les noms des colons et l'étiquette
-  verte de la carte évitent. Un élément fixe ajouté au HUD s'y ajoute.
+  demande, par son étiquette du bas, même pendant un récit.
+- `ui/compact.ts::hudRects` liste ce que les noms des colons et l'étiquette verte de la carte
+  évitent : feuillets, messages et commandes, plus tout le HUD sous 760 px. Un élément fixe
+  ajouté au HUD s'y ajoute.
 - `ui/StatusBar.tsx` porte les étiquettes du bas. Sous 760 px la rangée défile : l'urgence
   vitale passe par `alarm`, sa propre ligne, et les autres alertes par `alerts`, en tête.
 - `App.tsx` possède la boucle à pas fixe (60 ticks/s, rattrapage borné), les entrées et

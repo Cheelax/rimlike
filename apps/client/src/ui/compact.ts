@@ -24,8 +24,9 @@ export function clearBand(): readonly [number, number] | null {
 }
 
 /**
- * Petit écran : rectangles de l'interface que les étiquettes de la carte évitent.
- * Un message qui déborderait sous un feuillet attend, caché, que la place se libère.
+ * Rectangles de l'interface que les étiquettes de la carte évitent : feuillets,
+ * messages et commandes, plus tout le reste du HUD sur petit écran, où un message
+ * qui déborderait sous un feuillet attend, caché, que la place se libère.
  */
 export function hudRects(): Rect[] {
   const compact = query().matches;
@@ -39,5 +40,6 @@ export function hudRects(): Rect[] {
     const box = toast.getBoundingClientRect();
     toast.style.visibility = covers.some((s) => overlaps(s, box)) ? "hidden" : "";
   }
-  return compact ? [...sheets, ...rects(".toast, .minimap, .colony-status, .colonist-bar, .resource-strip, .colony-header, .command-dock")] : [];
+  return [...sheets, ...rects(".toast, .command-dock"),
+    ...compact ? rects(".minimap, .colony-status, .colonist-bar, .resource-strip, .colony-header") : []];
 }

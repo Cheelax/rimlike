@@ -763,12 +763,14 @@ export function App() {
   const returning = !inContracts && !!deferred.length && returnId === deferred[0];
   const returningRef = useRef(false);
   returningRef.current = returning;
-  const page = inContracts ? stats.contract : returning ? deferred : stats.story;
-  const paving = returning ? deferred : stats.story;
-  const [travelerVisit, openTraveler] = useState(0);
   const compact = useCompact();
   /** Feuillet demandé par le joueur, ou la carte seule après « Voir » sur petit écran. */
   const [asked, ask] = useState<SheetId | "map">();
+  /** Petit écran : le joueur a rouvert la page du voyageur, un récit en cours attend dans son étiquette. */
+  const recalled = compact && asked === "traveler" && stats.traveler.length > 0 && !inContracts && !returning;
+  const page = inContracts ? stats.contract : returning ? deferred : recalled ? [] : stats.story;
+  const paving = returning ? deferred : stats.story;
+  const [travelerVisit, openTraveler] = useState(0);
   const [foldedStory, foldStory] = useState("");
   const storyKey = page.length ? page[1] + page[0] : "visite " + travelerVisit;
   const [butcherOpen, setButcherOpen] = useState(false);
@@ -1066,8 +1068,7 @@ export function App() {
   const storyBeside = compact || storySheet.rank === CHOICE;
   /** Petit écran : sans choix à faire, le récit attend dans une étiquette du bas, pas dans une languette de plus. */
   const storyTucked = compact && leaf !== storySheet.id && (storySheet.rank === ENDED || (leaf !== undefined && storySheet.rank !== CHOICE));
-  // Petit écran : le carnet et l'étiquette de carte disent déjà ce que répéterait un message par-dessus.
-  const toastView = visibleToasts(compact && pageVisible ? withoutPage(toasts, paving[1]) : toasts);
+  const storyAway = !pageVisible || storyTucked;
   const waiting = (id: SheetId) => leaf !== id && sheets.some((s) => s.id === id && s.open);
   /** Rouvre un feuillet depuis les étiquettes du bas. */
   const bring = (id: SheetId) => {
@@ -1078,12 +1079,19 @@ export function App() {
   };
   /** Petit écran : replier rend la carte, sans déplier une page qui n'attend aucune décision. */
   const rest = () => {
-    if (compact && !choiceWaits([...sheets, storySheet], leaf)) ask("map");
+    if (compact) ask(choiceWaits([...sheets, storySheet], leaf) ? undefined : "map");
   };
   const foldStoryPage = (folded: boolean) => {
     foldStory(folded ? storyKey : "");
     if (folded) rest();
     else ask(storySheet.id);
+  };
+  const bringStory = (id: SheetId) => {
+    showContract(undefined);
+    showReturn(undefined);
+    openTraveler((n) => n + 1);
+    foldStory("");
+    bring(id);
   };
   const backToStory = () => { showContract(undefined); showReturn(undefined); foldStory(""); };
   const news = newsOf(sheets, stats.story[0], rankOf("traveler", stats.traveler));
@@ -1098,6 +1106,9 @@ export function App() {
   const book = worldNet?.aid;
   const ownCamp = roomTile !== null && book && worldNet.settlements.some(
     s => s.tile === roomTile && s.owner === worldNet.playerKey);
+  const storyShown = (storyBeside || (leaf !== "reunion" && leaf !== "stars")) && !storyTucked && page.length > 0 && pageVisible && !(ownCamp && bookOpen);
+  // Un message ne répète pas la page ouverte. Petit écran : ni sa languette et l'étiquette de carte.
+  const toastView = visibleToasts((compact ? pageVisible : storyShown && !storyFolded) ? withoutPage(toasts, page[1]) : toasts);
   const front = book?.fronts?.find(f => f.up.tile === roomTile || f.down.tile === roomTile);
   const requests = book?.entries.filter(e => (e.camp === roomTile && e.path === "offered") ||
     e.donor === roomTile && e.state === "open" &&
@@ -1562,7 +1573,7 @@ export function App() {
         applySelection([]);
         closePanel();
         openTraveler((n) => n + 1);
-        ask(lastFrame.story.length ? "story" : "traveler");
+        ask("traveler");
         return;
       }
       const layers = { ...map, zones: firstStepsOverlays?.zones ?? null, designations: firstStepsOverlays?.designations ?? null, indoor: lastIndoor, fire: lastFire };
@@ -2081,7 +2092,7 @@ export function App() {
           closePanel();
           applySelection([]);
           openTraveler((n) => n + 1);
-          ask(lastFrame?.story.length ? "story" : "traveler");
+          ask("traveler");
         }
         return;
       }
@@ -3847,17 +3858,9 @@ export function App() {
               <strong aria-live="polite">Contrats · {stats.contract[3] ? "Basile est de retour" : "Basile"}</strong>
               <span>{contractClock(stats.contract, stats.speed, stats.paused)}</span>
             </button>}
-            {(stats.story.length > 0 || stats.traveler.length > 0) && (activePanel !== null || stats.inspect || stats.selection.length > 0 || storyTucked) && (
-              <button onClick={() => {
-                actionsRef.current?.clearSelection();
-                closePanel();
-                showContract(undefined);
-                showReturn(undefined);
-                openTraveler((n) => n + 1);
-                foldStory("");
-                ask(stats.story.length ? "story" : "traveler");
-              }}>{stats.story[1] ?? "Le foulard rouge"}</button>
-            )}
+            {stats.story.length > 0 && (storyAway || recalled) && <button onClick={() => bringStory("story")}>{stats.story[1]}</button>}
+            {stats.traveler.length > 0 && (compact && page.length > 0 || storyAway && !stats.story.length) &&
+              <button onClick={() => bringStory("traveler")}>Le foulard rouge</button>}
             <span>{stats.colonists} colons{stats.livestockCount === 1 ? " · 1 animal apprivoisé" : stats.livestockCount > 0 ? ` · ${stats.livestockCount} animaux apprivoisés` : ""}</span>
             {stats.blueprints > 0 && <span>{stats.blueprints} chantiers</span>}
             {!compact && alarm}
@@ -4011,7 +4014,7 @@ export function App() {
                 ? rendererRef.current?.frameOn(stats.beacon[7] + .5, stats.beacon[8] + .5, 3)
                 : actionsRef.current?.focusTile(stats.beacon[1], stats.beacon[2])}
               order={(id, job, stop, phase = stats.beacon[0]) => bridgeRef.current?.issue(encodeBeacon(phase, id, job, stop))} />}
-          {(storyBeside || (leaf !== "reunion" && leaf !== "stars")) && !storyTucked && page.length > 0 && pageVisible && !(ownCamp && bookOpen) &&
+          {storyShown &&
             <StoryPage folded={storyFolded} fold={foldStoryPage} compact={compact} returning={returning} key={page[1] + page[0]} data={page} tool={setTool}
             requested={requested}
             aid={ownCamp ? () => openBook(true) : undefined}

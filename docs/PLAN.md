@@ -684,11 +684,15 @@ est un joueur de plus, présent partout.
   Replier rend la carte, sauf si un autre choix ouvert attend. Sous 560 px,
   les réserves tiennent sur une ligne de 44 px, nom compris, et la barre des
   colons s’efface sous un feuillet ouvert.
-  Les noms des colons évitent l’étiquette verte sur tous les écrans. Sous
-  760 px, les deux évitent aussi l’interface, et l’étiquette ne double plus
-  le carnet ouvert. Les messages passent à côté de la minicarte et sous les
+  Les noms des colons évitent l’étiquette verte sur tous les écrans. Les deux
+  évitent aussi les feuillets, les messages et les commandes, et sous 760 px
+  tout le HUD. L’étiquette n’y double plus le carnet ouvert. Les messages passent à côté de la minicarte et sous les
   feuillets. Faute de place, ils attendent cachés et restent au Journal.
-  « Le foulard rouge » terminé ne se rouvre que sur demande.
+  « Le foulard rouge » terminé ne se rouvre que sur demande. Un nouveau choix
+  passe devant lui, son étiquette du bas reste disponible.
+  Sur grand écran, le carnet affiché à côté des retrouvailles ou des étoiles
+  monte sous la boussole et laisse la minicarte en place. Entre 561 et
+  760 px, les feuillets commencent sous la barre des colons.
 
 - 2026-12-23 — **Décaler le départ vers l’ombre.** En désert, le premier
   arrivé peut patienter dans une pièce plus chaude que dehors. Sur la case

@@ -54,6 +54,11 @@ describe("étiquette de carte", () => {
     expect(top([{ ...toast, x: 317 }])).toBe(446); // minicarte à côté
   });
 
+  it("ne passe pas sous les commandes du bureau", () => {
+    const dock = { x: 285, y: 828, width: 870, height: 58 };
+    expect(noteTop(802, 775, 244, 50, [dock])).toBe(687);
+  });
+
   it("sort avec sa cible, sans saut au bord", () => {
     expect(keepInside(-1, 122, 390)).toBeCloseTo(keepInside(0, 122, 390) - 1);
     expect(keepInside(391, 122, 390)).toBeCloseTo(keepInside(390, 122, 390) + 1);
