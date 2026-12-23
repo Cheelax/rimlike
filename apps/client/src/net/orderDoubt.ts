@@ -5,9 +5,9 @@
  * rien n'en part, ni vers la salle, ni vers le journal de la partie.
  */
 export interface OrderDoubt {
-  /** Donnés pendant la coupure : jamais partis. */
+  /** Donnés connexion fermée : jamais partis. */
   readonly unsent: number;
-  /** Partis avant la coupure, sans retour : traités ou non, rien ne le dit. */
+  /** Donnés avant la coupure, sans retour : ni l'arrivée ni le traitement ne sont connus. */
   readonly unanswered: number;
   /** Identifiants de ceux qui en portent un, seule preuve possible de leur traitement. */
   readonly receipts: readonly string[];
@@ -40,7 +40,7 @@ export function describeDoubt({ unsent, unanswered }: OrderDoubt): { title: stri
     unsent > 0 && `${count(unsent)} non envoyé${unsent > 1 ? "s" : ""}`,
   ].filter(Boolean).join(" · ");
   const text = [
-    unanswered > 0 && "Sans réponse : parti avant la coupure, le serveur l’a peut-être appliqué. Vérifiez sur la carte avant de le redonner.",
+    unanswered > 0 && "Sans réponse : donné avant la coupure, rien ne dit s’il est arrivé au serveur. Il est peut-être appliqué : vérifiez sur la carte avant de le redonner.",
     unsent > 0 && "Non envoyé : donné pendant la coupure, il n’est pas parti.",
     "Rien n’est renvoyé automatiquement.",
   ].filter(Boolean).join(" ");

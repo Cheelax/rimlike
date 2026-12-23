@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import { clearBand, COMPACT, deskFoldsFor, fitHud, foldsFor, GUIDE_ROOM, GUIDE_TAB, hudRects } from "../src/ui/compact";
+import { clearBand, COMPACT, deskFoldsFor, fitHud, foldsFor, GUIDE_ROOM, GUIDE_TAB, hudRects, SHEET_LEAST } from "../src/ui/compact";
 
 /** Faux HUD : une classe et un rectangle par élément. */
 function hud(compact: boolean, items: Record<string, readonly [number, number, number, number]>, panel = false, sideways = false) {
@@ -20,14 +20,20 @@ afterEach(() => vi.unstubAllGlobals());
 const desk = { toast: [872, 147, 178, 36], "command-dock": [285, 828, 870, 58], minimap: [1336, 692, 88, 112] } as const;
 
 describe("interface évitée par les étiquettes de la carte", () => {
-  it("compte les messages et les commandes au bureau, pas le reste du HUD", () => {
-    hud(false, desk);
-    expect(hudRects().map((r) => r.x)).toEqual([872, 285]);
+  it("compte les messages, les commandes et la minicarte sur tous les écrans", () => {
+    for (const compact of [false, true]) {
+      hud(compact, desk);
+      expect(hudRects().map((r) => r.x)).toEqual([872, 285, 1336]);
+    }
   });
 
-  it("compte aussi la minicarte sur petit écran", () => {
-    hud(true, desk);
-    expect(hudRects().map((r) => r.x)).toEqual([872, 285, 1336]);
+  it("compte la consigne de l'outil sur petit écran, et chaque ressource, portrait ou étiquette au bureau", () => {
+    hud(true, { "tool-hint": [10, 500, 200, 34], "colony-status": [10, 540, 300, 47] });
+    expect(hudRects().map((r) => r.y)).toEqual([500, 540]);
+    // 761 × 501 : le reste de la ligne laisse voir la carte, un nom peut s'y poser.
+    hud(false, { "resource-strip > *": [16, 88, 90, 34], "resource-strip": [16, 88, 729, 34], "colonist-bar > *": [16, 126, 130, 40],
+      "colony-status > *": [20, 350, 200, 48], "colony-header": [16, 12, 729, 68], panel: [365, 170, 380, 200] });
+    expect(hudRects().map((r) => [r.x, r.y, r.width])).toEqual([[16, 88, 90], [16, 126, 130], [20, 350, 200], [16, 12, 729], [365, 170, 380]]);
   });
 
   it("cache un message sous un feuillet, sauf à côté d'un panneau sur petit écran", () => {
@@ -153,7 +159,7 @@ describe("partage de la hauteur sur petit écran", () => {
 
   it("l'avertissement du joueur garde sa ligne sans que le feuillet couvre l'urgence", () => {
     // Même calcul que la feuille de style : page à 155 px du haut, pile à 82 px du bas.
-    const [, least, gap] = /max-height: clamp\((\d+)px, calc\(100dvh - (\d+)px - var\(--status-height, 47px\)\), 47dvh\); \}\n  :root\[data-fold~="portraits"\]/.exec(css)!.map(Number);
+    const [, least, gap] = /max-height: clamp\((\d+)px, calc\(100dvh - (\d+)px - var\(--status-height, 47px\) - var\(--hint, 0px\)\), 47dvh\); \}\n  :root\[data-fold~="portraits"\]/.exec(css)!.map(Number);
     const free = (window: number, stack: number) => window - 82 - stack - (155 + Math.max(least, window - gap - stack));
     for (let window = 568; window <= 900; window++) for (const stack of [HELD + BASILE, ALARM + BASILE]) {
       expect(free(window, stack), `${window} ${stack}`).toBeGreaterThanOrEqual(0);
@@ -164,6 +170,40 @@ describe("partage de la hauteur sur petit écran", () => {
     expect(app).toContain("const pinned = heldTag || ((!alarm || !pageVisible) && ownTag);");
     expect(app).toContain("{compact && pinned !== ownTag && ownTag}");
     expect(app).toContain("{!compact && ownTag}");
+  });
+
+  it("la consigne de l'outil passe sous le feuillet ouvert, ou attend s'il est à son plancher", () => {
+    const HINT_LINE = 35;
+    for (const [narrow, top, below] of [[true, 155, 92], [true, 220, 92], [false, 204, 109], [false, 268, 109]] as const) {
+      // Mêmes repères que les feuilles de style.
+      expect(css).toContain(`top: ${top}px`);
+      expect(css).toContain(`max-height: clamp(${SHEET_LEAST}px, calc(100dvh - ${top + below}px - var(--status-height, 47px) - var(--hint, 0px))`);
+      for (let window = 568; window <= 900; window++) for (const { alerts, row } of all) {
+        const { folds } = foldsFor({ window, alerts, row, hint: HINT_LINE, sheet: top }, false, true, narrow);
+        if (folds.includes("hint")) continue;
+        const bottom = top + Math.max(SHEET_LEAST, window - top - below - alerts - row - HINT_LINE);
+        expect(bottom, `${window} ${alerts}`).toBeLessThanOrEqual(window - (below - 5) - alerts - row - HINT_LINE);
+      }
+    }
+    // Les trois tailles relevées : lisible sans urgence, et avec l'hémorragie à 390 × 667.
+    const folds = (window: number, alerts: number) => foldsFor({ window, alerts, row: BASILE, hint: HINT_LINE, sheet: 155 }, false, true, true).folds;
+    for (const [window, alerts] of [[568, 0], [667, ALARM], [844, ALARM]]) expect(folds(window, alerts)).not.toContain("hint");
+    expect(folds(568, ALARM + HELD)).toContain("hint");
+    // Sans feuillet, rien ne change.
+    expect(foldsFor({ window: 568, alerts: 0, row: BASILE, hint: HINT_LINE }, false, true, true).folds).toEqual([]);
+    expect(css).toContain(`body:has(:is(.traveler, .beacon-page)[data-open="true"], .aid-panel) .tool-how { display: none; }`);
+  });
+
+  it("panneau ouvert : un message remplace les portraits et la boussole, sans déborder sur le panneau", () => {
+    expect(css).toContain(`body:has(.has-panel):has(.toast:not([style*="hidden"])) :is(.colonist-bar, .field-compass) { visibility: hidden; }`);
+    expect(css).toContain(`.toasts:has(.toast:not([style*="hidden"])) { min-height: 60px; pointer-events: auto; }`);
+    // Haut du message et hauteur au plus, puis haut du panneau : 205, 221 et 170 px.
+    for (const [rule, panel] of [[/toasts \{ inset: (\d+)px 16px auto; width: auto; max-height: (\d+)px/, 205], [/toasts \{ inset: (\d+)px 8px auto; max-height: (\d+)px/, 221],
+      [/toasts \{ top: (88)px; max-height: (\d+)px/, 170], [/toasts \{ top: (107)px; max-height: (\d+)px/, 170]] as const) {
+      const [, top, height] = rule.exec(css)!.map(Number);
+      expect(height).toBeGreaterThanOrEqual(60);
+      expect(top + height, String(rule)).toBeLessThanOrEqual(panel);
+    }
   });
 
   it("un message bref s'affiche au-dessus des étiquettes et de l'urgence", () => {

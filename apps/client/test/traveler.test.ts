@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { restoredJournal } from "../src/travelerJournal";
+import { readFileSync } from "node:fs";
+import { plainUnits, restoredJournal } from "../src/travelerJournal";
 import { leaf, readRoutes } from "../src/TravelerPage";
 import { eventLabel } from "../src/render/terrain";
 
@@ -48,6 +49,23 @@ it("sépare les parcours de longueur variable et les deux tronçons", () => {
   expect(routes.map((r) => [r.id, r.split, ...r.points])).toEqual([
     [8, 2, 0, 1, 1, 1, 2, 1], [9, 1, 1, 1],
   ]);
+});
+
+it("donne au dénouement les unités de la promesse", () => {
+  expect(plainUnits("Jules et Clara · retrouvailles · 488 ticks chacun dont 360 ensemble · Jules repos +60 ‰, avis 0 → 6"))
+    .toBe("Jules et Clara · retrouvailles · 8,2 s chacun dont 6 s ensemble · Jules repos +6 %, avis 0 → 6");
+  expect(plainUnits("Paul · Emma (+584 ticks)")).toBe("Paul · Emma (+9,8 s)");
+  expect(plainUnits("Clara repos +35 ‰ · plan n°12")).toBe("Clara repos +3,5 % · plan n°12");
+  // Messages et Journal lisent la même ligne.
+  const [entry] = restoredJournal([], new Int32Array([10, 6200, 53, 33]), {}, [], () => "Ombre", { e10: ["60 ticks"] });
+  expect(entry.text).toBe("Ombre · 1 s");
+});
+
+it("ne met une majuscule qu’au premier mot", () => {
+  const css = ["styles.css", "ui/colony.css"].map((file) => readFileSync(new URL("../src/" + file, import.meta.url), "utf8")).join("\n");
+  expect(css).toContain(":is(.panel-job, .craft-name, .trade-name, .stock-name)::first-letter { text-transform: uppercase; }");
+  // Restent les réserves de l'en-tête, d'un seul mot.
+  expect(css.match(/[^\n]*text-transform: capitalize/g)).toEqual([expect.stringContaining(".resource-strip button")]);
 });
 
 it("remplace les retrouvailles à séquence égale lors du chargement", () => {

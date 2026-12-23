@@ -3,7 +3,9 @@ import { JOB_LABELS } from "./render/terrain";
 const kinds = ["Mur", "Porte", "Sol", "Lit", "Feu de camp", "Atelier", "Tombe", "Table de recherche", "Piège", "Forge"];
 const titles = ["Premier chantier à deux", "En chemin", "La démonstration", "À ton tour", "Carnet · Premier chantier", "En solo", "Occasion passée", "Leçon interrompue"];
 
-export function LessonPage({ openAlbum, data, names, levels, memory, result, assign, focus, select, answer, fold }: {
+export function LessonPage({ openAlbum, data, names, levels, memory, result, sent, assign, focus, select, answer, fold }: {
+  /** Choix déjà parti, en attente du moteur (`encounters.ts::sentLine`). */
+  sent?: string;
   openAlbum: () => void;
   data: number[];
   names: Record<number, string>;
@@ -40,9 +42,9 @@ export function LessonPage({ openAlbum, data, names, levels, memory, result, ass
         {status === 0 ? <>
           {site !== undefined ? <>
             <p>Un seul chantier, sans changer les priorités. Une fois les matériaux livrés, {names[b]} laissera sa tâche en cours.</p>
-            <button className="beacon-go" onClick={() => assign(site)}>Confier ce chantier à {names[b]}</button>
+            {!sent && <button className="beacon-go" onClick={() => assign(site)}>Confier ce chantier à {names[b]}</button>}
           </> : <p>Posez un plan pour proposer un premier ouvrage.</p>}
-          <button onClick={() => assign()}>Garder les priorités habituelles</button>
+          {sent ? <p className="sent-choice" role="status">{sent}</p> : <button onClick={() => assign()}>Garder les priorités habituelles</button>}
         </> : <p>{["", "Les priorités habituelles restent en vigueur.", "En attente de la livraison.", "Travail en autonomie.", "Plan annulé.", "Une urgence a interrompu l’ordre.", "Ordre interrompu ou chantier inaccessible.", "Travail partagé. Le premier ouvrage reste à faire."][status]}</p>}
       </>}
     </> : phase > 4 ?
@@ -60,8 +62,10 @@ export function LessonPage({ openAlbum, data, names, levels, memory, result, ass
         </div>
         {phase === 0 && <>
           <p>Sans réponse, {names[a]} continue. À la fin des travaux, il sera trop tard.</p>
-          <button className="beacon-go" onClick={() => answer(true)}>Prendre le temps de transmettre</button>
-          <button onClick={() => answer(false)}>Avancer seul</button>
+          {sent ? <p className="sent-choice" role="status">{sent}</p> : <>
+            <button className="beacon-go" onClick={() => answer(true)}>Prendre le temps de transmettre</button>
+            <button onClick={() => answer(false)}>Avancer seul</button>
+          </>}
         </>}
       </>}
     {xp > 0 && phase !== 4 && <p>{names[b]} · +{xp} XP en construction</p>}

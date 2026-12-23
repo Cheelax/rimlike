@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHOICE, choiceLeft, choiceWaits, contractDue, ENDED, frontSheet, heldSheet, newsOf, rankOf, RUNNING, storyRank, type Sheet, type SheetId } from "../src/encounters";
+import { awaiting, CHOICE, choiceLeft, choiceWaits, contractDue, ENDED, frontSheet, heldSheet, newsOf, rankOf, RUNNING, sentLine, storyRank, type Sheet, type SheetId } from "../src/encounters";
 
 const sheet = (id: SheetId, rank: number, open = true): Sheet => ({ id, rank, open });
 /** Tampon de `n` zéros avec quelques valeurs posées. */
@@ -176,6 +176,19 @@ describe("doigt posé sur la carte", () => {
     expect(choiceLeft("frost", row(28, { 0: 2, 4: 300, 13: 1 }))).toBeUndefined();
     expect(choiceLeft("lesson", row(16, {}))).toBeUndefined();
     expect(choiceLeft("meal", row(8, {}))).toBeUndefined();
+  });
+});
+
+describe("choix parti, en attente du moteur", () => {
+  it("tient toute la pause, puis rend la main si rien n’a été appliqué", () => {
+    expect(awaiting(undefined, 500)).toBe(false);
+    const sent = { choice: "0", tick: 500 };
+    expect([499, 500, 620, 621].map((tick) => awaiting(sent, tick))).toEqual([true, true, true, false]);
+  });
+
+  it("ne le dit jamais appliqué", () => {
+    expect(sentLine(true, "se retrouver")).toBe("Choix retenu · se retrouver · s’applique à la reprise");
+    expect(sentLine(false)).toBe("Choix envoyé · en attente de confirmation");
   });
 });
 

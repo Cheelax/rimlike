@@ -19,7 +19,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { PROTOCOL_VERSION, encodeMessage, type ServerMessage } from "@rimlike/protocol";
 
 import { startServer, type RunningServer } from "../../server/src/server.js";
-import { LockstepClient, type LockstepError, type LockstepState } from "../src/net/LockstepClient";
+import { LockstepClient, MAX_ROOM_FULL, type LockstepError, type LockstepState } from "../src/net/LockstepClient";
 import type { SimLike } from "../src/net/SimLike";
 import { ReconnectingTransport, type Transport } from "../src/net/Transport";
 import { WsTransport } from "../src/net/WsTransport";
@@ -1045,6 +1045,37 @@ describe("join refusé (docs/protocol.md §4)", () => {
     expect(bob.state.reconnecting).toBe(false);
   });
 
+  it("cesse d'insister au trentième refus, sans oublier ni renvoyer l'ordre en suspens", () => {
+    const transport = new FakeTransport();
+    const alice = client(transport);
+    const welcome: ServerMessage = {
+      type: "welcome", protocol: 1, playerId: 1, isHost: true,
+      players: [{ id: 1, name: "alice" }], state: "lobby", tick: 0,
+    };
+    transport.deliver(welcome);
+    alice.issue(Uint8Array.of(0x10));
+    const refuse = (times: number) => {
+      for (let i = 0; i < times; i++) {
+        alice.reconnect();
+        transport.deliver(refusal("room_full"));
+      }
+    };
+    transport.sent.length = 0;
+    refuse(MAX_ROOM_FULL - 1);
+    expect(alice.state.phase).toBe("connecting");
+    // La place se libère : l'erreur s'efface et le compte repart de zéro.
+    transport.deliver(welcome);
+    expect([alice.state.phase, alice.state.lastError, alice.state.lastReconnectUnconfirmed]).toEqual(["lobby", null, 1]);
+
+    alice.issue(Uint8Array.of(0x11));
+    refuse(MAX_ROOM_FULL - 1);
+    expect(alice.state.phase).toBe("connecting");
+    refuse(1);
+    expect([alice.state.phase, alice.state.reconnecting, alice.state.lastError?.code]).toEqual(["closed", false, "room_full"]);
+    expect(alice.state.atRisk).toEqual({ unsent: 0, unanswered: 1, receipts: [] });
+    expect(transport.sent.filter((text) => (JSON.parse(text) as { type: string }).type !== "join")).toHaveLength(1); // 0x11, une fois
+  });
+
   it("ne ferme pas une salle ouverte pour une erreur ordinaire", () => {
     const transport = new FakeTransport();
     const alice = client(transport);
@@ -1193,6 +1224,39 @@ describe("reconnexion (docs/protocol.md §4, §8)", () => {
     transport.close();
     expect(client.state.phase).toBe("closed");
     expect(client.state.atRisk).toEqual({ unsent: 1, unanswered: 1, receipts: [] });
+  });
+
+  it("compte comme non envoyé un ordre donné entre la fermeture et le premier essai", () => {
+    const sockets: FakeTransport[] = [];
+    let retry = () => {};
+    const transport = new ReconnectingTransport({
+      factory: () => { sockets.push(new FakeTransport()); return sockets[sockets.length - 1]; },
+      scheduler: { setTimeout: (cb) => { retry = cb; return 1; }, clearTimeout: () => {} },
+    });
+    const client = new LockstepClient({
+      transport,
+      createSim: (seed) => Promise.resolve(FakeSim.fresh(seed)),
+      restoreSim: (data) => Promise.resolve(FakeSim.fromSnapshot(data)),
+    });
+    transport.onReconnect(() => client.reconnect());
+    client.join("demo", "alice");
+    const welcome: ServerMessage = {
+      type: "welcome", protocol: 1, playerId: 1, isHost: true,
+      players: [{ id: 1, name: "alice" }], state: "lobby", tick: 0,
+    };
+    sockets[0].deliver(welcome);
+    client.issue(bytes(0x10));
+    sockets[0].close();
+    client.issue(bytes(0x11));
+    expect(client.state.atRisk).toEqual({ unsent: 1, unanswered: 1, receipts: [] });
+    retry();
+    sockets[1].deliver(welcome);
+    expect(client.state.atRisk).toBeUndefined();
+    expect([client.state.lastReconnectLostCommands, client.state.lastReconnectUnconfirmed]).toEqual([1, 1]);
+    // Rien n'est rejoué sur la connexion neuve, et le lien redevient utilisable.
+    expect(sockets[1].sent).toHaveLength(1);
+    client.issue(bytes(0x12));
+    expect(sockets[1].sent).toHaveLength(2);
   });
 
   it("un reçu relayé après le retour prouve son ordre, sans rien renvoyer", async () => {

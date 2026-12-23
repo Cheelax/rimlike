@@ -941,7 +941,8 @@ GET /world
   sur `tile-<id>` d'une case non colonisée est refusé par
   `error not_settled`, on ne squatte pas le nom d'une future colonie. Le client
   tient toute `error` reçue avant `welcome` pour un refus : il ferme la connexion
-  et affiche la raison, sauf `room_full` au retour d'une coupure, qu'il réessaie.
+  et affiche la raison, sauf `room_full` au retour d'une coupure : notre ancienne
+  place peut l'occuper jusqu'à 20 s, il réessaie donc trente fois au plus.
 - La **graine de carte d'une case est imposée par le serveur** :
   `mix(WORLD_SEED, tileId)` sur 32 bits, déterministe. Deux visites de la même
   case donnent la même carte, et le serveur n'a rien à stocker pour la

@@ -3,9 +3,24 @@ import { EVENT_STRIDE, eventLabel } from "./render/terrain";
 
 const themes = ["Relève", "Dépeçage", "Repas", "Secours", "Balise", "Gel", "Étoiles", "Piste", "Retrouvailles"];
 
+const plain = (value: number) => value.toLocaleString("fr");
+/** Même arrondi que les promesses du carnet, au dixième supérieur, à ×1. */
+const seconds = (ticks: string) => plain(Math.ceil(Number(ticks) / 6) / 10) + " s";
+
+/**
+ * Unités du moteur dans les mots du joueur. Le texte figé par la partie reste tel quel :
+ * le changer dans le moteur changerait son état, et les sauvegardes garderaient l'ancien.
+ */
+export function plainUnits(text: string): string {
+  return text
+    .replace(/(\d+) ticks chacun dont (\d+) ensemble/g, (_, each: string, both: string) => `${seconds(each)} chacun dont ${seconds(both)} ensemble`)
+    .replace(/(\d+) ticks?\b/g, (_, ticks: string) => seconds(ticks))
+    .replace(/(\d+) ‰/g, (_, rate: string) => plain(Number(rate) / 10) + " %");
+}
+
 export function storyEntry(kind: number, arg: number, seq: number,
   storyLabel: (kind: number, arg: number) => string, notes: Record<string, string[]>) {
-  return [themes[kind - 54] ?? storyLabel(kind, arg), ...(notes["e" + seq] ?? [])].join(" · ");
+  return [themes[kind - 54] ?? storyLabel(kind, arg), ...(notes["e" + seq] ?? []).map(plainUnits)].join(" · ");
 }
 
 /** Le retour à une sauvegarde peut changer le choix, à séquence identique.

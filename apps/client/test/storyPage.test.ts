@@ -1,6 +1,8 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { HarvestPage } from "../src/HarvestPage";
 import { StoryPage } from "../src/StoryPage";
 
 const warning = "Clara refusera sans doute.";
@@ -51,6 +53,56 @@ describe("carnet sur petit écran", () => {
   it("laisse le détail en place une fois le choix fait", () => {
     const html = render(shade("5 s engagées chacun"), { compact: true });
     inOrder(html, ["36,0 °C", "Bleu · Jules", "Or · Clara", warning, "5 s engagées chacun"]);
+  });
+});
+
+describe("choix retenu en pause", () => {
+  const routes = (html: string) => [...html.matchAll(/<button class="route"([^>]*)>(.*?)<\/button>/g)].map(([, attributes, label]) => [label, attributes]);
+
+  it("seul le premier choix reste enfoncé, aucun autre ne se laisse presser", () => {
+    const html = render(shade(), { compact: true, sent: 0, paused: true });
+    expect(html).toContain("Choix retenu · s’applique à la reprise");
+    expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
+    const buttons = routes(html);
+    expect(buttons.find(([label]) => label.includes("Se retrouver"))![1]).toContain('aria-pressed="true"');
+    for (const name of ["Se retrouver", "Continuer les activités", "Décaler le départ"]) {
+      expect(buttons.find(([label]) => label.includes(name))![1], name).toContain("disabled");
+    }
+    // Le feuillet se replie toujours.
+    expect(buttons.find(([label]) => label.includes("Décider plus tard"))![1]).not.toContain("disabled");
+  });
+
+  it("n’en montre aucun avant l’appui ni une fois la décision prise", () => {
+    for (const html of [render(shade()), render(shade("5 s engagées chacun"), { sent: 0, paused: true })]) {
+      expect(html).not.toContain("aria-pressed");
+      expect(html).not.toContain("Choix retenu");
+    }
+  });
+
+  it("le numéro suit le choix : départ décalé, puis reprise du dallage", () => {
+    expect(routes(render(shade(), { sent: 2 })).find(([label]) => label.includes("Décaler"))![1]).toContain('aria-pressed="true"');
+    expect(routes(render(shade(), { sent: 4, returning: true })).find(([label]) => label.includes("Continuer"))![1]).toContain('aria-pressed="true"');
+  });
+
+  it("les autres rencontres remplacent leurs réponses par le choix retenu", () => {
+    const basket = [0, 1, 2, 5, 5, 8, 2, 6, 1, 600, 0, 4, 0, 0];
+    const page = (sent?: string) => renderToStaticMarkup(createElement(HarvestPage, {
+      openAlbum: noop, data: basket, speed: 1, names: { 1: "Ana", 2: "Luc" }, sent, focus: noop, answer: noop, fold: noop,
+    }));
+    expect(page()).toContain("Garder les provisions");
+    const html = page("Choix retenu · partager le repas · s’applique à la reprise");
+    expect(html).toContain("Choix retenu · partager le repas");
+    expect(html).not.toMatch(/Garder les provisions|<button class="beacon-go"/);
+    expect(html).toContain("Replier");
+  });
+
+  it("tous les ordres des feuillets passent par la même garde", () => {
+    const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
+    expect(app).not.toMatch(/issue\(encode(Reunion|Stone|Stars|TeachBuild|AssignBuild|HarvestMeal|Frost|BringFodder|Beacon|ChooseStory|HostTraveler|AidTraveler)\(/);
+    // Le survol qui colle au doigt ne peut plus passer pour un choix.
+    const css = readFileSync(new URL("../src/ui/fieldbook.css", import.meta.url), "utf8");
+    expect(css).toContain("@media (hover: hover) {\n  .first-steps button:where(:enabled):hover");
+    expect(css.match(/\.first-steps button[^,{]*:hover/g)).toHaveLength(1);
   });
 });
 

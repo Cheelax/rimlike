@@ -1,10 +1,15 @@
-export function StoryPage({ data, folded, fold, compact, returning, choose, focus, tool, contract, back, close, other, aid, requested }: {
+import { sentLine } from "./encounters";
+
+export function StoryPage({ data, folded, fold, compact, returning, sent, paused, choose, focus, tool, contract, back, close, other, aid, requested }: {
   data: string[];
   folded: boolean;
   fold: (folded: boolean) => void;
   /** Petit écran : « Voir » reste dans l'en-tête et les choix passent avant le détail. */
   compact?: boolean;
   returning?: boolean;
+  /** Choix déjà parti pour cette page, au format de `choose`. Lui seul reste enfoncé. */
+  sent?: number;
+  paused?: boolean;
   aid?: () => void;
   requested?: boolean;
   tool: (name: "mine" | "stockpile" | "select") => void;
@@ -22,6 +27,14 @@ export function StoryPage({ data, folded, fold, compact, returning, choose, focu
   const deadline = data[14];
   const alternative = data[15];
   const seconds = Math.ceil(Number(ticks) / 60);
+  const gone = sent !== undefined;
+  /** Tant qu'un choix est parti, aucun autre ne se laisse prendre pour lui. */
+  const option = (choice: number, blocked = false) => ({
+    className: "route",
+    disabled: gone || blocked,
+    "aria-pressed": gone ? sent === choice : undefined,
+    onClick: () => choose(Number(serial), choice),
+  });
   const shade = title === "Une place à l’ombre";
   // Seul le détail par colon peut attendre sous les choix, jamais un avertissement.
   const later = (text: string) => !!compact && shade && !selected && /^(Bleu|Or) · /.test(text);
@@ -46,8 +59,9 @@ export function StoryPage({ data, folded, fold, compact, returning, choose, focu
         <span>{deadline ?? (person
           ? `Encore ${seconds} s à ×1. Sans réponse, la vie reprend son cours.`
           : `Dépôt 20 s après le choix à ×1. Sans réponse dans ${seconds} s, vous gardez vos réserves.`)}</span>
+        {gone && <p className="sent-choice" role="status">{sentLine(!!paused)}</p>}
         {[left, right].map((label, index) => returning && index === 0 ? null :
-          <button key={index} className="route" disabled={!!data[11 + index]} onClick={() => choose(Number(serial), returning ? 4 : index)}>
+          <button key={index} {...option(returning ? 4 : index, !!data[11 + index])}>
             <b>{label}</b><br />{data[9 + index]}
             {data[11 + index] && <><br />{data[11 + index]}</>}
           </button>)}
@@ -62,10 +76,10 @@ export function StoryPage({ data, folded, fold, compact, returning, choose, focu
             {" "}({data[17]}, {data[18]}){data[19] && " · confirmer sur la carte"}
           </button>}
         </div>}
-        {title === "Les pieds au sec" && <button className="route" onClick={() => choose(Number(serial), 3)}>
+        {title === "Les pieds au sec" && <button {...option(3)}>
           Reporter le dallage · 5 min à ×1<br />Sans réservation · reprise manuelle
         </button>}
-        {alternative && <button className="route" onClick={() => choose(Number(serial), returning ? 5 : 2)}>{alternative}</button>}
+        {alternative && <button {...option(returning ? 5 : 2)}>{alternative}</button>}
         <button className="route" onClick={contract || returning ? close : () => fold(true)}>{returning || title === "Les pieds au sec" ? "Replier · le délai continue" : deadline ? "Décider plus tard" : "Laisser passer · replier"}</button>
       </>}
       {below && <>{quote}<p className="leaf">{below}</p></>}

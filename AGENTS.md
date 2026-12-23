@@ -240,8 +240,8 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   haut au plus (téléphone couché, feuillets et panneaux à droite, carte à gauche). Les feuilles
   de style reprennent ce texte tel quel, un test le vérifie.
 - `ui/compact.ts::hudRects` liste ce que les noms des colons et l'étiquette verte de la carte
-  évitent : feuillets, messages et commandes, plus tout le HUD sous 760 px. Un élément fixe
-  ajouté au HUD s'y ajoute.
+  évitent, sur tous les écrans : feuillets, panneaux, messages, commandes et tout le HUD, élément par
+  élément au bureau. Un élément fixe ajouté au HUD s'y ajoute.
 - `ui/StatusBar.tsx` porte les étiquettes du bas. Sous 760 px la rangée défile : l'urgence
   vitale passe par `alarm`, sa propre ligne, et les autres alertes par `alerts`, en tête.
   Téléphone couché, `alarm` et `held` (`.status-alerts`) passent en haut à droite, au-dessus de
@@ -266,10 +266,19 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   reçus du carnet d'entraide, écriture réussie) ou accord. Il ne dit jamais qu'un ordre a échoué et ne
   renvoie rien. Petit écran : sa ligne à part, ou la rangée quand l'urgence y est sans panneau ouvert.
 - Consigne de l'outil (`toolHint`) : ligne à part sur petit écran, étiquette de la rangée sur grand
-  écran, donc comptée dans `--status-height`. Elle seule nomme l'outil. `.notice` reste réservé aux
+  écran, donc comptée dans `--status-height`. Petit écran, feuillet ouvert : une ligne sous lui, sa hauteur
+  (`--hint`) retirée de la sienne, ou repliée s'il est à son plancher (`SHEET_LEAST`). Elle seule nomme l'outil. `.notice` reste réservé aux
   confirmations brèves et s'affiche au-dessus des étiquettes.
+- Petit écran, panneau ouvert : un message remplace portraits et boussole le temps de sa lecture, au-dessus du
+  panneau, et absorbe les appuis. Les ressources aussi si la fenêtre fait 580 px de haut ou moins.
 - Tiroir de commandes ouvert : l'urgence (`.vital`) passe sur l'en-tête, que le tiroir n'atteint
   jamais, sur tous les écrans. `leavesDrawer` attend le clic pour le fermer quand l'appui la vise.
+- Choix d'une page de rencontre : toujours par `decide` (`App.tsx`), jamais par `issue` directement. Un
+  seul part par page et par phase, car le moteur garde le premier, en pause comme en marche. La page reçoit
+  `sent` : le carnet laisse ce seul choix enfoncé, les autres pages remplacent leurs réponses par la ligne
+  de `sentLine`, qui ne le dit jamais appliqué. Sans effet au bout de 120 ticks, la page redonne la main.
+  Le fond de survol des feuillets reste sous `@media (hover: hover)` : au doigt, il colle après l'appui.
+- Unités d'un texte figé par le moteur (`storyNotes`) : `travelerJournal.ts::plainUnits`, à l'affichage.
 - Petit écran : aucun bouton qui donne un ordre de secours dans la rangée du bas. L'urgence
   ouvre la fiche du blessé, qui écrit la conséquence juste avant le bouton.
 - `App.tsx` possède la boucle à pas fixe (60 ticks/s, rattrapage borné), les entrées et

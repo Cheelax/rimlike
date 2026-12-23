@@ -670,6 +670,18 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-24 — **Une salle pleine au retour d'une coupure se quitte, et un
+  choix parti se voit.** Le serveur répond `room_full` puis ferme : chaque
+  réponse remettait à zéro le compte des essais, qui ne finissaient jamais,
+  sans bouton pour sortir. Le client cesse au trentième refus, plus que les
+  20 s au bout desquelles le serveur libère l'ancienne place, et la carte de
+  connexion propose toujours de partir. Un ordre donné entre la fermeture et
+  le premier essai compte comme non envoyé, et rien n'affirme plus qu'un ordre
+  sans réponse était parti. En pause, le moteur garde le premier choix reçu
+  alors que le survol du doigt surlignait le dernier touché : chaque page
+  n'envoie plus qu'un choix, le montre et le dit en attente. Les durées et les
+  pour mille des dénouements restent figés dans la partie et sont convertis à
+  l'affichage : les corriger dans le moteur changerait son état haché.
 - 2026-12-23 — **Un ordre sans réponse ne s'annonce plus par un message.** Au
   retour d'une coupure, « 1 ordre sans réponse » passait dans la file des
   messages : caché par un autre pendant un raid, il expirait sans trace. Il
@@ -696,7 +708,7 @@ est un joueur de plus, présent partout.
 - 2026-12-23 — **Un refus d'entrée se voit.** Une erreur reçue avant
   `welcome` ferme la connexion et montre la raison du serveur, avec « Retour
   au monde » pour une case : l'écran « Connexion à la salle… » n'attend plus
-  sans fin. Seule une salle pleine au retour d'une coupure est réessayée. Une
+  sans fin. Seule une salle pleine au retour d'une coupure est réessayée, trente fois au plus depuis le 2026-12-24. Une
   case libre ne s'ouvre toujours pas par son adresse. Le rejoignant lit
   l'échelle du jour dans la carte reçue, plus dans le seul message.
 

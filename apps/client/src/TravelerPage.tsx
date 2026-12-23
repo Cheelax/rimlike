@@ -20,6 +20,8 @@ interface Props {
   draw(points: Uint32Array, split: number): void;
   pick(handler: ((site: Site | null) => void) | null): void;
   order(action: number, pawn: number, site?: Site): void;
+  /** Ordre déjà parti, en attente du moteur (`encounters.ts::sentLine`). */
+  sent?: string;
 }
 
 // Le carnet ne prend ni le pseudo du joueur, ni le nom de la salle, ni l'URL.
@@ -107,13 +109,12 @@ function seconds(ticks: number) {
   return (ticks / 60).toFixed(1).replace(".", ",") + " s";
 }
 
-function AidPlanner({ data, colonists, paused, order, routes, draw, pick, frameRoute }: Props) {
+function AidPlanner({ data, colonists, paused, sent, order, routes, draw, pick, frameRoute }: Props) {
   const [stage, , , , , , , cx, cy] = data;
   const [trail, setTrail] = useState(false);
   const [site, setSite] = useState<Site>();
   const [picking, setPicking] = useState(false);
   const [selected, select] = useState<number>();
-  const [queued, queue] = useState("");
   const [rows, setRows] = useState<Route[]>();
   const action = stage ? 2 : trail ? 1 : 0;
   const { x, y } = site ?? { x: cx, y: cy };
@@ -123,10 +124,6 @@ function AidPlanner({ data, colonists, paused, order, routes, draw, pick, frameR
     setTrail(false);
     setPicking(false);
   };
-
-  useEffect(() => {
-    if (!paused) queue("");
-  }, [paused]);
 
   useEffect(() => {
     if (!picking) return;
@@ -165,11 +162,11 @@ function AidPlanner({ data, colonists, paused, order, routes, draw, pick, frameR
   const who = choices.find((c) => c.pawn.id === (selected ?? fastest?.id));
   const route = who?.route?.care ? who.route : undefined;
   useEffect(() => {
-    if (route && !queued) draw(route.points, route.split);
+    if (route && !sent) draw(route.points, route.split);
     return () => draw(new Uint32Array(), 0);
-  }, [route, queued]);
+  }, [route, sent]);
 
-  if (queued) return <p>{queued}</p>;
+  if (sent) return <p className="sent-choice" role="status">{sent}</p>;
   return <>
     {!stage ? <>
       <div className="aid-modes">
@@ -195,10 +192,7 @@ function AidPlanner({ data, colonists, paused, order, routes, draw, pick, frameR
     {route && who && <>
       {action !== 2 && <b>Fin estimée dans {seconds(route.walk + route.back + route.care)}</b>}
       <p><button onClick={() => frameRoute(route.points)}>Voir le trajet</button> · ×1 · Aller en bleu {seconds(route.walk)}{action === 0 && <> · Retour en jaune {seconds(route.back)}</>}. {who.pawn.job !== "inactif" && who.pawn.name + " quitte sa tâche."}</p>
-      <button className="route aid-send" disabled={picking} onClick={() => {
-        order(action, who.pawn.id, action === 0 ? site : undefined);
-        if (paused) queue("Ordre donné à " + who.pawn.name);
-      }}>Confirmer · {who.pawn.name}{selected === undefined ? " (auto)" : ""}</button>
+      <button className="route aid-send" disabled={picking} onClick={() => order(action, who.pawn.id, action === 0 ? site : undefined)}>Confirmer · {who.pawn.name}{selected === undefined ? " (auto)" : ""}</button>
     </>}
     {(site || selected !== undefined || trail || picking) && <button onClick={cancel}>Annuler les choix</button>}
   </>;

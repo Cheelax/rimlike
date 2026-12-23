@@ -39,6 +39,13 @@ import type { Transport } from "./Transport";
  */
 export type LockstepPhase = "connecting" | "lobby" | "running" | "closed";
 
+/**
+ * Refus `room_full` acceptés au retour d'une coupure, un par seconde environ. Notre
+ * ancienne connexion peut encore tenir la place : le serveur la ferme en 20 s au plus
+ * (`HEARTBEAT_TIMEOUT_MS` + `HEARTBEAT_MS`). Au-delà, quelqu'un d'autre l'occupe.
+ */
+export const MAX_ROOM_FULL = 30;
+
 export interface DesyncInfo {
   readonly tick: number;
   readonly hashes: Readonly<Record<PlayerId, string>>;
@@ -338,6 +345,10 @@ export class LockstepClient {
   private lastResyncTick: number | null = null;
   /** Voir `LockstepState.reconnecting`. */
   private reconnectingFlag = false;
+  /** Connexion tombée, `reconnect()` pas encore rappelé : rien ne part déjà plus. */
+  private cut = false;
+  /** Refus `room_full` depuis le début de la coupure en cours ; voir `MAX_ROOM_FULL`. */
+  private roomFullCount = 0;
   /** Voir `LockstepState.attempts`. */
   private attemptsValue = 0;
   /** Commandes refusées par `issue` depuis le début de la coupure en cours. */
@@ -406,6 +417,8 @@ export class LockstepClient {
     // revient ici qu'à l'abandon définitif (§8, doc de `ReconnectingTransport`).
     this.transport.onInterrupted?.(() => {
       this.siteReady = false;
+      this.cut = true;
+      this.emit();
     });
     this.transport.onClose(() => {
       this.forgetSite();
@@ -500,7 +513,7 @@ export class LockstepClient {
    * Envoie une commande encodée. Rien n'est appliqué localement : elle
    * reviendra dans un bundle, au tick choisi par le serveur.
    *
-   * Pendant une coupure (`reconnecting`), il n'y a personne pour la recevoir :
+   * Pendant une coupure, dès la fermeture de la connexion, il n'y a personne pour la recevoir :
    * cette connexion n'existe plus pour le serveur, donc pas de file d'attente
    * pour un envoi différé (ce serait rejouer une commande en dehors du tick
    * que `docs/protocol.md` §5 lui aurait donné). Elle est comptée comme
@@ -512,8 +525,9 @@ export class LockstepClient {
   }
 
   private sendCommand(bytes: Uint8Array, tracked?: string, siteKey?: string): void {
-    if (this.reconnectingFlag) {
+    if (this.cut || this.reconnectingFlag) {
       this.lostCommandsValue += 1;
+      this.emit();
       return;
     }
     this.unconfirmed++;
@@ -747,6 +761,10 @@ export class LockstepClient {
         this.seed = message.seed ?? null;
         this.width = message.width ?? null;
         this.height = message.height ?? null;
+        // Un refus d'avant l'entrée ne concerne plus une salle ouverte.
+        this.lastError = null;
+        this.cut = false;
+        this.roomFullCount = 0;
         // Reconnexion confirmée : le réseau est de retour, que la salle soit
         // `lobby` ou `running` (la resynchronisation du sim, elle, suit le
         // chemin habituel d'un rejoignant et se lit dans `phase`/`ready`, pas
@@ -902,8 +920,9 @@ export class LockstepClient {
       case "error":
         // Avant `welcome`, le serveur refuse le `join` : rien d'autre ne viendra
         // sur cette connexion. Une salle pleine au retour d'une coupure peut se
-        // libérer (notre ancienne place), le transport réessaie.
-        if (this.phase === "connecting" && !(this.reconnectingFlag && message.code === "room_full")) {
+        // libérer (notre ancienne place), le transport réessaie, mais pas sans fin.
+        if (this.phase === "connecting" &&
+            !(this.reconnectingFlag && message.code === "room_full" && ++this.roomFullCount < MAX_ROOM_FULL)) {
           this.forgetSite();
           this.phase = "closed";
           this.reconnectingFlag = false;
@@ -1084,7 +1103,7 @@ export class LockstepClient {
       lastReconnectUnconfirmed: this.lastReconnectUnconfirmed,
       missingReceipts: this.missingReceipts,
       provenReceipts: this.provenReceipts,
-      atRisk: this.reconnectingFlag || this.phase === "closed"
+      atRisk: this.cut || this.reconnectingFlag || this.phase === "closed"
         ? { unsent: this.lostCommandsValue, unanswered: this.unconfirmed, receipts: [...this.outstanding] }
         : undefined,
     });

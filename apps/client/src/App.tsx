@@ -33,7 +33,7 @@ import { restoredJournal, storyEntry } from "./travelerJournal";
 import { Prairie } from "./Prairie";
 import { AidPanel } from "./AidPanel";
 import { StoryPage } from "./StoryPage";
-import { CHOICE, choiceLeft, choiceWaits, contractDue, ENDED, frontSheet, heldSheet, newsOf, rankOf, storyRank, type Sheet, type SheetId } from "./encounters";
+import { awaiting, CHOICE, choiceLeft, choiceWaits, contractDue, ENDED, frontSheet, heldSheet, newsOf, rankOf, sentLine, storyRank, type SentChoice, type Sheet, type SheetId } from "./encounters";
 import { clearBand, hudRects, useCompact, useTouch } from "./ui/compact";
 import { StatusBar } from "./ui/StatusBar";
 import { contractChanged, contractClock } from "./contractClock";
@@ -827,6 +827,9 @@ export function App() {
   const latestRisks = useRef(risks);
   const albumFrame = useRef<Pick<FrameMessage, "reunion" | "stars" | "lesson" | "harvestMeal" | "storyNotes" | "events" | "ticksPerDay" | "tick" | "timeOfDay"> | null>(null);
   const [album, setAlbum] = useState<Keepsake[] | null>(null);
+  // Choix partis, par page et phase. La ref tranche entre deux appuis avant le rendu suivant.
+  const sentRef = useRef<Record<string, SentChoice>>({});
+  const [sentChoices, showSent] = useState(sentRef.current);
   const albumTick = useRef(0);
   const localPins = useRef<Keepsake[]>([]);
   const [albumWarning, warnAlbum] = useState("");
@@ -1997,7 +2000,9 @@ export function App() {
         if (state.lastError !== null && state.lastError !== netError) {
           netError = state.lastError;
           const outside = state.lastError.code === "not_in_world";
-          if (!outside) pushToast(`Serveur : ${state.lastError.message}`);
+          // Hors de la salle, la carte de connexion donne déjà la raison.
+          if (state.phase === "connecting" || state.phase === "closed") { /* rien à répéter */ }
+          else if (!outside) pushToast(`Serveur : ${state.lastError.message}`);
           else if (!outsideWorld) pushToast(`Serveur : ${state.lastError.message}. ${WAY_BACK}`);
           // Un refus muet, pas une resynchronisation en cours (§7) : on peut
           // reproposer le bouton tout de suite plutôt que d'attendre en vain.
@@ -2087,6 +2092,7 @@ export function App() {
         showContract(undefined);
         showReturn(undefined);
         ask(undefined);
+        showSent(sentRef.current = {});
         freshSim = true;
         // Une partie interrompue n'est toujours pas sauvegardée par le joueur.
         savedTick = rescued ? 0 : null;
@@ -2099,6 +2105,7 @@ export function App() {
       onError: showError,
     });
     setSlowdown(undefined);
+    showSent(sentRef.current = {});
     bridgeRef.current = bridge;
     // Journal neuf pour cette session (solo neuf, ou nouvelle salle multi) :
     // pas remis à zéro par un `load` ou une resynchronisation en cours de jeu.
@@ -3685,6 +3692,27 @@ export function App() {
       window.removeEventListener("keydown", escape);
     };
   }, [reliefOpen, helped, prey, activePanel, session]);
+  /** Un seul choix par page : le moteur garde le premier reçu, en pause comme en marche. */
+  const decide = (page: string, choice: string, order: () => Uint8Array): boolean => {
+    const tick = albumFrame.current?.tick ?? stats.tick;
+    if (awaiting(sentRef.current[page], tick)) return false;
+    showSent(sentRef.current = { ...sentRef.current, [page]: { choice, tick } });
+    bridgeRef.current?.issue(order());
+    return true;
+  };
+  const sentOn = (page: string) => {
+    const sent = sentChoices[page];
+    return awaiting(sent, stats.tick) ? sentLine(stats.paused, sent.choice) : undefined;
+  };
+  const reunionPage = "reunion " + reunion[0];
+  const starsPage = ["stars", stars[0], stars[18]].join(" ");
+  const lessonPage = ["lesson", lesson[0], lesson[15]].join(" ");
+  const basketPage = "basket " + basket[0];
+  const frostPage = ["frost", stats.frost[0], stats.frost[24]].join(" ");
+  const beaconPage = ["beacon", stats.beacon[0], stats.beacon[6]].join(" ");
+  const storyPage = (returning ? "reprise " : "story ") + page[1] + page[0];
+  const storySent = sentChoices[storyPage];
+  const travelerPage = ["traveler", travelerVisit, stats.traveler[0]].join(" ");
   const decideRelief = (accept: boolean) => {
     bridgeRef.current?.issue(encodeRelieve(helped, helper, prey, previousJob, accept));
     setReliefOpen(false);
@@ -4239,25 +4267,30 @@ export function App() {
             <AidPanel session={net} compare={compare} key={"aid-" + roomTile} tile={roomTile} net={worldNet} globe={globe} contract={stats.contract}
               status={stats.aidStatus} send={o => worldRef.current?.orderAid(o)} close={() => openBook(false)} />}
           {leaf === "reunion" && <ReunionPage data={reunion} notes={stats.storyNotes} renderer={rendererRef}
-            order={choice => bridgeRef.current?.issue(encodeReunion(reunion[1], reunion[2], choice))}
+            sent={sentOn(reunionPage)}
+            order={choice => decide(reunionPage, choice ? "se retrouver" : "laisser souffler", () => encodeReunion(reunion[1], reunion[2], choice))}
             fold={() => { foldReunion(reunionKey); rest(); }} album={openAlbum} />}
           {leaf === "stars" && stars.length > 18 && <StonePage data={stars} notes={stats.storyNotes}
-            renderer={rendererRef} order={choice => bridgeRef.current?.issue(encodeStone(choice))}
+            renderer={rendererRef} sent={sentOn(starsPage)}
+            order={choice => decide(starsPage, ["ne pas partir", "suivre la piste", "renoncer à la sortie", "passer la piste"][choice], () => encodeStone(choice))}
             fold={() => { foldStars(starKey); rest(); }} album={openAlbum} />}
           {leaf === "stars" && stars.length === 18 && <StarPage data={stars} names={stats.storyNotes.stars?.[0]} result={stats.storyNotes.starsResult?.[0]}
-            renderer={rendererRef} order={choice => bridgeRef.current?.issue(encodeStars(choice))}
+            renderer={rendererRef} sent={sentOn(starsPage)}
+            order={choice => decide(starsPage, ["préserver leur repos", "observer près du camp", "observer à l’horizon dégagé", "écourter la sortie"][choice], () => encodeStars(choice))}
             fold={() => { foldStars(starKey); rest(); }} album={openAlbum} />}
           {leaf === "lesson" && <LessonPage openAlbum={openAlbum} levels={levels} data={lesson} names={stats.names} memory={stats.storyNotes.lesson?.[0]}
             result={stats.storyNotes.soloBuild?.[0]}
-            assign={site => bridgeRef.current?.issue(encodeAssignBuild(site))}
+            sent={sentOn(lessonPage)}
+            assign={site => decide(lessonPage, site === undefined ? "garder les priorités" : "confier le chantier", () => encodeAssignBuild(site))}
             focus={(x, y) => rendererRef.current?.frameOn(x + .5, y + .5, 1.6)}
             select={id => { actionsRef.current?.selectPawn(id); actionsRef.current?.focusPawn(id); }}
-            answer={teach => bridgeRef.current?.issue(encodeTeachBuild(teach))}
+            answer={teach => decide(lessonPage, teach ? "transmettre" : "avancer seul", () => encodeTeachBuild(teach))}
             fold={() => { foldLesson(lessonKey); rest(); }} />}
           {leaf === "basket" &&
             <HarvestPage openAlbum={openAlbum} data={basket} speed={stats.speed} names={stats.names} memory={stats.storyNotes.basket?.[0]}
               focus={(x,y) => rendererRef.current?.frameOn(x + .5, y + .5, 1.6)}
-              answer={share => bridgeRef.current?.issue(encodeHarvestMeal(share))}
+              sent={sentOn(basketPage)}
+              answer={share => decide(basketPage, share ? "partager le repas" : basket[0] === 8 ? "annuler le partage" : "garder les provisions", () => encodeHarvestMeal(share))}
               fold={() => { foldBasket(basketKey); rest(); }} />}
           {leaf === "meal" && <MissedMeal data={meal} close={() => { foldMeal(meal[7]); rest(); }}
               focus={(x,y) => rendererRef.current?.frameOn(x + .5, y + .5, 1.6)}
@@ -4268,8 +4301,9 @@ export function App() {
           {leaf === "frost" && <FrostPage data={stats.frost} names={stats.names}
               read={async () => await bridgeRef.current?.rpc("frost", true) as number[]}
               focus={(x, y) => rendererRef.current?.frameOn(x + .5, y + .5, 1.6)}
-              supply={(id, job, item, count) => bridgeRef.current?.issue(encodeBringFodder(id, job, item, count))}
-              order={(action, id, job) => bridgeRef.current?.issue(encodeFrost(action, id, job))}
+              sent={sentOn(frostPage)}
+              supply={(id, job, item, count) => decide(frostPage, "ration portée par " + stats.names[id], () => encodeBringFodder(id, job, item, count))}
+              order={(action, id, job) => decide(frostPage, action === 3 ? "laisser la soirée libre" : "envoyer " + stats.names[id], () => encodeFrost(action, id, job))}
               close={() => { hideNight(nightKey); rest(); }} />}
           {!compact && (!leaf || leaf === "beacon") && free && stats.frost.length > 0 && !nightOpen && !stats.frost[14] &&
             <aside className="first-steps beacon-page frost-return"><button onClick={() => hideNight("")}>La première gelée</button></aside>}
@@ -4283,10 +4317,14 @@ export function App() {
               focus={() => passage
                 ? rendererRef.current?.frameOn(stats.beacon[7] + .5, stats.beacon[8] + .5, 3)
                 : actionsRef.current?.focusTile(stats.beacon[1], stats.beacon[2])}
-              order={(id, job, stop, phase = stats.beacon[0]) => bridgeRef.current?.issue(encodeBeacon(phase, id, job, stop))} />}
+              sent={sentOn(beaconPage)}
+              order={(id, job, stop, phase = stats.beacon[0]) => decide(beaconPage,
+                stop ? phase > 0 && phase < 4 ? "rappeler" : "refuser" : (phase === 9 ? "guider avec " : "envoyer ") + stats.names[id],
+                () => encodeBeacon(phase, id, job, stop))} />}
           {storyShown &&
             <StoryPage folded={storyFolded} fold={foldStoryPage} compact={compact} returning={returning} key={page[1] + page[0]} data={page} tool={setTool}
-            requested={requested}
+            requested={requested} paused={stats.paused}
+            sent={awaiting(storySent, stats.tick) ? Number(storySent.choice) : undefined}
             aid={ownCamp ? () => openBook(true) : undefined}
             contract={inContracts} back={backToStory} other={stats.story[1]}
             close={() => { backToStory(); if (storyRank(stats.story) !== CHOICE) rest(); }}
@@ -4299,8 +4337,7 @@ export function App() {
             }}
             choose={(serial, choice) => {
               ask("story");
-              if (choice === 3) showReturn(String(serial));
-              bridgeRef.current?.issue(encodeChooseStory(serial, choice));
+              if (decide(storyPage, String(choice), () => encodeChooseStory(serial, choice)) && choice === 3) showReturn(String(serial));
             }} />}
           {(storyBeside || leaf !== "reunion") && !storyTucked && page.length === 0 && stats.traveler.length > 0 && (
             <TravelerPage key={travelerVisit} folded={storyFolded} fold={foldStoryPage} hidden={activePanel !== null || !!stats.inspect || stats.selection.length > 0}
@@ -4316,8 +4353,9 @@ export function App() {
               }}
               order={(action, id, site) => {
                 ask("traveler"); // l'issue reste affichée jusqu'au départ
-                bridgeRef.current?.issue(site ? encodeHostTraveler(id, site.x, site.y) : encodeAidTraveler(action, id));
-              }} />
+                decide(travelerPage, "envoyer " + stats.colonistBadges.find((c) => c.id === id)?.name,
+                  () => site ? encodeHostTraveler(id, site.x, site.y) : encodeAidTraveler(action, id));
+              }} sent={sentOn(travelerPage)} />
           )}
           <ColonistBar
             colonists={stats.colonistBadges}
@@ -5242,6 +5280,16 @@ function Lobby({
   onGoHome: () => void;
   onStart: () => void;
 }) {
+  const leave = <>
+    {onBackToWorld && (
+      <button className="wide" onClick={onBackToWorld}>
+        Retour au monde
+      </button>
+    )}
+    <button className="wide" onClick={onGoHome}>
+      Retour à l'accueil
+    </button>
+  </>;
   if (net === null || net.phase === "connecting") {
     return (
       <div className="overlay">
@@ -5250,8 +5298,13 @@ function Lobby({
             {net?.reconnecting ? `Reconnexion à la salle ${room}…` : `Connexion à la salle ${room}…`}
           </div>
           {net?.reconnecting && net.attempts > 0 && (
-            <div className="help">Tentative {net.attempts}…</div>
+            <div className="help" role="status">
+              {net.lastError?.code === "room_full"
+                ? "La salle est pleine. Votre place d’avant la coupure peut encore se libérer, nouvel essai pendant une trentaine de secondes."
+                : `Tentative ${net.attempts}…`}
+            </div>
           )}
+          {leave}
         </div>
       </div>
     );
@@ -5263,29 +5316,25 @@ function Lobby({
     // `MAX_RECONNECT_ATTEMPTS`) le laisse à vrai — c'est le seul cas où on
     // propose de relancer plutôt que de renvoyer vers le monde ou l'accueil.
     const abandoned = net.reconnecting;
+    // Refusé à l'entrée ou après la coupure : la place peut se libérer plus tard.
+    const full = !abandoned && net.lastError?.code === "room_full";
     const doubt = net.atRisk && describeDoubt(net.atRisk);
     return (
       <div className="overlay">
         <div className="card">
-          <div className="card-title">{abandoned ? "Serveur injoignable" : net.playerId === null ? "Salle inaccessible" : "Connexion perdue"}</div>
+          <div className="card-title">{abandoned ? "Serveur injoignable" : full ? "Salle pleine" : net.playerId === null ? "Salle inaccessible" : "Connexion perdue"}</div>
           <div className="help">
-            {net.lastError ? net.lastError.message : "Le serveur a fermé la connexion."}
+            {full ? `Toutes les places de la salle ${room} sont prises. Réessayez quand quelqu’un en sera sorti.`
+              : net.lastError && net.lastError.code !== "room_full" ? net.lastError.message : "Le serveur a fermé la connexion."}
             {abandoned ? ` Après ${net.attempts} tentative${net.attempts > 1 ? "s" : ""} de reconnexion.` : ""}
           </div>
           {doubt && <div className="help"><strong>{doubt.title}</strong> {doubt.text}</div>}
-          {abandoned && (
+          {(abandoned || full) && (
             <button className="wide primary" onClick={onRetry}>
               Réessayer
             </button>
           )}
-          {onBackToWorld && (
-            <button className="wide" onClick={onBackToWorld}>
-              Retour au monde
-            </button>
-          )}
-          <button className="wide" onClick={onGoHome}>
-            Retour à l'accueil
-          </button>
+          {leave}
         </div>
       </div>
     );

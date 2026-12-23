@@ -38,7 +38,12 @@ export interface Heights {
   readonly hint: number;
   /** `GUIDE_TAB` si « Premiers pas » est affiché. */
   readonly guide?: number;
+  /** Haut du feuillet ouvert, 0 sans feuillet. */
+  readonly sheet?: number;
 }
+
+/** Plancher d'un feuillet ouvert, celui des feuilles de style. */
+export const SHEET_LEAST = 160;
 
 /**
  * Partage la hauteur réelle du petit écran : alertes et étiquettes d'abord,
@@ -73,6 +78,8 @@ export function foldsFor(h: Heights, sideways: boolean, beside: boolean, narrow:
     };
     free("portraits", narrow ? 221 - 155 : 205 - 135);
     if (h.hint > 0) free("hint", h.hint);
+    // Sous un feuillet à son plancher, la consigne passerait dessous : elle attend.
+    if (h.sheet && h.hint > 0) fold("hint", SHEET_LEAST, h.window - h.sheet - (narrow ? 92 : 109) - h.alerts - h.row - h.hint);
     free("resources", narrow ? 155 - 107 : 135 - 88);
   }
   fold("guide", GUIDE_ROOM, room);
@@ -127,6 +134,7 @@ export function fitHud(): boolean {
   const heights = {
     window: window.innerHeight,
     guide: document.querySelector(".first-steps:not(.traveler, .beacon-page, .aid-panel)") ? GUIDE_TAB : 0,
+    sheet: document.querySelector('.traveler[data-open="true"], .beacon-page[data-open="true"], .aid-panel')?.getBoundingClientRect().top ?? 0,
     alerts: tall(".status-alarm"),
     // Grand écran, la consigne est une étiquette de la rangée : sa hauteur y est déjà comptée.
     hint: compact ? tall(".tool-hint") : 0,
@@ -177,9 +185,8 @@ export function clearBand(): ClearBand | null {
 }
 
 /**
- * Rectangles de l'interface que les étiquettes de la carte évitent : feuillets,
- * messages et commandes, plus tout le reste du HUD sur petit écran, où un message
- * qui déborderait sous un feuillet attend, caché, que la place se libère.
+ * Rectangles de l'interface que les étiquettes de la carte évitent, sur tous les écrans.
+ * Un message qui déborderait sous un feuillet attend, caché, que la place se libère.
  */
 export function hudRects(): Rect[] {
   const compact = query().matches;
@@ -198,6 +205,7 @@ export function hudRects(): Rect[] {
     const box = toast.getBoundingClientRect();
     toast.style.visibility = covers.some((s) => overlaps(s, box)) ? "hidden" : "";
   }
-  return [...sheets, ...rects(".toast, .command-dock"),
-    ...compact ? rects(".minimap, .colony-status, .colonist-bar, .resource-strip, .colony-header") : []];
+  return [...sheets, ...rects(".toast, .command-dock, .minimap, .colony-header, .field-compass, " + PANELS + ", "
+    // Petit écran, ces rangées prennent la largeur ; au bureau, la carte se voit entre leurs éléments.
+    + (compact ? ".colony-status, .tool-hint, .colonist-bar, .resource-strip" : ".colony-status > *, .colonist-bar > *, .resource-strip > *"))];
 }

@@ -153,8 +153,8 @@ body { --panel-top: 205px; }
 .options-row button.active, .journal-filters button.active { background: var(--ui-accent); color: #25291e !important; border-color: var(--ui-accent); }
 .stock-list { list-style: none; margin: 0; padding: 0; }
 .stock-list li { display: flex; gap: 10px; align-items: center; padding: 9px 4px; border-bottom: 1px solid #69715844; }
-.stock-name { text-transform: capitalize; flex: 1; }
-.stock-name small { display: block; text-transform: none; font-size: 10px; color: var(--ui-muted); }
+.stock-name { flex: 1; }
+.stock-name small { display: block; font-size: 10px; color: var(--ui-muted); }
 .stock-list strong { color: var(--ui-accent); font-variant-numeric: tabular-nums; }
 .diagnostics { padding: 10px; background: #0002; border-radius: 7px; color: var(--ui-muted); font-size: 11px; overflow-wrap: anywhere; }
 .diagnostics summary { cursor: pointer; font-size: 12px; }
@@ -313,7 +313,6 @@ body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-hei
 .first-steps h2 { margin: 10px 0 4px; font-size: 15px; font-weight: 550; }
 .first-steps p { margin: 6px 0; }
 .first-steps button { padding: 5px 7px; border: 1px solid var(--ui-line); border-radius: 5px; background: var(--ui-raised); color: var(--ui-text); }
-.first-steps button:hover { border-color: var(--ui-accent); }
 .first-steps-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .first-steps kbd { color: var(--ui-accent); margin-left: 4px; }
 .first-steps-success { color: var(--ui-accent); }

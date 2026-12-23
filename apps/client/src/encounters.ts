@@ -61,6 +61,26 @@ export function choiceLeft(kind: keyof typeof RANKS, data: Row): number | undefi
   return LEFT[kind]?.(data);
 }
 
+/** Choix déjà parti pour une page : le moteur garde le premier, un second ne vaudrait rien. */
+export interface SentChoice {
+  readonly choice: string;
+  readonly tick: number;
+}
+
+/** Au-delà (2 s à ×1), l'ordre a été refusé ou perdu : la page redonne la main. */
+const SENT_TICKS = 120;
+
+/** En pause, les ticks n'avancent pas : le choix attend aussi longtemps qu'elle. */
+export function awaiting(sent: SentChoice | undefined, tick: number): sent is SentChoice {
+  return sent !== undefined && tick - sent.tick <= SENT_TICKS;
+}
+
+/** État du choix parti, jamais annoncé comme appliqué. */
+export function sentLine(paused: boolean, choice?: string): string {
+  return [paused ? "Choix retenu" : "Choix envoyé", choice, paused ? "s’applique à la reprise" : "en attente de confirmation"]
+    .filter(Boolean).join(" · ");
+}
+
 /** Un autre choix ouvert que la page `leaf` attend-il ? Sinon, la replier rend la carte. */
 export function choiceWaits(sheets: readonly Sheet[], leaf?: SheetId): boolean {
   return sheets.some((s) => s.open && s.rank === CHOICE && s.id !== leaf);
