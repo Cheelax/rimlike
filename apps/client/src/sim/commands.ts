@@ -280,9 +280,9 @@ export function encodeReplaceMedic(serial: number, seen: number, patient: number
   return WasmSim.encode_replace_medic(serial, seen, patient, owner, candidate.id, candidate.job, candidate.first, candidate.danger);
 }
 // Le trajet peut évoluer entre la lecture et le bundle. Le joueur voit le plafond accepté.
-export function encodeMedicSupport(row: Uint32Array, medic: number, candidate: {id: number, job: number, first: number, danger: number}) {
+export function encodeMedicSupport(row: Uint32Array, medic: number, candidate: {id: number, job: number, first: number, danger: number}, meet = false) {
   return encodeReplaceMedic(row[0], row[1], medic, row[4], {
-    ...candidate, first: candidate.first + 60, danger: candidate.danger + 0x80000000,
+    ...candidate, first: candidate.first + 60, danger: candidate.danger + (meet ? 0xc0000000 : 0x80000000),
   });
 }
 export function encodeFirstAid(serial: number, seen: number, patient: number, helper: number, job: number, cancel: boolean): Uint8Array {

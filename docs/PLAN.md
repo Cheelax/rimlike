@@ -670,6 +670,13 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-23 — **Rendez-vous à couvert.** Après le premier pansement,
+  le titulaire blessé peut remonter le trajet du renfort sur huit cases
+  au plus. Choix explicite car le renfort perd du temps de combat et
+  peut rester exposé. La portée est vérifiée pendant le repli, le retour
+  du danger libère le blessé et conserve le soin. Protocole 44.
+  [Délais, exposition et survie](benchmarks/recits/rendez-vous.md).
+
 - 2026-12-23 — **Soutien après compression.** Le secouriste qui saigne
   peut devenir le patient d'un second Tend. Le premier reste au chevet
   et conserve son travail. Commande 45 conditionnelle, protocole 43.

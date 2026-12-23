@@ -63,6 +63,7 @@ entière, et l'identité à K = 1 puisque `tick % 1 == 0` est toujours vrai.
 
 | constante | famille | raison |
 |---|---|---|
+| Rendez-vous du secouriste, 480 ticks maximum après pansement | physique | borne la marche et l’attente de compression à huit secondes à ×1, même à K30 |
 | `BASE_SPEED` = 18 | physique | 4,2 cases/s : la marche est ce qu'on regarde, elle ne change pas |
 | `HUNGER_DECAY` = `NEED_MAX / TICKS_PER_DAY` | jours | la faim tombe en un jour de jeu ; appliquée un tick sur K (voir la règle des besoins) |
 | `REST_DECAY` = `NEED_MAX × 2 / (3 × TICKS_PER_DAY)` | jours | idem : un jour et demi d'éveil |

@@ -30,7 +30,13 @@ impl Orders {
         self.active.iter().any(|m| m.helper == id)
     }
 }
-// Commande 45 : le bit fort distingue un second soin du transfert.
+mod meeting;
+
+// Commande 45, bits 31 et 30 de danger. Le bit 30 seul est invalide.
+// Dans follow, 128 réserve le repli avant le départ, 1 et 2 restent
+// les reprises normales. Une reprise consomme aussi la demande de repli.
+const MEET: u32 = 1 << 30;
+const PENDING: u8 = 128;
 const SUPPORT: u32 = 1 << 31;
 
 struct Estimate {
@@ -338,6 +344,11 @@ impl Sim {
                 .map(|_| u32::MAX)
                 .or(baseline)
                 .map(|limit| self.replacement_reason(p, &row, limit));
+            let reason = if dressing.is_some() && reason == Some(0) {
+                Some(self.cover(&route).map_or(0, |n| (n as u32 + 1) << 8))
+            } else {
+                reason
+            };
             rows.push(row.encode(p, reason));
         }
         rows.sort_unstable_by_key(|r| (r[6], r[0]));
@@ -369,12 +380,21 @@ impl Sim {
         let contact =
             (stale || self.tail.aid.follow.iter().any(|r| r.0 == p.id)).then(|| patient.tile());
         let mut arrival = p.clone();
-        let walk = self.walk_until(&mut arrival, route, contact)?;
+        let mut walk = self.walk_until(&mut arrival, route, contact)?;
+        // En repli, les deux marches se font en parallèle vers la même case.
+        let meeting = matches!(patient.job, Job::MeetMedic {helper,..} if helper==p.id);
+        let mut destination = patient.tile();
+        if meeting {
+            let mut moving = patient.clone();
+            let retreat: Vec<_> = patient.path.iter().rev().copied().collect();
+            walk = walk.max(self.walk_until(&mut moving, &retreat, None)?);
+            destination = moving.tile();
+        }
         let finish = walk
             + (self.scaled(TEND_TICKS) * 100)
                 .saturating_sub(progress)
                 .div_ceil(step);
-        let first = if chebyshev(arrival.tile(), patient.tile()) > 1 {
+        let first = if chebyshev(arrival.tile(), destination) > 1 {
             // Le rendez-vous est périmé. Une éventuelle reprise reste inconnue.
             u32::MAX
         } else if patient.is_bleeding() {
@@ -396,6 +416,18 @@ impl Sim {
             .collect();
         if stale && points.last() != Some(&arrival.tile()) {
             points.push(arrival.tile());
+        }
+        if meeting {
+            // Le chemin du patient est déjà rangé de la jonction vers lui.
+            for &(x, y) in &patient.path {
+                let tile = (x.into(), y.into());
+                if points.last() != Some(&tile) {
+                    points.push(tile);
+                }
+            }
+            if points.last() != Some(&patient.tile()) {
+                points.push(patient.tile());
+            }
         }
         let danger = self.route_danger(&points);
         Some(Estimate {
@@ -437,6 +469,9 @@ impl Sim {
             ),
             _ => return,
         };
+        if replace.is_some_and(|(_, _, d)| d & (SUPPORT | MEET) == MEET) {
+            return;
+        }
         if serial != self.tail.aid.serial || (self.tick as u32).wrapping_sub(seen) > 120 {
             return;
         }
@@ -479,7 +514,8 @@ impl Sim {
                 };
                 if self.replacement_reason(p, &row, u32::MAX) != 0
                     || row.first > delay
-                    || row.danger > (danger & !SUPPORT)
+                    || row.danger > (danger & !(SUPPORT | MEET))
+                    || (danger & MEET != 0 && self.cover(&route).is_none())
                 {
                     return;
                 }
@@ -527,7 +563,16 @@ impl Sim {
         };
         self.pawns[i].set_path(route);
         self.tail.aid.serial = self.tail.aid.serial.wrapping_add(1).max(1);
-        self.aid_note(&mission, "ordre reçu", false);
+        if replace.is_some_and(|(_, _, d)| d & (SUPPORT | MEET) == SUPPORT | MEET) {
+            self.tail.aid.follow.push((helper, PENDING));
+            self.aid_note(
+                &mission,
+                "ordre reçu · rendez-vous après le pansement",
+                false,
+            );
+        } else {
+            self.aid_note(&mission, "ordre reçu", false);
+        }
         self.tail.aid.active.push(mission);
     }
     fn aid_note(&mut self, m: &Mission, reason: &str, completed_tick: bool) {
@@ -544,6 +589,7 @@ impl Sim {
     }
     pub(super) fn end_aid(&mut self, helper: u32, reason: &str) {
         if let Some(i) = self.tail.aid.active.iter().position(|m| m.helper == helper) {
+            self.release_meeting(helper);
             let m = self.tail.aid.remove(i);
             self.aid_note(&m, reason, false);
         }
@@ -560,6 +606,11 @@ impl Sim {
             } else {
                 "interrompu · autre priorité"
             };
+            // Une interruption du premier soin ne reporte pas le rendez-vous
+            // sur un autre patient. Le renfort conserve son ordre de soin.
+            if let Some(m) = self.tail.aid.active.iter().find(|m| m.patient == p.id) {
+                self.tail.aid.follow.retain(|r| *r != (m.helper, PENDING));
+            }
             self.end_aid(p.id, reason)
         }
     }
@@ -572,6 +623,7 @@ impl Sim {
             .find(|m| m.helper == self.pawns[i].id && m.patient == target)
             .cloned()
         {
+            self.release_meeting(m.helper);
             self.aid_note(&m, "saignement arrêté", true)
         }
     }
@@ -583,6 +635,7 @@ impl Sim {
             .iter()
             .position(|m| m.patient == target && m.helper == self.pawns[i].id)
         {
+            self.release_meeting(self.pawns[i].id);
             let m = self.tail.aid.remove(index);
             self.aid_note(&m, "pansement terminé", true)
         }
@@ -609,7 +662,7 @@ impl Sim {
             .follow
             .iter()
             .find(|r| r.0 == helper)
-            .map_or(0, |r| r.1);
+            .map_or(0, |r| r.1 & !PENDING);
         let from = p.tile();
         let to = self.pawns[k].tile();
         let reason = if retries >= 2 {
@@ -765,7 +818,7 @@ mod tests {
     fn support(s: &Sim) -> Command {
         let r = s.first_aid(3);
         assert_eq!(r[2], 5);
-        assert_eq!(r[15], 0);
+        assert_eq!(r[15] & 255, 0);
         Command::ReplaceMedic {
             serial: r[0],
             seen: r[1],
@@ -1117,3 +1170,85 @@ mod tests {
 
 #[cfg(test)]
 mod paired;
+
+#[cfg(test)]
+#[test]
+fn delayed_support() {
+    for at in [822, 829, 831] {
+        for meet in [false, true] {
+            let mut s =
+                Sim::restore(include_bytes!("../tests/fixtures/compression-v42.bin")).unwrap();
+            let mut stopped = 0;
+            for d in 780..=1300 {
+                if d == at {
+                    let r = s.first_aid(3);
+                    let c = Command::ReplaceMedic {
+                        serial: r[0],
+                        seen: r[1],
+                        patient: 3,
+                        owner: r[4],
+                        helper: r[6],
+                        job: r[7] as u8,
+                        delay: r[12] + 60,
+                        danger: SUPPORT | if meet { MEET } else { 0 } | r[10],
+                    };
+                    s.order_aid(&c);
+                    assert_eq!(s.medic(3).unwrap().id, 2);
+                    let b = s.snapshot();
+                    let mut rival = c.clone();
+                    if let Command::ReplaceMedic { danger, .. } = &mut rival {
+                        *danger ^= MEET;
+                    }
+                    s.order_aid(&rival);
+                    s.order_aid(&c);
+                    assert_eq!(s.snapshot(), b);
+                }
+                if d == 960 {
+                    assert!(!s.pawns[0].needs_tending());
+                    assert_eq!(s.pawns[2].job.code() == 46, meet);
+                }
+                if d == 1000 && meet {
+                    let view = s.first_aid(3);
+                    assert_ne!(view[10], u32::MAX);
+                    assert!(view[12] > 1);
+                    let mut copy = Sim::restore(&s.snapshot()).unwrap();
+                    assert_eq!(copy.snapshot(), s.snapshot());
+                    let mut fire = copy.clone();
+                    let Job::MeetMedic { at, .. } = fire.pawns[2].job else {
+                        unreachable!()
+                    };
+                    fire.map.set_fire(at.0.into(), at.1.into(), 1);
+                    fire.step(&[]);
+                    assert!(!matches!(fire.pawns[2].job, Job::MeetMedic { .. }));
+                    // Le feu sous le renfort interrompt aussi le soin.
+                    assert!(!fire.tail.aid.assigned(2));
+                    copy.order_aid(&Command::FirstAid {
+                        serial: copy.tail.aid.serial,
+                        seen: copy.tick as u32,
+                        patient: 3,
+                        helper: 2,
+                        job: 17,
+                        cancel: true,
+                    });
+                    assert!(copy.medic(3).is_none());
+                    assert_eq!(copy.pawns[2].job.code(), 0);
+                    assert!(!copy.pawns[2].is_moving());
+                }
+                if meet && d == 1116 {
+                    // L'archer est à nouveau à portée. Le repli cesse,
+                    // Thomas conserve sa réservation et sa progression.
+                    assert!(!matches!(s.pawns[2].job, Job::MeetMedic { .. }));
+                    assert_eq!(s.medic(3).unwrap().id, 2);
+                }
+                if !meet && [1225, 1226].contains(&d) {
+                    assert_eq!(s.tail.aid.assigned(2), d == 1225);
+                }
+                if !s.pawns[2].is_bleeding() && stopped == 0 {
+                    stopped = d;
+                }
+                s.step(&[]);
+            }
+            assert_eq!(stopped, if meet { 1154 } else { 0 });
+        }
+    }
+}

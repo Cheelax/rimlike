@@ -302,7 +302,7 @@ fn support_cohort() {
                 }
                 seen = true;
                 let mut k = 6;
-                while k < r.len() && r[k + 9] != 0 {
+                while k < r.len() && r[k + 9] & 255 != 0 {
                     k += 10 + 2 * r[k + 8] as usize;
                 }
                 if k == r.len() {
@@ -322,6 +322,9 @@ fn support_cohort() {
                         delay: r[k + 6] + 60,
                         danger: r[k + 4] | (1 << 31),
                     };
+                    for delay in [42, 49, 51, 90] {
+                        delayed(&s, label, transfer, d, p.id, delay);
+                    }
                     compare_support(&s, label, transfer, d, p, cmd);
                 }
             }
@@ -387,6 +390,107 @@ fn compare_support(s: &Sim, label: &str, transfer: &str, d: u32, p: &Pawn, cmd: 
                 for id in [patient, p.id, helper] {
                     row.push_str(&format!(",{id}"));
                     if let Some(q) = t.pawns.iter().find(|q| q.id == id && q.is_alive()) {
+                        row.push_str(&format!(
+                            ",1,{},{},{},{},{}",
+                            u8::from(q.is_downed()),
+                            q.hp,
+                            q.blood,
+                            q.bleed_rate(),
+                            q.injuries.len()
+                        ));
+                    } else {
+                        row.push_str(",0,,,,,");
+                    }
+                }
+                println!("{row}");
+            }
+        }
+    }
+}
+
+fn delayed(s: &Sim, label: &str, transfer: &str, d: u32, id: u32, delay: u32) {
+    let mut ready = s.clone();
+    for _ in 0..delay {
+        ready.step(&[])
+    }
+    let r = ready.first_aid(id);
+    assert_eq!(r[2], 5);
+    let mut k = 6;
+    while k < r.len() && r[k + 9] & 255 != 0 {
+        k += 10 + 2 * r[k + 8] as usize
+    }
+    if k >= r.len() {
+        println!("absent,{label},{transfer},{delay}");
+        return;
+    }
+    let helper = r[k];
+    let patient = r[4];
+    for mode in 0..3 {
+        let mut t = ready.clone();
+        let mut accepted = false;
+        if mode != 0 {
+            let cmd = Command::ReplaceMedic {
+                serial: r[0],
+                seen: r[1],
+                patient: id,
+                owner: patient,
+                helper,
+                job: r[k + 1] as u8,
+                delay: r[k + 6] + 60,
+                danger: r[k + 4] | SUPPORT | if mode == 2 { MEET } else { 0 },
+            };
+            t.order_aid(&cmd);
+            accepted = t.tail.aid.assigned(helper);
+            if !accepted {
+                assert_eq!(t.snapshot(), ready.snapshot());
+            }
+        }
+        let mut exposure = [0; 3];
+        let mut busy = 0;
+        let mut combat = 0;
+        let mut finish = 0;
+        let mut stop = 0;
+        let mut ordered = 0;
+        let mut retreat = 0;
+        for n in d + delay + 1..=5000 {
+            let active = t.tail.aid.assigned(helper);
+            let compress = t.medic(id).is_some_and(|p| p.id == helper)
+                && t.patient(id).is_some_and(|p| p.is_bleeding());
+            t.step(&[]);
+            for target in [patient, id] {
+                let reservations=t.pawns.iter().filter(|p| {
+                    matches!(p.job,Job::Tend{target:x,..}|Job::Rescue{target:x,..} if x==target)
+                });
+                assert!(reservations.count() <= 1);
+            }
+            for (i, key) in [patient, id, helper].into_iter().enumerate() {
+                if let Some(q) = t.pawns.iter().find(|q| q.id == key && q.is_alive()) {
+                    exposure[i] += u32::from(t.route_danger(&[q.tile()]) > 0);
+                    if i == 0 && finish == 0 && !q.needs_tending() {
+                        finish = n;
+                    }
+                    if i == 1 {
+                        if compress && stop == 0 && !q.is_bleeding() {
+                            stop = n;
+                            ordered = u8::from(active);
+                        }
+                        retreat += u32::from(matches!(q.job, Job::MeetMedic { .. }));
+                    }
+                    if i == 2 {
+                        busy += u32::from(matches!(q.job,Job::Tend{target,..} if target==id));
+                        combat +=
+                            u32::from(matches!(q.job, Job::Attack { .. } | Job::Defend { .. }));
+                    }
+                }
+            }
+            if n == 1800 || n == 5000 {
+                let mut row = format!(
+                    "rdv,{label},{transfer},{d},{delay},{mode},{},{n},{finish},{stop},{ordered},{retreat},{busy},{combat}",
+                    u8::from(accepted)
+                );
+                for (i, key) in [patient, id, helper].into_iter().enumerate() {
+                    row.push_str(&format!(",{key},{}", exposure[i]));
+                    if let Some(q) = t.pawns.iter().find(|q| q.id == key && q.is_alive()) {
                         row.push_str(&format!(
                             ",1,{},{},{},{},{}",
                             u8::from(q.is_downed()),

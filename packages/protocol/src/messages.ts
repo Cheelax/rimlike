@@ -54,7 +54,8 @@
 // Version 41 : remplacement du secouriste automatique en marche.
 // Version 42 : correction des trajets de triage automatique.
 // Version 43 : secours au titulaire après compression.
-export const PROTOCOL_VERSION = 43;
+// Version 44 : repli facultatif après pansement, activité 46.
+export const PROTOCOL_VERSION = 44;
 
 /** Ticks de simulation par seconde. Contrat partagé par tous les clients. */
 export const TICK_RATE = 60;

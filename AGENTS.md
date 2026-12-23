@@ -554,3 +554,8 @@ Contrats ajoutés le 2026-12-23 (trajet du triage) :
 Contrats ajoutés le 2026-12-23 (soutien après compression) :
 - Protocole 43. Commande 45, bit fort de danger pour soigner le
   secouriste. firstAid en état 5, voir docs/protocol.md. Snapshot inchangé.
+
+Contrats ajoutés le 2026-12-23 (rendez-vous à couvert) :
+- Protocole 44, commande 45 avec bits 31 et 30 de danger. Activité 46
+  MeetMedic en fin de Job, suivi 128 en attente du premier pansement.
+  En état 5 de firstAid, motif sur huit bits puis indice du repli prévu.
