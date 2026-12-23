@@ -24,9 +24,10 @@ function wrap(sim: WasmSim, offset: number, places: number[]) {
   };
 }
 
-it.each([46_201, 102_147, 59_822, 70_000, 13_202, 5_641, 2_148, 18_001, 16_081, 8_281, 500, 22_166, 100_603, 655_561, 6_483, 6_482, 6_480, 0, 28_920, 57_721, 19_801, 13_201, 47_204, 100_800, 24_401, 7_600, 9_027, 10_799])("retrouve le même choix et le même hash après coupure au tick %i", async (offset) => {
+it.each([46_202, 46_201, 102_147, 59_822, 70_000, 13_202, 5_641, 2_148, 18_001, 16_081, 8_281, 500, 22_166, 100_603, 655_561, 6_483, 6_482, 6_480, 0, 28_920, 57_721, 19_801, 13_201, 47_204, 100_800, 24_401, 7_600, 9_027, 10_799])("retrouve le même choix et le même hash après coupure au tick %i", async (offset) => {
   const { memory } = initSync({ module: readFileSync(new URL("../src/wasm/sim_bg.wasm", import.meta.url)) });
-  const supply = offset === 46_201;
+  const deferred = offset === 46_202;
+  const supply = deferred || offset === 46_201;
   const paving = supply || offset === 102_147;
   const cache = offset === 59_822 || paving;
   const weighted = offset === 70_000;
@@ -72,6 +73,7 @@ it.each([46_201, 102_147, 59_822, 70_000, 13_202, 5_641, 2_148, 18_001, 16_081, 
           ? WasmSim.restore(readFileSync(new URL("../../../crates/sim/tests/fixtures/before-quarrel.bin", import.meta.url)))
           : WasmSim.new_scaled(BigInt(seed), width, height, biome ?? 4, scale ?? 1);
         sims.push(sim);
+        if (deferred) sim.step(1);
         if (missed) {
           sim.apply_encoded(WasmSim.encode_set_zone(0, 24, 30, 24, 30));
           sim.step(1);
@@ -148,25 +150,30 @@ it.each([46_201, 102_147, 59_822, 70_000, 13_202, 5_641, 2_148, 18_001, 16_081, 
     if (cache) {
       expect(a.sim().story()[1]).toBe(paving ? "Les pieds au sec" : "La cache sous la dalle");
       const serial = Number(a.sim().story()[0]);
+      const page = (sim: WasmSim) => deferred ? sim.deferred_paving() : sim.story();
+      if (deferred) {
+        a.client.issue(WasmSim.encode_choose_story(serial, 3));
+        await until(() => !!page(a.sim()).length);
+      }
       if (supply) {
-        expect(a.sim().story().slice(17)).toEqual(["21", "27", "mine"]);
+        expect(page(a.sim()).slice(17)).toEqual(["21", "27", "mine"]);
         a.client.issue(WasmSim.encode_designate(2, 21, 27, 21, 27));
-        await until(() => a.sim().story()[19] === "");
+        await until(() => page(a.sim())[19] === "");
         b.drop();
         await until(() => b.restored() > 0 && b.client.state.phase === "running" &&
-          b.sim().story()[19] === "stockpile" && a.client.tick === b.client.tick);
-        expect(b.sim().story()).toEqual(a.sim().story());
+          page(b.sim())[19] === "stockpile" && a.client.tick === b.client.tick);
+        expect(page(b.sim())).toEqual(page(a.sim()));
         b.client.issue(WasmSim.encode_set_zone(1, 21, 27, 21, 27));
-        await until(() => a.sim().story()[12] === "");
+        await until(() => page(a.sim())[12] === "");
       }
       const restores = b.restored();
-      a.client.issue(WasmSim.encode_choose_story(serial, 1));
-      b.client.issue(WasmSim.encode_choose_story(serial, supply ? 1 : 0));
-      await until(() => !!a.sim().story()[6] && a.client.tick === b.client.tick);
-      expect(b.sim().story()[6]).toBe(a.sim().story()[6]);
+      a.client.issue(WasmSim.encode_choose_story(serial, deferred ? 4 : 1));
+      b.client.issue(WasmSim.encode_choose_story(serial, deferred ? 4 : supply ? 1 : 0));
+      await until(() => !!page(a.sim())[6] && a.client.tick === b.client.tick);
+      expect(page(b.sim())[6]).toBe(page(a.sim())[6]);
       b.drop();
       await until(() => b.restored() > restores && b.client.state.phase === "running");
-      await until(() => !a.sim().story().length && a.client.tick === b.client.tick);
+      await until(() => !page(a.sim()).length && a.client.tick === b.client.tick);
       expect(b.sim().story_notes().filter(t => (paving ? /Plancher combustible|Dallage incombustible/ : /Dalle brisée|Bloc taillé/).test(t))).toHaveLength(1);
       expect(b.sim().snapshot()).toEqual(a.sim().snapshot());
       expect(errors).toEqual([]);

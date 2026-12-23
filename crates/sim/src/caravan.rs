@@ -256,6 +256,18 @@ impl Sim {
         from: (u32, u32),
         free_only: bool,
     ) -> u32 {
+        self.take_stock_where(kind, wanted, from, |s| {
+            !free_only || s.reserved_by.is_none()
+        })
+    }
+
+    pub(crate) fn take_stock_where(
+        &mut self,
+        kind: ItemKind,
+        wanted: u32,
+        from: (u32, u32),
+        eligible: impl Fn(&crate::items::ItemStack) -> bool,
+    ) -> u32 {
         if wanted == 0 {
             return 0;
         }
@@ -265,9 +277,7 @@ impl Sim {
             .iter()
             .enumerate()
             .filter(|(_, s)| {
-                s.kind == kind
-                    && (!free_only || s.reserved_by.is_none())
-                    && self.map.zone(s.x, s.y) == Zone::Stockpile
+                s.kind == kind && eligible(s) && self.map.zone(s.x, s.y) == Zone::Stockpile
             })
             .map(|(k, s)| (chebyshev(from, (s.x, s.y)), s.x, s.y, s.id, k))
             .collect();

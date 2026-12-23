@@ -57,7 +57,8 @@ it("accepte chaque variante WASM et refuse toute troncature ou suffixe", () => {
   expect(isWellFormedCommand(Uint8Array.of(40, 2))).toBe(false);
   expect(isWellFormedCommand(Uint8Array.of(39, 2))).toBe(false);
   expect(isWellFormedCommand(W.encode_choose_story(300, 2))).toBe(true);
-  expect(isWellFormedCommand(W.encode_choose_story(300, 3))).toBe(false);
+  for (const choice of [3, 4, 5]) expect(isWellFormedCommand(W.encode_choose_story(300, choice))).toBe(true);
+  expect(isWellFormedCommand(W.encode_choose_story(300, 6))).toBe(false);
   commands.push(W.encode_reunion(1, 2, 1));
   expect(isWellFormedCommand(W.encode_reunion(1, 2, 2))).toBe(false);
   commands.push(W.encode_secure_build(240, 3, 16, 20, false));

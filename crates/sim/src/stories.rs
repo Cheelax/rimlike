@@ -9,6 +9,7 @@ use crate::{Biome, EventKind, ItemKind, Sim};
 pub(crate) use bond::Bond;
 pub(crate) use memory::History;
 pub(crate) use merchant::Contract;
+pub(crate) use paving::Deferred;
 use paving::PAVING;
 use salvage::CACHE;
 use serde::{Deserialize, Serialize};
@@ -182,7 +183,14 @@ impl Sim {
     }
 
     pub(super) fn choose_story(&mut self, serial: u32, choice: u8) {
-        if choice > 1 && !(choice == 2 && (self.cache_open() || self.paving_open())) {
+        if matches!(choice, 4 | 5) {
+            self.resume_paving(serial, choice);
+            return;
+        }
+        if choice > 1
+            && !(choice == 3 && self.paving_open())
+            && !(choice == 2 && (self.cache_open() || self.paving_open()))
+        {
             return;
         }
         if self
@@ -247,6 +255,7 @@ impl Sim {
     }
 
     pub(super) fn tick_stories(&mut self) {
+        self.tick_deferred();
         self.tick_contract();
         self.tick_bond();
         if self.paving_open() {
@@ -591,7 +600,7 @@ impl Sim {
             return self.bond_page(b.serial);
         };
         if s.page == PAVING {
-            return self.paving_page(b, s);
+            return self.paving_page(b.serial, b.due, s, false);
         }
         if s.page == CACHE {
             return self.cache_page(b, s);

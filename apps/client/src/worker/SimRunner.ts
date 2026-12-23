@@ -122,6 +122,7 @@ export interface RunnerSim extends SimLike {
   frost(): number[];
   beacon(): number[];
   gathering(): number[];
+  deferredPaving(): string[];
   story(): string[];
   aidStatus(): number[];
   contract(): string[];
@@ -468,7 +469,7 @@ export class SimRunner {
       frost: sim.frost(),
       beacon: sim.beacon(),
       gathering: sim.gathering(),
-      story: sim.story(),
+      story: sim.story(), deferredPaving: sim.deferredPaving(),
       aidStatus: this.lockstep ? sim.aidStatus() : [],
       contract: sim.contract(),
       storyNotes: sim.storyNotes(),

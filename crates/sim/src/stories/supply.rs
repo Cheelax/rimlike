@@ -41,14 +41,18 @@ impl Sim {
         for (_, at, n) in stacks.into_iter().take(4) {
             if self.colonist_path(site, at).is_some() {
                 let cost = if self.map.zone(at.0, at.1) == Zone::Growing {
-                    "Le stockage remplacera une case de culture. Sinon, agrandir la réserve et attendre le transport."
+                    "Culture protégée. Agrandir la réserve hors du champ et attendre le transport."
                 } else {
                     "Tracer un stockage sur la pile. La zone restera après le récit."
                 };
                 return hint(
                     format!("{n} pierres libres au sol. {cost}"),
                     Some(at),
-                    "stockpile",
+                    if self.map.zone(at.0, at.1) == Zone::Growing {
+                        ""
+                    } else {
+                        "stockpile"
+                    },
                 );
             }
         }
@@ -101,7 +105,7 @@ impl Sim {
             {
                 let action = if new { "Miner" } else { "Minage demandé" };
                 let warning = if u64::from(work) > ticks {
-                    " Délai court, préférer le bois."
+                    " Délai court, penser au report."
                 } else {
                     ""
                 };

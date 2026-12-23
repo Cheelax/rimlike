@@ -39,6 +39,7 @@ pub(super) struct Encounter {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Tail {
     pub past_pages: u64,
+    pub deferred: Option<crate::stories::Deferred>,
     pub runoff: Option<(u64, u32, u32)>,
     pub reunion: crate::reunion::Reunion,
     pub ration: Option<crate::ration::Policy>,
@@ -63,6 +64,7 @@ pub(super) struct Tail {
     pub bond: Option<crate::stories::Bond>,
     pub history: crate::stories::History,
 }
+const DEFERRED_MARKER: u32 = 0x5260;
 const RUNOFF_MARKER: u32 = 0x525f;
 const PAGES_MARKER: u32 = 0x525e;
 const REUNION_MARKER: u32 = 0x525d;
@@ -91,7 +93,8 @@ const STORY_MARKER: u32 = 0x5247;
 const MARKER: u32 = 0x5246;
 impl Serialize for Tail {
     fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        if self.runoff.is_some()
+        if self.deferred.is_some()
+            || self.runoff.is_some()
             || self.past_pages != 0
             || !self.reunion.empty()
             || self.ration.is_some()
@@ -117,7 +120,11 @@ impl Serialize for Tail {
                 &self.portion,
                 &self.aid,
             );
-            if self.runoff.is_some() || self.past_pages != 0 || !self.reunion.empty() {
+            if self.deferred.is_some()
+                || self.runoff.is_some()
+                || self.past_pages != 0
+                || !self.reunion.empty()
+            {
                 let rest = (
                     &self.ration,
                     &self.trail,
@@ -136,7 +143,14 @@ impl Serialize for Tail {
                     self.frost.as_ref().map(|n| (n, &n.feed)),
                     &self.receipt,
                 );
-                return if self.runoff.is_some() || self.past_pages > u64::from(u32::MAX) {
+                return if let Some(d) = &self.deferred {
+                    (
+                        DEFERRED_MARKER,
+                        (d, self.runoff, self.past_pages, &self.reunion, rest),
+                        common,
+                    )
+                        .serialize(s)
+                } else if self.runoff.is_some() || self.past_pages > u64::from(u32::MAX) {
                     (
                         RUNOFF_MARKER,
                         (self.runoff, self.past_pages, &self.reunion, rest),
@@ -445,7 +459,8 @@ impl<'de> Deserialize<'de> for Tail {
                 let tag = seq.next_element::<u32>().ok().flatten().unwrap_or(1);
                 if matches!(
                     tag,
-                    RUNOFF_MARKER
+                    DEFERRED_MARKER
+                        | RUNOFF_MARKER
                         | PAGES_MARKER
                         | REUNION_MARKER
                         | RATION_MARKER
@@ -468,6 +483,7 @@ impl<'de> Deserialize<'de> for Tail {
                     || tag == RECEIPT_MARKER
                     || tag == CONTRACT_MARKER
                 {
+                    let mut deferred = None;
                     let mut runoff = None;
                     let mut past_pages = 0;
                     let mut reunion = crate::reunion::Reunion::default();
@@ -489,7 +505,8 @@ impl<'de> Deserialize<'de> for Tail {
                         == AID_MARKER
                         || matches!(
                             tag,
-                            RUNOFF_MARKER
+                            DEFERRED_MARKER
+                                | RUNOFF_MARKER
                                 | PAGES_MARKER
                                 | REUNION_MARKER
                                 | RATION_MARKER
@@ -510,7 +527,8 @@ impl<'de> Deserialize<'de> for Tail {
                     {
                         let (data, follow) = if matches!(
                             tag,
-                            RUNOFF_MARKER
+                            DEFERRED_MARKER
+                                | RUNOFF_MARKER
                                 | PAGES_MARKER
                                 | REUNION_MARKER
                                 | RATION_MARKER
@@ -520,7 +538,19 @@ impl<'de> Deserialize<'de> for Tail {
                                 | MEAL_MARKER
                                 | MISSED_MARKER
                         ) {
-                            if tag == RUNOFF_MARKER {
+                            if tag == DEFERRED_MARKER {
+                                let d;
+                                (
+                                    d,
+                                    runoff,
+                                    past_pages,
+                                    reunion,
+                                    (ration, trail, stars, lesson, feast, missed),
+                                ) = seq
+                                    .next_element()?
+                                    .ok_or_else(|| serde::de::Error::custom("report absent"))?;
+                                deferred = Some(d);
+                            } else if tag == RUNOFF_MARKER {
                                 (
                                     runoff,
                                     past_pages,
@@ -743,6 +773,7 @@ impl<'de> Deserialize<'de> for Tail {
                         return Err(serde::de::Error::custom("récits invalides"));
                     }
                     return Ok(Tail {
+                        deferred,
                         runoff,
                         past_pages,
                         reunion,
@@ -786,6 +817,7 @@ impl<'de> Deserialize<'de> for Tail {
                         receipt: None,
                         contract: None,
                         butchery: None,
+                        deferred: None,
                         runoff: None,
                         past_pages: 0,
                         reunion: Default::default(),
@@ -825,6 +857,7 @@ impl<'de> Deserialize<'de> for Tail {
                         receipt: None,
                         contract: None,
                         butchery: None,
+                        deferred: None,
                         runoff: None,
                         past_pages: 0,
                         reunion: Default::default(),
@@ -859,6 +892,7 @@ impl<'de> Deserialize<'de> for Tail {
                         receipt: None,
                         contract: None,
                         butchery: None,
+                        deferred: None,
                         runoff: None,
                         past_pages: 0,
                         reunion: Default::default(),
@@ -887,6 +921,7 @@ impl<'de> Deserialize<'de> for Tail {
                         receipt: None,
                         contract: None,
                         butchery: None,
+                        deferred: None,
                         runoff: None,
                         past_pages: 0,
                         reunion: Default::default(),
@@ -917,6 +952,7 @@ impl<'de> Deserialize<'de> for Tail {
                     receipt: None,
                     contract: None,
                     butchery: None,
+                    deferred: None,
                     runoff: None,
                     past_pages: 0,
                     reunion: Default::default(),

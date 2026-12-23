@@ -232,7 +232,7 @@ export function isWellFormedCommand(
       case 31: r.u32(); r.u32(); r.u32(); r.u32(width - 1); r.u32(height - 1); r.byte(24); r.byte(1); break;
       case 30: r.u32(); r.u32(); r.u32(); r.byte(24); r.byte(1); break;
       case 29: if (r.byte(1)) { r.u32(width - 1); r.u32(height - 1); } break;
-      case 28: r.u32(); r.byte(2); break;
+      case 28: r.u32(); r.byte(5); break;
       case 26: r.byte(2); r.u32(); break;
       case 25:
         for (let i = 0; i < 3; i++) r.signed(GOODWILL_MIN, GOODWILL_MAX);

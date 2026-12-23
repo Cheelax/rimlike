@@ -1,5 +1,5 @@
 //! L'éclaircie laisse un lieu candidat au directeur pendant un jour.
-use super::{DELIVERY, Scene, Stories};
+use super::{DELIVERY, Scene};
 use crate::{
     BuildKind, Designation, EventKind, Feature, ItemKind, Job, Sim, Terrain, Zone, map::chebyshev,
     work::WorkType,
@@ -13,7 +13,73 @@ const LABEL: [&str; 2] = ["Poser des planches", "Daller en pierre"];
 const COST: [(ItemKind, u32, &str); 2] =
     [(ItemKind::Wood, 2, "bois"), (ItemKind::Stone, 3, "pierres")];
 
+// Temps réel comme la fenêtre des récits, sans immobiliser le carnet.
+const RETURN_WINDOW: u64 = 18_000;
+
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub(crate) struct Deferred {
+    serial: u32,
+    created: u64,
+    due: u64,
+    ground: Terrain,
+    scene: Scene,
+}
+
 impl Sim {
+    pub fn deferred_paving(&self) -> Vec<String> {
+        let Some(d) = &self.tail.deferred else {
+            return vec![];
+        };
+        self.paving_page(d.serial, d.due, &d.scene, true)
+    }
+
+    pub(super) fn resume_paving(&mut self, serial: u32, choice: u8) {
+        let Some(d) = &self.tail.deferred else { return };
+        if d.serial != serial
+            || self.tick <= d.created
+            || self.tick >= d.due
+            || d.scene.choice.is_some()
+        {
+            return;
+        }
+        if choice == 5 {
+            self.finish_paving("Report abandonné · aucune dépense", 0);
+            return;
+        }
+        let site = d.scene.site;
+        if self.paving_check(site).is_err()
+            || self.map.get(site.0, site.1) != d.ground
+            || self.reachable_stone(site).is_none()
+        {
+            return;
+        }
+        self.start_paving(site, 1);
+    }
+
+    pub(super) fn tick_deferred(&mut self) {
+        let Some(d) = &self.tail.deferred else { return };
+        let site = d.scene.site;
+        if d.scene.choice.is_some() {
+            self.advance_paving(site, 1, d.due);
+        } else if self.tick >= d.due {
+            self.finish_paving("Report expiré · aucune dépense", 0);
+        } else if !self.exposed(site) || self.map.get(site.0, site.1) != d.ground {
+            self.finish_paving("Seuil ou porte modifiés · aucune dépense", 0);
+        }
+    }
+
+    fn finish_paving(&mut self, result: &str, branch: u32) {
+        if let Some(d) = self.tail.deferred.take() {
+            let (x, y) = d.scene.site;
+            self.tail.history.note(
+                self.next_event_seq,
+                format!("Reprise du seuil · ({x}, {y}) · {result}."),
+            );
+            self.push_event(EventKind::StorySettled, u32::from(PAVING) + 256 * branch);
+        } else {
+            self.close_site(result, branch);
+        }
+    }
     pub(super) fn paving_open(&self) -> bool {
         self.tail
             .stories
@@ -73,6 +139,33 @@ impl Sim {
             })
             .fold(0u32, |n, v| n.saturating_add(v.count))
     }
+    // Un report peut survivre à la fermeture d'une pièce. Ne débiter
+    // que les piles dont le trajet vient d'être vérifié, sans débit partiel.
+    fn reachable_stone(&self, site: Point) -> Option<Vec<u32>> {
+        let mut stacks: Vec<_> = self
+            .items
+            .iter()
+            .filter(|v| {
+                v.kind == ItemKind::Stone
+                    && v.reserved_by.is_none()
+                    && self.map.zone(v.x, v.y) == Zone::Stockpile
+            })
+            .map(|v| (chebyshev(site, (v.x, v.y)), (v.x, v.y), v.id, v.count))
+            .collect();
+        stacks.sort_unstable();
+        let mut ids = vec![];
+        let mut count = 0u32;
+        for (_, at, id, n) in stacks.into_iter().take(8) {
+            if self.colonist_path(site, at).is_some() {
+                ids.push(id);
+                count = count.saturating_add(n);
+                if count >= COST[1].1 {
+                    return Some(ids);
+                }
+            }
+        }
+        None
+    }
     fn paving_check(&self, site: Point) -> Result<(), &'static str> {
         if !self.exposed(site) {
             return Err("Case modifiée ou occupée");
@@ -90,6 +183,9 @@ impl Sim {
     }
 
     pub(super) fn paving_site(&self) -> Option<Point> {
+        if self.tail.deferred.is_some() {
+            return None;
+        }
         let (tick, x, y) = self.tail.runoff?;
         let site = (x, y);
         if self.tick.saturating_sub(tick) > u64::from(self.ticks_per_day())
@@ -107,16 +203,27 @@ impl Sim {
             self.close_site("Refus · sol et stock inchangés", 0);
             return;
         }
+        let book = self.tail.stories.as_ref().unwrap();
+        let scene = book.scene.as_ref().unwrap();
+        let site = scene.site;
+        if choice == 3 {
+            if self.tail.deferred.is_some() || !self.exposed(site) {
+                return;
+            }
+            self.tail.deferred = Some(Deferred {
+                serial: book.serial,
+                scene: scene.clone(),
+                created: self.tick,
+                due: self.tick + RETURN_WINDOW,
+                ground: self.map.get(site.0, site.1),
+            });
+            self.close_site("Report de 5 min · rien réservé · reprendre manuellement", 0);
+            return;
+        }
+        self.start_paving(site, choice)
+    }
+    fn start_paving(&mut self, site: Point, choice: u8) {
         let c = choice as usize;
-        let site = self
-            .tail
-            .stories
-            .as_ref()
-            .unwrap()
-            .scene
-            .as_ref()
-            .unwrap()
-            .site;
         let (_, n, unit) = COST[c];
         if self.paving_check(site).is_err() || self.paving_stock(c) < n {
             return;
@@ -127,9 +234,14 @@ impl Sim {
         self.abandon_job(i);
         self.pawns[i].job = Job::Pave { remaining: WORK[c] };
         self.pawns[i].set_path(path);
-        let b = self.tail.stories.as_mut().unwrap();
-        b.due = self.tick + DELIVERY;
-        let s = b.scene.as_mut().unwrap();
+        let s = if let Some(d) = &mut self.tail.deferred {
+            d.due = self.tick + DELIVERY;
+            &mut d.scene
+        } else {
+            let b = self.tail.stories.as_mut().unwrap();
+            b.due = self.tick + DELIVERY;
+            b.scene.as_mut().unwrap()
+        };
         s.choice = Some(choice);
         s.witness = self.pawns[i].name.clone();
         self.tail.history.note(
@@ -152,7 +264,6 @@ impl Sim {
     pub(super) fn tick_paving(&mut self) {
         let b = self.tail.stories.as_ref().unwrap();
         let s = b.scene.as_ref().unwrap();
-        let (x, y) = s.site;
         let Some(choice) = s.choice else {
             if self.tick >= b.due {
                 self.close_site("Sans réponse · sol et stock inchangés", 0);
@@ -161,6 +272,10 @@ impl Sim {
             }
             return;
         };
+        self.advance_paving(s.site, choice, b.due);
+    }
+    fn advance_paving(&mut self, site: Point, choice: u8, due: u64) {
+        let (x, y) = site;
         let c = choice as usize;
         let (kind, n, unit) = COST[c];
         let Some(i) = self
@@ -168,13 +283,20 @@ impl Sim {
             .iter()
             .position(|p| matches!(p.job, Job::Pave { .. }))
         else {
-            self.close_site("Travail interrompu · aucune dépense", 0);
+            self.finish_paving("Travail interrompu · aucune dépense", 0);
             return;
         };
         let p = &self.pawns[i];
-        let reason = if self.tick >= b.due {
+        let reason = if self.tick >= due {
             Some("Délai dépassé")
-        } else if let Err(reason) = self.paving_check(s.site) {
+        } else if self
+            .tail
+            .deferred
+            .as_ref()
+            .is_some_and(|d| self.map.get(x, y) != d.ground)
+        {
+            Some("Sol modifié")
+        } else if let Err(reason) = self.paving_check(site) {
             Some(reason)
         } else if !self.cache_fit(p) || p.priorities[WorkType::Build as usize] == 0 {
             Some("Constructeur indisponible")
@@ -182,14 +304,14 @@ impl Sim {
             Some("Stock insuffisant")
         } else if p.is_moving() {
             return;
-        } else if p.tile() != s.site || !self.map.passable(x, y) {
+        } else if p.tile() != site || !self.map.passable(x, y) {
             Some("Accès coupé")
         } else {
             None
         };
         if let Some(reason) = reason {
             self.abandon_job(i);
-            self.close_site(&format!("{reason} · aucune dépense"), 0);
+            self.finish_paving(&format!("{reason} · aucune dépense"), 0);
             return;
         }
         let Job::Pave { remaining } = &mut self.pawns[i].job else {
@@ -199,8 +321,17 @@ impl Sim {
         if *remaining != 0 {
             return;
         }
-        // Même prédicat que paving_stock. Aucun autre ordre entre contrôle et débit.
-        let paid = self.take_stock_matching(kind, n, (x, y), true);
+        // Aucun autre ordre entre contrôle et débit.
+        let paid = if self.tail.deferred.is_some() {
+            let Some(ids) = self.reachable_stone(site) else {
+                self.abandon_job(i);
+                self.finish_paving("Réserve inaccessible · aucune dépense", 0);
+                return;
+            };
+            self.take_stock_where(kind, n, site, |v| ids.contains(&v.id))
+        } else {
+            self.take_stock_matching(kind, n, site, true)
+        };
         debug_assert_eq!(paid, n);
         self.abandon_job(i);
         let (floor, result) = if c == 0 {
@@ -209,18 +340,24 @@ impl Sim {
             (Terrain::StoneFloor, "Dallage incombustible")
         };
         self.map.set_terrain(x, y, floor);
-        self.close_site(
+        self.finish_paving(
             &format!("{result} · −{n} {unit} · passage à 90"),
             1 + u32::from(choice),
         );
     }
 
-    pub(super) fn paving_page(&self, b: &Stories, s: &Scene) -> Vec<String> {
+    pub(super) fn paving_page(
+        &self,
+        serial: u32,
+        due: u64,
+        s: &Scene,
+        deferred: bool,
+    ) -> Vec<String> {
         let (x, y) = s.site;
         if x >= self.map.width() || y >= self.map.height() {
             return vec![];
         }
-        let ticks = b.due.saturating_sub(self.tick);
+        let ticks = due.saturating_sub(self.tick);
         let mut blocked = String::new();
         let (who, selected, deadline) = if let Some(c) = s.choice {
             let time = self
@@ -272,7 +409,7 @@ impl Sim {
             }
         };
         let mut page = vec![
-            b.serial.to_string(),
+            serial.to_string(),
             TITLE.into(),
             format!(
                 "Seuil extérieur ({x}, {y}) · {who}\n« À chaque averse, on rentre avec de la terre aux semelles. On refait le seuil ? »\nPassage {} → 90 (plus rapide). Stock libre · {} bois, {} pierres. Débit à la fin, limite 20 s. Urgence ou manque de stock · abandon sans frais.",
@@ -301,6 +438,17 @@ impl Sim {
                 page.extend([x.to_string(), y.to_string(), supply.tool.into()]);
             }
         }
+        if deferred {
+            page[1] = "Reprendre le seuil".into();
+            if s.choice.is_none() && page[12].is_empty() && self.reachable_stone(s.site).is_none() {
+                page[12] = "Pas assez de pierres accessibles parmi les 8 piles proches".into();
+            }
+            page[2] = format!(
+                "Seuil ({x}, {y}) · {who}\n{} pierres libres en réserve. Débit à la pose uniquement. Urgence ou rupture de stock · abandon sans frais.",
+                stock[1]
+            );
+            page[15] = "Abandonner le report".into();
+        }
         page
     }
 }
@@ -308,7 +456,7 @@ impl Sim {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Command, Weather};
+    use crate::{Command, Weather, stories::Stories};
     fn offered() -> (Sim, Point, u32) {
         let s = Sim::restore(include_bytes!("../../tests/fixtures/seuil-v50.bin")).unwrap();
         let data = s.story();
@@ -319,6 +467,106 @@ mod tests {
             data[0].parse().unwrap(),
         )
     }
+    #[test]
+    fn deferred_is_manual_serialized_and_paid_once() {
+        let (mut s, (x, y), serial) = offered();
+        let order = |choice| Command::ChooseStory { serial, choice };
+        let before = s.paving_stock(1);
+        s.step(&[order(3), order(4), order(2)]);
+        assert!(s.story().is_empty());
+        assert!(s.deferred_paving()[6].is_empty());
+        let mut copy = Sim::restore(&s.snapshot()).unwrap();
+        for state in [&mut s, &mut copy] {
+            state.step(&[
+                Command::ChooseStory {
+                    serial: serial + 1,
+                    choice: 5,
+                },
+                order(4),
+                order(4),
+                order(5),
+            ]);
+            assert_eq!(state.deferred_paving()[6], LABEL[1]);
+            assert_eq!(state.paving_stock(1), before);
+            *state = Sim::restore(&state.snapshot()).unwrap();
+            for _ in 0..1200 {
+                state.step(&[]);
+            }
+            state.step(&[order(4)]);
+            assert_eq!(state.map.get(x, y), Terrain::StoneFloor);
+            assert_eq!(state.paving_stock(1), before - 3);
+            assert!(state.deferred_paving().is_empty());
+        }
+        assert_eq!(s.snapshot(), copy.snapshot());
+    }
+
+    #[test]
+    fn disconnected_stock_cannot_pay_for_a_return() {
+        let (mut s, site, serial) = offered();
+        s.choose_story(serial, 3);
+        s.tick += 1;
+        let before = s.paving_stock(1);
+        for v in &s.items {
+            if v.kind == ItemKind::Stone {
+                s.map.set_feature(v.x, v.y, Feature::Rock);
+            }
+        }
+        assert!(s.reachable_stone(site).is_none());
+        s.choose_story(serial, 4);
+        assert!(s.deferred_paving()[6].is_empty());
+        assert_eq!(s.paving_stock(1), before);
+    }
+
+    #[test]
+    fn no_relaunch_after_refusal_expiry_or_interruption() {
+        let (base, (x, y), serial) = offered();
+        let before = base.paving_stock(1);
+        for case in 0..9 {
+            let mut s = base.clone();
+            s.choose_story(serial, if case == 0 { 2 } else { 3 });
+            s.tick += 1;
+            match case {
+                0 => s.choose_story(serial, 3),
+                1 => s.choose_story(serial, 5),
+                2 => s.tick += RETURN_WINDOW,
+                3 => s.map.set_zone(x, y, Zone::Growing),
+                4 => s.map.set_terrain(x, y, Terrain::WoodFloor),
+                5 => {
+                    for (i, j) in [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)] {
+                        if s.map.feature(i, j).is_door() {
+                            s.map.set_feature(i, j, Feature::None)
+                        }
+                    }
+                }
+                _ => {
+                    s.choose_story(serial, 4);
+                    let i = s
+                        .pawns
+                        .iter()
+                        .position(|p| matches!(p.job, Job::Pave { .. }))
+                        .unwrap();
+                    match case {
+                        6 => s.abandon_job(i),
+                        7 => s.map.set_fire(1, 1, 1),
+                        _ => {
+                            for v in &mut s.items {
+                                if v.kind == ItemKind::Stone {
+                                    v.reserved_by = Some(42)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            s.tick_deferred();
+            s.choose_story(serial, 4);
+            assert!(s.deferred_paving().is_empty(), "{case}");
+            assert_eq!(s.stored_totals()[ItemKind::Stone as usize], before);
+            assert!(!s.pawns.iter().any(|p| matches!(p.job, Job::Pave { .. })));
+            assert_ne!(s.map.get(x, y), Terrain::StoneFloor);
+        }
+    }
+
     #[test]
     fn manual_supply_rechecks_each_stage_and_resumes() {
         let mut s = Sim::restore(include_bytes!("../../tests/fixtures/pierre-v50.bin")).unwrap();

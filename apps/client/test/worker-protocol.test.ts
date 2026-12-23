@@ -83,7 +83,7 @@ function frame(): FrameMessage {
     frost: [],
     beacon: [],
     gathering: [],
-    story: [],
+    story: [], deferredPaving: [],
     contract: [], aidStatus: [],
     storyNotes: {},
     traveler: new Uint32Array([1, 2, 3]),

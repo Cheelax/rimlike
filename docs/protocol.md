@@ -3358,3 +3358,21 @@ est nécessaire. Avant la réunion figurent une option (tick u64, x et y u32)
 puis les anciennes pages en u64. Le reste suit 0x525e. Lecture des fins
 précédentes sans exposition, extension des bits par zéro. En l’absence
 d’extension les anciens octets sont conservés.
+
+## Version 51 — Reprendre le seuil
+
+ChooseStory (28) garde son numéro de page ouverte (serial). Sur la page
+32, le choix 3 enregistre le seuil et clôt la page avec le repos habituel.
+À partir du tick suivant, le choix 4 lance la pose et le 5 abandonne le
+report. Ils ciblent uniquement le numéro mémorisé, même si une autre page
+est ouverte. Tant que le report existe, le directeur écarte la page 32.
+Un ordre périmé, répété ou concurrent après acceptation est sans effet.
+
+La lecture deferred_paving alimente frame.deferredPaving. Tableau vide
+hors report, sinon mêmes indices que story, seule la pierre est proposée
+(libellé 4, coût 10, obstacle 12, abandon 15). Les outils restent manuels.
+Sur une culture, le repère de pile ne sélectionne aucun outil.
+
+La fin 0x5260 ajoute devant les données de 0x525f le numéro u32, les ticks
+de création et de limite u64, le terrain initial et la scène (choix absent
+puis 1 pendant la pose). Sans report, les octets restent ceux de la v50.

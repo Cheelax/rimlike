@@ -607,3 +607,7 @@ Contrats ajoutés le 2026-12-23 (accès aux vivres) :
 
 - Les pieds au sec, protocole 50. Page 32, commande ChooseStory avec
   refus 2, activité Pave 49, fin facultative 0x525f. Voir docs/protocol.md.
+
+- Reprendre le seuil, protocole 51. ChooseStory 3 reporte, 4 lance le
+  dallage et 5 abandonne avec le numéro initial. deferred_paving →
+  frame.deferredPaving, fin facultative 0x5260. Voir docs/protocol.md.

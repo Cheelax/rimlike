@@ -205,6 +205,7 @@ export class SimHandle implements SimLike {
   beacon(routes = false): number[] { return Array.from(this.inner.beacon(routes)); }
   gathering(): number[] { return Array.from(this.inner.gathering()); }
   canGather(x: number, y: number): number { return Number(this.inner.can_gather(x, y)); }
+  deferredPaving(): string[] { return this.inner.deferred_paving(); }
   story(): string[] { return this.inner.story(); }
   fireRelief(id: number): Uint32Array { return this.inner.fire_relief(id); }
   fireWatch(): Uint32Array { return this.inner.fire_watch(); }
