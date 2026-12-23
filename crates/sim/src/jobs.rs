@@ -2096,6 +2096,8 @@ impl Sim {
 
     pub(super) fn nourish(&mut self, i: usize, kind: ItemKind, nutrition: u32) {
         let p = &mut self.pawns[i];
+        self.nutrition_taken
+            .add(u64::from(nutrition.min(NEED_MAX.saturating_sub(p.hunger))));
         p.hunger = (p.hunger + nutrition).min(NEED_MAX);
         p.last_meal_quality = kind.meal_quality();
     }

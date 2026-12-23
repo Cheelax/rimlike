@@ -234,11 +234,22 @@ fn same_bow_different_priorities() {
 // Alterner les côtés par numéro de page, sans optimiser selon le gain.
 pub fn director() -> u8 {
     println!(
-        "biome,k,days,seed,ms,opened,distinct,repeats5,left,right,delivered,alive,food10,wood,stone,value,pages,hash,checkpoints,raids,fires,down,deaths,crises"
+        "biome,k,days,seed,ms,opened,distinct,repeats5,left,right,delivered,alive,food10,wood,stone,value,pages,hash,checkpoints,raids,fires,down,deaths,crises,hungry,free,stored,intake,busy,fast,slow"
     );
     let output = std::env::var_os("CARNET_DIR").map(std::path::PathBuf::from);
     let mut exported = std::collections::BTreeSet::new();
-    for (k, days, seeds) in [(1, 8, 32), (30, 3, 12)] {
+    for (k, days, seeds) in [
+        (1, 8, 32),
+        (
+            30,
+            3,
+            if std::env::var_os("PENURIE").is_some() {
+                4
+            } else {
+                12
+            },
+        ),
+    ] {
         for biome in [Biome::Desert, Biome::TemperateForest] {
             for seed in 1..=seeds {
                 let mut s = Sim::new_scaled(seed, 48, 48, biome, k);
@@ -251,10 +262,24 @@ pub fn director() -> u8 {
                 let mut last = None;
                 let mut handled = None;
                 let mut checkpoints = Vec::new();
+                let (mut hungry, mut free, mut stored, mut busy, mut fast, mut slow) =
+                    (0, 0u64, 0u64, 0, 0, 0);
                 let (mut raids, mut fires, mut down, mut deaths, mut crises) = (0, 0, 0, 0, 0);
                 let now = Instant::now();
                 for tick in 0..u64::from(s.ticks_per_day()) * days {
                     if tick % PLAN_INTERVAL == 0 {
+                        hungry += u32::from(
+                            s.pawns()
+                                .iter()
+                                .any(|p| p.is_colonist() && p.is_alive() && p.is_starving()),
+                        );
+                        free += s
+                            .items()
+                            .iter()
+                            .filter(|v| v.kind.is_food() && v.reserved_by.is_none())
+                            .map(|v| u64::from(v.count))
+                            .sum::<u64>();
+                        stored += u64::from(food_days_tenths(&s.stored_totals(), 1));
                         let mut commands = plan(&s, enclosure);
                         let story = s.story();
                         if let Some(serial) = story.first().and_then(|v| v.parse::<u32>().ok()) {
@@ -274,6 +299,7 @@ pub fn director() -> u8 {
                     } else {
                         s.step(&[]);
                     }
+                    busy += u32::from(s.pawns().iter().any(|p| p.job.code() == 48));
                     if last == s.events().last().map(|e| e.seq) {
                         continue;
                     }
@@ -309,6 +335,15 @@ pub fn director() -> u8 {
                                         )
                                         .expect("export de la page");
                                     }
+                                    if page == 31 {
+                                        std::fs::write(
+                                            dir.join(format!(
+                                                "cache-{biome:?}-{k}-{seed}-{tick}.bin"
+                                            )),
+                                            s.snapshot(),
+                                        )
+                                        .unwrap();
+                                    }
                                     if page >= 28 && exported.insert(page) {
                                         std::fs::write(
                                             dir.join(format!("camp-{page}.bin")),
@@ -330,7 +365,11 @@ pub fn director() -> u8 {
                             EventKind::StoryChosen if (1..=2).contains(&branch) => {
                                 replies[branch as usize - 1] += 1
                             }
-                            EventKind::StorySettled if branch > 0 => delivered += 1,
+                            EventKind::StorySettled if branch > 0 => {
+                                delivered += 1;
+                                fast += u32::from(page == 31 && branch == 1);
+                                slow += u32::from(page == 31 && branch == 2);
+                            }
                             _ => {}
                         }
                     }
@@ -338,7 +377,7 @@ pub fn director() -> u8 {
                 }
                 let stock = s.stored_totals();
                 println!(
-                    "{biome:?},{k},{days},{seed},{},{},{},{repeats},{},{},{delivered},{},{},{},{},{},{},{:016x},{},{raids},{fires},{down},{deaths},{crises}",
+                    "{biome:?},{k},{days},{seed},{},{},{},{repeats},{},{},{delivered},{},{},{},{},{},{},{:016x},{},{raids},{fires},{down},{deaths},{crises},{hungry},{free},{stored},{},{busy},{fast},{slow}",
                     now.elapsed().as_millis(),
                     pages.len(),
                     seen.len(),
@@ -355,7 +394,8 @@ pub fn director() -> u8 {
                         .collect::<Vec<_>>()
                         .join("-"),
                     s.state_hash(),
-                    checkpoints.join("-")
+                    checkpoints.join("-"),
+                    s.nutrition_taken.get()
                 );
             }
         }
