@@ -85,7 +85,7 @@ it.each([
   const b = new LockstepClient({ ...options, transport: guest });
   guest.onReconnect(() => b.reconnect());
   async function until(done: () => boolean) {
-    const deadline = Date.now() + (mission === "sortie" ? 36000 : mission === "minage" ? 22000 : mission === "portion" || mission === "apport" || mission === "soutien" || meeting ? 10000 : 4000);
+    const deadline = Date.now() + (mission === "sortie" ? 36000 : mission === "minage" ? 22000 : mission === "établi" || mission === "portion" || mission === "apport" || mission === "soutien" || meeting ? 10000 : 4000);
     while (!done()) {
       if (Date.now() > deadline) throw Error("Délai dépassé " + errors.join(", "));
       if (a.sim && b.sim) {
@@ -106,7 +106,8 @@ it.each([
     if (mission === "établi") {
       for (const [i, client] of [a, b].entries()) {
         expect(Array.from(sims[i].passage_risks())).toEqual([1, 240, 16, 21, 3, 1]);
-        client.issue(WasmSim.encode_cancel_build(16, 21, 16, 21));
+        expect(Array.from(sims[i].build_post(240, 3)).slice(0, 3)).toEqual([0, 16, 20]);
+        client.issue(WasmSim.encode_secure_build(240, 3, 16, 20, i === 1));
       }
       await until(() => a.tick >= 15 && b.tick >= 15);
     } else if (mission === "sortie") {
@@ -192,6 +193,14 @@ it.each([
       const pawns = new Int32Array(memory.buffer, ptr, restored.pawns_len());
       expect(pawns[24]).toBe(3);
       expect(pawns[25] >> 8).toBeGreaterThan(15);
+      // Les deux ordres peuvent arriver dans un ordre différent au relais.
+      const redirected = restored.blueprints_len() > 0;
+      await until(() => a.tick === b.tick && b.tick >= 425);
+      if (redirected) {
+        const end = new Int32Array(memory.buffer, restored.pawns_ptr(), restored.pawns_len());
+        expect([end[25] >> 8, end[26] >> 8]).toEqual([16, 20]);
+      }
+      expect(b.sim!.hash()).toBe(a.sim!.hash());
     } else if (mission === "sortie") {
       const restored = sims.at(-1)!;
       expect(restored.meal_plan(3)[7]).toBe(1);

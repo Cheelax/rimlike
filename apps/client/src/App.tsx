@@ -1,3 +1,4 @@
+import { BuildPost } from "./BuildPost";
 import { MissedMeal } from "./MissedMeal";
 import { FrostPage } from "./FrostPage";
 import { BeaconPage } from "./BeaconPage";
@@ -3615,9 +3616,7 @@ export function App() {
               return <div key={planId + "-" + id} className="passage-risk danger">
                 <strong>{stats.names[id] ?? "Colon"} n°{id} risque de rester enfermé · {size} case{size > 1 && "s"}</strong>
                 <button onClick={() => actionsRef.current?.focusTile(x, y)}>Voir la dernière issue ({x}, {y})</button>
-                <button onClick={() => {
-                  if (latestRisks.current === risks) bridgeRef.current?.issue(encodeCancelBuild(x, y, x, y));
-                }}>Annuler ce chantier</button>
+                <BuildPost renderer={rendererRef.current} bridge={bridgeRef.current} plan={planId} pawn={id} speed={stats.speed} />
               </div>;
             })}
             {risks[0] === 1 && <span>Autres issues · examen incomplet</span>}

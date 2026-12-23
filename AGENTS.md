@@ -594,3 +594,7 @@ Contrats ajoutés le 2026-12-23 (accès aux vivres) :
 - Dernière issue, lecture `passage_risks` → `frame.passageRisks`.
   Un entier d’examen incomplet puis plan, x, y, colon, surface par risque.
   Annulation manuelle via CancelBuild. Sauvegardes et protocole inchangés.
+
+- Poste de montage, protocole 49. Commande 47 SecureBuild, plan, colon
+  et poste optionnel (absence pour annuler depuis l’alerte). Job Outside
+  en fin d’enum, activité 9. Lecture Worker buildPost, voir docs/protocol.md.

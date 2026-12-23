@@ -264,6 +264,8 @@ export class Renderer {
     new THREE.RingGeometry(.62, .72, 32).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ color: 0xffd25c, depthTest: false, transparent: true, depthWrite: false }),
   );
+  private readonly postRoutes = new Map<number, Uint32Array>();
+  private readonly postMarks: THREE.Mesh[] = [];
   private readonly riskMarks: THREE.Mesh[] = [];
   private readonly storyMark = this.buildMark.clone();
   private readonly inspectMark: THREE.Mesh;
@@ -1719,6 +1721,30 @@ export class Renderer {
   setInspected(tile: TilePos | null): void {
     this.inspectMark.visible = tile !== null;
     if (tile) this.inspectMark.position.set(tile.x + 0.5, 0.023, tile.y + 0.5);
+  }
+
+  /** Petits anneaux de marche, grand anneau vert sur le poste proposé. */
+  setBuildRoute(pawn: number, points?: Uint32Array): void {
+    if (points) this.postRoutes.set(pawn, points);
+    else if (!this.postRoutes.delete(pawn)) return;
+    let count = 0;
+    for (const route of this.postRoutes.values()) {
+      for (let i = 0; i < route.length; i += 2) {
+        if (!this.postMarks[count]) {
+          const mark = this.buildMark.clone();
+          mark.material = this.buildMark.material.clone();
+          mark.material.color.setHex(0x82ffd6);
+          mark.renderOrder = 21;
+          this.postMarks.push(mark);
+          this.scene.add(mark);
+        }
+        const mark = this.postMarks[count++];
+        mark.visible = true;
+        mark.scale.setScalar(i + 2 === route.length ? .68 : .24);
+        mark.position.set(route[i] + .5, .17, route[i + 1] + .5);
+      }
+    }
+    for (; count < this.postMarks.length; count++) this.postMarks[count].visible = false;
   }
 
   setPassageRisks(data: Uint32Array): void {

@@ -312,3 +312,7 @@ export function encodeBringMeal([, serial, pawn, item, job]: number[], helper: n
 export function encodePortion([, serial, pawn, item, job]: number[], cancel: boolean): Uint8Array {
   return WasmSim.encode_portion(serial, pawn, item, job, cancel);
 }
+
+export function encodeSecureBuild(plan: number, pawn: number, post?: Uint32Array) {
+  return WasmSim.encode_secure_build(plan, pawn, post?.[1] ?? 0, post?.[2] ?? 0, !post);
+}

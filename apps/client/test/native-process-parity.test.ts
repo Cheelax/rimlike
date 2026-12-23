@@ -767,22 +767,47 @@ describe("le vrai processus natif produit le même état que le WASM", () => {
     }
   });
 
-  it.each([true, false])("dernière issue, annulation double %s", async cancel => {
+  it("ignore les deux ordres périmés après reconstruction au même tick", async () => {
+    const initial = readFileSync(new URL("../../../crates/sim/tests/fixtures/bench-v48.bin", import.meta.url));
+    const browser = wasm.WasmSim.restore(initial);
+    const map = "remplacement-plan";
+    try {
+      await native.restore(map, initial);
+      const orders = [
+        wasm.WasmSim.encode_cancel_build(16, 21, 16, 21),
+        // Le bois rendu au sol autorise uniquement un plancher à ce tick.
+        wasm.WasmSim.encode_build(2, 0, 16, 21, 16, 21),
+        wasm.WasmSim.encode_secure_build(240, 3, 0, 0, true),
+        wasm.WasmSim.encode_secure_build(240, 3, 16, 20, false),
+      ];
+      for (const order of orders) browser.apply_encoded(order);
+      await native.step(map, browser.tick(), [orders]);
+      browser.step(1);
+      expect((await native.inspect(map)).hash).toBe(browser.hash());
+      const plans = new Int32Array(memory.buffer, browser.blueprints_ptr(), browser.blueprints_len());
+      expect(plans.some((id, i) => i % 8 === 0 && id !== 240 && plans[i+3] === 16 && plans[i+4] === 21)).toBe(true);
+    } finally {
+      browser.free();
+      await native.remove(map);
+    }
+  });
+
+  it.each(["poste", "annuler", "témoin"])("dernière issue, ordre double %s", async action => {
     const initial = readFileSync(new URL("../../../crates/sim/tests/fixtures/bench-v48.bin", import.meta.url));
     const browser = wasm.WasmSim.restore(initial);
     const map = "issue";
     try {
       await native.restore(map, initial);
       expect(Array.from(browser.passage_risks())).toEqual([1, 240, 16, 21, 3, 1]);
-      const order = wasm.WasmSim.encode_cancel_build(16, 21, 16, 21);
-      for (const n of [100, 281]) {
+      const order = wasm.WasmSim.encode_secure_build(240, 3, 16, 20, action === "annuler");
+      for (const n of [15, 406]) {
         const frames: Uint8Array[][] = Array.from({ length: n }, () => []);
-        if (cancel && n === 100) frames[0] = [order, order];
+        if (action !== "témoin" && n === 15) frames[0] = [order, order];
         for (const bytes of frames[0]) browser.apply_encoded(bytes);
         await native.step(map, browser.tick(), frames);
         browser.step(n);
         expect((await native.inspect(map)).hash).toBe(browser.hash());
-        if (n === 100) {
+        if (n === 15) {
           await native.remove(map);
           await native.restore(map, browser.snapshot());
         }
@@ -791,7 +816,7 @@ describe("le vrai processus natif produit le même état que le WASM", () => {
       const ptr = browser.pawns_ptr();
       const pawns = new Int32Array(memory.buffer, ptr, browser.pawns_len());
       expect(pawns[24]).toBe(3);
-      expect((pawns[25] >> 8) === 15).toBe(!cancel);
+      expect((pawns[25] >> 8) === 15).toBe(action === "témoin");
     } finally {
       browser.free();
       await native.remove(map);

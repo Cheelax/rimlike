@@ -10,7 +10,7 @@ use sim::{
 };
 
 /// Nombre de variantes de `Command` couvertes par le générateur.
-pub const VARIANT_COUNT: usize = 45;
+pub const VARIANT_COUNT: usize = 46;
 
 /// Noms des variantes, dans l'ordre choisi par `random_command` (utilisé
 /// pour l'indice renvoyé). Sert uniquement à l'affichage des statistiques.
@@ -60,6 +60,7 @@ pub const VARIANT_NAMES: [&str; VARIANT_COUNT] = [
     "SeekStone",
     "Ration",
     "Reunion",
+    "SecureBuild",
 ];
 
 const TRIGGER_RAID_VARIANT: usize = 8;
@@ -540,6 +541,23 @@ pub fn random_command(rng: &mut Rng, sim: &Sim, size: u32) -> (Command, usize) {
                 random_goodwill(rng),
             ],
         },
+        45 => {
+            let risks = sim.passage_risks();
+            let plan = risks.get(1).copied().unwrap_or_else(|| rng.next_u32());
+            let pawn = risks
+                .get(4)
+                .copied()
+                .unwrap_or_else(|| random_pawn_id(rng, sim));
+            let post = match rng.below(3) {
+                0 => None,
+                1 => Some((rng.next_u32(), rng.next_u32())),
+                _ => {
+                    let v = sim.build_post(plan, pawn);
+                    (v[0] == 0).then(|| (v[1], v[2]))
+                }
+            };
+            Command::SecureBuild { plan, pawn, post }
+        }
         44 => Command::Reunion {
             patient: random_pawn_id(rng, sim),
             medic: random_pawn_id(rng, sim),

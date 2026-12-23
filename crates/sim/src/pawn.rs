@@ -333,6 +333,10 @@ pub enum Job {
     Salvage {
         remaining: u32,
     },
+    Outside {
+        blueprint: u32,
+        post: (u32, u32),
+    },
 }
 
 impl Job {
@@ -354,7 +358,7 @@ impl Job {
             Job::Eat { .. } => 6,
             Job::Sleep { .. } => 7,
             Job::Deliver { .. } => 8,
-            Job::Build { .. } => 9,
+            Job::Build { .. } | Job::Outside { .. } => 9,
             Job::Farm { sow: true, .. } => 10,
             Job::Farm { sow: false, .. } => 4,
             Job::Cook { .. } => 11,

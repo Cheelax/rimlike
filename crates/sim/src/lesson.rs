@@ -86,6 +86,7 @@ fn available(p: &Pawn) -> bool {
                     | Job::Farm { .. }
                     | Job::Research { .. }
                     | Job::Build { .. }
+                    | Job::Outside { .. }
             )
 }
 impl Sim {
@@ -177,7 +178,7 @@ impl Sim {
                 .position(|p| p.id == id && p.is_alive() && p.is_colonist())
         });
         let (i, j) = (a?, b?);
-        if !matches!(self.pawns[i].job, Job::Build { blueprint } if blueprint == l.site)
+        if !matches!(self.pawns[i].job, Job::Build { blueprint } | Job::Outside { blueprint,.. } if blueprint == l.site)
             || !self
                 .blueprints
                 .iter()
@@ -377,7 +378,7 @@ impl Sim {
             self.release_plan(Status::Released);
             return;
         };
-        let active = matches!(self.pawns[i].job,Job::Build{blueprint} if blueprint==id);
+        let active = matches!(self.pawns[i].job,Job::Build{blueprint} | Job::Outside{blueprint,..} if blueprint==id);
         let Some(k) = self.blueprints.iter().position(|b| b.id == id) else {
             self.release_plan(Status::Cancelled);
             return;

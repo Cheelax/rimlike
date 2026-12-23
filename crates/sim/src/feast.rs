@@ -254,6 +254,7 @@ impl Sim {
                     | Job::Work { .. }
                     | Job::Farm { .. }
                     | Job::Build { .. }
+                    | Job::Outside { .. }
                     | Job::Chat { .. }
             )
     }

@@ -670,6 +670,12 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-23 — **Finir du côté libre.** L’alerte propose un poste cardinal
+  sur la plus grande zone prouvée. Le joueur seul déclenche le détour.
+  Le plan conserve son travail et son titulaire. Le moteur revalide le
+  trajet, le poste et la séparation avant la pose. L’annulation de cette
+  alerte vérifie elle aussi l’identité. [Mesures](benchmarks/recits/penurie/acces/sortie/passage/poste/README.md).
+
 - 2026-12-23 — **Dernière issue.** Dans le désert 28, le constructeur
   ferme sa propre sortie avec l’établi. Au montage, le sim examine les
   zones qui seraient séparées à la pose, avec le poste prévu du constructeur

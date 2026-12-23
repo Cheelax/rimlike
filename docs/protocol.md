@@ -33,7 +33,7 @@ Constantes partagées (`packages/protocol/src/messages.ts`) :
 
 | Constante | Valeur | Rôle |
 |---|---|---|
-| `PROTOCOL_VERSION` | 47 | Incrémentée à chaque changement incompatible (10 : dispute dans le carnet, commande 28 inchangée, fin 0x5249, 9 : coût de réparation sur ChooseStory, mêmes octets mais simulation incompatible, 8 : apprentissages et fin 0x5248, 7 : `ChooseStory`, commande 28, numéro de récit u32 et choix u8 entre 0 et 1, fin de snapshot 0x5247, 6 : commande 27 `HostTraveler`, id du colon, x et y en u32 avec contrôle des bornes de la carte, sans modification de snapshot, 5 : secours du voyageur, job et extension des snapshots, commande 26 `AidTraveler` avec action 0 à 2 puis id du colon u32, 4 : défense autonome et pillage, nouveaux jobs des snapshots ; 3 : échelle du jour, §3.2 ; 2 : identité par jeton, §11.2) |
+| `PROTOCOL_VERSION` | 49 | Incrémentée à chaque changement incompatible (10 : dispute dans le carnet, commande 28 inchangée, fin 0x5249, 9 : coût de réparation sur ChooseStory, mêmes octets mais simulation incompatible, 8 : apprentissages et fin 0x5248, 7 : `ChooseStory`, commande 28, numéro de récit u32 et choix u8 entre 0 et 1, fin de snapshot 0x5247, 6 : commande 27 `HostTraveler`, id du colon, x et y en u32 avec contrôle des bornes de la carte, sans modification de snapshot, 5 : secours du voyageur, job et extension des snapshots, commande 26 `AidTraveler` avec action 0 à 2 puis id du colon u32, 4 : défense autonome et pillage, nouveaux jobs des snapshots ; 3 : échelle du jour, §3.2 ; 2 : identité par jeton, §11.2) |
 | `TICK_RATE` | 60 | Ticks de sim par seconde |
 | `BUNDLE_TICKS` | 3 | Ticks par bundle, donc 20 bundles/s |
 | `BUNDLE_INTERVAL_MS` | 50 | Période d'émission d'un bundle |
@@ -3278,3 +3278,23 @@ restant au contact. La version 48 relit les anciennes fins, dont 0x525e.
 Les événements 51 à 53 portent le lieu dans les notes du journal. À la
 clôture, l’octet de branche est nul sans dépôt. Le libellé de refus en
 story[15] indique aussi au client de marquer la case story[7..8].
+
+## Montage depuis le côté libre
+
+Version 49. La commande 47 SecureBuild porte deux u32 (plan et colon
+signalé), puis une option de couple x,y u32. Sans poste elle annule
+uniquement si le même plan menace encore le même colon. Avec poste, le
+constructeur doit aussi avoir la réservation et la proposition doit
+être encore valable. L’ordre réussi fait disparaître ce risque, donc
+une annulation concurrente issue de cette alerte ne peut plus le suivre.
+Le premier ordre valable du bundle gagne. L’outil rectangle reste inchangé.
+
+Lecture buildPost(plan, colon) dans le Worker. Zéro puis poste x,y,
+durée de marche en ticks et couples x,y depuis la case actuelle. En cas
+de refus un seul entier indique un montage absent ou un autre titulaire
+(1), une alerte périmée (2), une séparation indéterminée (3), un autre
+colon menacé (4) ou aucun trajet sûr trouvé (5).
+
+Outside conserve le code de travail 9, le numéro du plan et le poste.
+Le trajet ordinaire du colon est sérialisé. Aucun champ supplémentaire
+hors de cette variante en fin d’enum. Les snapshots 48 restent lisibles.

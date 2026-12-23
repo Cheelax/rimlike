@@ -115,6 +115,7 @@ impl Sim {
                     | Job::Farm { .. }
                     | Job::Research { .. }
                     | Job::Build { .. }
+                    | Job::Outside { .. }
                     | Job::Sleep { .. }
             )
     }
