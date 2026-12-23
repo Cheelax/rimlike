@@ -1027,6 +1027,28 @@ describe("le vrai processus natif produit le même état que le WASM", () => {
     }
   });
 
+  it("retrouve le tirage pondéré après la rigole et un aller-retour natif", async () => {
+    const map = "variete";
+    const bytes = readFileSync(new URL("../../../crates/sim/tests/fixtures/carnet-v47.bin", import.meta.url));
+    const sim = wasm.WasmSim.restore(bytes);
+    try {
+      expect(Buffer.from(sim.snapshot()).equals(bytes)).toBe(true);
+      sim.apply_encoded(wasm.WasmSim.encode_choose_story(7, 0));
+      sim.step(71_253 - sim.tick());
+      expect(sim.story()).toEqual([]);
+      await native.restore(map, sim.snapshot());
+      await native.step(map, sim.tick(), [[]]);
+      sim.step(1);
+      const data = (await native.snapshot(map)).data;
+      expect(Buffer.from(data).equals(sim.snapshot())).toBe(true);
+      const copy = wasm.WasmSim.restore(data);
+      try {
+        expect(copy.story().slice(0, 2)).toEqual(["8", "La tente sans mât"]);
+        expect(copy.hash()).toBe(sim.hash());
+      } finally { copy.free(); }
+    } finally { sim.free(); await native.remove(map); }
+  });
+
   it.each([0, 1])("tire le coffre et conserve son dépôt unique, choix %i", async choice => {
     const map = "coffre-" + choice;
     const sim = wasm.WasmSim.new_scaled(15n, 64, 64, 4, 1);

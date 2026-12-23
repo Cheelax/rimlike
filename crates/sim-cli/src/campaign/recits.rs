@@ -234,11 +234,11 @@ fn same_bow_different_priorities() {
 // Alterner les côtés par numéro de page, sans optimiser selon le gain.
 pub fn director() -> u8 {
     println!(
-        "biome,k,days,seed,ms,opened,distinct,repeats5,left,right,delivered,alive,food10,wood,stone,value,pages,hash"
+        "biome,k,days,seed,ms,opened,distinct,repeats5,left,right,delivered,alive,food10,wood,stone,value,pages,hash,checkpoints,raids,fires,down,deaths,crises"
     );
     let output = std::env::var_os("CARNET_DIR").map(std::path::PathBuf::from);
     let mut exported = std::collections::BTreeSet::new();
-    for (k, days, seeds) in [(1, 8, 32), (30, 3, 3)] {
+    for (k, days, seeds) in [(1, 8, 32), (30, 3, 12)] {
         for biome in [Biome::Desert, Biome::TemperateForest] {
             for seed in 1..=seeds {
                 let mut s = Sim::new_scaled(seed, 48, 48, biome, k);
@@ -250,6 +250,8 @@ pub fn director() -> u8 {
                 let mut delivered = 0;
                 let mut last = None;
                 let mut handled = None;
+                let mut checkpoints = Vec::new();
+                let (mut raids, mut fires, mut down, mut deaths, mut crises) = (0, 0, 0, 0, 0);
                 let now = Instant::now();
                 for tick in 0..u64::from(s.ticks_per_day()) * days {
                     if tick % PLAN_INTERVAL == 0 {
@@ -280,10 +282,33 @@ pub fn director() -> u8 {
                         let branch = (e.arg >> 8) & 255;
                         match e.kind {
                             EventKind::StoryOpened => {
+                                // Un retour de Basile conserve le numéro 21 dans le journal.
+                                let returning = page == 21 && s.contract_serial().is_some();
+                                let stock = s.stored_totals();
+                                checkpoints.push(format!(
+                                    "{tick}:{}:{raids}:{fires}:{down}:{deaths}:{crises}:{}:{}:{}:{}:{}:{}",
+                                    u8::from(returning),
+                                    colonist_ids(&s).len(),
+                                    food_days_tenths(&stock, 1),
+                                    stock[0],
+                                    stock[1],
+                                    value(&stock),
+                                    now.elapsed().as_millis()
+                                ));
                                 if pages.iter().rev().take(5).any(|p| *p == page) {
                                     repeats += 1;
                                 }
                                 if let Some(dir) = &output {
+                                    if k == 1 && seed <= 4 {
+                                        std::fs::write(
+                                            dir.join(format!(
+                                                "{biome:?}-{seed}-{}.bin",
+                                                pages.len() + 1
+                                            )),
+                                            s.snapshot(),
+                                        )
+                                        .expect("export de la page");
+                                    }
                                     if page >= 28 && exported.insert(page) {
                                         std::fs::write(
                                             dir.join(format!("camp-{page}.bin")),
@@ -294,6 +319,13 @@ pub fn director() -> u8 {
                                 }
                                 pages.push(page);
                                 seen.insert(page);
+                            }
+                            EventKind::Raid => raids += 1,
+                            EventKind::FireStarted => fires += 1,
+                            EventKind::ColonistDowned => down += 1,
+                            EventKind::ColonistDied => deaths += 1,
+                            EventKind::Illness | EventKind::ColdSnap | EventKind::Heatwave => {
+                                crises += 1
                             }
                             EventKind::StoryChosen if (1..=2).contains(&branch) => {
                                 replies[branch as usize - 1] += 1
@@ -306,7 +338,7 @@ pub fn director() -> u8 {
                 }
                 let stock = s.stored_totals();
                 println!(
-                    "{biome:?},{k},{days},{seed},{},{},{},{repeats},{},{},{delivered},{},{},{},{},{},{},{:016x}",
+                    "{biome:?},{k},{days},{seed},{},{},{},{repeats},{},{},{delivered},{},{},{},{},{},{},{:016x},{},{raids},{fires},{down},{deaths},{crises}",
                     now.elapsed().as_millis(),
                     pages.len(),
                     seen.len(),
@@ -322,7 +354,8 @@ pub fn director() -> u8 {
                         .map(u8::to_string)
                         .collect::<Vec<_>>()
                         .join("-"),
-                    s.state_hash()
+                    s.state_hash(),
+                    checkpoints.join("-")
                 );
             }
         }

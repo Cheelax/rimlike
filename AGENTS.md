@@ -567,3 +567,7 @@ Contrats ajoutés le 2026-12-23 (après le combat) :
 Contrats ajoutés le 2026-12-23 (trouvailles du camp) :
 - Protocole 46, pages 28 à 30, leçons 28 à 33. Commande ChooseStory,
   lecture story et format de snapshot inchangés. Voir docs/protocol.md.
+
+Contrats ajoutés le 2026-12-23 (variété du carnet) :
+- Protocole 47, fin facultative 0x525e pour les pages sorties de la
+  fenêtre récente. Indices persistants sur 32 bits, voir docs/protocol.md.
