@@ -285,7 +285,8 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   attend l'ordre déjà parti (`after`), alors qu'un envoi peut suivre une annulation dans la même pause.
   Tout ordre de secours passe à `decide` les identités visées. Le Worker joue le pas sur deux copies, sans puis avec
   l'ordre à son rang (`SimHandle.changes`) : un ordre refusé ne change rien. `effective` ne revient que pour lui.
-  `aidLapsed` signale celui qui n'a pas cette preuve, dix secondes réelles, sans rien renvoyer : fiche ouverte, `AidUnconfirmed`
+  `aidLapsed` signale celui qui n'a pas cette preuve, dix secondes réelles hors pause depuis sa
+  première apparition (`aidClock`, jamais d'après le tick ou la vitesse), sans rien renvoyer : fiche ouverte, `AidUnconfirmed`
   le colle au bas de la fiche, visible sans défiler, à côté du secours en cours lu par identité (`firstAid`). Il mesure
   la place sous le titre : trop basse, le conseil puis le secours en cours passent sous « Détails », et sur grand écran
   il va dans la rangée plutôt que de couvrir le dernier bouton. L'ordre refusé reste toujours écrit. Sans fiche, il

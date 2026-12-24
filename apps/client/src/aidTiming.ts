@@ -1,4 +1,4 @@
-import { lapsed, type SentChoice } from "./encounters";
+import { awaiting, type SentChoice } from "./encounters";
 
 /** Temps réel théorique à la vitesse choisie, même en pause. */
 export function aidTime(ticks: number, speed: number) {
@@ -40,14 +40,48 @@ export function aidPage(row: Uint32Array, cancelled?: number): string {
   return cancelled === undefined ? "aid " + row[0] : `aid ${row[0]} ${cancelled}`;
 }
 
+type Sent = Readonly<Record<string, SentChoice>>;
+
+/** Durée d'un avis « Ordre non confirmé », en temps réel hors pause. */
+const NOTICE_MS = 10_000;
+
+/** Note un choix parti. L'ordre de secours qu'il remplace sur sa page garde son avis et ce qu'il lui reste à vivre. */
+export function recordSent(sent: Sent, page: string, next: SentChoice): Sent {
+  const old = sent[page];
+  return { ...sent, ...(old?.aid && { ["ordre " + old.aid.order]: old }), [page]: next };
+}
+
 /**
- * Ordres de secours sans preuve d'effet. Le Journal n'en est pas une : il nomme les colons par leur prénom, et la même
- * ligne peut venir de l'ordre d'un autre joueur. Un ordre redonné aux mêmes colons remplace le premier.
+ * Horloge des avis, une par partie, lue à la cadence du HUD. L'avis naît quand l'ordre n'attend plus le moteur, puis ne
+ * compte que le temps réel : ni le tick ni la vitesse ne le raccourcissent ou ne le rappellent. Un intervalle qui commence
+ * ou finit en pause n'est pas compté : l'avis reste au moins dix secondes à l'écran, une lecture de HUD de plus par pause.
  */
-export function aidLapsed(sent: Readonly<Record<string, SentChoice>>, tick: number, speed: number): SentChoice[] {
+export function aidClock() {
+  let last: number | undefined, held = false;
+  return (sent: Sent, tick: number, now: number, paused: boolean): Sent => {
+    const ms = last === undefined || held || paused ? 0 : now - last;
+    last = now;
+    held = paused;
+    let next = sent;
+    for (const [key, s] of Object.entries(sent)) {
+      if (!s.aid || s.effective || awaiting(s, tick)) continue;
+      const shown = s.shown === undefined ? 0 : Math.min(NOTICE_MS, s.shown + ms);
+      if (shown !== s.shown) next = { ...next, [key]: { ...s, shown } };
+    }
+    return next;
+  };
+}
+
+/**
+ * Ordres de secours sans preuve d'effet, tant que leur avis dure (`aidClock`), du plus ancien au plus récent. Le Journal
+ * n'est pas une preuve : il nomme les colons par leur prénom, et la même ligne peut venir de l'ordre d'un autre joueur.
+ * Un ordre redonné aux mêmes colons remplace le premier.
+ */
+export function aidLapsed(sent: Sent, tick: number): SentChoice[] {
   const orders = Object.values(sent);
-  return orders.filter((s) => s.aid && !s.effective && lapsed(s, tick, speed) && !orders.some((o) =>
-    o.aid && o.aid.order > s.aid!.order && o.aid.patient === s.aid!.patient && o.aid.medic === s.aid!.medic && !o.aid.cancel === !s.aid!.cancel));
+  return orders.filter((s) => s.aid && !s.effective && !awaiting(s, tick) && s.shown !== undefined && s.shown < NOTICE_MS && !orders.some((o) =>
+    o.aid && o.aid.order > s.aid!.order && o.aid.patient === s.aid!.patient && o.aid.medic === s.aid!.medic && !o.aid.cancel === !s.aid!.cancel))
+    .sort((a, b) => a.aid!.order - b.aid!.order);
 }
 
 /** Phrases des ordres de secours. Le prénom ne suit jamais « de » ni « que » : ni « de Antoine », ni élision à calculer. */

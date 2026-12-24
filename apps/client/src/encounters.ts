@@ -71,6 +71,8 @@ export interface SentChoice {
   readonly aid?: AidAim & { readonly order: number };
   /** Le moteur a accepté cet ordre précis (`SimHandle.changes`). Absent : refusé, perdu ou sans preuve. */
   readonly effective?: boolean;
+  /** Temps réel hors pause déjà passé sous les yeux du joueur, en ms, depuis la première apparition de son avis (`aidClock`). */
+  readonly shown?: number;
 }
 
 /** Au-delà (2 s à ×1), l'ordre a été refusé ou perdu : la page redonne la main. */
@@ -79,11 +81,6 @@ const SENT_TICKS = 120;
 /** En pause, les ticks n'avancent pas : le choix attend aussi longtemps qu'elle. */
 export function awaiting(sent: SentChoice | undefined, tick: number): sent is SentChoice {
   return sent !== undefined && tick - sent.tick <= SENT_TICKS;
-}
-
-/** Choix parti resté sans effet, signalé dix secondes réelles sans conclure : un réseau lent peut encore le rendre. */
-export function lapsed(sent: SentChoice, tick: number, speed = 1): boolean {
-  return tick - sent.tick > SENT_TICKS && tick - sent.tick <= (1 + 5 * speed) * SENT_TICKS;
 }
 
 /** État du choix parti, jamais annoncé comme appliqué. `cut` : connexion tombée, rien ne dit même qu'il soit parti. */

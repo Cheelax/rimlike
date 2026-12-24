@@ -39,7 +39,7 @@ import { clearBand, hudRects, useCompact, useTouch } from "./ui/compact";
 import { StatusBar } from "./ui/StatusBar";
 import { contractChanged, contractClock } from "./contractClock";
 import { TravelerPage } from "./TravelerPage";
-import { aidComparison, aidLapsed, aidPage, aidPhrase, aidTime, aidRows, medicReasons } from "./aidTiming";
+import { aidClock, aidComparison, aidLapsed, aidPage, aidPhrase, aidTime, aidRows, medicReasons, recordSent } from "./aidTiming";
 import { raidNotice } from "./raidStatus";
 import { idleContext } from "./idleContext";
 import { colonyCenter, keepInside, noteTop, START_ZOOM, type Rect } from "./framing";
@@ -2888,6 +2888,7 @@ export function App() {
     }
 
     // --- HUD ---
+    const ageAid = aidClock();
     interval = window.setInterval(() => {
       const now = performance.now();
       const dt = (now - windowStart) / 1000;
@@ -3207,6 +3208,8 @@ export function App() {
       minimapRef.current?.update(curPawns, f.animals, lastFire, renderer.viewBounds());
       // Le décalage de départ vient du sim (la partie commence au matin).
       const clockOffsetTicks = (f.timeOfDay - f.tick % f.ticksPerDay + f.ticksPerDay) % f.ticksPerDay;
+      // Onglet masqué : rien n'est encore apparu, un avis neuf attend le retour du joueur.
+      if (!document.hidden) showSent(sentRef.current = ageAid(sentRef.current, f.tick, now, paused));
       setStats({
         tick: f.tick,
         day: gameDay(f.tick, f.ticksPerDay, clockOffsetTicks),
@@ -3705,7 +3708,7 @@ export function App() {
   const decide = (page: string, choice: string, order: () => Uint8Array, aim?: AidAim): boolean => {
     const tick = albumFrame.current?.tick ?? stats.tick;
     if (awaiting(sentRef.current[page], tick)) return false;
-    showSent(sentRef.current = { ...sentRef.current, [page]: { choice, tick, aid: aim && { ...aim, order: ++aidOrders.current } } });
+    showSent(sentRef.current = recordSent(sentRef.current, page, { choice, tick, aid: aim && { ...aim, order: ++aidOrders.current } }));
     if (aim) bridgeRef.current?.issueAid(order(), aidOrders.current);
     else bridgeRef.current?.issue(order());
     return true;
@@ -3734,7 +3737,7 @@ export function App() {
     return aidButton(page, choice, () => decide(page, choice, () => encodeFirstAid(aidSerial, seen, patient!, h.id, h.job, cancel),
       { patient: patient!, medic: h.id, cancel }), cancel ? "Annuler l’ordre" : "Envoyer " + stats.names[h.id], undefined, aidPage(aid));
   };
-  const aidLost = aidLapsed(sentChoices, stats.tick, stats.speed);
+  const aidLost = aidLapsed(sentChoices, stats.tick);
   // Fiche trop basse : l'avis se resserre, puis la quitte. Il ne revient pas en arrière, sinon il clignoterait.
   const lostKey = [patient, window.innerWidth, window.innerHeight, ...aidLost.map((s) => s.aid?.order)].join(" ");
   const lostLevel = tight.key === lostKey ? tight.level : 0;

@@ -670,6 +670,14 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-24 — **Un avis se compte en temps réel.** « Ordre non confirmé »
+  calculait ses dix secondes en ticks à la vitesse du moment. Ralentir
+  l'effaçait aussitôt, accélérer rappelait un vieux refus. Chaque avis a
+  maintenant son compteur de temps réel hors pause, lancé à sa première
+  apparition et jamais relancé. Un ordre donné ensuite depuis la même page
+  ne l'efface plus, sauf s'il vise les mêmes colons. Écarté : retenir la
+  vitesse de l'envoi, car l'avis d'un refus à ×10 suivi d'un retour à ×1
+  durerait plus d'une minute. Le délai du moteur ne change pas.
 - 2026-12-24 — **Un avis se mesure à la place qu'il prend.** À 568 × 320
   « Ordre non confirmé » couvrait toute la fiche, à 761 × 501 sa première
   ligne passait sous le titre. Il mesure maintenant la place libre et se

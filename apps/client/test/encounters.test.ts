@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { awaiting, CHOICE, choiceLeft, choiceWaits, contractDue, ENDED, frontSheet, heldSheet, lapsed, newsOf, rankOf, RUNNING, sentLine, storyRank, type Sheet, type SheetId } from "../src/encounters";
+import { awaiting, CHOICE, choiceLeft, choiceWaits, contractDue, ENDED, frontSheet, heldSheet, newsOf, rankOf, RUNNING, sentLine, storyRank, type Sheet, type SheetId } from "../src/encounters";
 
 const sheet = (id: SheetId, rank: number, open = true): Sheet => ({ id, rank, open });
 /** Tampon de `n` zéros avec quelques valeurs posées. */
@@ -186,9 +186,6 @@ describe("choix parti, en attente du moteur", () => {
     expect([499, 500, 620, 621].map((tick) => awaiting(sent, tick))).toEqual([true, true, true, false]);
     // Trois appuis en pause : le tick n'avance pas, seul le premier passe la garde.
     expect([500, 500].map((tick) => awaiting(sent, tick))).toEqual([true, true]);
-    expect([500, 620, 621, 1220, 1221].map((tick) => lapsed(sent, tick))).toEqual([false, false, true, true, false]);
-    // Dix secondes à lire, même à ×10.
-    expect([621, 1221, 6620, 6621].map((tick) => lapsed(sent, tick, 10))).toEqual([true, true, true, false]);
   });
 
   it("ne le dit jamais appliqué", () => {
