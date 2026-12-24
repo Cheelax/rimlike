@@ -364,6 +364,7 @@ body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-hei
 /* L'ordre parti reste net à la place de son bouton. */
 .aid-buttons button:disabled:has(.aid-sent) { opacity: 1; background: #ffe4a8; color: #5b2e13; }
 .colony-status .raid-status:disabled { cursor: default; }
+.colony-status .raid-status:disabled:not(:has(.aid-sent)) { opacity: .6; }
 .aid-sent { font-weight: 600; }
 .first-aid .aid-warning { color: var(--ui-accent); font-weight: bold; }
 

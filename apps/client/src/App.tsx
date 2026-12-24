@@ -17,7 +17,7 @@ import { CommandDock } from "./ui/CommandDock";
 import { Icon } from "./ui/Icon";
 import { Kitchen, StockPanel, Rations } from "./ui/StockPanel";
 import { isTextEntry, nextPanel, type DockAction, type PanelId } from "./ui/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { DEFAULT_BIOME, DEFAULT_DAY_SCALE, TICKS_PER_DAY, type SettledMessage } from "@rimlike/protocol";
 import { BIOME_NAMES, findRoute, type World } from "@rimlike/world";
@@ -3556,7 +3556,7 @@ export function App() {
   const support = emergency?.[2] === 5 ? aidRows(emergency).find(h => h.reason === 0) : undefined;
   const [supportRequest, setSupportRequest] = useState<{id: number, tick: number, seq: number}>();
   function sendSupport(row: Uint32Array, id: number, h: typeof helpers[number], meet = false) {
-    if (!decide(aidPage(row, id), supportName(id, h, meet), () => encodeMedicSupport(row, id, h, meet))) return;
+    if (!decide(aidPage(row), supportName(id, h, meet), () => encodeMedicSupport(row, id, h, meet))) return;
     closePanel();
     setReliefOpen(false);
     setButcherOpen(false);
@@ -3712,24 +3712,25 @@ export function App() {
   };
   const supportName = (id: number, h: { id: number }, meet: boolean) =>
     meet ? `rendez-vous de ${stats.names[id]} avec ${stats.names[h.id]}` : `${stats.names[h.id]} soigne ${stats.names[id]}`;
-  /** Bouton d'un ordre de secours. Celui qui est parti le dit à sa place, les autres du même secours attendent. */
-  const aidButton = (row: Uint32Array, id: number, choice: string, send: () => void, label: ReactNode, className = "portion-go") => {
-    const page = aidPage(row, id), sent = sentOn(page);
+  /** Bouton d'un ordre de secours. Celui qui est parti le dit à sa place, les autres attendent. */
+  const aidButton = (page: string, choice: string, send: () => void, label: ReactNode, className = "portion-go") => {
+    const sent = sentOn(page);
     return <button className={className} aria-live="polite" disabled={sent !== undefined} onClick={send}>
       {sent && sentChoices[page]?.choice === choice ? <span className="aid-sent">{sent}</span> : label}
     </button>;
   };
   const replaceButton = (row: Uint32Array, id: number, owner: number, h: typeof helpers[number], label: ReactNode, className?: string) => {
-    const choice = `${stats.names[h.id]} remplace ${stats.names[owner]}`;
-    return aidButton(row, id, choice, () => decide(aidPage(row, id), choice, () => encodeReplaceMedic(row[0], row[1], id, owner, h)), label, className);
+    const page = aidPage(row), choice = `${stats.names[h.id]} remplace ${stats.names[owner]} auprès de ${stats.names[id]}`;
+    return aidButton(page, choice, () => decide(page, choice, () => encodeReplaceMedic(row[0], row[1], id, owner, h)), label, className);
   };
   const firstAidButton = (h: typeof helpers[number]) => {
-    const cancel = aidState === 2, choice = cancel ? "annuler l’ordre" : "envoyer " + stats.names[h.id];
-    return aidButton(aid, patient!, choice, () => decide(aidPage(aid, patient!), choice, () => encodeFirstAid(aidSerial, seen, patient!, h.id, h.job, cancel)),
+    const cancel = aidState === 2, page = aidPage(aid, cancel ? h.id : undefined);
+    const choice = cancel ? `annuler l’ordre de ${stats.names[h.id]}` : supportName(patient!, h, false);
+    return aidButton(page, choice, () => decide(page, choice, () => encodeFirstAid(aidSerial, seen, patient!, h.id, h.job, cancel)),
       cancel ? "Annuler l’ordre" : "Envoyer " + stats.names[h.id]);
   };
-  /** Même secours, mêmes personnes, délai passé : rien n'a changé. Le soutien (étape 5) a déjà sa ligne. */
-  const aidLapsed = patient === undefined || aidState === 5 ? undefined : lapsed(sentChoices[aidPage(aid, patient)], stats.tick);
+  /** Le numéro n'a pas changé après le délai : l'ordre est resté sans effet. Le soutien (étape 5) a déjà sa ligne. */
+  const aidLapsed = aidState === 5 ? undefined : lapsed(sentChoices[aidPage(aid)], stats.tick);
   const reunionPage = "reunion " + reunion[0];
   const starsPage = ["stars", stars[0], stars[18]].join(" ");
   const lessonPage = ["lesson", lesson[0], lesson[15]].join(" ");
@@ -3884,12 +3885,12 @@ export function App() {
   </button>;
   // Un appui y donne l'ordre. Petit écran : la rangée les couperait, l'urgence ouvre la fiche, qui dit tout avant le bouton.
   const orders = <>
-    {urgent !== undefined && emergency && support && support.cover > 0 && aidButton(emergency, urgent, supportName(urgent, support, true), () => sendSupport(emergency, urgent, support, true), <>
+    {urgent !== undefined && emergency && support && support.cover > 0 && aidButton(aidPage(emergency), supportName(urgent, support, true), () => sendSupport(emergency, urgent, support, true), <>
       <strong>Rendez-vous à couvert · {stats.names[urgent]} rejoint {stats.names[support.id]}</strong>
       <span>Après {stats.names[emergency[4]]} · repli prévu vers ({support.points[2*support.cover]}, {support.points[2*support.cover+1]}) · {support.points.length/2-1-support.cover} cases</span>
       <span>{supportRisk(support.id, support.job)} Si le danger revient, fin du repli.</span>
     </>, "raid-status danger")}
-    {urgent !== undefined && emergency && support && aidButton(emergency, urgent, supportName(urgent, support, false), () => sendSupport(emergency, urgent, support), <>
+    {urgent !== undefined && emergency && support && aidButton(aidPage(emergency), supportName(urgent, support, false), () => sendSupport(emergency, urgent, support), <>
       <strong>Envoyer {stats.names[support.id]} soigner {stats.names[urgent]}</strong>
       <span>{stats.names[urgent]} termine le pansement de {stats.names[emergency[4]]} · encore {aidTime(emergency[5], stats.speed)}</span>
       <span>Compression ≈ {aidTime(support.first, stats.speed)} (+{aidTime(60, stats.speed)} max au départ) · {support.danger} ennemi à portée</span>
@@ -4505,7 +4506,8 @@ export function App() {
                   {pending && <div role="status">{stats.tick > supportRequest.tick + 120
                     ? "Ordre non confirmé · délai dépassé, soin terminé ou trajet modifié. Vérifiez le journal."
                     : "En attente de confirmation du soutien…"}</div>}
-                  {aidLapsed && <div role="status">Ordre non confirmé · {aidLapsed}. Le secours n’a pas changé, vous pouvez le redonner.</div>}
+                  {aidLapsed && <div role="status">Ordre non confirmé · {aidLapsed}. Vérifiez avant de le redonner.</div>}
+                  {aidState !== 2 && helpers.length > 0 && sentOn(aidPage(aid)) && <div role="status">Un ordre de secours attend déjà. Les autres se donnent ensuite, un à la fois.</div>}
                   {aidState === 5 && <div>{sel.name} termine le pansement de {stats.names[aid[4]]} dans ≈ {aidTime(aid[5], stats.speed)}. Sans ordre, le triage continue.
                     {helpers.length ? ` Le renfort cesse de se défendre et peut perdre le contact après deux détours. Délai accepté au départ jusqu’à ${aidTime(60, stats.speed)} de plus, sans ennemi supplémentaire.` : " Soutien impossible · personne de disponible avec un trajet praticable."}</div>}
                   {aidState === 2 && <div>Le secouriste peut corriger son trajet deux fois. Annulez pour rendre la main au triage.</div>}
@@ -4528,9 +4530,9 @@ export function App() {
                         {stats.names[h.id]} cesse de se défendre. Le trajet de {stats.names[helpers[0].id]} sera abandonné. Gain incertain si le blessé bouge ou reçoit un coup.
                       </div>}
                       <div className="aid-buttons">
-                        {aidState === 5 && h.reason === 0 && h.cover > 0 && aidButton(aid, patient, supportName(patient, h, true), () => sendSupport(aid, patient, h, true),
+                        {aidState === 5 && h.reason === 0 && h.cover > 0 && aidButton(aidPage(aid), supportName(patient, h, true), () => sendSupport(aid, patient, h, true),
                           `Rendez-vous à couvert · après le soin, repli vers (${h.points[2*h.cover]}, ${h.points[2*h.cover+1]}) tant que la case reste hors de portée`)}
-                        {aidState === 5 && h.reason === 0 && aidButton(aid, patient, supportName(patient, h, false), () => sendSupport(aid, patient, h), `Envoyer ${stats.names[h.id]} soigner ${sel.name}`)}
+                        {aidState === 5 && h.reason === 0 && aidButton(aidPage(aid), supportName(patient, h, false), () => sendSupport(aid, patient, h), `Envoyer ${stats.names[h.id]} soigner ${sel.name}`)}
                         {aidState === 3 && h.reason === 0 && h !== helpers[0] && replaceButton(aid, patient, helpers[0].id, h,
                           `Remplacer ${stats.names[helpers[0].id]} par ${stats.names[h.id]} (−${aidTime(helpers[0].first - h.first, stats.speed)})`)}
                         <button onClick={() => { setPreview(h.id); rendererRef.current?.frameAidRoute(h.points); }}>{route === h ? "Cadrer le trajet" : "Voir le trajet"}</button>

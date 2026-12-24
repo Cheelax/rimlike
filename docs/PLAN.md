@@ -673,10 +673,11 @@ est un joueur de plus, présent partout.
 - 2026-12-24 — **Un ordre de secours se donne une fois, et se voit.** En
   pause, « Remplacer » ne montrait rien : trois appuis envoyaient trois
   ordres, dont le moteur refusait les deux derniers. Remplacement, soutien et
-  premier secours passent par la garde des pages du carnet, une par numéro de
-  secours, étape, blessé et titulaire : un autre blessé n'attend pas, un
-  ordre appliqué ouvre la suite, un refus redonne la main après 120 ticks et
-  le dit. Une reconnexion redonne la main partout, car un choix peut n'être
+  premier secours passent par la garde des pages du carnet, un seul à la fois,
+  tous blessés confondus : chaque ordre appliqué change le numéro de secours
+  et périme les autres. L'ordre appliqué ouvre la suite, un refus redonne la
+  main après 120 ticks et le dit. Annuler ne change pas ce numéro et n'attend
+  donc pas. Une reconnexion redonne la main partout, car un choix peut n'être
   jamais parti ; son compte reste dans l'avertissement. Celui-ci s'affiche
   aussi sur les cartes de connexion après « Réessayer », lu dans le compte
   gardé par l'onglet. L'attente devant une salle pleine est annoncée à

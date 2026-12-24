@@ -29,11 +29,12 @@ export function aidRows(aid: Uint32Array) {
 }
 
 /**
- * Page d'un ordre de secours (`decide`, App.tsx) : un seul à la fois par blessé, étape et
- * secouriste en place. Appliqué, il change le numéro et le titulaire, donc la page.
+ * Page d'un ordre de secours (`decide`, App.tsx). Le moteur refuse tout ordre dont le numéro est
+ * périmé, et chacun de ceux qu'il applique le change : un seul à la fois, tous blessés confondus.
+ * Annuler (`cancelled`, le secouriste) ne le change pas et a donc sa propre page.
  */
-export function aidPage(row: Uint32Array, patient: number): string {
-  return ["aid", row[0], row[2], patient, row[2] === 5 ? row[4] : row[2] === 3 ? aidRows(row)[0]?.id : ""].join(" ");
+export function aidPage(row: Uint32Array, cancelled?: number): string {
+  return cancelled === undefined ? "aid " + row[0] : `aid ${row[0]} ${cancelled}`;
 }
 
 export const medicReasons = [

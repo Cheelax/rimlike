@@ -279,7 +279,7 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   `sent` : le carnet laisse ce seul choix enfoncé, les autres pages remplacent leurs réponses par la ligne
   de `sentLine`, qui ne le dit jamais appliqué. Sans effet au bout de 120 ticks, la page redonne la main.
   Une reconnexion la redonne aussi : le compte de l'ordre passe à l'avertissement. Les ordres de secours
-  suivent la même règle par `aidButton` (page `aidTiming.ts::aidPage` : numéro, étape, blessé, titulaire),
+  suivent la même règle par `aidButton` (page `aidTiming.ts::aidPage` : le numéro de secours, que chaque ordre appliqué change),
   sur la fiche comme sur l'étiquette de grand écran, et la fiche signale un ordre resté sans effet (`lapsed`).
   Le fond de survol des feuillets reste sous `@media (hover: hover)` : au doigt, il colle après l'appui.
 - Unités d'un texte figé par le moteur (`storyNotes`) : `travelerJournal.ts::plainUnits`, à l'affichage.
