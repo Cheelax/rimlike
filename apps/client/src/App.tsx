@@ -2712,7 +2712,7 @@ export function App() {
     on(host, "contextmenu", (e: MouseEvent) => e.preventDefault());
     on(window, "keydown", (e: KeyboardEvent) => {
       if (isTextEntry(e.target)) return;
-      if (e.target instanceof HTMLButtonElement && (e.code === "Space" || e.key === "Enter")) return;
+      if (e.target instanceof HTMLElement && e.target.closest("button, summary") && (e.code === "Space" || e.key === "Enter")) return;
       if (e.code === "Space") {
         // Pas de pause en multi : l'horloge du serveur ne s'arrête jamais.
         if (!isMulti) {
