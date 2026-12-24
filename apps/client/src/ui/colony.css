@@ -56,8 +56,8 @@ button { -webkit-tap-highlight-color: transparent; }
 .colony-status .passage-risk button:hover { background: #ffd498; }
 .colony-status .passage-risk button:disabled { opacity: .65; cursor: wait; }
 .colony-status .passage-risk[data-result="pending"],
-.colony-status .passage-risk[data-result="unknown"] { background: #39311af5; border-color: #e4bc70; }
-.colony-status .passage-risk:is([data-result="moved"], [data-result="cancelled"]) { background: #203d32f5; border-color: #79ca95; }
+.colony-status .passage-risk[data-result="unknown"] { background: #39311a; border-color: #e4bc70; }
+.colony-status .passage-risk:is([data-result="moved"], [data-result="cancelled"]) { background: #203d32; border-color: #79ca95; }
 .passage-risk[data-result] strong { color: #fff6e3; }
 .colony-status .raid-status { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; white-space: normal; }
 .colony-status .raid-status strong { color: #ffe4d9; font-size: 12px; }
@@ -229,6 +229,8 @@ body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-hei
   .colony-status :is(.passage-risk, .prairie) { max-width: 100%; }
   /* Dernière issue : le titre, donc le nom et son numéro, tient d'emblée. Les boutons s'ouvrent dessous. */
   .status-risks { flex-direction: column; max-height: 40dvh; overflow: hidden auto; }
+  /* Le retour d'un ordre reste en haut, même si la ligne a défilé jusqu'à son bouton. */
+  .status-risks > [data-result] { position: sticky; top: 0; z-index: 1; background: #422923; }
   .colony-status details.passage-risk { display: block; padding: 0; }
   .passage-risk summary { min-height: 44px; padding: 7px 9px; cursor: pointer; line-height: 1.35; }
   .passage-risk > div { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 9px 9px; }
@@ -378,8 +380,13 @@ body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-hei
 .colony-status .raid-status:disabled:not(:has(.aid-sent)) { filter: brightness(.7); }
 .aid-sent { font-weight: 600; }
 /* Collé au bas de la fiche, et rouge comme une alerte. Le secours réellement en cours a sa ligne verte. */
-.aid-unconfirmed { position: sticky; bottom: -1px; z-index: 1; flex: none; font-size: 12px; line-height: 1.35; color: #ffe4d9; background: #542c28; box-shadow: 0 20px 0 #542c28; }
-.aid-unconfirmed p { margin: 0; padding: 4px 9px; }
+.aid-unconfirmed { position: sticky; bottom: -1px; z-index: 1; flex: none; overflow-y: auto; font-size: 12px; line-height: 1.35; color: #ffe4d9; background: #542c28; box-shadow: 0 20px 0 #542c28; }
+.aid-unconfirmed span { display: block; padding: 4px 9px; }
+.aid-unconfirmed summary { list-style: none; cursor: pointer; }
+.aid-unconfirmed summary::-webkit-details-marker { display: none; }
+.panel .aid-unconfirmed summary { min-height: 44px; }
+/* Fiche trop basse, grand écran : deux lignes au plus à côté du raid, la rangée ne grandit pas. */
+.colony-status > .aid-unconfirmed { position: static; max-width: min(360px, 100%); padding: 0; color: #ffe4d9; box-shadow: none; }
 .aid-unconfirmed .aid-running { color: #e4f5e6; background: #203d32; }
 .first-aid .aid-warning { color: var(--ui-accent); font-weight: bold; }
 

@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { AidUnconfirmed } from "../src/AidUnconfirmed";
+import { AidUnconfirmed, crowds, IN_ROW } from "../src/AidUnconfirmed";
 import { aidPhrase } from "../src/aidTiming";
 import { StatusBar } from "../src/ui/StatusBar";
 
@@ -18,9 +18,9 @@ describe("ordre de secours non confirmé, sur la fiche du blessé", () => {
     const patient = more.patient ?? 1;
     return { choice: more.cancel ? aidPhrase.cancel(names[medic]) : aidPhrase.treat(names[medic], names[patient]), tick: 0, aid: { order: medic, patient, medic, cancel: more.cancel } };
   };
-  const page = (lost: ReturnType<typeof order>[], medic?: number) => {
-    const html = renderToStaticMarkup(createElement(AidUnconfirmed, { lost, patient: 1, medic, names }));
-    const lines = [...html.matchAll(/<p( class="aid-running")?>(.*?)<\/p>/g)].map(([, running, text]) => ({ running: !!running, text: text.replace(/<[^>]*>/g, "") }));
+  const page = (lost: ReturnType<typeof order>[], medic?: number, level = 0) => {
+    const html = renderToStaticMarkup(createElement(AidUnconfirmed, { lost, patient: 1, medic, names, level }));
+    const lines = [...html.matchAll(/<span( class="aid-running")?>(.*?)<\/span>/g)].map(([, running, text]) => ({ running: !!running, text: text.replace(/<[^>]*>/g, "") }));
     return { html, running: lines.filter((l) => l.running).map((l) => l.text), mine: lines.filter((l) => !l.running).map((l) => l.text) };
   };
 
@@ -48,12 +48,46 @@ describe("ordre de secours non confirmé, sur la fiche du blessé", () => {
     expect(page([], 2).html).toBe("");
   });
 
+  it("fiche basse : le refus reste écrit, le reste passe sous « Détails » sans mêler les deux « Marie »", () => {
+    const shown = (level: number) => page([order(3)], 2, level).html.replace(/<details>.*?(<summary>.*?<\/summary>).*<\/details>/, "$1").replace(/<[^>]*>/g, "");
+    const mine = "Ordre non confirmé · votre ordre : Marie n°3 soigne Maxime", other = "Secours en cours · Marie n°2 soigne Maxime";
+    expect(shown(0)).toContain(other + mine + "Un soin annoncé");
+    expect(shown(1)).toBe(other + mine + " · Détails");
+    for (const level of [2, IN_ROW]) expect(shown(level)).toBe(mine + " · Détails");
+    // Rien n'est perdu, rien n'est écrit deux fois.
+    for (const level of [0, 1, 2, IN_ROW]) {
+      const { running, mine: lines, html } = page([order(3)], 2, level);
+      expect(running).toEqual([other]);
+      expect(lines).toHaveLength(2);
+      expect(html).not.toContain("<details open");
+    }
+    expect(page([order(3), order(2)], undefined, 2).html.match(/Détails/g)).toHaveLength(1);
+  });
+
+  it("fiche basse : l’avis se resserre jusqu’à laisser un bouton, puis quitte la fiche sur grand écran", () => {
+    // Place sous le titre, puis hauteur de l'avis à chaque palier.
+    const settle = (last: number, free: number, tall: number[]) => {
+      let level = 0;
+      while (crowds(level, last, free, tall[level])) level++;
+      return level;
+    };
+    // 568 × 320 à deux : 137 px relevés pour 127 libres.
+    expect(settle(IN_ROW - 1, 127, [137, 96, 56])).toBe(2);
+    // 761 × 501 : 37 px libres, aucun avis n'y tient.
+    expect(settle(IN_ROW, 37, [81, 56, 56])).toBe(IN_ROW);
+    // Un petit écran le garde sur la fiche, une fiche haute ne change pas.
+    expect(settle(IN_ROW - 1, 37, [81, 56, 56])).toBe(2);
+    expect(settle(IN_ROW, 300, [105, 70, 44])).toBe(0);
+  });
+
   it("reste collé au bas de la fiche, une seule fois, et prend une ligne fixe sans fiche", () => {
     const read = (file: string) => readFileSync(new URL("../src/" + file, import.meta.url), "utf8");
     const app = read("App.tsx"), css = read("ui/colony.css");
     expect(css).toMatch(/\.aid-unconfirmed \{ position: sticky; bottom: -1px; z-index: 1; flex: none;/);
     // Dernier élément de la fiche, donc hors de la section Secours qui défile : rien ne bouge au-dessus.
-    expect(app).toMatch(/\{patient !== undefined && <AidUnconfirmed [^>]*\/>\}\n            <\/div>/);
+    expect(app).toMatch(/\{lostLevel < IN_ROW && lostNotice\}\n            <\/div>/);
+    expect(app).toContain("{lostLevel === IN_ROW && lostNotice}");
+    expect(app).toContain("last={compact ? IN_ROW - 1 : IN_ROW}");
     expect(app.match(/<AidUnconfirmed /g)).toHaveLength(1);
     expect(app).toContain("const lostTag = patient === undefined && aidLost.length > 0 &&");
     expect(app).toContain("{compact && !pinnedLost && lostTag}");
@@ -75,6 +109,11 @@ describe("étiquettes et alertes du bas", () => {
     const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
     expect(app).toContain('<details key={key} className="passage-risk danger"><summary>{title}</summary>');
     expect(app).toContain("{!compact && riskCards}");
+    // Le retour d'un ordre reste en haut de la ligne défilée, opaque, dès l'envoi et sans attendre un pas.
+    const css = readFileSync(new URL("../src/ui/colony.css", import.meta.url), "utf8");
+    expect(css).toContain(".status-risks > [data-result] { position: sticky; top: 0; z-index: 1; background: #422923; }");
+    for (const [, color] of css.matchAll(/\[data-result="[a-z]+"\]\)? \{ background: (#[0-9a-f]+);/g)) expect(color).toHaveLength(7);
+    expect(app).toContain("<>{siteTag}{riskCards}</>");
   });
 
   it("sort l’hémorragie de la rangée qui défile et la place en tête", () => {

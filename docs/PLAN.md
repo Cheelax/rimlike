@@ -670,6 +670,14 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-24 — **Un avis se mesure à la place qu'il prend.** À 568 × 320
+  « Ordre non confirmé » couvrait toute la fiche, à 761 × 501 sa première
+  ligne passait sous le titre. Il mesure maintenant la place libre et se
+  resserre par paliers pour laisser un bouton, sans jamais cacher quel
+  ordre est refusé. Sur grand écran, il rejoint la rangée si la fiche est
+  trop basse. Écarté : un seuil de hauteur de fenêtre, car l'urgence et la
+  rangée changent aussi la fiche. Le retour d'un ordre de chantier reste en
+  haut de sa ligne défilée, en pause comme en marche.
 - 2026-12-24 — **Un refus se voit sans défiler, une dernière issue nomme son
   colon.** « Ordre non confirmé » était bien écrit, mais en haut d'une
   fiche déjà défilée jusqu'au bouton : le joueur refusé ne lisait que le

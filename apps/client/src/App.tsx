@@ -32,7 +32,7 @@ import { FirstStepsPanel } from "./FirstStepsPanel";
 import { restoredJournal, storyEntry } from "./travelerJournal";
 import { Prairie } from "./Prairie";
 import { AidPanel } from "./AidPanel";
-import { AidUnconfirmed } from "./AidUnconfirmed";
+import { AidUnconfirmed, IN_ROW } from "./AidUnconfirmed";
 import { StoryPage } from "./StoryPage";
 import { awaiting, CHOICE, choiceLeft, choiceWaits, contractDue, ENDED, frontSheet, heldSheet, newsOf, rankOf, sentLine, storyRank, type AidAim, type SentChoice, type Sheet, type SheetId } from "./encounters";
 import { clearBand, hudRects, useCompact, useTouch } from "./ui/compact";
@@ -833,6 +833,8 @@ export function App() {
   const sentRef = useRef<Record<string, SentChoice>>({});
   const [sentChoices, showSent] = useState(sentRef.current);
   const aidOrders = useRef(0);
+  /** Palier de l'avis « Ordre non confirmé » dans la fiche ouverte (`AidUnconfirmed`). */
+  const [tight, setTight] = useState({ key: "", level: 0 });
   const albumTick = useRef(0);
   const localPins = useRef<Keepsake[]>([]);
   const [albumWarning, warnAlbum] = useState("");
@@ -3733,6 +3735,12 @@ export function App() {
       { patient: patient!, medic: h.id, cancel }), cancel ? "Annuler l’ordre" : "Envoyer " + stats.names[h.id], undefined, aidPage(aid));
   };
   const aidLost = aidLapsed(sentChoices, stats.tick, stats.speed);
+  // Fiche trop basse : l'avis se resserre, puis la quitte. Il ne revient pas en arrière, sinon il clignoterait.
+  const lostKey = [patient, window.innerWidth, window.innerHeight, ...aidLost.map((s) => s.aid?.order)].join(" ");
+  const lostLevel = tight.key === lostKey ? tight.level : 0;
+  const lostNotice = patient !== undefined && <AidUnconfirmed lost={aidLost} patient={patient} names={stats.names}
+    medic={aidState === 2 || aidState === 3 ? helpers[0]?.id : undefined}
+    level={lostLevel} last={compact ? IN_ROW - 1 : IN_ROW} onTight={() => setTight({ key: lostKey, level: lostLevel + 1 })} />;
   const reunionPage = "reunion " + reunion[0];
   const starsPage = ["stars", stars[0], stars[18]].join(" ");
   const lessonPage = ["lesson", lesson[0], lesson[15]].join(" ");
@@ -4206,6 +4214,7 @@ export function App() {
             {!compact && alarm}
             {!compact && orders}
             {!compact && lostTag}
+            {lostLevel === IN_ROW && lostNotice}
             {!compact && alerts}
             {!compact && ownTag}
             {stats.hasCarcass && <button className="raid-status relief-alert" aria-expanded={butcherOpen} onClick={() => {
@@ -4705,8 +4714,7 @@ export function App() {
               )}
 
               <div className="help">clic droit : y aller, ou attaquer un ennemi ou un animal</div>
-              {patient !== undefined && <AidUnconfirmed lost={aidLost} patient={patient} names={stats.names}
-                medic={aidState === 2 || aidState === 3 ? helpers[0]?.id : undefined} />}
+              {lostLevel < IN_ROW && lostNotice}
             </div>
           )}
 
