@@ -39,6 +39,9 @@ function story(s: FireSide) {
 }
 
 export function Prairie({
+  open,
+  hidden,
+  show,
   front,
   tile,
   net,
@@ -53,6 +56,11 @@ export function Prairie({
   fires,
   names,
 }: {
+  /** Tenu par `App` : les pages de gauche et le carnet d'entraide prennent la même place. */
+  open: boolean;
+  /** Un panneau tient sa place : le suivi garde ses réglages et revient ensuite. */
+  hidden?: boolean;
+  show: (open: boolean) => void;
   front: PrairieFront;
   tile: number;
   net: WorldClientState;
@@ -67,7 +75,6 @@ export function Prairie({
   fires: number;
   names: Readonly<Record<number, string>>;
 }) {
-  const [open, show] = useState(false);
   const [chosen, choose] = useState<number>();
   const book = net.aid!;
   const { up, down, wind, day } = front;
@@ -183,7 +190,7 @@ export function Prairie({
   const clock = done && fires && me.fires ? "Suivre les pompiers" : done ? "Récit" : left ? Math.floor(left / 60) + " min " + (left % 60) + " s" : "Passage du front";
   return (
     <>
-      <button className={done && !fires ? "" : "danger raid-status"} aria-expanded={open} onClick={() => show(!open)}>
+      <button className={done && !fires ? "" : "danger raid-status"} aria-expanded={open && !hidden} onClick={() => show(!open || !!hidden)}>
         <strong>Feu de prairie · {clock}</strong>
         {!done && (
           <span>
@@ -192,7 +199,7 @@ export function Prairie({
         )}
       </button>
       {open && (
-        <aside className="first-steps aid-panel prairie" aria-label="Le vent des brandons">
+        <aside hidden={hidden} className={hidden ? undefined : "first-steps aid-panel prairie"} aria-label="Le vent des brandons">
           <button style={{ float: "right" }} onClick={() => show(false)} aria-label="Fermer le récit">
             ×
           </button>

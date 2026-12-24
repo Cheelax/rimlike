@@ -670,6 +670,14 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-24 — **Un panneau large passe avant la hauteur des chantiers.** Sur
+  une fenêtre basse, la place gardée pour le retour d'un ordre était prise à
+  « Travail », où il ne restait qu'une commande sur 22. La zone des chantiers
+  occupe maintenant cette place et la rend quand le retour arrive. Le nom du
+  colon et la raison de l'attente restent visibles quand elle défile. Le
+  retour ne fait plus monter une page. Carnet d'entraide, feu de prairie et
+  pages de gauche s'effacent l'un pour l'autre au lieu de se couvrir. Écarté :
+  faire défiler la carte jusqu'au nom après l'ordre, ce qui cachait la raison.
 - 2026-12-24 — **Les chantiers à risque ont leur zone sur grand écran.** Une
   page ouverte sur une fenêtre basse couvrait leur titre, et un second
   chantier poussait le premier sous l'en-tête. Page ouverte, la zone passe

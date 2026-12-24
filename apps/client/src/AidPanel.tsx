@@ -9,7 +9,9 @@ function duration(ms: number) {
   return [s >= 3600 && Math.floor(s / 3600) + " h", s >= 60 && Math.floor(s / 60) % 60 + " min", s % 60 + " s"].filter(Boolean).join(" ");
 }
 
-export function AidPanel({ tile, net, doubt, globe, contract, status, send, close, compare }: {
+export function AidPanel({ hidden, tile, net, doubt, globe, contract, status, send, close, compare }: {
+  /** Un panneau tient sa place : le carnet garde sa saisie et revient ensuite. */
+  hidden?: boolean;
   /** Ordres dont une coupure a emporté la réponse, comme au Journal : effacés sur preuve ou accord. */
   doubt?: { title: string; text: string };
   compare: (pass: Passage) => void;
@@ -51,7 +53,8 @@ export function AidPanel({ tile, net, doubt, globe, contract, status, send, clos
       <small>Relais +{duration(book.tickMs)} max · hors validation et fermeture du camp.</small>
     </div>;
   }
-  return <aside className="first-steps aid-panel" aria-label="Carnet d’entraide">
+  // Sans ses classes, la mise en page ne lui réserve plus rien.
+  return <aside hidden={hidden} className={hidden ? undefined : "first-steps aid-panel"} aria-label="Carnet d’entraide">
     <div className="first-steps-heading"><strong>CARNET · ENTRAIDE</strong><button onClick={close}>Fermer</button></div>
     {net.reconnecting || book.persistence === "uncertain" ? <p role="alert">
       Décision incertaine · reprise en attente. Ne répétez pas vos ordres.

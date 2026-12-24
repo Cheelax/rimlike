@@ -409,7 +409,7 @@ body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-hei
 .aid-panel button:disabled { opacity: .55; }
 .aid-panel section > strong { display: block; }
 @media (min-width: 840px) {
-  .first-steps.aid-panel { left: 16px; right: auto; top: 202px; max-height: calc(100dvh - 370px); }
+  .first-steps.aid-panel { left: 16px; right: auto; }
 }
 @media (max-width: 839px) {
   .first-steps.aid-panel { z-index: 9; }

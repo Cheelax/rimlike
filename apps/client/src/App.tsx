@@ -35,7 +35,7 @@ import { AidPanel } from "./AidPanel";
 import { AidUnconfirmed, IN_ROW } from "./AidUnconfirmed";
 import { StoryPage } from "./StoryPage";
 import { awaiting, CHOICE, choiceLeft, choiceWaits, contractDue, ENDED, frontSheet, heldSheet, newsOf, rankOf, sentLine, storyRank, type AidAim, type SentChoice, type Sheet, type SheetId } from "./encounters";
-import { clearBand, hudRects, useCompact, useTouch } from "./ui/compact";
+import { clearBand, hudRects, useCompact, useCrowded, useTouch } from "./ui/compact";
 import { StatusBar } from "./ui/StatusBar";
 import { contractChanged, contractClock } from "./contractClock";
 import { TravelerPage } from "./TravelerPage";
@@ -1046,7 +1046,28 @@ export function App() {
   const [crossingClosed, closeCrossing] = useState(false);
   const passage = stats.beacon[6];
   const showBeacon = passage ? passage < 6 || !crossingClosed : stats.beacon[0] < 4 || !beaconClosed;
-  const [bookOpen, openBook] = useState(false);
+  const multi = session?.mode === "multi";
+  /** Case du globe jouée en ce moment, `null` en solo ou en salle nommée. */
+  const roomTile = session?.mode === "multi" ? tileOfRoom(session.room) : null;
+  const book = worldNet?.aid;
+  const ownCamp = roomTile !== null && book && worldNet.settlements.some(
+    s => s.tile === roomTile && s.owner === worldNet.playerKey);
+  const front = book?.fronts?.find(f => f.up.tile === roomTile || f.down.tile === roomTile);
+  const fireKey = roomTile + "-" + front?.day;
+  /** Le carnet d'entraide ou le feu de prairie, jamais les deux : ils ont la même place, celle des pages de gauche. */
+  const [aidLeaf, setAidLeaf] = useState<string>();
+  const bookOpen = aidLeaf === "book", fireOpen = !!ownCamp && !!front && aidLeaf === fireKey, aidOpen = bookOpen || fireOpen;
+  /** Un panneau ou une fiche les couvrirait : ils attendent dessous, leur étiquette les ramène. */
+  const crowded = useCrowded(activePanel === "work" || activePanel === "trade" || activePanel === "help");
+  const aidHidden = !pageVisible && crowded;
+  const openAid = (leaf?: string) => {
+    if (leaf && aidHidden) {
+      closePanel();
+      actionsRef.current?.clearSelection();
+    }
+    setAidLeaf(leaf);
+  };
+  const openBook = (open: boolean) => openAid(open ? "book" : undefined);
   const lesson = stats.lesson;
   const openAlbum = () => {
     // Le journal de session peut conserver des événements d’une autre sauvegarde.
@@ -1075,8 +1096,8 @@ export function App() {
   const reunion = stats.reunion;
   const reunionKey = reunion[0] < 3 ? 0 : reunion[0];
   useEffect(() => { if (!reunion.length) foldReunion(-1); }, [reunion.length]);
-  const free = activePanel === null && !stats.inspect && !bookOpen;
-  const clear = pageVisible && !bookOpen;
+  const free = activePanel === null && !stats.inspect && !aidOpen;
+  const clear = pageVisible && !aidOpen;
   const sheets: Sheet[] = [
     { id: "reunion", rank: rankOf("reunion", reunion), open: reunion.length > 0 && foldedReunion !== reunionKey && clear },
     { id: "stars", rank: rankOf("stars", stars), open: stars.length > 0 && foldedStars !== starKey && clear },
@@ -1169,12 +1190,6 @@ export function App() {
     showContract(undefined);
     ask((id) => id === "story" ? undefined : id);
   }, [contractId, stats.contract.length]);
-  const multi = session?.mode === "multi";
-  /** Case du globe jouée en ce moment, `null` en solo ou en salle nommée. */
-  const roomTile = session?.mode === "multi" ? tileOfRoom(session.room) : null;
-  const book = worldNet?.aid;
-  const ownCamp = roomTile !== null && book && worldNet.settlements.some(
-    s => s.tile === roomTile && s.owner === worldNet.playerKey);
   // Le carnet d'entraide garde aussi les reçus des ordres traités : une autre preuve d'arrivée.
   useEffect(() => {
     const seen = [...net?.provenReceipts ?? [], ...book?.entries.flatMap((e) => [...e.campOrders ?? [], ...e.donorOrders ?? []]) ?? []];
@@ -1191,7 +1206,6 @@ export function App() {
     // Le repas partagé se lit déjà dans la page du panier.
     leaf === "basket" && basket[0] === 3 ? (basket[10] ? "Repas · Panier reporté" : "Repas · Première récolte") : undefined,
   ));
-  const front = book?.fronts?.find(f => f.up.tile === roomTile || f.down.tile === roomTile);
   const requests = book?.entries.filter(e => (e.camp === roomTile && e.path === "offered") ||
     e.donor === roomTile && e.state === "open" &&
     e.deadline > book.hours + (performance.now() - book.received) / book.hourMs).length;
@@ -3989,7 +4003,7 @@ export function App() {
   </button>;
   // Petit écran : sa ligne à part, que panneaux et rangée ne cachent pas. L'annonce d'un choix passe avant ;
   // avec l'urgence et un feuillet ouvert, il va dans la rangée, sinon les deux ne laisseraient plus sa place au feuillet.
-  const sheetOpen = leaf !== undefined || bookOpen || reliefOpen || butcherOpen;
+  const sheetOpen = leaf !== undefined || aidOpen || reliefOpen || butcherOpen;
   const pinned = heldTag || ((!alarm || !pageVisible || !sheetOpen) && ownTag);
   // Même règle pour l'ordre non confirmé : la rangée a pu défiler, ou passer derrière un panneau.
   const pinnedLost = compact && (!alarm || !pageVisible || !sheetOpen) && lostTag;
@@ -4188,7 +4202,7 @@ export function App() {
               <span>Reprendre ×{slowdown.previous}</span>
             </button>}
             {ownCamp && front && worldNet && roomTile !== null &&
-              <Prairie key={roomTile + "-" + front.day} front={front} tile={roomTile} net={worldNet}
+              <Prairie key={fireKey} open={fireOpen} hidden={aidHidden} show={open => openAid(open ? fireKey : undefined)} front={front} tile={roomTile} net={worldNet}
                 names={stats.names} herd={stats.livestockCount} fires={stats.fireCount}
                 relief={async id => await bridgeRef.current?.rpc("fireRelief",id) as Uint32Array}
                 watch={async () => await bridgeRef.current?.rpc("fireWatch") as Uint32Array}
@@ -4207,7 +4221,7 @@ export function App() {
             {stats.frost.length > 0 && shelved("frost") && (waiting("frost") || (compact && !stats.frost[14])) &&
               <button onClick={() => { hideNight(""); bring("frost"); }}>{labels.frost}</button>}
             {waiting("beacon") && shelved("beacon") && <button onClick={() => bring("beacon")}>{labels.beacon}</button>}
-            {ownCamp && <button aria-expanded={bookOpen} onClick={() => openBook(!bookOpen)}>
+            {ownCamp && <button aria-expanded={bookOpen && !aidHidden} onClick={() => openBook(!bookOpen || aidHidden)}>
               <strong>Entraide{requests ? " · " + requests + (requests === 1 ? " demande" : " demandes") : ""}</strong>
             </button>}
             {!compact && pavingTag}
@@ -4325,7 +4339,7 @@ export function App() {
           )}
 
           {ownCamp && bookOpen && globe && worldNet && roomTile !== null &&
-            <AidPanel doubt={doubt} compare={compare} key={"aid-" + roomTile} tile={roomTile} net={worldNet} globe={globe} contract={stats.contract}
+            <AidPanel hidden={aidHidden} doubt={doubt} compare={compare} key={"aid-" + roomTile} tile={roomTile} net={worldNet} globe={globe} contract={stats.contract}
               status={stats.aidStatus} send={o => worldRef.current?.orderAid(o)} close={() => openBook(false)} />}
           {leaf === "reunion" && <ReunionPage data={reunion} notes={stats.storyNotes} renderer={rendererRef}
             sent={sentOn(reunionPage)}

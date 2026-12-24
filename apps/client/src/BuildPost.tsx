@@ -65,7 +65,10 @@ export function BuildPost({ renderer, bridge, plan, pawn, speed, pending }: {
     else if (press) at.scrollIntoView({ block: "nearest" });
     // « Finir depuis » a pu disparaître entre-temps : le bouton restant prend le relais.
     const button = press?.button.isConnected ? press.button : at.nextElementSibling?.querySelector("button") ?? null;
-    handFocus<HTMLElement | null>(waiting, document.activeElement, document.body, at, button, press?.keyboard === true)?.focus({ preventScroll: true });
+    const next = handFocus<HTMLElement | null>(waiting, document.activeElement, document.body, at, button, press?.keyboard === true);
+    next?.focus({ preventScroll: true });
+    // Le retour de l'ordre a pu couvrir le bouton qui reprend le clavier.
+    if (!waiting) next?.scrollIntoView({ block: "nearest" });
   }, [waiting]);
   const send = (event: MouseEvent<HTMLButtonElement>, action: string, post?: Uint32Array) => {
     pressed.current = { button: event.currentTarget, keyboard: event.detail === 0 };

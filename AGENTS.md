@@ -266,13 +266,17 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   ressources si un feuillet ou un panneau manque de place. Si la rangée monte jusqu'à lui, `deskGuide` réduit
   « Premiers pas » à une ligne, à sa place ou à celle des ressources (`strip`). Si elle monte jusqu'aux portraits ou aux ressources,
   ils se cachent (`bar`, `strip`) sans déplacer page ni fiche : sa première ligne est celle d'un chantier.
-  Les chantiers à risque y sont dans une seule zone qui défile (`.site-risks`), bornée par `siteRoom` sous l'en-tête, « Premiers pas » ou une page.
-  La place du retour d'un ordre y est réservée d'avance. Fenêtre de 760 px de haut au plus et page à gauche : la zone passe à sa droite
+  Les chantiers à risque y sont dans une seule zone qui défile (`.site-risks`), bornée par `siteRoom` sous l'en-tête, « Premiers pas », une page
+  ou un panneau large, à qui elle laisse `PANEL_ROOM`. Elle occupe la place du retour d'un ordre (`RECEIPT`) et la rend quand il arrive, sans changer de haut.
+  Il ne replie donc jamais rien au-dessus (`last.bare`). Le nom du colon et la raison d'une attente y restent visibles en défilant (`sticky`). Fenêtre de 760 px de haut au plus et page à gauche : la zone passe à sa droite
   (`data-sites="aside"`) si la colonne est libre. Ne pas la remettre dans le flux de la rangée sans borne. Un nouveau feuillet suit la même règle
   (bloc « Grand écran » de `fieldbook.css`). `data-story="low"` descend le carnet de droite sous
   les portraits quand il les couperait. Sous 1200 px de large, les messages ont une place à eux :
   entre les feuillets, ou à droite de la rangée. S'ils débordent, `hudRects` les cache et l'alerte
   de raid reste dans la rangée.
+- Carnet d'entraide et feu de prairie : un seul état, `aidLeaf` (`App.tsx`), donc un seul ouvert. Les pages de gauche se ferment
+  le temps de les lire, et le récit aussi quand ils ont sa colonne (moins de 840 px, téléphone couché). Un panneau qui les toucherait
+  (`useCrowded`) les masque sans perdre leur saisie, et leur étiquette les ramène. Ne pas leur rendre un état d'ouverture à eux.
 - Un avertissement propre au joueur ne passe jamais par un message qui expire : ordres sans réponse
   après une coupure (`net/orderDoubt.ts`, par serveur, salle et nom, dans l'onglet seulement) et
   stockage refusé. `ownTag` (`App.tsx`) le garde en étiquette, le détail et « C'est noté » sont en tête
