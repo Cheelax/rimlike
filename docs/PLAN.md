@@ -670,6 +670,13 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-24 — **La raison d'une attente se lit à la place du bouton.** Dans
+  la zone de 52 px d'un chantier, « Déjà demandé » était hors de vue et le
+  reçu couvrait les commandes sans fiche ouverte. La raison remplace
+  maintenant les deux boutons là où le joueur vient d'appuyer, tant que
+  l'ordre attend, et le reçu passe dans la rangée du bas. À deux, un autre
+  chantier retenu par une réponse attendue le dit aussi. Écarté : agrandir
+  la zone, qui pousserait l'urgence ou la fiche sous le doigt.
 - 2026-12-24 — **Un chantier n'attend qu'un ordre à la fois.** En pause,
   « Finir depuis » restait actif après son envoi et partait deux fois. Le
   moteur ne garde que le premier ordre d'un plan, même suivi d'une

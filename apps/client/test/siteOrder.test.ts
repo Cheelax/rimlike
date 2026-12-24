@@ -93,16 +93,40 @@ it("à deux : l'attente, puis la coupure, gardent le verrou sans rien renvoyer",
   expect(sent).toHaveLength(2);
 });
 
-it("la carte dit que l'ordre est parti sans le dire exécuté, et bloque ses deux boutons", () => {
+it("la carte met la raison de l'attente à la place de ses deux boutons, sans dire l'ordre exécuté", () => {
   const { bridge } = silent("solo");
-  const card = () => renderToStaticMarkup(createElement(BuildPost, { renderer: null, bridge, plan: 5, pawn: 3, speed: 1 }));
+  const card = (plan = 5, pending = false) => renderToStaticMarkup(createElement(BuildPost, { renderer: null, bridge, plan, pawn: 3, speed: 1, pending }));
   expect(card()).not.toContain("Déjà demandé");
-  expect(card()).not.toContain("disabled");
+  expect(card()).toContain(">Annuler ce chantier</button>");
   bridge.issue(order(), 5, bridge.scene, "Poste (26, 26)");
-  expect(card()).toContain("Déjà demandé : Poste (26, 26). Si le risque reste au prochain pas de jeu, vous pourrez redonner un ordre.");
-  expect(card()).toMatch(/<button disabled="">Annuler ce chantier/);
+  // Reçu effacé ou non : la carte ne dépend que du verrou. Aucun bouton gris sans explication.
+  expect(card()).toContain("Déjà demandé : Poste (26, 26). Réessai possible au prochain pas si le risque reste.");
+  expect(card()).not.toMatch(/<button|exécuté|réussi/);
+  expect(card(5, true)).toContain("Déjà demandé : Poste (26, 26). Réponse attendue, dix secondes au plus.");
+  // L'autre chantier : libre en solo, retenu à deux le temps de la réponse, et il le dit.
+  expect(card(6)).toContain(">Annuler ce chantier</button>");
+  expect(card(6, true)).toContain("Un autre chantier attend sa réponse, dix secondes au plus. Celui-ci sera libre ensuite.");
+  expect(card(6, true)).not.toContain("<button");
   const source = readFileSync(new URL("../src/BuildPost.tsx", import.meta.url), "utf8");
-  expect(source.match(/<button disabled=\{held\}/g)).toHaveLength(2);
+  expect(source).not.toContain("disabled");
+  expect(source).toContain("{!waiting && <button onClick={() => send(`Poste (");
+  // Seule la carte touchée défile jusqu'à la raison, une fois.
+  expect(source).toContain("if (!waiting || !pressed.current) return;");
+});
+
+it("à deux : pendant l'attente d'un chantier, un autre n'envoie rien, puis se libère", () => {
+  const { bridge, sent, result } = silent("multi");
+  bridge.issue(order(), 5);
+  result(5, 10, "pending");
+  bridge.issue(order(), 6);
+  expect(sent.map((s) => s.site)).toEqual([5]);
+  expect(bridge.siteOrder(6)).toBeUndefined();
+  result(5, 40, "unknown");
+  bridge.issue(order(), 6);
+  expect(sent.map((s) => s.site)).toEqual([5, 6]);
+  // La limite annoncée au joueur est celle du Worker.
+  const worker = readFileSync(new URL("../src/worker/sim.worker.ts", import.meta.url), "utf8");
+  expect(worker).toContain("setTimeout(() => client.forgetSite(), 10000)");
 });
 
 beforeAll(() => {

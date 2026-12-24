@@ -248,12 +248,14 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   « Premiers pas », sauf si un feuillet ou un panneau y est. `--roof` borne la pile de gauche. Un panneau masque « Premiers pas ».
   Panneau ouvert, elles passent au-dessus de lui (`--panel-alerts`), sauf couché à côté d'un
   panneau étroit. Petit écran, `risks` donne à chaque colon qu'un chantier enfermerait sa ligne au-dessus de la
-  rangée : le nom entier d'emblée, les boutons à l'ouverture, le retour d'un ordre collé en haut. Ne pas la remettre dans la rangée, qui la coupe.
+  rangée : le nom entier d'emblée, les boutons à l'ouverture. Ne pas la remettre dans la rangée, qui la coupe.
+  Le retour d'un ordre de chantier (`[data-result]`) est la première étiquette de la rangée, jamais dans cette zone, où il couvrait les boutons.
   Écran debout, panneau ouvert : ces lignes passent sous l'urgence et au-dessus de lui (`--risks-height`), sans changer d'élément, donc avec leur dépli.
-  Le retour de l'ordre (`[data-result]`) y prend la place des portraits, comme un message, pour ne pas couvrir les boutons de cette zone basse.
+  La rangée est alors derrière lui : le retour prend la place des portraits, comme un message.
 - Ordre de chantier (`BuildPost`) : le verrou est dans `SimBridge.issue`, par plan, pour tous les boutons. Le moteur ne garde que le
   premier ordre d'un plan entre deux pas. Il tombe quand un pas joué après la réponse montre encore ce plan à risque, ou au chargement,
-  jamais avec le reçu ni après un délai. Rien n'est renvoyé.
+  jamais avec le reçu ni après un délai. Rien n'est renvoyé. Tant qu'il tient, la raison remplace les boutons à leur place exacte
+  (`.site-wait`) : pas de bouton gris sans explication. À deux, la réponse attendue d'un chantier retient les autres, qui le disent.
 - `ui/compact.ts::foldsFor` partage la hauteur d'un petit écran, `fitHud` la mesure à chaque
   rendu. Si elle manque, il replie dans l'ordre portraits, consigne de l'outil, ressources
   (`data-fold` sur `:root`), et « Premiers pas » se réduit à son titre, entier ou caché

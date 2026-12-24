@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Renderer } from "./render/Renderer";
 import type { SimBridge } from "./worker/SimBridge";
 import { encodeSecureBuild } from "./sim/commands";
@@ -40,15 +40,32 @@ export function BuildPost({ renderer, bridge, plan, pawn, speed, pending }: {
   }, [renderer, bridge, plan, pawn]);
 
   // Relu à chaque rendu : la lecture ci-dessus en provoque un tous les quarts de seconde, même en pause.
-  const sent = bridge?.siteOrder(plan), held = pending || sent !== undefined;
+  const sent = bridge?.siteOrder(plan);
+  // À deux, le suivi d'une reprise réseau ne porte qu'un ordre de chantier (`LockstepClient.issueSite`), dix secondes au plus.
+  const wait = sent !== undefined
+    ? `Déjà demandé : ${sent}. ${pending ? "Réponse attendue, dix secondes au plus." : "Réessai possible au prochain pas si le risque reste."}`
+    : pending ? "Un autre chantier attend sa réponse, dix secondes au plus. Celui-ci sera libre ensuite." : undefined;
+  // La raison prend la place exacte des boutons, sous le doigt. Entière, même si la zone coupait le bouton touché, et
+  // elle garde le focus du clavier. Les autres cartes ne défilent pas.
+  const reason = useRef<HTMLElement>(null), pressed = useRef(false), waiting = wait !== undefined;
+  useEffect(() => {
+    if (!waiting || !pressed.current) return;
+    pressed.current = false;
+    reason.current?.scrollIntoView({ block: "nearest" });
+    reason.current?.focus({ preventScroll: true });
+  }, [waiting]);
+  const send = (action: string, post?: Uint32Array) => {
+    pressed.current = true;
+    bridge?.issue(encodeSecureBuild(plan, pawn, post), plan, scene, action);
+  };
   const route = offer && Array.from({ length: (offer.length - 4) / 2 },
     (_, i) => "(" + offer[4 + 2*i] + ", " + offer[5 + 2*i] + ")").join(" → ");
   return <>
-    {sent !== undefined && <small role="status">Déjà demandé : {sent}. Si le risque reste au prochain pas de jeu, vous pourrez redonner un ordre.</small>}
     {offer?.[0] === 0 ? <>
       <small>Marche · {route} · {offer[3]} ticks (≈ {(offer[3] / (60 * speed)).toLocaleString("fr", { maximumFractionDigits: 2 })} s à ×{speed})</small>
-      <button disabled={held} onClick={() => bridge?.issue(encodeSecureBuild(plan, pawn, offer), plan, scene, `Poste (${offer[1]}, ${offer[2]})`)}>Finir depuis ({offer[1]}, {offer[2]})</button>
+      {!waiting && <button onClick={() => send(`Poste (${offer[1]}, ${offer[2]})`, offer)}>Finir depuis ({offer[1]}, {offer[2]})</button>}
     </> : <small>{offer ? refusals[offer[0]] ?? "Lecture indisponible" : "Recherche du côté libre…"}</small>}
-    <button disabled={held} onClick={() => bridge?.issue(encodeSecureBuild(plan, pawn), plan, scene, "Annulation")}>Annuler ce chantier</button>
+    {waiting ? <small ref={reason} tabIndex={-1} role="status" className="site-wait">{wait}</small>
+      : <button onClick={() => send("Annulation")}>Annuler ce chantier</button>}
   </>;
 }

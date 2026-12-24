@@ -820,7 +820,10 @@ export function App() {
   const showHelp = activePanel === "help";
   const setShowHelp = (value: PanelToggle) => setPanel("help", value);
   const [siteNotice, setSiteNotice] = useState<{ text: string; result: SiteResult }>();
+  const siteTagRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    // Petit écran : la rangée a pu défiler de côté. Une seule fois par retour, le joueur garde ensuite la main.
+    siteTagRef.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
     if (!siteNotice || siteNotice.result === "pending") return;
     const timeout = window.setTimeout(() => setSiteNotice(undefined), 5000);
     return () => window.clearTimeout(timeout);
@@ -4002,7 +4005,8 @@ export function App() {
     return compact ? <details key={key} className="passage-risk danger"><summary>{title}</summary><div>{actions}</div></details>
       : <div key={key} className="passage-risk danger">{title}{actions}</div>;
   });
-  const siteTag = siteNotice && <div role="status" data-result={siteNotice.result} className="passage-risk danger"><strong>{siteNotice.text}</strong></div>;
+  /** Retour du dernier ordre de chantier : dans la rangée, jamais sur les commandes du chantier. */
+  const siteTag = siteNotice && <div ref={siteTagRef} role="status" data-result={siteNotice.result} className="passage-risk danger"><strong>{siteNotice.text}</strong></div>;
   /** Petit écran : ligne à part au-dessus de la rangée. Grand écran : une étiquette de la rangée, que rien ne croise. */
   const toolHint = tool !== "select" && (
     <div className="tool-hint">
@@ -4167,7 +4171,8 @@ export function App() {
             <button className="all-stock" aria-label="Toutes les réserves" aria-expanded={activePanel === "stock"} onClick={() => setPanel("stock", (v) => !v)}><Icon name="box" size={16} /><span>{compact ? "Réserves" : "Toutes les réserves"}</span></button>
           </div>
           <StatusBar alarm={compact && alarm} held={compact && (pinnedLost || pinned) && <>{pinnedLost}{pinned}</>}
-            risks={compact && (riskCards.length > 0 || siteTag) && <>{siteTag}{riskCards}</>} onGuide={foldGuide}>
+            risks={compact && riskCards.length > 0 && riskCards} onGuide={foldGuide}>
+            {compact && siteTag}
             {compact && !pinnedLost && lostTag}
             {compact && alerts}
             {compact && pinned !== ownTag && ownTag}
