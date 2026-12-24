@@ -335,6 +335,33 @@ describe("partage de la hauteur sur petit écran", () => {
     expect(height(at(css, "(max-width: 560px) and (max-height: 580px)"))).toBe(top(low) + row(narrow));
   });
 
+  it("petit écran : un panneau qui touche la rangée la cache en entier, sinon elle reste à portée", () => {
+    const run = (compact: boolean, panel?: readonly [x: number, y: number, width: number, height: number]) => {
+      const dataset: Record<string, string> = {}, at = ([x, y, width, height]: readonly number[]) => ({ getBoundingClientRect: () => ({ x, y, width, height, left: x, right: x! + width!, top: y, bottom: y! + height! }) });
+      const row = { ...at([10, 711, 370, 47]), scrollHeight: 47, offsetHeight: 47, clientHeight: 47, childElementCount: 3, querySelector: () => null };
+      vi.stubGlobal("window", { innerWidth: 390, innerHeight: 844, matchMedia: (text: string) => ({ matches: compact && text === COMPACT }) });
+      vi.stubGlobal("document", {
+        documentElement: { dataset, style: { setProperty: () => {} } }, querySelectorAll: () => [],
+        querySelector: (s: string) => s === ".status-stack > .colony-status:not(.status-risks)" ? row
+          : s.startsWith(".panel, ") && panel ? { ...at(panel), className: "panel", matches: () => true } : null,
+      });
+      fitHud();
+      return dataset.row;
+    };
+    expect(run(true)).toBe("");
+    // Panneau court, au-dessus d'elle ; panneau entier ; panneau de côté, qui s'arrête à sa droite.
+    expect(run(true, [8, 221, 374, 300])).toBe("");
+    expect(run(true, [8, 221, 374, 541])).toBe("under");
+    expect(run(true, [388, 221, 380, 541])).toBe("");
+    expect(run(false, [8, 221, 374, 541])).toBe("");
+    // `visibility` retire aussi du clavier. Chantiers et retour d'un ordre restent, posés au-dessus du panneau.
+    expect(css).toContain(':root[data-row="under"] .status-stack > .colony-status:not(.status-risks) { visibility: hidden; }');
+    expect(css).toContain(':root[data-row="under"] body:not(:has(.command-drawer)) .colony-status > [data-result] { visibility: visible; }');
+    // Tablette : 10 px à gauche de la rangée, 380 px de panneau et ses 16 px, 8 px entre les deux.
+    const [, kept] = /\(min-width: 561px\) and \(max-width: 760px\) and \(min-height: 501px\) \{\s*body:has\(\.has-panel\):not\(:has\(\.work-panel, \.trade-panel, \.help-panel\)\) \{ --beside-map: calc\(100% - (\d+)px\); \}/.exec(css)!.map(Number);
+    expect(kept).toBe(10 + 380 + 16 + 8);
+  });
+
   it("le texte d'un panneau ne défile pas au-dessus de son titre", () => {
     const cover = /\.panel-title \{ --title: #1e261ffc;[^}]*background: var\(--title\); box-shadow: 0 -(\d+)px 0 var\(--title\)/.exec(colony);
     // Marge intérieure la plus grande : 20 px, celle du globe.
@@ -647,6 +674,18 @@ describe("grand écran : aucun élément n'en couvre un autre, aux limites des d
     // En dessous de 840 px, le carnet est à droite, comme tous les panneaux.
     expect(css).toMatch(new RegExp(`@media \\(min-width: ${narrow + 1}px\\) \\{\\s*\\.first-steps\\.aid-panel \\{ left: 16px; right: auto; \\}`));
     expect(narrow + 1).toBeGreaterThanOrEqual(16 + 335 + 8 + 380 + 16);
+    // Il commence alors à la largeur moins 351 px : la marge des chantiers et du retour ne laisse rien les suivre sur leur ligne.
+    const [, least, most, map, own] = /body:has\(\.aid-panel\) \.colony-status > :is\(\.site-risks, \[data-result\]\) \{ min-width: (\d+)px; margin-right: calc\(min\((\d+)px, 100vw - (\d+)px\) - (\d+)px\); \}/.exec(css)!.map(Number);
+    expect(css).toContain(`max-width: min(${most}px, calc(100% - ${map}px)); font-size: 11px; }`);
+    for (let width = 761; width <= narrow; width++) {
+      const row = Math.min(most, width - map), margin = row - own;
+      // De 310 px (retour d'un ordre) à 321 px (chantiers et leur barre), 5 px d'écart : rien de plus de 11 px ne tient après, et rien ne déborde.
+      for (const box of [least, 321]) {
+        expect(row - box - margin - 5, String(width)).toBeLessThanOrEqual(11);
+        expect(box + margin, String(width)).toBeLessThanOrEqual(row);
+      }
+      expect(20 + 321, String(width)).toBeLessThan(width - 351);
+    }
     // Même colonne que le récit : il s'efface, et revient à la fermeture.
     expect(css).toMatch(new RegExp(`@media \\(max-width: ${narrow}px\\), \\(max-height: 500px\\) \\{\\s*body:has\\(\\.aid-panel\\) \\.first-steps\\.traveler \\{ visibility: hidden; \\}`));
   });
@@ -794,6 +833,14 @@ describe("grand écran : chaque chantier à risque reste accessible", () => {
     // Carte défilée jusqu'à « Finir depuis » : le nom du colon et la raison de l'attente restent lisibles, sans déplacer le focus.
     expect(css).toMatch(/\.site-risks \.passage-risk > strong \{ position: sticky; top: 0; z-index: 1; [^}]*background: #[0-9a-f]{6}; \}/);
     expect(css).toMatch(/\.site-risks \.site-acts\[data-waiting\] \{ position: sticky; bottom: 0; background: #[0-9a-f]{6}; \}/);
+    // 761 × 501, page et récit, retour de l'ordre là : nom, « Voir » (28 px) et raison sur deux lignes tiennent ensemble.
+    const pad = Number(/\.site-risks \.passage-risk \{ padding-top: (\d+)px; \}/.exec(css)![1]), line = Number(/\.site-risks \.site-wait \{ line-height: ([\d.]+); \}/.exec(css)![1]);
+    const [, up, inner] = /\.site-risks \.passage-risk > strong \{[^}]*margin: -(\d+)px 0; padding: (\d+)px 0;/.exec(css)!.map(Number);
+    const name = 1 + pad + 18, see = name + 5;
+    expect(see + 28 + 2 * 12 * line).toBeLessThanOrEqual(siteRoom(501, 124, 192));
+    // Le fond du nom, défilé ou non, ne mord pas sur « Voir » et ne remonte pas hors de sa carte.
+    expect(name + inner!).toBeLessThanOrEqual(see);
+    expect(pad).toBeGreaterThanOrEqual(up!);
     expect(css).toContain(`:root[data-sites="aside"] .site-risks { position: fixed; top: var(--page-top); left: 390px; width: min(321px, calc(100% - 466px)); max-height: max(${SITE_LEAST}px, calc(100dvh - var(--page-top) - 104px - var(--status-height, 47px))); }`);
     // Petit écran : la zone des chantiers est bornée et défile déjà.
     expect(readFileSync(new URL("../src/ui/colony.css", import.meta.url), "utf8")).toContain(".status-risks { flex-direction: column; max-height: 40dvh; overflow: hidden auto; }");

@@ -253,6 +253,9 @@ export function fitHud(): boolean {
   set("--guide-room", Math.min(room, window.innerHeight));
   // En dernier : les replis viennent de changer la place de la pile.
   set("--status-height", compact ? document.querySelector<HTMLElement>(".status-stack")?.offsetHeight ?? 0 : last.row);
+  // Petit écran : un panneau qui touche la rangée la cache en entier, clavier compris. Le fermer la rend.
+  const over = compact && row ? document.querySelector(PANELS) : null;
+  root.dataset.row = over && overlaps(over.getBoundingClientRect(), row!.getBoundingClientRect()) ? "under" : "";
   return folds.includes("guide");
 }
 

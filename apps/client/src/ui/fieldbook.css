@@ -255,8 +255,11 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
   .colony-status:has(> [data-result]) > .site-risks { max-height: var(--site-room, none); }
   .site-risks > * { flex: none; }
   /* Le nom du colon reste en haut quand sa carte défile, la raison de l'attente en bas : lisibles ensemble, sans défiler. */
-  .site-risks .passage-risk > strong { position: sticky; top: 0; z-index: 1; margin: -5px 0; padding: 5px 0; background: #422923; }
+  .site-risks .passage-risk > strong { position: sticky; top: 0; z-index: 1; margin: -3px 0; padding: 3px 0; background: #422923; }
   .site-risks .site-acts[data-waiting] { position: sticky; bottom: 0; background: #422923; }
+  /* Zone la plus basse à côté d'une page et d'un récit, 89 px : nom, « Voir » entier et raison sur deux lignes y tiennent. */
+  .site-risks .passage-risk { padding-top: 3px; }
+  .site-risks .site-wait { line-height: 1.2; }
   /* Fenêtre basse et page à gauche : à droite d'elle, entre les mêmes bords. */
   :root[data-sites="aside"] .site-risks { position: fixed; top: var(--page-top); left: 390px; width: min(321px, calc(100% - 466px)); max-height: max(64px, calc(100dvh - var(--page-top) - 104px - var(--status-height, 47px))); }
   .relief-panel { bottom: max(155px, calc(104px + var(--status-height, 47px))); max-height: calc(100dvh - 30px - max(155px, 104px + var(--status-height, 47px))); }
@@ -274,6 +277,12 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
 }
 @media (min-width: 761px) and (max-width: 839px) and (min-height: 501px) {
   .first-steps.aid-panel { max-height: max(96px, calc(100dvh - max(290px, 284px + var(--status-height, 47px)))); }
+  /* Il commence à 410 px. Rien ne suit donc les chantiers ni le retour d'un ordre sur leur ligne, qui passerait dessous :
+     leur marge la remplit, largeur de la rangée moins la leur (`.colony-status`). */
+  body:has(.aid-panel) .colony-status > :is(.site-risks, [data-result]) { min-width: 310px; margin-right: calc(min(560px, 100vw - 248px) - 326px); }
+}
+@media (min-width: 761px) and (max-width: 839px) and (min-height: 501px) and (max-height: 580px) {
+  .first-steps.aid-panel { top: 170px; }
 }
 /* Dès 840 px, le carnet d'entraide et le feu de prairie tiennent la place de la page de gauche, qui s'efface : même haut, même bas. */
 @media (min-width: 840px) and (min-height: 501px) {
@@ -341,6 +350,8 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
   body .first-steps:is(.traveler, .beacon-page)[data-open="true"] > *, .status-held > * { animation: sheet-lands .35s step-end; }
   .colony-status.status-held { white-space: normal; }
   .status-held button { min-height: 44px; }
+  /* Rangée touchée par un panneau (`ui/compact.ts::fitHud`) : aucune étiquette à moitié dessous, aucun focus derrière. */
+  :root[data-row="under"] .status-stack > .colony-status:not(.status-risks) { visibility: hidden; }
   /* Feuillet ouvert : les boutons d'une dernière issue défilent chez elle plutôt que de pousser l'urgence dessous. */
   body:has(:is(.traveler, .beacon-page)[data-open="true"], .aid-panel) .status-risks { max-height: max(96px, 100dvh - 570px); }
   body:has(:is(.traveler, .beacon-page)[data-open="true"], .aid-panel) .status-alerts:has(.vital) + .status-risks { max-height: max(52px, 100dvh - 570px); }
@@ -401,8 +412,13 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
   /* La rangée est derrière le panneau : le retour de l'ordre prend le temps de sa lecture la place des portraits,
      comme un message. Rien ne se déplace quand il arrive ou s'efface. */
   body:has(.has-panel) .colony-status > [data-result] { position: fixed; top: calc(var(--panel-top) - 64px); left: 8px; right: 8px; max-width: none; max-height: 60px; padding: 6px 9px; overflow-y: auto; }
+  :root[data-row="under"] body:not(:has(.command-drawer)) .colony-status > [data-result] { visibility: visible; }
   body:has(.has-panel):has(.colony-status > [data-result]) :is(.colonist-bar, .field-compass) { visibility: hidden; }
   .first-steps.aid-panel { max-height: max(160px, calc(100dvh - 289px - var(--status-height, 47px) - var(--hint, 0px))); }
+}
+/* Tablette, panneau de côté (380 px) : la rangée s'arrête avant lui et défile. */
+@media (min-width: 561px) and (max-width: 760px) and (min-height: 501px) {
+  body:has(.has-panel):not(:has(.work-panel, .trade-panel, .help-panel)) { --beside-map: calc(100% - 414px); }
 }
 /* Tablette : le feuillet commence sous la barre des colons et la boussole. */
 @media (min-width: 561px) and (max-width: 760px) and (min-height: 581px) {

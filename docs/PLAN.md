@@ -670,6 +670,14 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-24 — **Une étiquette du bas est entière ou absente.** Sur petit
+  écran, un panneau couvrait la rangée du bas, encore atteinte au clavier.
+  Il la cache maintenant dès qu'il la touche ; le fermer la rend, et le
+  carnet d'entraide revient avec sa saisie. Entre 761 et 839 px, « Feu de
+  prairie » passe sous les chantiers au lieu de les suivre derrière le
+  carnet. La carte d'un chantier est resserrée de 6 px pour montrer ensemble
+  le nom, « Voir la dernière issue » et la raison de l'attente. Écarté :
+  une rangée arrêtée au bord du carnet, deux lignes de plus prises aux chantiers.
 - 2026-12-24 — **Un panneau large passe avant la hauteur des chantiers.** Sur
   une fenêtre basse, la place gardée pour le retour d'un ordre était prise à
   « Travail », où il ne restait qu'une commande sur 22. La zone des chantiers

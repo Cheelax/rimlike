@@ -251,7 +251,8 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   rangée : le nom entier d'emblée, les boutons à l'ouverture. Ne pas la remettre dans la rangée, qui la coupe.
   Le retour d'un ordre de chantier (`[data-result]`) est la première étiquette de la rangée, jamais dans cette zone, où il couvrait les boutons.
   Écran debout, panneau ouvert : ces lignes passent sous l'urgence et au-dessus de lui (`--risks-height`), sans changer d'élément, donc avec leur dépli.
-  La rangée est alors derrière lui : le retour prend la place des portraits, comme un message.
+  Un panneau qui touche la rangée la cache en entier, clavier compris (`data-row="under"`, mesuré par `fitHud`) : le retour prend alors
+  la place des portraits, comme un message. Tablette, elle s'arrête avant un panneau de côté.
 - Ordre de chantier (`BuildPost`) : le verrou est dans `SimBridge.issue`, par plan, pour tous les boutons. Le moteur ne garde que le
   premier ordre d'un plan entre deux pas. Il tombe quand un pas joué après la réponse montre encore ce plan à risque, ou au chargement,
   jamais avec le reçu ni après un délai. Rien n'est renvoyé. Tant qu'il tient, la raison se pose sur les boutons
@@ -276,7 +277,9 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   de raid reste dans la rangée.
 - Carnet d'entraide et feu de prairie : un seul état, `aidLeaf` (`App.tsx`), donc un seul ouvert. Les pages de gauche se ferment
   le temps de les lire, et le récit aussi quand ils ont sa colonne (moins de 840 px, téléphone couché). Un panneau qui les toucherait
-  (`useCrowded`) les masque sans perdre leur saisie, et leur étiquette les ramène. Ne pas leur rendre un état d'ouverture à eux.
+  (`useCrowded`) les masque sans perdre leur saisie. Leur étiquette les ramène là où elle se voit. Petit écran, le panneau la cache le plus
+  souvent : le geste normal est de le fermer, et le carnet revient avec sa saisie. Ne pas leur rendre un état d'ouverture à eux.
+  De 761 à 839 px, ils sont à droite de la rangée : les chantiers et le retour d'un ordre y ont leur ligne à eux, sans étiquette à leur suite.
 - Un avertissement propre au joueur ne passe jamais par un message qui expire : ordres sans réponse
   après une coupure (`net/orderDoubt.ts`, par serveur, salle et nom, dans l'onglet seulement) et
   stockage refusé. `ownTag` (`App.tsx`) le garde en étiquette, le détail et « C'est noté » sont en tête
