@@ -112,8 +112,9 @@ describe("choix retenu en pause", () => {
     expect(app).toMatch(/cancel \? "Annuler l’ordre" : "Envoyer " \+ stats\.names\[h\.id\], undefined, aidPage\(aid\)\);/);
     expect(app).toContain("{helpers.length > 0 && !net?.atRisk && sentOn(aidPage(aid)) && <div");
     expect(app).toContain("Les autres, annulation comprise, se donnent ensuite");
-    // Chacun des trois ordres porte la preuve qui permet d'en signaler le refus.
-    expect(app.match(/aidProof\(stats\.names\[h\.id\], stats\.names\[(id|patient!)\](, cancel)?\)/g)).toHaveLength(3);
+    // Chacun des trois ordres désigne ses colons par leur identité, et le signalement ne lit pas le Journal.
+    expect(app.match(/\{ patient: (id|patient!), medic: h\.id(, cancel)? \}/g)).toHaveLength(3);
+    expect(app).toContain("aidLapsed(sentChoices, stats.tick, stats.speed)");
     // Une reconnexion rend la main : rien ne dit que l'ordre d'avant soit parti.
     const back = app.slice(app.indexOf("lastReconnectNotified = state.lastReconnectAt;"), app.indexOf("unsent: state.lastReconnectLostCommands"));
     expect(back).toContain("showSent(sentRef.current = {})");

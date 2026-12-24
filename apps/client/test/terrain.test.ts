@@ -69,6 +69,7 @@ describe("eventLabel", () => {
     expect(eventLabel(6, 3, {}, undefined, before)).toBe("Paul craque");
     expect(eventLabel(2, 3, {}, undefined, before)).toBe("Paul est mort");
     expect(eventLabel(2, 1, {}, undefined, { 1: "Emma" })).toBe("Emma est morte");
+    expect(eventLabel(2, 1, { 1: "Emma n°1" })).toBe("Emma n°1 est morte");
     expect(eventLabel(6, 3, {})).toBe("Un colon craque");
   });
 

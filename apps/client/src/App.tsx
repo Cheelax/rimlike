@@ -33,12 +33,12 @@ import { restoredJournal, storyEntry } from "./travelerJournal";
 import { Prairie } from "./Prairie";
 import { AidPanel } from "./AidPanel";
 import { StoryPage } from "./StoryPage";
-import { awaiting, CHOICE, choiceLeft, choiceWaits, contractDue, ENDED, frontSheet, heldSheet, newsOf, rankOf, sentLine, storyRank, type SentChoice, type Sheet, type SheetId } from "./encounters";
+import { awaiting, CHOICE, choiceLeft, choiceWaits, contractDue, ENDED, frontSheet, heldSheet, newsOf, rankOf, sentLine, storyRank, type AidAim, type SentChoice, type Sheet, type SheetId } from "./encounters";
 import { clearBand, hudRects, useCompact, useTouch } from "./ui/compact";
 import { StatusBar } from "./ui/StatusBar";
 import { contractChanged, contractClock } from "./contractClock";
 import { TravelerPage } from "./TravelerPage";
-import { aidComparison, aidLapsed, aidPage, aidPhrase, aidProof, aidTime, aidRows, medicReasons } from "./aidTiming";
+import { aidComparison, aidLapsed, aidPage, aidPhrase, aidTime, aidRows, medicReasons } from "./aidTiming";
 import { raidNotice } from "./raidStatus";
 import { idleContext } from "./idleContext";
 import { colonyCenter, keepInside, noteTop, START_ZOOM, type Rect } from "./framing";
@@ -831,6 +831,7 @@ export function App() {
   // Choix partis, par page et phase. La ref tranche entre deux appuis avant le rendu suivant.
   const sentRef = useRef<Record<string, SentChoice>>({});
   const [sentChoices, showSent] = useState(sentRef.current);
+  const aidOrders = useRef(0);
   const albumTick = useRef(0);
   const localPins = useRef<Keepsake[]>([]);
   const [albumWarning, warnAlbum] = useState("");
@@ -2066,6 +2067,10 @@ export function App() {
           rescueFailed = true; // un seul message pour la même cause
           void keepRescue();
         }
+      },
+      onEffective: (order) => {
+        const hit = Object.entries(sentRef.current).find(([, sent]) => sent.aid?.order === order);
+        if (hit) showSent(sentRef.current = { ...sentRef.current, [hit[0]]: { ...hit[1], effective: true } });
       },
       onSiteResult: (plan, result, action) => {
         const label = action ? " · " + action : "";
@@ -3555,7 +3560,7 @@ export function App() {
   }
   const support = emergency?.[2] === 5 ? aidRows(emergency).find(h => h.reason === 0) : undefined;
   function sendSupport(row: Uint32Array, id: number, h: typeof helpers[number], meet = false) {
-    if (!decide(aidPage(row), supportName(id, h, meet), () => encodeMedicSupport(row, id, h, meet), aidProof(stats.names[h.id], stats.names[id]))) return;
+    if (!decide(aidPage(row), supportName(id, h, meet), () => encodeMedicSupport(row, id, h, meet), { patient: id, medic: h.id })) return;
     closePanel();
     setReliefOpen(false);
     setButcherOpen(false);
@@ -3694,11 +3699,12 @@ export function App() {
     };
   }, [reliefOpen, helped, prey, activePanel, session]);
   /** Un seul choix par page : le moteur garde le premier reçu, en pause comme en marche. */
-  const decide = (page: string, choice: string, order: () => Uint8Array, proof?: string): boolean => {
+  const decide = (page: string, choice: string, order: () => Uint8Array, aim?: AidAim): boolean => {
     const tick = albumFrame.current?.tick ?? stats.tick;
     if (awaiting(sentRef.current[page], tick)) return false;
-    showSent(sentRef.current = { ...sentRef.current, [page]: { choice, tick, proof } });
-    bridgeRef.current?.issue(order());
+    showSent(sentRef.current = { ...sentRef.current, [page]: { choice, tick, aid: aim && { ...aim, order: ++aidOrders.current } } });
+    if (aim) bridgeRef.current?.issueAid(order(), aidOrders.current);
+    else bridgeRef.current?.issue(order());
     return true;
   };
   const sentOn = (page: string) => {
@@ -3716,16 +3722,16 @@ export function App() {
   };
   const replaceButton = (row: Uint32Array, id: number, owner: number, h: typeof helpers[number], label: ReactNode, className?: string) => {
     const page = aidPage(row), choice = aidPhrase.replace(stats.names[h.id], stats.names[owner], stats.names[id]);
-    return aidButton(page, choice, () => decide(page, choice, () => encodeReplaceMedic(row[0], row[1], id, owner, h), aidProof(stats.names[h.id], stats.names[id])), label, className);
+    return aidButton(page, choice, () => decide(page, choice, () => encodeReplaceMedic(row[0], row[1], id, owner, h), { patient: id, medic: h.id }), label, className);
   };
   const firstAidButton = (h: typeof helpers[number]) => {
     const cancel = aidState === 2, page = aidPage(aid, cancel ? h.id : undefined);
     const choice = cancel ? aidPhrase.cancel(stats.names[h.id]) : supportName(patient!, h, false);
     // Annuler puis envoyer passe dans la même pause. L'inverse non : l'ordre déjà parti périme l'annulation, qui l'attend.
     return aidButton(page, choice, () => decide(page, choice, () => encodeFirstAid(aidSerial, seen, patient!, h.id, h.job, cancel),
-      aidProof(stats.names[h.id], stats.names[patient!], cancel)), cancel ? "Annuler l’ordre" : "Envoyer " + stats.names[h.id], undefined, aidPage(aid));
+      { patient: patient!, medic: h.id, cancel }), cancel ? "Annuler l’ordre" : "Envoyer " + stats.names[h.id], undefined, aidPage(aid));
   };
-  const aidLost = aidLapsed(sentChoices, eventLogRef.current, stats.tick, stats.speed);
+  const aidLost = aidLapsed(sentChoices, stats.tick, stats.speed);
   const reunionPage = "reunion " + reunion[0];
   const starsPage = ["stars", stars[0], stars[18]].join(" ");
   const lessonPage = ["lesson", lesson[0], lesson[15]].join(" ");
@@ -3902,7 +3908,7 @@ export function App() {
   </>;
   const alerts = <>
     {/* Sans fiche de colon ouverte, un ordre de secours resté sans effet se lit ici. */}
-    {patient === undefined && aidLost.map(choice => <div key={choice} role="status" className="raid-status danger">
+    {patient === undefined && aidLost.map(({ choice, aid }) => <div key={aid?.order} role="status" className="raid-status danger">
       <strong>Ordre non confirmé</strong><span>{choice}</span>
     </div>)}
     {raid && <button className="raid-status danger" title={raid.detail}
@@ -4143,7 +4149,7 @@ export function App() {
             {Array.from({ length: (risks.length - 1) / 5 }, (_, n) => {
               const [, planId, x, y, id, size] = risks.subarray(5 * n);
               return <div key={bridgeRef.current?.scene + "-" + planId + "-" + id} className="passage-risk danger">
-                <strong>{stats.names[id] ?? "Colon"} n°{id} risque de rester enfermé · {size} case{size > 1 && "s"}</strong>
+                <strong>{stats.names[id] ?? "Colon n°" + id} risque de rester enfermé · {size} case{size > 1 && "s"}</strong>
                 <button onClick={() => actionsRef.current?.focusTile(x, y)}>Voir la dernière issue ({x}, {y})</button>
                 <BuildPost pending={siteNotice?.result === "pending"} renderer={rendererRef.current} bridge={bridgeRef.current} plan={planId} pawn={id} speed={stats.speed} />
               </div>;
@@ -4504,7 +4510,9 @@ export function App() {
                 <section className="portion first-aid" aria-label="Secours">
                   <strong>{["Secours", "Secours · triage automatique", "Secours sur ordre", "Soin automatique", "Transport en cours", "Secouriste blessé"][aidState ?? 0]}</strong>
                   {aidLog.map(e => <div className="portion-event" key={e.seq}>{formatEventTime(e.tick, stats.ticksPerDay, stats.clockOffsetTicks)} · {e.text.replace(/^Secours · /, "")}</div>)}
-                  {aidLost.map(choice => <div key={choice} role="status">Ordre non confirmé · {choice}. Vérifiez avant de le redonner.</div>)}
+                  {aidLost.map(({ choice, aid: aim }) => <div key={aim?.order} role="status">Ordre non confirmé · {choice}. {
+                    aidState === 2 && !aim?.cancel && aim?.patient === patient && aim?.medic === helpers[0]?.id
+                      ? "Ce secours est en cours, mais rien ne prouve qu’il vienne de votre ordre." : "Vérifiez avant de le redonner."}</div>)}
                   {helpers.length > 0 && !net?.atRisk && sentOn(aidPage(aid)) && <div role="status">Un ordre de secours attend déjà. Les autres, annulation comprise, se donnent ensuite, un à la fois.</div>}
                   {aidState === 5 && <div>{sel.name} {aidPhrase.finishing(stats.names[aid[4]])} · encore ≈ {aidTime(aid[5], stats.speed)}. Sans ordre, le triage continue.
                     {helpers.length ? ` Le renfort cesse de se défendre et peut perdre le contact après deux détours. Délai accepté au départ jusqu’à ${aidTime(60, stats.speed)} de plus, sans ennemi supplémentaire.` : " Soutien impossible · personne de disponible avec un trajet praticable."}</div>}

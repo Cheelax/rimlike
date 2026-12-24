@@ -14,7 +14,7 @@
  *   serveur. `advance` ne fait que `pump` avec un budget borné.
  */
 
-import { BLUEPRINT_STRIDE } from "../render/terrain";
+import { ANIMAL_STRIDE, BLUEPRINT_STRIDE } from "../render/terrain";
 import { aidRows } from "../aidTiming";
 import { timedChoices } from "../storySpeed";
 import type { SimLike } from "../net/SimLike";
@@ -319,7 +319,13 @@ export class SimRunner {
     if (!changed) return this.knownNames;
     this.knownIds = ids;
     const names: Record<number, string> = {};
+    const animals = sim.animals();
+    const people = [...ids].filter((id) => !animals.some((other, i) => i % ANIMAL_STRIDE === 0 && other === id));
+    const bearers = new Map<string, number>();
     for (const id of ids) names[id] = sim.pawnName(id);
+    for (const id of people) bearers.set(names[id], (bearers.get(names[id]) ?? 0) + 1);
+    // Homonymes : le numéro du colon les distingue partout où son nom s'affiche. Un prénom unique reste seul.
+    for (const id of people) if (names[id] && bearers.get(names[id])! > 1) names[id] += ` n°${id}`;
     this.knownNames = names;
     return names;
   }

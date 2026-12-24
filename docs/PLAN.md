@@ -670,6 +670,17 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-24 — **La preuve d'un ordre de secours suit le colon, plus son
+  prénom.** À deux joueurs et avec deux « Marie », l'ordre refusé restait
+  muet : la ligne « Marie → Maxime · ordre reçu » venait de l'autre joueur.
+  Aucun texte ne prouve plus rien. Le client joue le pas sur deux copies,
+  sans puis avec l'ordre, à son rang exact : un ordre refusé laisse la même
+  empreinte. C'est le moteur qui juge, sans le modifier ni étendre le
+  protocole. Coût : deux copies de la partie par ordre de secours du joueur.
+  Si l'autre joueur obtient le même secours, la fiche dit qu'il est en cours
+  sans l'attribuer. Les homonymes portent leur numéro partout où leur nom
+  s'affiche, un prénom unique ne change pas. Remplace la preuve par le
+  Journal de l'entrée suivante. Moteur, protocole et sauvegardes inchangés.
 - 2026-12-24 — **Une annulation refusée ne se tait plus, et l'urgence passe
   devant les repères.** Dans une même pause, envoyer un secouriste à un
   blessé puis annuler l'ordre d'un autre promettait « s'applique à la

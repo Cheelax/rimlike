@@ -16,6 +16,8 @@ export interface SimLike {
   dispose?(): void;
   pendingLen?(): number;
   stepWithSite?(rank: number, plan: number): SiteEffect;
+  /** Cet ordre, mis en file maintenant, changera-t-il l'état au prochain pas ? Faux s'il sera refusé ou sans preuve. */
+  changes?(bytes: Uint8Array): boolean;
   /** Met en attente une commande encodée ; appliquée au prochain `step`. */
   applyEncoded(bytes: Uint8Array): void;
   /** Hash d'état, comparé par le serveur pour détecter une désync. */

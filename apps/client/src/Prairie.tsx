@@ -205,7 +205,7 @@ export function Prairie({
           </p>
           {guards.map(({id, job, hp, distance, phase, blocked, path}) => (
             <section key={"guard-" + id}>
-              <strong>{names[id]} nº {id} · {["En mission", "En repli", "À destination", "Retour bloqué · sur place", "Retour impossible · garde maintenue"][phase]} · {hp} PV</strong>
+              <strong>{names[id]} · {["En mission", "En repli", "À destination", "Retour bloqué · sur place", "Retour impossible · garde maintenue"][phase]} · {hp} PV</strong>
               {distance === 0xffffffff ? "Aucune flamme" : distance === 0 ? "En feu !" : "Feu à " + distance + (distance === 1 ? " case" : " cases")}
               {blocked ? " · trajet menacé ou impraticable" : ""}
               <button onClick={() => { decide(undefined); track(watching === id ? undefined : id); follow(id); }}>
@@ -222,7 +222,7 @@ export function Prairie({
                         const possible = r.ticks !== 0xffffffff;
                         return <div key={i}>
                           <button disabled={!possible} aria-pressed={leg === i} onClick={() => selectLeg(i)}>
-                            {i === 0 ? "Aller actuel" : i === 1 ? "Retour au camp" : names[r.id] + " nº " + r.id + " · " + JOB_LABELS[r.job]}
+                            {i === 0 ? "Aller actuel" : i === 1 ? "Retour au camp" : names[r.id] + " · " + JOB_LABELS[r.job]}
                             {" · "}{!r.ready ? "indisponible" : !possible ? "bloqué" : (r.ticks / 60).toFixed(1) + " s"}
                           </button>
                           {possible && <small>{r.exposed ?
@@ -232,7 +232,7 @@ export function Prairie({
                             send({ type:"aid_order", action:"relief", serial:day, camp:tile, donor:other.tile,
                               count:1, pawn:id, helper:r.id, job:r.job, target:[choice[0],choice[1]] });
                             decide(undefined); track(r.id);
-                          }}>Envoyer {names[r.id]} nº {r.id} en relève</button>}
+                          }}>Envoyer {names[r.id]} en relève</button>}
                         </div>;
                       })}
                       {!routes.slice(2).some(r => r.ticks !== 0xffffffff) && <small>Aucun renfort disponible.</small>}

@@ -40,23 +40,14 @@ export function aidPage(row: Uint32Array, cancelled?: number): string {
   return cancelled === undefined ? "aid " + row[0] : `aid ${row[0]} ${cancelled}`;
 }
 
-/** Ce que le moteur écrit au Journal quand un ordre de secours prend effet (`rescue.rs::aid_note`). */
-export function aidProof(medic: string, patient: string, cancel = false): string {
-  return `${medic} → ${patient} · ${cancel ? "annulé" : "ordre reçu"}`;
-}
-
 /**
- * Ordres de secours restés sans effet, quel que soit le numéro courant : celui d'un autre joueur a pu le changer.
- * Seul le Journal prouve l'effet. Un ordre redonné remplace le premier.
+ * Ordres de secours sans preuve d'effet. Le Journal n'en est pas une : il nomme les colons par leur prénom, et la même
+ * ligne peut venir de l'ordre d'un autre joueur. Un ordre redonné aux mêmes colons remplace le premier.
  */
-export function aidLapsed(sent: Readonly<Record<string, SentChoice>>, log: readonly { tick: number; text: string }[], tick: number, speed: number): string[] {
+export function aidLapsed(sent: Readonly<Record<string, SentChoice>>, tick: number, speed: number): SentChoice[] {
   const orders = Object.values(sent);
-  return orders.filter((sent) => {
-    const { choice, proof, tick: at } = sent;
-    return proof !== undefined && lapsed(sent, tick, speed)
-      && !log.some((e) => e.tick >= at && e.text.includes(proof))
-      && !orders.some((o) => o.choice === choice && o.tick > at);
-  }).map((order) => order.choice);
+  return orders.filter((s) => s.aid && !s.effective && lapsed(s, tick, speed) && !orders.some((o) =>
+    o.aid && o.aid.order > s.aid!.order && o.aid.patient === s.aid!.patient && o.aid.medic === s.aid!.medic && !o.aid.cancel === !s.aid!.cancel));
 }
 
 /** Phrases des ordres de secours. Le prénom ne suit jamais « de » ni « que » : ni « de Antoine », ni élision à calculer. */

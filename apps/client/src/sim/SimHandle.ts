@@ -95,12 +95,44 @@ export class SimHandle implements SimLike {
     return this.inner.height();
   }
 
+  /** Commandes en file depuis le dernier pas, dans l'ordre, pour `changes`. */
+  private queued: Uint8Array[] = [];
+
+  /**
+   * L'ordre `bytes`, mis en file maintenant, aura-t-il un effet au prochain pas ? Ce pas est joué sur deux copies,
+   * sans lui puis avec lui, après les commandes déjà en file. Le moteur ne change rien pour un ordre refusé :
+   * même empreinte, donc faux. La preuve vaut pour cet ordre précis, sans lire ni prénom ni texte.
+   * shortcut: deux copies de la partie par appel, à réserver aux ordres rares du joueur (secours).
+   */
+  changes(bytes: Uint8Array): boolean {
+    // Une commande entrée par un autre chemin (console de développement) : pas de preuve possible.
+    if (this.inner.pending_len() !== this.queued.length) return false;
+    try {
+      const start = this.inner.snapshot();
+      const play = (orders: Uint8Array[]) => {
+        const copy = WasmSim.restore(start);
+        try {
+          for (const order of orders) copy.apply_encoded(order);
+          copy.step(1);
+          return copy.hash();
+        } finally {
+          copy.free();
+        }
+      };
+      return play(this.queued) !== play([...this.queued, bytes]);
+    } catch {
+      return false; // jamais d'exception ici : la partie doit avancer comme chez les autres joueurs
+    }
+  }
+
   stepWithSite(rank: number, plan: number) {
+    this.queued = [];
     const code = this.inner.step_with_site(rank, plan);
     return (["unknown", "refused", "moved", "cancelled"] as const)[code] ?? "unknown";
   }
 
   step(n: number): void {
+    if (n > 0) this.queued = [];
     this.inner.step(n);
   }
 
@@ -111,6 +143,7 @@ export class SimHandle implements SimLike {
    */
   applyEncoded(bytes: Uint8Array): void {
     this.inner.apply_encoded(bytes);
+    this.queued.push(bytes);
   }
 
   /** Commandes en attente du prochain `step`. */

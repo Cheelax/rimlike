@@ -61,12 +61,16 @@ export function choiceLeft(kind: keyof typeof RANKS, data: Row): number | undefi
   return LEFT[kind]?.(data);
 }
 
+export interface AidAim { readonly patient: number; readonly medic: number; readonly cancel?: boolean }
+
 /** Choix déjà parti pour une page : le moteur garde le premier, un second ne vaudrait rien. */
 export interface SentChoice {
   readonly choice: string;
   readonly tick: number;
-  /** Ordre de secours : texte du Journal qui prouve son effet (`aidTiming.ts::aidProof`). */
-  readonly proof?: string;
+  /** Ordre de secours : numéro d'envoi et colons visés, par identité et jamais par prénom. */
+  readonly aid?: AidAim & { readonly order: number };
+  /** Le moteur a accepté cet ordre précis (`SimHandle.changes`). Absent : refusé, perdu ou sans preuve. */
+  readonly effective?: boolean;
 }
 
 /** Au-delà (2 s à ×1), l'ordre a été refusé ou perdu : la page redonne la main. */

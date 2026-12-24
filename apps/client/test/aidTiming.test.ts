@@ -1,23 +1,22 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import { aidComparison, aidLapsed, aidPhrase, aidProof, aidRows, aidTime } from "../src/aidTiming";
+import { aidComparison, aidLapsed, aidPhrase, aidRows, aidTime } from "../src/aidTiming";
 
-test("un ordre de secours sans effet se signale même quand le numéro a changé, annulation comprise", () => {
-  const cancel = { choice: aidPhrase.cancel("Luc"), tick: 500, proof: aidProof("Luc", "Ana", true) };
-  const send = { choice: aidPhrase.treat("Rosa", "Bo"), tick: 500, proof: aidProof("Rosa", "Bo") };
-  const applied = { tick: 500, text: "Secours · Rosa → Bo · ordre reçu (+0 s)" };
-  // Les deux dans la même pause : « Bo » passe, l'annulation non. Seule celle-ci est signalée.
-  const sent = { "aid 4": send, "aid 4 2": cancel, "story 1": { choice: "0", tick: 500 } };
-  expect(aidLapsed(sent, [applied], 620, 1)).toEqual([]);
-  expect(aidLapsed(sent, [applied], 621, 1)).toEqual([cancel.choice]);
-  // L'arrêt de Luc écrit au Journal prouve l'annulation. Un arrêt plus ancien, ou celui d'un autre, ne prouve rien.
-  const stopped = "Secours · Luc → Ana · annulé · retour au triage (+5,9 s)";
-  expect(aidLapsed(sent, [applied, { tick: 501, text: stopped }], 621, 1)).toEqual([]);
-  expect(aidLapsed(sent, [applied, { tick: 499, text: stopped }], 621, 1)).toEqual([cancel.choice]);
-  expect(aidLapsed(sent, [applied, { tick: 501, text: "Secours · Luc → Ana · ordre reçu (+0 s)" }], 621, 1)).toEqual([cancel.choice]);
-  // L'ordre d'un autre joueur est passé le premier : le mien est signalé, puis oublié quand je le redonne.
-  expect(aidLapsed({ "aid 4": send }, [], 700, 1)).toEqual([send.choice]);
-  expect(aidLapsed({ "aid 4": send, "aid 5": { ...send, tick: 690 } }, [], 700, 1)).toEqual([]);
+test("un ordre de secours sans preuve d'effet se signale, même si un homonyme ou l'autre joueur a obtenu le sien", () => {
+  const at = { tick: 500 };
+  // Deux « Marie » : seule l'identité du secouriste les sépare, même avec un texte identique.
+  const mine = { ...at, choice: "Marie soigne Maxime", aid: { order: 1, patient: 1, medic: 2 } };
+  const other = { ...at, choice: "Marie soigne Maxime", aid: { order: 2, patient: 1, medic: 3 } };
+  const cancel = { ...at, choice: aidPhrase.cancel("Luc"), aid: { order: 3, patient: 4, medic: 5, cancel: true } };
+  const lost = (...sent: Parameters<typeof aidLapsed>[0][string][]) =>
+    aidLapsed({ "story 1": { choice: "0", tick: 500 }, ...Object.fromEntries(sent.map((s, i) => ["aid " + i, s])) }, 621, 1).map((s) => s.aid?.order);
+  expect(aidLapsed({ a: mine }, 620, 1)).toEqual([]);
+  expect(lost(mine, other, cancel)).toEqual([1, 2, 3]);
+  expect(lost(mine, { ...other, effective: true }, cancel)).toEqual([1, 3]);
+  expect(lost({ ...mine, effective: true }, other, { ...cancel, effective: true })).toEqual([2]);
+  // Redonné aux mêmes colons, l'ordre remplace le premier. Une annulation ne remplace pas un envoi.
+  expect(lost(mine, { ...mine, aid: { ...mine.aid, order: 9 }, effective: true })).toEqual([]);
+  expect(lost(mine, { ...mine, aid: { ...mine.aid, order: 9, cancel: true }, effective: true })).toEqual([1]);
 });
 
 test("les phrases de secours se lisent avec tout prénom, à voyelle, à accent ou à consonne", () => {

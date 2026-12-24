@@ -27,6 +27,7 @@ export interface SimBridgeHandlers {
   readonly onFrame: (message: FrameMessage) => void;
   readonly onNet: (state: LockstepState) => void;
   readonly onSaved: (bytes: Uint8Array) => void;
+  readonly onEffective?: (order: number) => void;
   readonly onSiteResult?: (plan: number, result: SiteResult, action?: string) => void;
   /** `error` non vide si la sauvegarde était illisible : le sim en cours continue. */
   readonly onLoaded: (error?: string) => void;
@@ -113,6 +114,11 @@ export class SimBridge {
     this.post({ type: "issue", bytes, site }, [bytes.buffer as ArrayBuffer]);
   }
 
+  /** Ordre de secours : `onEffective(order)` suit si le moteur l'accepte, lui et pas un autre. */
+  issueAid(bytes: Uint8Array, order: number): void {
+    this.post({ type: "issue", bytes, order }, [bytes.buffer as ArrayBuffer]);
+  }
+
   setPaused(paused: boolean): void {
     this.post({ type: "setPaused", paused });
   }
@@ -197,6 +203,9 @@ export class SimBridge {
         return;
       case "saved":
         this.handlers.onSaved(message.bytes);
+        return;
+      case "effective":
+        this.handlers.onEffective?.(message.order);
         return;
       case "siteResult":
         this.handlers.onSiteResult?.(message.plan, message.result, this.sitePending);

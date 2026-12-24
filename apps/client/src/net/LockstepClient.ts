@@ -28,7 +28,7 @@ import {
 
 import type { OrderDoubt } from "./orderDoubt";
 import type { CreateSim, RestoreSim, SimLike, SiteEffect } from "./SimLike";
-import { recoverSite } from "./recoverSite";
+import { equal, recoverSite } from "./recoverSite";
 import type { Transport } from "./Transport";
 
 /**
@@ -479,6 +479,7 @@ export class LockstepClient {
     if (this.roomName === "" || this.playerName === "") return;
     this.phase = "connecting";
     this.siteReady = false;
+    this.watched = []; // le snapshot de la reprise ne dit pas quel ordre a joué
     const order = this.site;
     if (order && this.simInstance && !this.state.roomDesynced && !order.checkpoint) {
       try {
@@ -521,9 +522,16 @@ export class LockstepClient {
    * perdue à la place, et signalée en une fois à la reconnexion (voir
    * `LockstepState.lastReconnectLostCommands`).
    */
-  issue(bytes: Uint8Array): void {
+  issue(bytes: Uint8Array, effective?: () => void): void {
+    if (effective) this.watched.push({ bytes, effective });
     this.sendCommand(bytes);
   }
+
+  /**
+   * Ordres dont le joueur attend l'effet, reconnus dans un bundle par son numéro de joueur et leurs octets.
+   * `effective` n'est appelé que si cet ordre-là a changé l'état, à son rang exact. Rien n'est renvoyé.
+   */
+  private watched: { readonly bytes: Uint8Array; readonly effective: () => void }[] = [];
 
   private sendCommand(bytes: Uint8Array, tracked?: string, siteKey?: string): void {
     if (this.cut || this.reconnectingFlag) {
@@ -708,6 +716,9 @@ export class LockstepClient {
             const own = pending && command.player === pending.player && command.receipt === pending.receipt &&
               command.payload.length === pending.bytes.length && command.payload.every((b, i) => b === pending.bytes[i]);
             const index = own ? sim.pendingLen?.() : undefined;
+            const at = command.player === this.playerId ? this.watched.findIndex((w) => equal(w.bytes, command.payload)) : -1;
+            const watch = at < 0 ? undefined : this.watched.splice(at, 1)[0];
+            if (watch && sim.changes?.(command.payload) && !this.state.roomDesynced) watch.effective();
             sim.applyEncoded(command.payload);
             if (own) {
               ambiguous = rank !== undefined;

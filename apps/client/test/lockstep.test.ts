@@ -605,6 +605,41 @@ describe("file de bundles", () => {
     expect(sim.tick()).toBe(3);
   });
 
+  it("rend l'effet d'un ordre de secours à celui qui l'a donné, au bon rang, sans rien renvoyer", async () => {
+    const { transport, client } = await ready();
+    const sim = client.sim as FakeSim & SimLike, seen: string[] = [], asked: number[] = [];
+    // Le premier ordre du pas passe, les suivants sont périmés, comme dans le moteur.
+    sim.changes = () => { asked.push(sim.trace().length); return sim.trace().length === 0; };
+    const mine = bytes(33, 1), late = bytes(33, 2);
+    client.issue(mine, () => seen.push("mine"));
+    client.issue(late, () => seen.push("late"));
+    client.issue(bytes(33, 3)); // sans suivi
+    transport.deliver({ type: "bundle", from: 0, to: 2, ticks: [{ tick: 1, commands: [
+      { player: 1, payload: mine },
+      { player: 2, payload: late },
+      { player: 1, payload: late },
+      { player: 1, payload: mine },
+      { player: 1, payload: bytes(33, 3) },
+    ] }] });
+    client.pump(3);
+    // Les mêmes octets venus de l'autre joueur, ou une seconde fois, ne comptent pas.
+    expect([seen, asked]).toEqual([["mine"], [0, 2]]);
+    expect(sim.trace()).toHaveLength(5);
+    expect(transport.sent.filter((s) => JSON.parse(s).type === "command")).toHaveLength(3);
+  });
+
+  it("oublie les ordres de secours suivis à la reconnexion : ils restent sans preuve", async () => {
+    const { transport, client } = await ready();
+    const seen: string[] = [], payload = bytes(33, 1);
+    client.sim!.changes = () => true;
+    client.issue(payload, () => seen.push("effet"));
+    client.reconnect();
+    transport.deliver({ type: "bundle", from: 0, to: 2, ticks: [{ tick: 1, commands: [{ player: 1, payload }] }] });
+    client.pump(3);
+    expect(seen).toEqual([]);
+    expect(transport.sent.filter((s) => JSON.parse(s).type === "command")).toHaveLength(1);
+  });
+
   it("ne choisit pas entre deux occurrences identiques du même reçu", async () => {
     const { transport, client } = await ready();
     const results: string[] = [];
