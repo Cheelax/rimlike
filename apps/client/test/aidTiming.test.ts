@@ -20,22 +20,34 @@ test("un ordre de secours sans preuve d'effet se signale, même si un homonyme o
   expect(lost(mine, { ...mine, aid: { ...mine.aid, order: 9, cancel: true }, effective: true })).toEqual([1]);
 });
 
-/** Partie jouée à l'horloge contrôlée : une lecture du HUD toutes les 500 ms, 60 ticks par seconde réelle et par vitesse. */
+/** Partie jouée à l'horloge contrôlée, par pas de 10 ms : le HUD lit toutes les 500 ms, une pause tombe n'importe quand. */
 function game() {
-  const age = aidClock();
-  let sent: Readonly<Record<string, SentChoice>> = {}, tick = 1000, now = 0, order = 0;
-  const lost = () => aidLapsed(sent, tick).map((s) => s.aid?.order);
+  const clock = aidClock(), live: Record<number, number> = {};
+  let sent: Readonly<Record<string, SentChoice>> = {}, now = 0, played = 0, hud = 1000, order = 0;
+  /** 60 ticks par seconde réelle et par vitesse. */
+  const tick = () => 1000 + Math.floor(played * 60 / 1000);
+  const lost = () => aidLapsed(sent, hud).map((s) => s.aid!.order);
   return {
     lost,
-    send: (page: string, aid: AidAim) => { sent = recordSent(sent, page, { choice: "", tick, aid: { ...aid, order: ++order } }); },
+    /** Temps réel hors pause passé à l'écran par l'avis de l'ordre `n`, en ms. */
+    live: (n: number) => live[n] ?? 0,
+    send: (page: string, aid: AidAim) => { sent = recordSent(sent, page, { choice: "", tick: tick(), aid: { ...aid, order: ++order } }); },
     prove: (n: number) => { sent = Object.fromEntries(Object.entries(sent).map(([k, s]) => [k, s.aid?.order === n ? { ...s, effective: true } : s])); },
     /** Avis lus à chaque passage du HUD. `speed` 0 : en pause. */
-    play: (seconds: number, speed: number) => Array.from({ length: seconds * 2 }, () => {
-      now += 500;
-      tick += 30 * speed;
-      sent = age(sent, tick, now, speed === 0);
-      return lost();
-    }),
+    play: (seconds: number, speed: number) => {
+      const reads: number[][] = [];
+      clock.hold(now, speed === 0);
+      for (const end = now + Math.round(seconds * 1000); now < end;) {
+        if (speed) for (const n of lost()) live[n] = (live[n] ?? 0) + 10;
+        now += 10;
+        played += 10 * speed;
+        if (now % 500) continue;
+        hud = tick();
+        sent = clock.age(sent, hud, now);
+        reads.push(lost());
+      }
+      return reads;
+    },
   };
 }
 const marie = { patient: 1, medic: 2 }, luc = { patient: 1, medic: 3 };
@@ -73,9 +85,47 @@ test("la pause suspend l'avis sans rien retirer à ce qu'il lui reste", () => {
   expect(seen(g.play(5, 0))).toBe(0); // ordre donné en pause : il attend la reprise
   g.play(3.5, 10);
   expect(seen(g.play(60, 0))).toBe(60);
-  // Trois secondes lues, sept restent. L'intervalle de la reprise n'est pas compté.
-  expect(seen(g.play(20, 1))).toBe(7);
+  g.play(20, 1);
+  expect(g.live(1)).toBe(10_000);
   expect(seen(g.play(20, 0))).toBe(0);
+});
+
+test("le nombre de pauses ne change pas la durée, où qu'elles tombent entre deux lectures du HUD", () => {
+  for (const [run, pause] of [[0.37, 0.71], [0.5, 0.5], [0.21, 0.04], [0.49, 3.33]]) {
+    for (const speed of [1, 10]) {
+      for (const pauses of [0, 1, 3, 10, 20]) {
+        const g = game();
+        g.send("aid 5", marie);
+        for (let i = 0; !g.lost().length && i < 10; i++) g.play(0.5, speed);
+        for (let i = 0; i < pauses; i++) {
+          g.play(run, speed);
+          g.play(pause, 0);
+        }
+        g.play(20, speed);
+        // Jamais moins de dix secondes, une seule lecture du HUD de plus en tout.
+        expect(g.live(1)).toBeGreaterThanOrEqual(10_000);
+        expect(g.live(1)).toBeLessThanOrEqual(10_500);
+        g.play(20, 10);
+        expect(g.live(1)).toBeLessThanOrEqual(10_500);
+      }
+    }
+  }
+});
+
+test("trois refus rapprochés, séparés par des pauses : chacun ses dix secondes", () => {
+  const g = game();
+  for (const medic of [2, 3, 4]) {
+    g.play(0.33, 0);
+    g.send("aid 5", { patient: 1, medic });
+    g.play(3.21, 1);
+  }
+  expect(g.lost()).toEqual([1, 2, 3]);
+  g.play(30, 1);
+  for (const n of [1, 2, 3]) {
+    expect(g.live(n)).toBeGreaterThanOrEqual(10_000);
+    expect(g.live(n)).toBeLessThanOrEqual(10_500);
+  }
+  expect(seen(g.play(30, 10))).toBe(0);
 });
 
 test("chaque refus a ses dix secondes, même donné depuis la même page", () => {
@@ -103,17 +153,20 @@ test("un ordre redonné remplace le premier, qui ne revient plus", () => {
 });
 
 test("onglet masqué : l'avis attend d'être affiché, puis son temps réel court", () => {
-  const age = aidClock();
+  const clock = aidClock();
   const sent = { "aid 5": { choice: "", tick: 0, aid: { ...marie, order: 1 } } };
-  age(sent, 60, 0, false);
+  clock.age(sent, 60, 0);
   // Aucune lecture pendant une minute masquée : l'avis naît au retour.
-  const back = age(sent, 3660, 60_000, false);
+  const back = clock.age(sent, 3660, 60_000);
   expect(aidLapsed(back, 3660)).toHaveLength(1);
-  expect(aidLapsed(age(back, 4260, 69_999, false), 4260)).toHaveLength(1);
+  expect(aidLapsed(clock.age(back, 4260, 69_999), 4260)).toHaveLength(1);
   // Partie quittée ou rechargée : le tick repart de zéro, aucun avis d'avant ne s'affiche.
   expect(aidLapsed(back, 0)).toEqual([]);
   const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
-  expect(app).toContain("if (!document.hidden) showSent(sentRef.current = ageAid(sentRef.current, f.tick, now, paused));");
+  expect(app).toContain("if (!document.hidden) showSent(sentRef.current = aidTimer.age(sentRef.current, f.tick, now));");
+  // Bouton, Espace, vitesse, pause automatique : toutes les pauses passent par la même horloge.
+  expect(app.match(/bridge\.setPaused\(/g)).toHaveLength(1);
+  expect(app).toContain("aidTimer.hold(performance.now(), value);");
   // Coupure, chargement, nouvelle session : les ordres suivis sont oubliés avec leurs avis.
   expect(app.match(/showSent\(sentRef\.current = \{\}\);/g)).toHaveLength(3);
 });

@@ -286,10 +286,11 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   Tout ordre de secours passe à `decide` les identités visées. Le Worker joue le pas sur deux copies, sans puis avec
   l'ordre à son rang (`SimHandle.changes`) : un ordre refusé ne change rien. `effective` ne revient que pour lui.
   `aidLapsed` signale celui qui n'a pas cette preuve, dix secondes réelles hors pause depuis sa
-  première apparition (`aidClock`, jamais d'après le tick ou la vitesse), sans rien renvoyer : fiche ouverte, `AidUnconfirmed`
+  première apparition (`aidClock`, jamais d'après le tick ou la vitesse ; toute pause passe par `setPause`, qui lui en donne l'instant), sans rien renvoyer : fiche ouverte, `AidUnconfirmed`
   le colle au bas de la fiche, visible sans défiler, à côté du secours en cours lu par identité (`firstAid`). Il mesure
-  la place sous le titre : trop basse, le conseil puis le secours en cours passent sous « Détails », et sur grand écran
-  il va dans la rangée plutôt que de couvrir le dernier bouton. L'ordre refusé reste toujours écrit. Sans fiche, il
+  la place sous le titre : trop basse, le conseil, le secours en cours puis les ordres précédents passent sous « Détails », et sur grand
+  écran il va dans la rangée plutôt que de couvrir le dernier bouton. Le dernier ordre refusé reste toujours écrit, avec
+  le nombre des autres. Déplié, l'avis laisse encore un bouton au-dessus de lui. Sans fiche, il
   prend une ligne fixe sur petit écran, la rangée sur grand écran. Un avis n'est vu que s'il est à l'écran, pas s'il est dans la page.
   Ne jamais prouver un effet par un texte du Journal ou un prénom : deux colons peuvent porter le même.
 - Homonymes : `SimRunner.namesFor` ajoute leur numéro (« Marie n°3 ») dans `frame.names`, donc partout. Ne pas ajouter

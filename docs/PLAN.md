@@ -670,6 +670,14 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-24 — **Plusieurs refus partagent la place d'un seul avis.** Trois
+  ordres refusés en dix secondes couvraient tous les boutons de la fiche à
+  568 × 320. Dans une fiche basse, seul le dernier reste écrit, avec le
+  nombre des autres, à lire sous « Détails ». Déplié, l'avis défile et
+  laisse un bouton de secours. Chacun garde ses dix secondes. Écarté :
+  effacer le plus ancien, qui redeviendrait muet. L'horloge des avis note
+  aussi l'instant de chaque pause : elle ignorait jusqu'à une seconde de
+  jeu par pause.
 - 2026-12-24 — **Un avis se compte en temps réel.** « Ordre non confirmé »
   calculait ses dix secondes en ticks à la vitesse du moment. Ralentir
   l'effaçait aussitôt, accélérer rappelait un vieux refus. Chaque avis a

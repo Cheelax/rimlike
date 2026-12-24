@@ -16,7 +16,7 @@ describe("ordre de secours non confirmé, sur la fiche du blessé", () => {
   const names = { 1: "Maxime", 2: "Marie n°2", 3: "Marie n°3", 4: "Luc" };
   const order = (medic: 2 | 3, more: { patient?: 1 | 4; cancel?: boolean } = {}) => {
     const patient = more.patient ?? 1;
-    return { choice: more.cancel ? aidPhrase.cancel(names[medic]) : aidPhrase.treat(names[medic], names[patient]), tick: 0, aid: { order: medic, patient, medic, cancel: more.cancel } };
+    return { choice: more.cancel ? aidPhrase.cancel(names[medic]) : aidPhrase.treat(names[medic], names[patient]), tick: 0, aid: { order: medic as number, patient, medic, cancel: more.cancel } };
   };
   const page = (lost: ReturnType<typeof order>[], medic?: number, level = 0) => {
     const html = renderToStaticMarkup(createElement(AidUnconfirmed, { lost, patient: 1, medic, names, level }));
@@ -53,15 +53,33 @@ describe("ordre de secours non confirmé, sur la fiche du blessé", () => {
     const mine = "Ordre non confirmé · votre ordre : Marie n°3 soigne Maxime", other = "Secours en cours · Marie n°2 soigne Maxime";
     expect(shown(0)).toContain(other + mine + "Un soin annoncé");
     expect(shown(1)).toBe(other + mine + " · Détails");
-    for (const level of [2, IN_ROW]) expect(shown(level)).toBe(mine + " · Détails");
+    for (const level of [2, 3, IN_ROW]) expect(shown(level)).toBe(mine + " · Détails");
     // Rien n'est perdu, rien n'est écrit deux fois.
-    for (const level of [0, 1, 2, IN_ROW]) {
+    for (const level of [0, 1, 2, 3, IN_ROW]) {
       const { running, mine: lines, html } = page([order(3)], 2, level);
       expect(running).toEqual([other]);
       expect(lines).toHaveLength(2);
       expect(html).not.toContain("<details open");
     }
     expect(page([order(3), order(2)], undefined, 2).html.match(/Détails/g)).toHaveLength(1);
+  });
+
+  it("trois ordres refusés, fiche basse : le dernier reste écrit, les précédents sont comptés sous « Détails »", () => {
+    const lost = [order(2, { cancel: true }), order(2), order(3)].map((o, i) => ({ ...o, aid: { ...o.aid, order: i } }));
+    const texts = ["annuler l’ordre donné à Marie n°2", "Marie n°2 soigne Maxime", "Marie n°3 soigne Maxime"].map((t) => "Ordre non confirmé · votre ordre : " + t);
+    for (const level of [3, IN_ROW]) {
+      const { html, mine } = page(lost, 2, level);
+      const [, summary, rest] = html.match(/<summary>(.*)<\/summary>(.*)<\/details>/)!;
+      const plain = (part: string) => part.replace(/<[^>]*>/g, "");
+      expect(plain(summary)).toBe(texts[2] + " · 2 autres · Détails");
+      expect(plain(rest).startsWith(texts[0] + texts[1] + "Secours en cours")).toBe(true);
+      expect(mine).toHaveLength(4);
+    }
+    // Tant que la place suffit, les trois se lisent sans toucher.
+    expect(page(lost, 2, 2).html).toMatch(/annuler.*Marie n°2 soigne.*Marie n°3 soigne.*<u>Détails<\/u>.*<\/summary>/);
+    expect(page(lost.slice(1), 2, 3).html).toContain("<u>1 autre · Détails</u>");
+    // Les autres ont expiré : plus rien à compter.
+    expect(page(lost.slice(2), 2, 3).html).toContain("<u>Détails</u>");
   });
 
   it("fiche basse : l’avis se resserre jusqu’à laisser un bouton, puis quitte la fiche sur grand écran", () => {
@@ -73,10 +91,13 @@ describe("ordre de secours non confirmé, sur la fiche du blessé", () => {
     };
     // 568 × 320 à deux : 137 px relevés pour 127 libres.
     expect(settle(IN_ROW - 1, 127, [137, 96, 56])).toBe(2);
+    // Même fiche, relevés de deux puis trois ordres refusés (79 et 121 px) : à trois, les précédents se replient.
+    expect(settle(IN_ROW - 1, 127, [160, 119, 79])).toBe(2);
+    expect(settle(IN_ROW - 1, 127, [202, 161, 121, 57])).toBe(3);
     // 761 × 501 : 37 px libres, aucun avis n'y tient.
-    expect(settle(IN_ROW, 37, [81, 56, 56])).toBe(IN_ROW);
+    expect(settle(IN_ROW, 37, [81, 56, 56, 56])).toBe(IN_ROW);
     // Un petit écran le garde sur la fiche, une fiche haute ne change pas.
-    expect(settle(IN_ROW - 1, 37, [81, 56, 56])).toBe(2);
+    expect(settle(IN_ROW - 1, 37, [81, 56, 56, 56])).toBe(IN_ROW - 1);
     expect(settle(IN_ROW, 300, [105, 70, 44])).toBe(0);
   });
 
@@ -92,6 +113,12 @@ describe("ordre de secours non confirmé, sur la fiche du blessé", () => {
     expect(app).toContain("const lostTag = patient === undefined && aidLost.length > 0 &&");
     expect(app).toContain("{compact && !pinnedLost && lostTag}");
     expect(app).toContain("{!compact && lostTag}");
+    // Sans fiche, le dernier d'abord : la ligne défile de côté.
+    expect(app).toContain("[...aidLost].reverse().map(");
+    // Déplié, l'avis laisse encore un bouton au-dessus de lui. Un ordre qui arrive ou expire ne le referme pas.
+    expect(css).toContain(".aid-unconfirmed:has(details[open]) { max-height: max(min(44px, var(--free)), var(--free) - 48px); }");
+    expect(app).toContain('const lostKey = [patient, window.innerWidth, window.innerHeight].join(" ");');
+    expect(app).toContain('if (!aidLost.length && tight.level) setTight({ key: "", level: 0 });');
   });
 });
 

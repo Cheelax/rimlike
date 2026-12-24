@@ -1501,6 +1501,13 @@ export function App() {
       setStats(prev => ({ ...prev, speed, paused }));
     };
     let paused = false;
+    const aidTimer = aidClock();
+    /** Seul passage de la pause : les avis de secours comptent leur temps réel hors pause, à l'instant près. */
+    const setPause = (value: boolean) => {
+      aidTimer.hold(performance.now(), value);
+      paused = value;
+      bridge.setPaused(value);
+    };
     /**
      * Sélection courante, ordonnée (voir `selection.ts`) : `selected` reste le
      * premier id (ou l'unique), gardé pour tout ce qui n'affiche qu'un seul
@@ -1772,8 +1779,7 @@ export function App() {
       // partie est déjà en pause (manuellement, ou par un événement plus tôt
       // dans ce même `frame`).
       if (pauseTriggered && !paused) {
-        paused = true;
-        bridge.setPaused(true);
+        setPause(true);
       }
     };
 
@@ -2250,15 +2256,11 @@ export function App() {
     const actions: Actions = {
       togglePause() {
         if (isMulti) return;
-        paused = !paused;
-        bridge.setPaused(paused);
+        setPause(!paused);
       },
       changeSpeed(value, keepPause = false) {
         if (isMulti) return;
-        if (!keepPause) {
-          paused = false;
-          bridge.setPaused(false);
-        }
+        if (!keepPause) setPause(false);
         selectSpeed(value);
       },
       save() {
@@ -2717,10 +2719,7 @@ export function App() {
       if (e.target instanceof HTMLElement && e.target.closest("button, summary") && (e.code === "Space" || e.key === "Enter")) return;
       if (e.code === "Space") {
         // Pas de pause en multi : l'horloge du serveur ne s'arrête jamais.
-        if (!isMulti) {
-          paused = !paused;
-          bridge.setPaused(paused);
-        }
+        if (!isMulti) setPause(!paused);
         e.preventDefault();
         return;
       }
@@ -2846,8 +2845,7 @@ export function App() {
           return paused;
         },
         set paused(v: boolean) {
-          paused = v;
-          bridge.setPaused(v);
+          setPause(v);
         },
         get speed() {
           return speed;
@@ -2888,7 +2886,6 @@ export function App() {
     }
 
     // --- HUD ---
-    const ageAid = aidClock();
     interval = window.setInterval(() => {
       const now = performance.now();
       const dt = (now - windowStart) / 1000;
@@ -3209,7 +3206,7 @@ export function App() {
       // Le décalage de départ vient du sim (la partie commence au matin).
       const clockOffsetTicks = (f.timeOfDay - f.tick % f.ticksPerDay + f.ticksPerDay) % f.ticksPerDay;
       // Onglet masqué : rien n'est encore apparu, un avis neuf attend le retour du joueur.
-      if (!document.hidden) showSent(sentRef.current = ageAid(sentRef.current, f.tick, now, paused));
+      if (!document.hidden) showSent(sentRef.current = aidTimer.age(sentRef.current, f.tick, now));
       setStats({
         tick: f.tick,
         day: gameDay(f.tick, f.ticksPerDay, clockOffsetTicks),
@@ -3738,8 +3735,10 @@ export function App() {
       { patient: patient!, medic: h.id, cancel }), cancel ? "Annuler l’ordre" : "Envoyer " + stats.names[h.id], undefined, aidPage(aid));
   };
   const aidLost = aidLapsed(sentChoices, stats.tick);
-  // Fiche trop basse : l'avis se resserre, puis la quitte. Il ne revient pas en arrière, sinon il clignoterait.
-  const lostKey = [patient, window.innerWidth, window.innerHeight, ...aidLost.map((s) => s.aid?.order)].join(" ");
+  // Fiche trop basse : l'avis se resserre, puis la quitte. Il ne revient pas en arrière avant la fin du dernier : il
+  // clignoterait, et « Détails » se refermerait sous le doigt à chaque ordre qui arrive ou expire.
+  if (!aidLost.length && tight.level) setTight({ key: "", level: 0 });
+  const lostKey = [patient, window.innerWidth, window.innerHeight].join(" ");
   const lostLevel = tight.key === lostKey ? tight.level : 0;
   const lostNotice = patient !== undefined && <AidUnconfirmed lost={aidLost} patient={patient} names={stats.names}
     medic={aidState === 2 || aidState === 3 ? helpers[0]?.id : undefined}
@@ -3918,8 +3917,8 @@ export function App() {
       <span>{stats.names[faster.id]} cesse de se défendre. Le trajet initial sera abandonné.</span>
     </>, "raid-status danger")}
   </>;
-  /** Sans fiche de colon ouverte, un ordre de secours resté sans effet se lit ici. */
-  const lostTag = patient === undefined && aidLost.length > 0 && aidLost.map(({ choice, aid }) => <div key={aid?.order} role="status" className="raid-status danger">
+  /** Sans fiche de colon ouverte, un ordre de secours resté sans effet se lit ici, le dernier d'abord : la ligne défile. */
+  const lostTag = patient === undefined && aidLost.length > 0 && [...aidLost].reverse().map(({ choice, aid }) => <div key={aid?.order} role="status" className="raid-status danger">
     <strong>Ordre non confirmé</strong><span>Votre ordre · {choice}</span>
   </div>);
   const alerts = <>

@@ -53,22 +53,31 @@ export function recordSent(sent: Sent, page: string, next: SentChoice): Sent {
 
 /**
  * Horloge des avis, une par partie, lue à la cadence du HUD. L'avis naît quand l'ordre n'attend plus le moteur, puis ne
- * compte que le temps réel : ni le tick ni la vitesse ne le raccourcissent ou ne le rappellent. Un intervalle qui commence
- * ou finit en pause n'est pas compté : l'avis reste au moins dix secondes à l'écran, une lecture de HUD de plus par pause.
+ * compte que le temps réel : ni le tick ni la vitesse ne le raccourcissent ou ne le rappellent. `hold` note l'instant
+ * exact de chaque pause et de chaque reprise : leur nombre ne change pas la durée, arrondie une seule fois à la lecture
+ * du HUD qui suit les dix secondes.
  */
 export function aidClock() {
-  let last: number | undefined, held = false;
-  return (sent: Sent, tick: number, now: number, paused: boolean): Sent => {
-    const ms = last === undefined || held || paused ? 0 : now - last;
+  let last: number | undefined, held = false, live = 0;
+  const hold = (now: number, paused: boolean) => {
+    if (last !== undefined && !held) live += now - last;
     last = now;
     held = paused;
-    let next = sent;
-    for (const [key, s] of Object.entries(sent)) {
-      if (!s.aid || s.effective || awaiting(s, tick)) continue;
-      const shown = s.shown === undefined ? 0 : Math.min(NOTICE_MS, s.shown + ms);
-      if (shown !== s.shown) next = { ...next, [key]: { ...s, shown } };
-    }
-    return next;
+  };
+  return {
+    hold,
+    age(sent: Sent, tick: number, now: number): Sent {
+      hold(now, held);
+      const ms = live;
+      live = 0;
+      let next = sent;
+      for (const [key, s] of Object.entries(sent)) {
+        if (!s.aid || s.effective || awaiting(s, tick)) continue;
+        const shown = s.shown === undefined ? 0 : Math.min(NOTICE_MS, s.shown + ms);
+        if (shown !== s.shown) next = { ...next, [key]: { ...s, shown } };
+      }
+      return next;
+    },
   };
 }
 

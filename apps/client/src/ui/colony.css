@@ -380,7 +380,9 @@ body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-hei
 .colony-status .raid-status:disabled:not(:has(.aid-sent)) { filter: brightness(.7); }
 .aid-sent { font-weight: 600; }
 /* Collé au bas de la fiche, et rouge comme une alerte. Le secours réellement en cours a sa ligne verte. */
-.aid-unconfirmed { position: sticky; bottom: -1px; z-index: 1; flex: none; overflow-y: auto; font-size: 12px; line-height: 1.35; color: #ffe4d9; background: #542c28; box-shadow: 0 20px 0 #542c28; }
+.aid-unconfirmed { position: sticky; bottom: -1px; z-index: 1; flex: none; max-height: var(--free); overflow-y: auto; font-size: 12px; line-height: 1.35; color: #ffe4d9; background: #542c28; box-shadow: 0 20px 0 #542c28; }
+/* « Détails » ouvert : il laisse encore un bouton de secours entier au-dessus de lui (`LEAST`). */
+.aid-unconfirmed:has(details[open]) { max-height: max(min(44px, var(--free)), var(--free) - 48px); }
 .aid-unconfirmed span { display: block; padding: 4px 9px; }
 .aid-unconfirmed summary { list-style: none; cursor: pointer; }
 .aid-unconfirmed summary::-webkit-details-marker { display: none; }
