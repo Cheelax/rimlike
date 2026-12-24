@@ -64,8 +64,8 @@ button { -webkit-tap-highlight-color: transparent; }
 .colony-status .raid-status:hover { border-color: #ffb09b; background: #66342e; }
 .colonist-bar { top: 135px; left: 16px; right: 200px; max-width: none; flex-wrap: nowrap; gap: 7px; padding: 3px 1px 6px; overflow-x: auto; z-index: 2; scrollbar-width: thin; }
 .colonist-badge { display: grid; grid-template-columns: 30px minmax(40px, 1fr); grid-template-rows: 24px 7px; align-items: center; column-gap: 8px; row-gap: 2px; width: 116px; min-width: 116px; padding: 8px; border: 1px solid #6b7351aa; border-radius: 8px; color: var(--ui-text); background: #202721ef; text-align: left; }
-/* Homonyme : la carte s'élargit pour que son numéro reste lisible. */
-.colonist-badge.twin { width: max-content; }
+/* Homonyme : la carte prend la largeur du nom et la garde, la barre défile. L'humeur reste à droite du numéro. */
+.colonist-badge.twin { flex: none; width: max-content; padding-right: 14px; }
 .colonist-badge:hover { background: var(--ui-raised); }
 .colonist-badge.selected { border-color: var(--ui-accent); background: #4b4930; box-shadow: 0 0 0 1px #ddbb7544; }
 .colonist-priorities { flex: none; align-self: stretch; display: flex; align-items: center; gap: 6px; padding: 0 12px; color: var(--ui-text); font-size: 13px; cursor: pointer; }

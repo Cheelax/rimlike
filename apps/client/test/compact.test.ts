@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { ColonistBar } from "../src/ColonistBar";
 import { clearBand, COMPACT, deskFoldsFor, fitHud, foldsFor, GUIDE_ROOM, GUIDE_TAB, hudRects, SHEET_LEAST } from "../src/ui/compact";
 
 /** Faux HUD : une classe et un rectangle par élément. */
@@ -319,6 +322,30 @@ describe("repères d'une rencontre sur la carte", () => {
     // Rien ne se devine à travers une alerte, même éteinte.
     expect(styles).toContain(".colony-status .danger { background: #542c28;");
     expect(styles).toContain(".raid-status:disabled:not(:has(.aid-sent)) { filter: brightness(.7); }");
+  });
+});
+
+describe("portraits", () => {
+  const read = (file: string) => readFileSync(new URL("../src/ui/" + file, import.meta.url), "utf8");
+  const colony = read("colony.css"), css = read("fieldbook.css");
+  const badge = (id: number, name: string) => ({ id, name, initial: "M", color: "#000000", hp: 100, downed: false, sleeping: false, sick: false, mood: 80, job: "", traits: [] });
+
+  it("d'homonymes : le numéro n'est jamais coupé, un prénom unique garde sa carte", () => {
+    const names = ["Maxime", "Marie n°2", "Marie-Antoinette n°1234"];
+    const html = renderToStaticMarkup(createElement(ColonistBar, { colonists: names.map((name, id) => badge(id, name)), selection: [], onSelect: () => {}, onFocus: () => {} }));
+    expect([...html.matchAll(/class="(colonist-badge[^"]*)"/g)].map((m) => m[1])).toEqual(["colonist-badge", "colonist-badge twin", "colonist-badge twin"]);
+    for (const name of names) expect(html).toContain(`<span class="colonist-name">${name}</span>`);
+    // Sans « flex: none », la barre pleine ramène la carte à sa largeur minimale et le numéro devient « … ».
+    expect([...(colony + css).matchAll(/\.twin[^{]*\{([^}]*)\}/g)].map((m) => m[1].trim())).toEqual(["flex: none; width: max-content; padding-right: 14px;"]);
+    for (const [, rule] of (colony + css).matchAll(/\.colonist-(?:badge|name)[^{},]*\{([^}]*)\}/g)) expect(rule).not.toContain("max-width");
+  });
+
+  it("la barre défile et s'arrête avant la boussole sur téléphone", () => {
+    expect(colony).toMatch(/\.colonist-bar \{[^}]*flex-wrap: nowrap;[^}]*overflow-x: auto;/);
+    const [, right, width] = /\.field-compass \{ top: 163px; right: (\d+)px; width: (\d+)px; \}/.exec(css)!.map(Number);
+    const [, stop] = /\.colonist-bar \{ top: 158px; right: (\d+)px; \}/.exec(css)!.map(Number);
+    // Le cadre de la carte et sa bordure décalent la boussole de 3 px.
+    expect(stop).toBeGreaterThan(right + width + 3);
   });
 });
 
