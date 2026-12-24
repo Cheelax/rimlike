@@ -33,12 +33,12 @@ import { restoredJournal, storyEntry } from "./travelerJournal";
 import { Prairie } from "./Prairie";
 import { AidPanel } from "./AidPanel";
 import { StoryPage } from "./StoryPage";
-import { awaiting, CHOICE, choiceLeft, choiceWaits, contractDue, ENDED, frontSheet, heldSheet, newsOf, rankOf, sentLine, storyRank, type SentChoice, type Sheet, type SheetId } from "./encounters";
+import { awaiting, CHOICE, choiceLeft, choiceWaits, contractDue, ENDED, frontSheet, heldSheet, lapsed, newsOf, rankOf, sentLine, storyRank, type SentChoice, type Sheet, type SheetId } from "./encounters";
 import { clearBand, hudRects, useCompact, useTouch } from "./ui/compact";
 import { StatusBar } from "./ui/StatusBar";
 import { contractChanged, contractClock } from "./contractClock";
 import { TravelerPage } from "./TravelerPage";
-import { aidComparison, aidTime, aidRows, medicReasons } from "./aidTiming";
+import { aidComparison, aidPage, aidTime, aidRows, medicReasons } from "./aidTiming";
 import { raidNotice } from "./raidStatus";
 import { idleContext } from "./idleContext";
 import { colonyCenter, keepInside, noteTop, START_ZOOM, type Rect } from "./framing";
@@ -2033,6 +2033,8 @@ export function App() {
         // le tait pas.
         if (state.lastReconnectAt !== null && state.lastReconnectAt !== lastReconnectNotified) {
           lastReconnectNotified = state.lastReconnectAt;
+          // Un choix d'avant n'est plus « envoyé » : son compte passe à l'avertissement, chaque page redonne la main.
+          showSent(sentRef.current = {});
           keepDoubt({
             unsent: state.lastReconnectLostCommands,
             unanswered: state.lastReconnectUnconfirmed ?? 0,
@@ -3278,7 +3280,11 @@ export function App() {
       for (const t of toastTimers) clearTimeout(t);
       for (const c of cleanups) c();
       // Salle quittée pendant la coupure, ou « Réessayer » : la connexion suivante ne saura rien de ces ordres.
-      if (netState?.atRisk) keepDoubt(netState.atRisk);
+      if (netState?.atRisk) {
+        keepDoubt(netState.atRisk);
+        // Dans le même rendu : la carte de connexion additionne les deux comptes.
+        setNet(null);
+      }
       // Fermeture propre de la salle : dernière chance de remonter la
       // réputation avant que `dispose()` ne termine le Worker (§14.4).
       bridge.leave();
@@ -3550,12 +3556,12 @@ export function App() {
   const support = emergency?.[2] === 5 ? aidRows(emergency).find(h => h.reason === 0) : undefined;
   const [supportRequest, setSupportRequest] = useState<{id: number, tick: number, seq: number}>();
   function sendSupport(row: Uint32Array, id: number, h: typeof helpers[number], meet = false) {
+    if (!decide(aidPage(row, id), supportName(id, h, meet), () => encodeMedicSupport(row, id, h, meet))) return;
     closePanel();
     setReliefOpen(false);
     setButcherOpen(false);
     actionsRef.current?.selectPawn(id);
     setSupportRequest({ id, tick: row[1], seq: eventLogRef.current.at(-1)?.seq ?? -1 });
-    bridgeRef.current?.issue(encodeMedicSupport(row, id, h, meet));
   }
   useEffect(() => { setSupportRequest(undefined); }, [session]);
   const route = helpers.find(h => h.id === preview) ?? helpers[0];
@@ -3702,8 +3708,28 @@ export function App() {
   };
   const sentOn = (page: string) => {
     const sent = sentChoices[page];
-    return awaiting(sent, stats.tick) ? sentLine(stats.paused, sent.choice) : undefined;
+    return awaiting(sent, stats.tick) ? sentLine(stats.paused, sent.choice, !!net?.atRisk) : undefined;
   };
+  const supportName = (id: number, h: { id: number }, meet: boolean) =>
+    meet ? `rendez-vous de ${stats.names[id]} avec ${stats.names[h.id]}` : `${stats.names[h.id]} soigne ${stats.names[id]}`;
+  /** Bouton d'un ordre de secours. Celui qui est parti le dit à sa place, les autres du même secours attendent. */
+  const aidButton = (row: Uint32Array, id: number, choice: string, send: () => void, label: ReactNode, className = "portion-go") => {
+    const page = aidPage(row, id), sent = sentOn(page);
+    return <button className={className} aria-live="polite" disabled={sent !== undefined} onClick={send}>
+      {sent && sentChoices[page]?.choice === choice ? <span className="aid-sent">{sent}</span> : label}
+    </button>;
+  };
+  const replaceButton = (row: Uint32Array, id: number, owner: number, h: typeof helpers[number], label: ReactNode, className?: string) => {
+    const choice = `${stats.names[h.id]} remplace ${stats.names[owner]}`;
+    return aidButton(row, id, choice, () => decide(aidPage(row, id), choice, () => encodeReplaceMedic(row[0], row[1], id, owner, h)), label, className);
+  };
+  const firstAidButton = (h: typeof helpers[number]) => {
+    const cancel = aidState === 2, choice = cancel ? "annuler l’ordre" : "envoyer " + stats.names[h.id];
+    return aidButton(aid, patient!, choice, () => decide(aidPage(aid, patient!), choice, () => encodeFirstAid(aidSerial, seen, patient!, h.id, h.job, cancel)),
+      cancel ? "Annuler l’ordre" : "Envoyer " + stats.names[h.id]);
+  };
+  /** Même secours, mêmes personnes, délai passé : rien n'a changé. Le soutien (étape 5) a déjà sa ligne. */
+  const aidLapsed = patient === undefined || aidState === 5 ? undefined : lapsed(sentChoices[aidPage(aid, patient)], stats.tick);
   const reunionPage = "reunion " + reunion[0];
   const starsPage = ["stars", stars[0], stars[18]].join(" ");
   const lessonPage = ["lesson", lesson[0], lesson[15]].join(" ");
@@ -3858,26 +3884,23 @@ export function App() {
   </button>;
   // Un appui y donne l'ordre. Petit écran : la rangée les couperait, l'urgence ouvre la fiche, qui dit tout avant le bouton.
   const orders = <>
-    {urgent !== undefined && emergency && support && support.cover > 0 && <button className="raid-status danger"
-      onClick={() => sendSupport(emergency, urgent, support, true)}>
+    {urgent !== undefined && emergency && support && support.cover > 0 && aidButton(emergency, urgent, supportName(urgent, support, true), () => sendSupport(emergency, urgent, support, true), <>
       <strong>Rendez-vous à couvert · {stats.names[urgent]} rejoint {stats.names[support.id]}</strong>
       <span>Après {stats.names[emergency[4]]} · repli prévu vers ({support.points[2*support.cover]}, {support.points[2*support.cover+1]}) · {support.points.length/2-1-support.cover} cases</span>
       <span>{supportRisk(support.id, support.job)} Si le danger revient, fin du repli.</span>
-    </button>}
-    {urgent !== undefined && emergency && support && <button className="raid-status danger"
-      onClick={() => sendSupport(emergency, urgent, support)}>
+    </>, "raid-status danger")}
+    {urgent !== undefined && emergency && support && aidButton(emergency, urgent, supportName(urgent, support, false), () => sendSupport(emergency, urgent, support), <>
       <strong>Envoyer {stats.names[support.id]} soigner {stats.names[urgent]}</strong>
       <span>{stats.names[urgent]} termine le pansement de {stats.names[emergency[4]]} · encore {aidTime(emergency[5], stats.speed)}</span>
       <span>Compression ≈ {aidTime(support.first, stats.speed)} (+{aidTime(60, stats.speed)} max au départ) · {support.danger} ennemi à portée</span>
       <span>{supportRisk(support.id, support.job)}</span>
-    </button>}
-    {urgent !== undefined && emergency && faster && <button className="raid-status danger"
-      onClick={() => bridgeRef.current?.issue(encodeReplaceMedic(emergency[0], emergency[1], urgent, rescue[0].id, faster))}>
+    </>, "raid-status danger")}
+    {urgent !== undefined && emergency && faster && replaceButton(emergency, urgent, rescue[0].id, faster, <>
       <strong>Remplacer {stats.names[rescue[0].id]} par {stats.names[faster.id]} pour {stats.names[urgent]}</strong>
       <span>Compression estimée {aidTime(rescue[0].first, stats.speed)} → {aidTime(faster.first, stats.speed)} · ennemis à portée {rescue[0].danger} → {faster.danger}</span>
       <span>Gain incertain si le blessé bouge ou reçoit un coup.</span>
       <span>{stats.names[faster.id]} cesse de se défendre. Le trajet initial sera abandonné.</span>
-    </button>}
+    </>, "raid-status danger")}
   </>;
   const alerts = <>
     {raid && <button className="raid-status danger" title={raid.detail}
@@ -3943,8 +3966,9 @@ export function App() {
     <span>{doubt ? "Après la coupure" : "La partie s’arrête avec l’onglet"} · Voir →</span>
   </button>;
   // Petit écran : sa ligne à part, que panneaux et rangée ne cachent pas. L'annonce d'un choix passe avant ;
-  // devant l'urgence sans panneau, il va dans la rangée, sinon les deux ne laisseraient plus sa place au feuillet.
-  const pinned = heldTag || ((!alarm || !pageVisible) && ownTag);
+  // avec l'urgence et un feuillet ouvert, il va dans la rangée, sinon les deux ne laisseraient plus sa place au feuillet.
+  const sheetOpen = leaf !== undefined || bookOpen || reliefOpen || butcherOpen;
+  const pinned = heldTag || ((!alarm || !pageVisible || !sheetOpen) && ownTag);
   /** Petit écran : ligne à part au-dessus de la rangée. Grand écran : une étiquette de la rangée, que rien ne croise. */
   const toolHint = tool !== "select" && (
     <div className="tool-hint">
@@ -4064,6 +4088,7 @@ export function App() {
           <Lobby
             room={session.mode === "multi" ? session.room : ""}
             net={net}
+            kept={doubts[seat]}
             seed={seed}
             onSeed={setSeed}
             imposedSeed={imposedSeed}
@@ -4480,6 +4505,7 @@ export function App() {
                   {pending && <div role="status">{stats.tick > supportRequest.tick + 120
                     ? "Ordre non confirmé · délai dépassé, soin terminé ou trajet modifié. Vérifiez le journal."
                     : "En attente de confirmation du soutien…"}</div>}
+                  {aidLapsed && <div role="status">Ordre non confirmé · {aidLapsed}. Le secours n’a pas changé, vous pouvez le redonner.</div>}
                   {aidState === 5 && <div>{sel.name} termine le pansement de {stats.names[aid[4]]} dans ≈ {aidTime(aid[5], stats.speed)}. Sans ordre, le triage continue.
                     {helpers.length ? ` Le renfort cesse de se défendre et peut perdre le contact après deux détours. Délai accepté au départ jusqu’à ${aidTime(60, stats.speed)} de plus, sans ennemi supplémentaire.` : " Soutien impossible · personne de disponible avec un trajet praticable."}</div>}
                   {aidState === 2 && <div>Le secouriste peut corriger son trajet deux fois. Annulez pour rendre la main au triage.</div>}
@@ -4502,18 +4528,13 @@ export function App() {
                         {stats.names[h.id]} cesse de se défendre. Le trajet de {stats.names[helpers[0].id]} sera abandonné. Gain incertain si le blessé bouge ou reçoit un coup.
                       </div>}
                       <div className="aid-buttons">
-                        {aidState === 5 && h.reason === 0 && h.cover > 0 && <button className="portion-go"
-                          onClick={() => sendSupport(aid, patient, h, true)}>Rendez-vous à couvert · après le soin, repli vers ({h.points[2*h.cover]}, {h.points[2*h.cover+1]}) tant que la case reste hors de portée</button>}
-                        {aidState === 5 && h.reason === 0 && <button className="portion-go"
-                          onClick={() => sendSupport(aid, patient, h)}>Envoyer {stats.names[h.id]} soigner {sel.name}</button>}
-                        {aidState === 3 && h.reason === 0 && h !== helpers[0] && <button className="portion-go"
-                          onClick={() => bridgeRef.current?.issue(encodeReplaceMedic(aidSerial, seen, patient, helpers[0].id, h))}>
-                          Remplacer {stats.names[helpers[0].id]} par {stats.names[h.id]} (−{aidTime(helpers[0].first - h.first, stats.speed)})
-                        </button>}
+                        {aidState === 5 && h.reason === 0 && h.cover > 0 && aidButton(aid, patient, supportName(patient, h, true), () => sendSupport(aid, patient, h, true),
+                          `Rendez-vous à couvert · après le soin, repli vers (${h.points[2*h.cover]}, ${h.points[2*h.cover+1]}) tant que la case reste hors de portée`)}
+                        {aidState === 5 && h.reason === 0 && aidButton(aid, patient, supportName(patient, h, false), () => sendSupport(aid, patient, h), `Envoyer ${stats.names[h.id]} soigner ${sel.name}`)}
+                        {aidState === 3 && h.reason === 0 && h !== helpers[0] && replaceButton(aid, patient, helpers[0].id, h,
+                          `Remplacer ${stats.names[helpers[0].id]} par ${stats.names[h.id]} (−${aidTime(helpers[0].first - h.first, stats.speed)})`)}
                         <button onClick={() => { setPreview(h.id); rendererRef.current?.frameAidRoute(h.points); }}>{route === h ? "Cadrer le trajet" : "Voir le trajet"}</button>
-                        {aidState !== 3 && aidState !== 5 && <button className="portion-go" onClick={() => bridgeRef.current?.issue(encodeFirstAid(aidSerial, seen, patient, h.id, h.job, aidState === 2))}>
-                          {aidState === 2 ? "Annuler l’ordre" : "Envoyer " + stats.names[h.id]}
-                        </button>}
+                        {aidState !== 3 && aidState !== 5 && firstAidButton(h)}
                       </div>
                     </div>
                   ))}
@@ -5253,6 +5274,7 @@ function GlobeLoading({
 function Lobby({
   room,
   net,
+  kept,
   seed,
   onSeed,
   imposedSeed,
@@ -5265,6 +5287,8 @@ function Lobby({
 }: {
   room: string;
   net: LockstepState | null;
+  /** Ordres en suspens des connexions précédentes à cette salle : « Réessayer » part d'un client qui les ignore. */
+  kept: OrderDoubt | undefined;
   seed: number;
   onSeed: (v: number) => void;
   /** Graine dictée par la case du globe, `null` en salle simple. */
@@ -5290,6 +5314,9 @@ function Lobby({
       Retour à l'accueil
     </button>
   </>;
+  // Le compte de la connexion en cours n'entre dans `kept` qu'en quittant `atRisk` : jamais deux fois.
+  const doubt = describeDoubt(addDoubt(kept, net?.atRisk ?? NO_DOUBT));
+  const doubtLine = doubt && <div className="help"><strong>{doubt.title}</strong> {doubt.text}</div>;
   if (net === null || net.phase === "connecting") {
     return (
       <div className="overlay">
@@ -5300,10 +5327,11 @@ function Lobby({
           {net?.reconnecting && net.attempts > 0 && (
             <div className="help" role="status">
               {net.lastError?.code === "room_full"
-                ? "La salle est pleine. Votre place d’avant la coupure peut encore se libérer, nouvel essai pendant une trentaine de secondes."
+                ? "La salle est pleine. Votre place d’avant la coupure peut encore se libérer, nouveaux essais pendant 45 secondes environ."
                 : `Tentative ${net.attempts}…`}
             </div>
           )}
+          {doubtLine}
           {leave}
         </div>
       </div>
@@ -5318,7 +5346,6 @@ function Lobby({
     const abandoned = net.reconnecting;
     // Refusé à l'entrée ou après la coupure : la place peut se libérer plus tard.
     const full = !abandoned && net.lastError?.code === "room_full";
-    const doubt = net.atRisk && describeDoubt(net.atRisk);
     return (
       <div className="overlay">
         <div className="card">
@@ -5328,7 +5355,7 @@ function Lobby({
               : net.lastError && net.lastError.code !== "room_full" ? net.lastError.message : "Le serveur a fermé la connexion."}
             {abandoned ? ` Après ${net.attempts} tentative${net.attempts > 1 ? "s" : ""} de reconnexion.` : ""}
           </div>
-          {doubt && <div className="help"><strong>{doubt.title}</strong> {doubt.text}</div>}
+          {doubtLine}
           {(abandoned || full) && (
             <button className="wide primary" onClick={onRetry}>
               Réessayer

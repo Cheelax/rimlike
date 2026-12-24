@@ -360,6 +360,11 @@ body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-hei
 .panel .portion button:hover { background: #e6cc92; color: #24291e; }
 .first-aid .aid-buttons { display: flex; gap: 6px; }
 .panel .first-aid button { padding: 6px 3px; cursor: pointer; border-radius: 5px; }
+.aid-buttons button:disabled { opacity: .55; cursor: default; }
+/* L'ordre parti reste net à la place de son bouton. */
+.aid-buttons button:disabled:has(.aid-sent) { opacity: 1; background: #ffe4a8; color: #5b2e13; }
+.colony-status .raid-status:disabled { cursor: default; }
+.aid-sent { font-weight: 600; }
 .first-aid .aid-warning { color: var(--ui-accent); font-weight: bold; }
 
 .first-steps.aid-panel { left: auto; right: 16px; top: 180px; max-height: calc(100dvh - 290px); z-index: 6; width: min(335px, calc(100% - 32px)); background: var(--ui-panel); font-size: 13px; }

@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { JournalPanel, type JournalPanelProps } from "../src/JournalPanel";
 import { addDoubt, describeDoubt, NO_DOUBT, proveOrders } from "../src/net/orderDoubt";
+import { MAX_ROOM_FULL } from "../src/net/LockstepClient";
 import { addToast, pruneToasts, visibleToasts, type QueuedToast } from "../src/toastQueue";
 
 const cut = (unsent: number, unanswered: number, receipts: string[] = []) => ({ unsent, unanswered, receipts });
@@ -53,6 +54,25 @@ describe("ordres sans réponse après une coupure", () => {
     expect(lobby.match(/\{leave\}/g)).toHaveLength(2);
     expect(lobby).toContain("{(abandoned || full) && (");
     expect(app).toContain(`if (state.phase === "connecting" || state.phase === "closed")`);
+  });
+
+  it("garde le compte sur les cartes de connexion pendant « Réessayer », sans le compter deux fois", () => {
+    const kept = addDoubt(undefined, cut(0, 1));
+    // Client neuf, refusé d'entrée : il n'a rien à ajouter.
+    expect(describeDoubt(addDoubt(kept, NO_DOUBT))?.title).toBe("1 ordre sans réponse");
+    const lobby = app.slice(app.indexOf("const leave = <>"));
+    expect(lobby).toContain("describeDoubt(addDoubt(kept, net?.atRisk ?? NO_DOUBT))");
+    expect(lobby.match(/\{doubtLine\}/g)).toHaveLength(2);
+    // Le compte passe d'un côté à l'autre dans le même rendu, et par siège.
+    expect(app).toMatch(/keepDoubt\(netState\.atRisk\);[^}]*setNet\(null\);/);
+    expect(app).toContain("kept={doubts[seat]}");
+  });
+
+  it("annonce une durée d'attente proche de celle qu'imposent les essais", () => {
+    const seconds = Number(/nouveaux essais pendant (\d+) secondes environ/.exec(app)?.[1]);
+    // Mesuré : 40 à 48 s. Une seconde d'attente par essai est un minimum, la connexion s'y ajoute.
+    expect(seconds).toBeGreaterThan(MAX_ROOM_FULL);
+    expect(seconds).toBeLessThanOrEqual(48);
   });
 
   it("s'ouvre dans le Journal, à part des événements de la partie", () => {

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { beforeAll, expect, it } from "vitest";
 import { initSync } from "../src/wasm/sim.js";
 import { SimHandle } from "../src/sim/SimHandle";
-import { aidRows } from "../src/aidTiming";
+import { aidPage, aidRows } from "../src/aidTiming";
 import { encodeHarvestMeal, encodeTeachBuild, encodeReplaceMedic } from "../src/sim/commands";
 import { SimRunner } from "../src/worker/SimRunner";
 
@@ -159,6 +159,26 @@ it.each([false, true])("secours à ×10, lecture de trois secondes avec aide = %
       expect(row).toHaveLength(0);
     }
   } finally { runner.setSim(null); }
+});
+
+it("un remplacement refusé garde sa page, un remplacement appliqué en ouvre une autre", async () => {
+  const sim = await SimHandle.restore(readFileSync(new URL("../../../crates/sim/tests/fixtures/medic-v40.bin", import.meta.url)));
+  try {
+    const before = sim.firstAid(3), [owner, helper] = aidRows(before);
+    expect([before[2], helper.reason]).toEqual([3, 0]);
+    // Un autre blessé n'attend pas l'ordre du premier.
+    expect(aidPage(before, 1)).not.toBe(aidPage(before, 3));
+    // Titulaire périmé : le moteur refuse, la même page rend la main après son délai.
+    sim.applyEncoded(encodeReplaceMedic(before[0], before[1], 3, helper.id, helper));
+    sim.step(1);
+    const after = sim.firstAid(3);
+    expect(aidPage(after, 3)).toBe(aidPage(before, 3));
+    sim.applyEncoded(encodeReplaceMedic(after[0], after[1], 3, owner.id, aidRows(after)[1]));
+    sim.step(1);
+    const done = sim.firstAid(3);
+    expect(aidRows(done)[0].id).toBe(helper.id);
+    expect(aidPage(done, 3)).not.toBe(aidPage(after, 3));
+  } finally { sim.dispose(); }
 });
 
 it("ralentit à la compression quand le titulaire blessé peut être aidé", async () => {

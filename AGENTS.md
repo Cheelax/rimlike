@@ -245,7 +245,7 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
 - `ui/StatusBar.tsx` porte les étiquettes du bas. Sous 760 px la rangée défile : l'urgence
   vitale passe par `alarm`, sa propre ligne, et les autres alertes par `alerts`, en tête.
   Téléphone couché, `alarm` et `held` (`.status-alerts`) passent en haut à droite, au-dessus de
-  « Premiers pas », sauf si un feuillet ou un panneau y est. `--roof` borne la pile de gauche.
+  « Premiers pas », sauf si un feuillet ou un panneau y est. `--roof` borne la pile de gauche. Un panneau masque « Premiers pas ».
   Panneau ouvert, elles passent au-dessus de lui (`--panel-alerts`), sauf couché à côté d'un
   panneau étroit.
 - `ui/compact.ts::foldsFor` partage la hauteur d'un petit écran, `fitHud` la mesure à chaque
@@ -264,7 +264,8 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   stockage refusé. `ownTag` (`App.tsx`) le garde en étiquette, le détail et « C'est noté » sont en tête
   du Journal (`own`), hors des événements de la partie. Il s'efface sur preuve (`provenReceipts`,
   reçus du carnet d'entraide, écriture réussie) ou accord. Il ne dit jamais qu'un ordre a échoué et ne
-  renvoie rien. Petit écran : sa ligne à part, ou la rangée quand l'urgence y est sans panneau ouvert.
+  renvoie rien. Petit écran : sa ligne à part, ou la rangée quand l'urgence y est avec un feuillet ouvert.
+  Les cartes de connexion (`Lobby`) ajoutent le compte gardé (`kept`) à celui de la connexion en cours.
 - Consigne de l'outil (`toolHint`) : ligne à part sur petit écran, étiquette de la rangée sur grand
   écran, donc comptée dans `--status-height`. Petit écran, feuillet ouvert : une ligne sous lui, sa hauteur
   (`--hint`) retirée de la sienne, ou repliée s'il est à son plancher (`SHEET_LEAST`). Elle seule nomme l'outil. `.notice` reste réservé aux
@@ -277,6 +278,9 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   seul part par page et par phase, car le moteur garde le premier, en pause comme en marche. La page reçoit
   `sent` : le carnet laisse ce seul choix enfoncé, les autres pages remplacent leurs réponses par la ligne
   de `sentLine`, qui ne le dit jamais appliqué. Sans effet au bout de 120 ticks, la page redonne la main.
+  Une reconnexion la redonne aussi : le compte de l'ordre passe à l'avertissement. Les ordres de secours
+  suivent la même règle par `aidButton` (page `aidTiming.ts::aidPage` : numéro, étape, blessé, titulaire),
+  sur la fiche comme sur l'étiquette de grand écran, et la fiche signale un ordre resté sans effet (`lapsed`).
   Le fond de survol des feuillets reste sous `@media (hover: hover)` : au doigt, il colle après l'appui.
 - Unités d'un texte figé par le moteur (`storyNotes`) : `travelerJournal.ts::plainUnits`, à l'affichage.
 - Petit écran : aucun bouton qui donne un ordre de secours dans la rangée du bas. L'urgence

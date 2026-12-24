@@ -28,6 +28,14 @@ export function aidRows(aid: Uint32Array) {
   return rows;
 }
 
+/**
+ * Page d'un ordre de secours (`decide`, App.tsx) : un seul à la fois par blessé, étape et
+ * secouriste en place. Appliqué, il change le numéro et le titulaire, donc la page.
+ */
+export function aidPage(row: Uint32Array, patient: number): string {
+  return ["aid", row[0], row[2], patient, row[2] === 5 ? row[4] : row[2] === 3 ? aidRows(row)[0]?.id : ""].join(" ");
+}
+
 export const medicReasons = [
   "", "Déjà au chevet ou soin commencé.", "Plus de saignement.",
   "Blessé déplacé, délai du secours en cours inconnu.",

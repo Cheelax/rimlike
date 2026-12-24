@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { awaiting, CHOICE, choiceLeft, choiceWaits, contractDue, ENDED, frontSheet, heldSheet, newsOf, rankOf, RUNNING, sentLine, storyRank, type Sheet, type SheetId } from "../src/encounters";
+import { awaiting, CHOICE, choiceLeft, choiceWaits, contractDue, ENDED, frontSheet, heldSheet, lapsed, newsOf, rankOf, RUNNING, sentLine, storyRank, type Sheet, type SheetId } from "../src/encounters";
 
 const sheet = (id: SheetId, rank: number, open = true): Sheet => ({ id, rank, open });
 /** Tampon de `n` zéros avec quelques valeurs posées. */
@@ -184,11 +184,17 @@ describe("choix parti, en attente du moteur", () => {
     expect(awaiting(undefined, 500)).toBe(false);
     const sent = { choice: "0", tick: 500 };
     expect([499, 500, 620, 621].map((tick) => awaiting(sent, tick))).toEqual([true, true, true, false]);
+    // Trois appuis en pause : le tick n'avance pas, seul le premier passe la garde.
+    expect([500, 500].map((tick) => awaiting(sent, tick))).toEqual([true, true]);
+    expect([500, 620, 621].map((tick) => lapsed(sent, tick))).toEqual([undefined, undefined, "0"]);
+    expect(lapsed(undefined, 621)).toBeUndefined();
   });
 
   it("ne le dit jamais appliqué", () => {
     expect(sentLine(true, "se retrouver")).toBe("Choix retenu · se retrouver · s’applique à la reprise");
     expect(sentLine(false)).toBe("Choix envoyé · en attente de confirmation");
+    // Connexion tombée : ni envoyé, ni retenu.
+    expect(sentLine(false, "Rosa remplace Luc", true)).toBe("Connexion coupée · Rosa remplace Luc · à vérifier au retour");
   });
 });
 

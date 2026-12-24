@@ -164,10 +164,15 @@ describe("partage de la hauteur sur petit écran", () => {
     for (let window = 568; window <= 900; window++) for (const stack of [HELD + BASILE, ALARM + BASILE]) {
       expect(free(window, stack), `${window} ${stack}`).toBeGreaterThanOrEqual(0);
     }
+    // Sans feuillet, les deux lignes tiennent au-dessus de la carte repliée, sous le titre du guide.
+    const alone = foldsFor({ window: 568, alerts: ALARM + HELD, hint: 0, row: BASILE, guide: GUIDE_TAB }, false, false, true);
+    expect(alone.folds).toEqual(["guide"]);
+    expect(221 + GUIDE_TAB).toBeLessThanOrEqual(568 - 87 - ALARM - HELD - BASILE);
     // Les deux lignes ensemble ne tiennent pas avec un feuillet : devant l'urgence, il passe dans la rangée.
     expect(free(568, ALARM + HELD + BASILE)).toBeLessThan(0);
     const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
-    expect(app).toContain("const pinned = heldTag || ((!alarm || !pageVisible) && ownTag);");
+    expect(app).toContain("const sheetOpen = leaf !== undefined || bookOpen || reliefOpen || butcherOpen;");
+    expect(app).toContain("const pinned = heldTag || ((!alarm || !pageVisible || !sheetOpen) && ownTag);");
     expect(app).toContain("{compact && pinned !== ownTag && ownTag}");
     expect(app).toContain("{!compact && ownTag}");
   });
@@ -261,6 +266,12 @@ describe("partage de la hauteur sur petit écran", () => {
     expect(sideways).toContain("body:has(.has-panel):not(:has(.work-panel, .trade-panel)) { --panel-alerts: 0px; }");
   });
 
+  it("« Premiers pas » ne dépasse pas derrière une fiche, et sa version ouverte ne cache plus l'en-tête", () => {
+    const compact = css.slice(css.indexOf("@media " + COMPACT + " {"));
+    expect(compact).toContain("body:has(.traveler, .has-panel) .first-steps:not(.traveler, .beacon-page, .aid-panel) { visibility: hidden; }");
+    expect(compact).toContain("body:has(.guide-open):not(:has(.has-panel)) :is(.tool-hint, .resource-strip, .colonist-bar, .field-compass) { visibility: hidden; }");
+  });
+
   it("ne met aucun ordre de secours dans la rangée d'un petit écran", () => {
     const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
     expect(app.match(/\borders\}/g)).toEqual(["orders}"]);
@@ -268,7 +279,7 @@ describe("partage de la hauteur sur petit écran", () => {
     const alerts = app.slice(app.indexOf("const alerts = <>"), app.indexOf("const hunger ="));
     expect(alerts).not.toMatch(/encode|sendSupport/);
     // La fiche dit la conséquence juste avant le bouton de remplacement.
-    const warning = app.indexOf("sera abandonné. Gain incertain"), order = app.lastIndexOf("encodeReplaceMedic(");
+    const warning = app.indexOf("sera abandonné. Gain incertain"), order = app.lastIndexOf("replaceButton(aid,");
     expect(warning).toBeGreaterThan(0);
     expect(order).toBeGreaterThan(warning);
   });

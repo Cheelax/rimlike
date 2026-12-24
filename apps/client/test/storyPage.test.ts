@@ -96,9 +96,15 @@ describe("choix retenu en pause", () => {
     expect(html).toContain("Replier");
   });
 
-  it("tous les ordres des feuillets passent par la même garde", () => {
+  it("tous les ordres des feuillets et des secours passent par la même garde", () => {
     const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
-    expect(app).not.toMatch(/issue\(encode(Reunion|Stone|Stars|TeachBuild|AssignBuild|HarvestMeal|Frost|BringFodder|Beacon|ChooseStory|HostTraveler|AidTraveler)\(/);
+    expect(app).not.toMatch(/issue\(encode(Reunion|Stone|Stars|TeachBuild|AssignBuild|HarvestMeal|Frost|BringFodder|Beacon|ChooseStory|HostTraveler|AidTraveler|ReplaceMedic|MedicSupport|FirstAid)\(/);
+    // La fiche et l'étiquette de grand écran partagent le bouton, qui s'éteint dès le premier appui.
+    expect(app.match(/encode(ReplaceMedic|MedicSupport|FirstAid)\(/g)).toHaveLength(3);
+    expect(app).toContain("disabled={sent !== undefined} onClick={send}");
+    // Une reconnexion rend la main : rien ne dit que l'ordre d'avant soit parti.
+    const back = app.slice(app.indexOf("lastReconnectNotified = state.lastReconnectAt;"), app.indexOf("unsent: state.lastReconnectLostCommands"));
+    expect(back).toContain("showSent(sentRef.current = {})");
     // Le survol qui colle au doigt ne peut plus passer pour un choix.
     const css = readFileSync(new URL("../src/ui/fieldbook.css", import.meta.url), "utf8");
     expect(css).toContain("@media (hover: hover) {\n  .first-steps button:where(:enabled):hover");

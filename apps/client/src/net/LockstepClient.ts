@@ -40,7 +40,8 @@ import type { Transport } from "./Transport";
 export type LockstepPhase = "connecting" | "lobby" | "running" | "closed";
 
 /**
- * Refus `room_full` acceptés au retour d'une coupure, un par seconde environ. Notre
+ * Refus `room_full` acceptés au retour d'une coupure : une seconde d'attente et une
+ * connexion chacun, soit 40 à 48 s mesurées, durée annoncée par `Lobby`. Notre
  * ancienne connexion peut encore tenir la place : le serveur la ferme en 20 s au plus
  * (`HEARTBEAT_TIMEOUT_MS` + `HEARTBEAT_MS`). Au-delà, quelqu'un d'autre l'occupe.
  */

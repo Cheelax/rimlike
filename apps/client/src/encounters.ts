@@ -75,8 +75,14 @@ export function awaiting(sent: SentChoice | undefined, tick: number): sent is Se
   return sent !== undefined && tick - sent.tick <= SENT_TICKS;
 }
 
-/** État du choix parti, jamais annoncé comme appliqué. */
-export function sentLine(paused: boolean, choice?: string): string {
+/** Choix parti dont le délai est passé sans effet, à signaler sans conclure : un réseau lent peut encore le rendre. */
+export function lapsed(sent: SentChoice | undefined, tick: number): string | undefined {
+  return sent !== undefined && tick - sent.tick > SENT_TICKS ? sent.choice : undefined;
+}
+
+/** État du choix parti, jamais annoncé comme appliqué. `cut` : connexion tombée, rien ne dit même qu'il soit parti. */
+export function sentLine(paused: boolean, choice?: string, cut = false): string {
+  if (cut) return ["Connexion coupée", choice, "à vérifier au retour"].filter(Boolean).join(" · ");
   return [paused ? "Choix retenu" : "Choix envoyé", choice, paused ? "s’applique à la reprise" : "en attente de confirmation"]
     .filter(Boolean).join(" · ");
 }

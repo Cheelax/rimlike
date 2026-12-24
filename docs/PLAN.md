@@ -670,6 +670,18 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-24 — **Un ordre de secours se donne une fois, et se voit.** En
+  pause, « Remplacer » ne montrait rien : trois appuis envoyaient trois
+  ordres, dont le moteur refusait les deux derniers. Remplacement, soutien et
+  premier secours passent par la garde des pages du carnet, une par numéro de
+  secours, étape, blessé et titulaire : un autre blessé n'attend pas, un
+  ordre appliqué ouvre la suite, un refus redonne la main après 120 ticks et
+  le dit. Une reconnexion redonne la main partout, car un choix peut n'être
+  jamais parti ; son compte reste dans l'avertissement. Celui-ci s'affiche
+  aussi sur les cartes de connexion après « Réessayer », lu dans le compte
+  gardé par l'onglet. L'attente devant une salle pleine est annoncée à
+  45 secondes environ (40 à 48 mesurées), sans changer les trente essais.
+  Moteur, protocole et sauvegardes inchangés.
 - 2026-12-24 — **Une salle pleine au retour d'une coupure se quitte, et un
   choix parti se voit.** Le serveur répond `room_full` puis ferme : chaque
   réponse remettait à zéro le compte des essais, qui ne finissaient jamais,
