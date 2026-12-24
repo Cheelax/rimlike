@@ -79,7 +79,7 @@ export interface SentChoice {
 const SENT_TICKS = 120;
 
 /** En pause, les ticks n'avancent pas : le choix attend aussi longtemps qu'elle. */
-export function awaiting(sent: SentChoice | undefined, tick: number): sent is SentChoice {
+export function awaiting(sent: SentChoice | undefined, tick: number): boolean {
   return sent !== undefined && tick - sent.tick <= SENT_TICKS;
 }
 
