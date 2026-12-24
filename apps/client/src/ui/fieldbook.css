@@ -237,6 +237,18 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
   .first-steps { max-height: max(96px, calc(100dvh - 309px - var(--status-height, 47px))); }
   .first-steps.beacon-page:not(.frost-return) { top: var(--page-top); max-height: max(96px, calc(100dvh - var(--page-top) - max(185px, 104px + var(--status-height, 47px)))); }
   .first-steps.aid-panel { max-height: max(96px, calc(100dvh - max(370px, 306px + var(--status-height, 47px)))); }
+  /* Rangée trop haute pour lui : « Premiers pas » se réduit à une ligne, à sa place ou à celle des ressources
+     (`ui/compact.ts::deskGuide`). Ouvert à la demande, il prend les ressources et les portraits, jamais la rangée. */
+  body .first-steps.guide-tab { display: flex; align-items: center; height: 34px; max-height: none; padding: 0 8px 0 12px; overflow: hidden; }
+  .guide-tab .first-steps-heading { flex: 1; min-width: 0; }
+  .guide-tab .first-steps-heading span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .guide-tab strong { margin-left: 6px; color: var(--ui-text); }
+  :is(.guide-tab, .guide-open) .first-steps-heading button { flex: none; }
+  .guide-open .first-steps-heading span { flex: 1; }
+  body .first-steps.guide-open { top: 88px; max-height: max(34px, calc(100dvh - 192px - var(--status-height, 47px))); }
+  :root[data-fold~="strip"] .first-steps.guide-tab { top: 88px; }
+  :root[data-fold~="strip"] .resource-strip, body:has(.guide-open) :is(.resource-strip, .colonist-bar),
+  :root[data-fold~="tab"] .first-steps:is(.guide-tab, .guide-open) { visibility: hidden; }
   .relief-panel { bottom: max(155px, calc(104px + var(--status-height, 47px))); max-height: calc(100dvh - 30px - max(155px, 104px + var(--status-height, 47px))); }
   :root[data-story="low"] .first-steps.traveler { top: var(--page-top); max-height: max(96px, calc(100dvh - var(--page-top) - 119px)); }
   :root[data-fold~="resources"] body:has(.traveler, .has-panel) .field-compass { visibility: hidden; }
@@ -359,6 +371,10 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
 @media (max-width: 760px) and (min-height: 501px), (max-width: 560px) {
   :root[data-fold~="portraits"] .first-steps.guide-tab { top: 135px; }
   :root[data-fold~="resources"] .first-steps.guide-tab { top: 88px; }
+  /* Panneau ouvert : les colons qu'un chantier enfermerait et le retour de l'ordre passent sous l'urgence, au-dessus
+     de lui. Ils défilent chez eux et lui laissent 200 px, sauf urgence sur l'écran le plus bas. */
+  body:has(.has-panel) { --panel-alerts: calc(var(--alert-height, 0px) + var(--risks-height, 0px)); }
+  body:has(.has-panel) .status-risks { position: fixed; top: calc(var(--panel-top) + var(--alert-height, 0px)); left: 8px; right: 8px; max-height: min(40dvh, max(52px, 100dvh - var(--panel-top) - var(--alert-height, 0px) - 301px)); }
   .first-steps.aid-panel { max-height: max(160px, calc(100dvh - 289px - var(--status-height, 47px) - var(--hint, 0px))); }
 }
 /* Tablette : le feuillet commence sous la barre des colons et la boussole. */

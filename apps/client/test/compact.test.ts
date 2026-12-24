@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ColonistBar } from "../src/ColonistBar";
-import { clearBand, COMPACT, deskFoldsFor, fitHud, foldsFor, GUIDE_ROOM, GUIDE_TAB, hudRects, SHEET_LEAST } from "../src/ui/compact";
+import { clearBand, COMPACT, DESK_TAB, deskFoldsFor, deskGuide, fitHud, foldsFor, GUIDE_ROOM, GUIDE_TAB, hudRects, SHEET_LEAST } from "../src/ui/compact";
 
 /** Faux HUD : une classe et un rectangle par élément. */
 function hud(compact: boolean, items: Record<string, readonly [number, number, number, number]>, panel = false, sideways = false) {
@@ -290,6 +290,26 @@ describe("partage de la hauteur sur petit écran", () => {
     expect(sideways).toContain("body:has(.has-panel):not(:has(.work-panel, .trade-panel)) { --panel-alerts: 0px; }");
   });
 
+  it("écran debout : un chantier et son retour passent entre l'urgence et la fiche, qui garde sa place", () => {
+    const upright = css.slice(css.indexOf("@media (max-width: 760px) and (min-height: 501px), (max-width: 560px) {"), css.indexOf("/* Tablette : le feuillet commence"));
+    expect(upright).toContain("body:has(.has-panel) { --panel-alerts: calc(var(--alert-height, 0px) + var(--risks-height, 0px)); }");
+    expect(upright).toContain("body:has(.has-panel) .status-risks { position: fixed; top: calc(var(--panel-top) + var(--alert-height, 0px));");
+    const [share, least, kept] = /max-height: min\((\d+)dvh, max\((\d+)px, 100dvh - var\(--panel-top\) - var\(--alert-height, 0px\) - (\d+)px\)\)/.exec(upright)!.slice(1).map(Number);
+    for (const [height, top, bottom] of [[568, 170, 82], [640, 221, 82], [667, 221, 82], [844, 221, 82], [915, 221, 82], [501, 170, 96], [1024, 205, 96]]) for (const alerts of [0, ALARM]) {
+      const risks = Math.min(height * share / 100, Math.max(least, height - top - alerts - kept)), sheet = height - top - bottom - alerts - risks - 5;
+      // Un bouton entier pour le chantier, un titre et des boutons de secours pour la fiche.
+      expect(risks, `${height} ${alerts}`).toBeGreaterThanOrEqual(52);
+      if (height - alerts >= 550) expect(sheet, `${height} ${alerts}`).toBeGreaterThanOrEqual(190);
+      else if (height > 501) expect(sheet, `${height} ${alerts}`).toBeGreaterThanOrEqual(170);
+    }
+    // Téléphone couché : à gauche de la fiche, rien ne change.
+    expect(sideways).not.toContain("--risks-height");
+    // Ligne montée ou dépliée après coup : la fiche suit. Le retour garde son texte, l'ordre n'est pas renvoyé.
+    const bar = readFileSync(new URL("../src/ui/StatusBar.tsx", import.meta.url), "utf8");
+    expect(bar).toContain("[stack.current, alerts.current, site.current, row.current]");
+    expect(bar).toContain("[onGuide, atRisk]");
+  });
+
   it("un panneau descend jusqu'au bas de la rangée, qu'il couvre en entier", () => {
     const height = (block: string) => Number(/\.stock-panel \{[^}]*max-height: calc\(100dvh - (\d+)px - var\(--panel-alerts, 0px\)\)/.exec(block)?.[1]);
     const at = (sheet: string, media: string) => sheet.slice(sheet.indexOf(`@media ${media} {`));
@@ -413,6 +433,27 @@ describe("grand écran : feuillets et rangée du bas", () => {
       expect(colony).toContain(`top: ${top}px; max-height: calc(100dvh - ${before}px)`);
       expect(desk).toContain(`.first-steps.aid-panel { max-height: max(96px, calc(100dvh - max(${before}px, ${top + 104}px + var(--status-height, 47px)))); }`);
     }
+  });
+
+  it("« Premiers pas » ne couvre ni l'urgence ni l'avis, quelle que soit la hauteur de la rangée", () => {
+    const desk = css.slice(css.indexOf("/* Grand écran : la rangée du bas"), css.indexOf("/* Petit écran : App"));
+    expect(desk).toContain(`body .first-steps.guide-tab { display: flex; align-items: center; height: ${DESK_TAB}px;`);
+    expect(desk).toContain(`:root[data-fold~="strip"] .first-steps.guide-tab { top: 88px; }`);
+    expect(desk).toContain("body .first-steps.guide-open { top: 88px; max-height: max(34px, calc(100dvh - 192px - var(--status-height, 47px))); }");
+    expect(desk).toContain(`:root[data-fold~="strip"] .resource-strip, body:has(.guide-open) :is(.resource-strip, .colonist-bar),`);
+    for (let window = 501; window <= 1000; window++) for (let row = 40; row <= 320; row += 3) {
+      const folds = deskGuide(window, row), top = window <= 580 ? 170 : 205, free = window - 96 - row, at = `${window} ${row}`;
+      const [from, tall] = !folds.length ? [top, Math.max(96, window - top - 104 - row)] : [folds.includes("strip") ? 88 : top, DESK_TAB];
+      if (folds.includes("tab")) expect(free, at).toBeLessThan(88 + DESK_TAB);
+      else expect(from + tall, at).toBeLessThanOrEqual(free);
+      // Ouvert à la demande, il s'arrête aussi au-dessus.
+      if (folds.length && !folds.includes("tab")) expect(88 + Math.max(34, window - 192 - row), at).toBeLessThanOrEqual(free);
+    }
+    // 761 × 501, « Détails » ouvert, en marche puis en pause. Fermé, ou sur une fenêtre plus haute, il reste entier.
+    expect(deskGuide(501, 208)).toEqual(["guide", "strip"]);
+    expect(deskGuide(501, 199)).toEqual(["guide"]);
+    for (const [window, row] of [[501, 101], [501, 139], [600, 154], [900, 208]]) expect(deskGuide(window, row)).toEqual([]);
+    expect(deskGuide(560, 208)).toEqual(["guide"]);
   });
 
   it("la consigne de l'outil est une étiquette de la rangée, seule à nommer l'outil", () => {
@@ -590,13 +631,13 @@ describe("grand écran : aucun élément n'en couvre un autre, aux limites des d
 
 describe("mesure du HUD", () => {
   /** Faux écran : hauteurs des alertes et de la rangée, nombre d'étiquettes, page de gauche. */
-  function screen(at: { compact?: boolean; width: number; height: number; alerts?: number; row: number; tags?: number; vital?: boolean; page?: string; reminder?: boolean; guide?: boolean; tool?: boolean }) {
+  function screen(at: { compact?: boolean; width: number; height: number; alerts?: number; row: number; tags?: number; vital?: boolean; page?: string; reminder?: boolean; guide?: boolean; tool?: boolean; open?: boolean; lost?: boolean; risks?: number }) {
     const style = new Map<string, string>(), dataset: Record<string, string> = {};
     const state = { ...at };
     const row = {
       get scrollHeight() { return state.row; }, offsetHeight: 0, clientHeight: 0,
       get childElementCount() { return state.tags ?? 3; },
-      querySelector: (s: string) => ((s === ".vital" ? state.vital : state.tool) ? {} : null),
+      querySelector: (s: string) => (({ ".vital": state.vital, ".tool-hint": state.tool, "details[open]": state.open, ".aid-unconfirmed": state.lost } as Record<string, boolean | undefined>)[s] ? {} : null),
     };
     vi.stubGlobal("window", {
       get innerWidth() { return state.width; }, get innerHeight() { return state.height; },
@@ -607,16 +648,38 @@ describe("mesure du HUD", () => {
       querySelectorAll: (s: string) => (s === ".status-alarm" && state.alerts ? [{ offsetHeight: state.alerts - 5 }] : []),
       querySelector: (s: string) => s === ".status-stack > .colony-status:not(.status-risks)" ? row
         : s === ".status-stack" ? { offsetHeight: (state.alerts ?? 0) + state.row }
-          : s === ".beacon-page:not(.frost-return)" ? (state.page ? { getAttribute: () => state.page } : null)
+          : s === ".status-risks" ? (state.risks ? { scrollHeight: state.risks, offsetHeight: state.risks, clientHeight: state.risks } : null)
+          : s === ".beacon-page:not(.frost-return)" || s === ".beacon-page" ? (state.page ? { getAttribute: () => state.page } : null)
             : s === ".meal-return, .frost-return" ? (state.reminder ? {} : null)
               : s.startsWith(".first-steps:not(") ? (state.guide ? {} : null) : null,
     });
     return (next: Partial<typeof at> = {}) => {
       Object.assign(state, next);
       fitHud();
-      return [dataset.fold, style.get("--status-height")];
+      return [dataset.fold, style.get("--status-height"), style.get("--risks-height")].slice(0, state.risks === undefined ? 2 : 3);
     };
   }
+
+  it("761 × 501 : « Premiers pas » se réduit quand « Détails » s'ouvre et revient quand il se ferme", () => {
+    const fit = screen({ width: 761, height: 501, row: 101, vital: true, lost: true, guide: true });
+    expect(fit()).toEqual(["", "101px"]);
+    expect(fit({ open: true, row: 208 })).toEqual(["guide strip", "208px"]);
+    // L'urgence perd une ligne : rien ne clignote.
+    expect(fit({ row: 191 })).toEqual(["guide strip", "208px"]);
+    expect(fit({ open: false, row: 101 })).toEqual(["", "101px"]);
+    // L'avis expire déplié, l'urgence reste : tout revient aussi.
+    expect(fit({ open: true, row: 208 })[0]).toBe("guide strip");
+    expect(fit({ open: false, lost: false, row: 48 })).toEqual(["", "48px"]);
+    // Masqué par le joueur ou caché sous une page : les ressources restent.
+    expect(fit({ open: true, lost: true, row: 208, guide: false })[0]).toBe("");
+    expect(fit({ guide: true, page: "Premier panier" })[0]).not.toContain("strip");
+  });
+
+  it("petit écran : mesure les lignes de chantier pour que le panneau commence dessous", () => {
+    const fit = screen({ compact: true, width: 390, height: 844, row: 50, risks: 120 });
+    expect(fit()[2]).toBe("125px");
+    expect(fit({ risks: 0 })[2]).toBe("0px");
+  });
 
   it("grand écran : la place suit la rangée sans suivre un texte qui change chaque seconde", () => {
     const fit = screen({ width: 1024, height: 600, row: 48, page: "Premier panier" });

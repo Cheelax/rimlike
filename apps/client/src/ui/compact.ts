@@ -22,11 +22,13 @@ export const useCompact = () => useMedia(COMPACT);
 export const useTouch = () => useMedia("(pointer: coarse)");
 
 /** Ce qui se replie quand la hauteur manque, dans l'ordre, et revient dès qu'elle suffit. */
-export type Fold = "portraits" | "hint" | "resources" | "guide" | "tab";
+export type Fold = "portraits" | "hint" | "resources" | "guide" | "tab" | "strip";
 /** Titre, consigne de deux lignes et bouton de « Premiers pas ». En dessous, il se réduit à son titre. */
 export const GUIDE_ROOM = 172;
 /** « Premiers pas » réduit à son titre et à « Ouvrir » : entier, ou caché le temps que la place revienne. */
 export const GUIDE_TAB = 56;
+/** Le même titre sur grand écran : une ligne, à la hauteur des ressources. */
+export const DESK_TAB = 34;
 /** Une étiquette de deux lignes : la rangée du bas ne descend jamais sous cette hauteur. */
 export const TAG = 52;
 
@@ -108,6 +110,17 @@ export function deskFoldsFor(window: number, row: number, top = 200, least = 185
   return folds;
 }
 
+/**
+ * Grand écran : « Premiers pas » entier garde 96 px au moins. Si la rangée du bas monte plus haut, il se réduit à son
+ * titre (`guide`), qui prend au besoin la place des ressources (`strip`), ou attend que la rangée redescende (`tab`).
+ */
+export function deskGuide(window: number, row: number): Fold[] {
+  const top = window <= 580 ? 170 : 205, free = window - 96 - row;
+  if (top + 96 <= free) return [];
+  if (top + DESK_TAB <= free) return ["guide"];
+  return ["guide", 88 + DESK_TAB <= free ? "strip" : "tab"];
+}
+
 /** Dernière mesure : tant que la scène ne change pas, un texte qui bouge chaque seconde ne fait rien clignoter. */
 let last = { scene: "", row: 0 };
 
@@ -135,7 +148,7 @@ export function fitHud(): boolean {
   /** Hauteur naturelle, même bornée et défilante. */
   const natural = (e: HTMLElement | null) => e ? e.scrollHeight + e.offsetHeight - e.clientHeight : 0;
   const row = document.querySelector<HTMLElement>(".status-stack > .colony-status:not(.status-risks)");
-  const risks = natural(document.querySelector<HTMLElement>(".status-risks"));
+  const riskLines = document.querySelector<HTMLElement>(".status-risks"), risks = natural(riskLines);
   const heights = {
     window: window.innerHeight,
     guide: document.querySelector(".first-steps:not(.traveler, .beacon-page, .aid-panel)") ? GUIDE_TAB : 0,
@@ -148,9 +161,10 @@ export function fitHud(): boolean {
   };
   const desk = compact ? null : deskHud();
   // Petit écran, « Premiers pas » masqué ou rendu : les replis se recalculent sans leur marge.
-  // Grand écran, la hauteur réservée ne redescend qu'avec une étiquette, l'urgence, l'outil, le feuillet, le panneau ou la fenêtre.
+  // Grand écran, la hauteur réservée ne redescend qu'avec une étiquette, l'urgence, l'avis ou ses détails, l'outil, le feuillet, le panneau ou la fenêtre.
   const scene = compact ? `petit ${heights.guide}` : [window.innerWidth, window.innerHeight, desk?.sheet?.getAttribute("aria-label"), desk?.panel?.className,
-    row?.querySelector(".vital") ? "urgence" : row?.childElementCount, row?.querySelector(".tool-hint") ? "outil" : ""].join(" ");
+    row?.querySelector(".vital") ? "urgence" : row?.childElementCount, row?.querySelector(".tool-hint") ? "outil" : "",
+    row?.querySelector("details[open]") ? "détails" : row?.querySelector(".aid-unconfirmed") ? "avis" : ""].join(" ");
   const same = scene === last.scene;
   last = { scene, row: same ? Math.max(last.row, heights.row) : heights.row };
   const { folds, room }: ReturnType<typeof foldsFor> = !desk
@@ -161,10 +175,14 @@ export function fitHud(): boolean {
       // Une fiche s'ouvre depuis les portraits : ils restent sous un double-clic tant qu'elle garde 120 px.
       : desk.panel ? deskFoldsFor(heights.window, last.row, heights.window <= 580 ? 170 : 205, 152, desk.panel.matches(".panel") ? 120 : 200)
         : desk.sheet ? deskFoldsFor(heights.window, last.row) : [] };
+  // Sous une page de gauche, « Premiers pas » est déjà caché : rien ne lui cède la place.
+  if (desk && heights.guide > 0 && !document.querySelector(".beacon-page")) folds.push(...deskGuide(heights.window, last.row));
   root.dataset.fold = folds.join(" ");
   root.dataset.story = desk?.low ? "low" : "";
   const set = (name: string, px: number) => root.style.setProperty(name, `${px}px`);
   set("--alert-height", heights.alerts);
+  // Après l'urgence, qui borne les lignes de chantier posées sous elle au-dessus d'un panneau.
+  set("--risks-height", riskLines?.offsetHeight ? riskLines.offsetHeight + 5 : 0);
   set("--hint", folds.includes("hint") ? 0 : heights.hint);
   set("--guide-room", Math.min(room, window.innerHeight));
   // En dernier : les replis viennent de changer la place de la pile.

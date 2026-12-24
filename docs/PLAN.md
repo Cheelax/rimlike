@@ -670,6 +670,15 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-24 — **« Premiers pas » et la fiche cèdent à ce qui répond au
+  joueur.** À 761 × 501, l'avis déplié faisait monter la rangée sous le
+  guide, qui couvrait l'urgence et le dernier ordre refusé. Le guide se
+  réduit maintenant à une ligne selon la hauteur libre, au besoin à la
+  place des ressources, et revient avec la place. Écran debout, la fiche
+  cachait le retour d'un ordre de chantier et le chantier lui-même. Ils
+  passent au-dessus d'elle, sous l'urgence, et défilent chez eux. Écarté :
+  garder le guide entier en le faisant passer sous la rangée, il
+  deviendrait illisible sans le dire.
 - 2026-12-24 — **Plusieurs refus partagent la place d'un seul avis.** Trois
   ordres refusés en dix secondes couvraient tous les boutons de la fiche à
   568 × 320. Dans une fiche basse, seul le dernier reste écrit, avec le

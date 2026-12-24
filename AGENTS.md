@@ -249,13 +249,15 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   Panneau ouvert, elles passent au-dessus de lui (`--panel-alerts`), sauf couché à côté d'un
   panneau étroit. Petit écran, `risks` donne à chaque colon qu'un chantier enfermerait sa ligne au-dessus de la
   rangée : le nom entier d'emblée, les boutons à l'ouverture, le retour d'un ordre collé en haut. Ne pas la remettre dans la rangée, qui la coupe.
+  Écran debout, panneau ouvert : ces lignes passent sous l'urgence et au-dessus de lui (`--risks-height`), sans changer d'élément, donc avec leur dépli et leur retour.
 - `ui/compact.ts::foldsFor` partage la hauteur d'un petit écran, `fitHud` la mesure à chaque
   rendu. Si elle manque, il replie dans l'ordre portraits, consigne de l'outil, ressources
   (`data-fold` sur `:root`), et « Premiers pas » se réduit à son titre, entier ou caché
   (`tab`). Debout, ce titre monte à la place de ce qui s'est replié. Tout revient avec la place. Ne pas ajouter de seuil de hauteur dans les feuilles de style pour cela.
 - Grand écran : `--status-height` porte la hauteur de la rangée du bas, sur une ou plusieurs
   lignes. Ce qui partage sa largeur s'arrête au-dessus, et `deskFoldsFor` replie portraits puis
-  ressources si un feuillet ou un panneau manque de place. Un nouveau feuillet suit la même règle
+  ressources si un feuillet ou un panneau manque de place. Si la rangée monte jusqu'à lui, `deskGuide` réduit
+  « Premiers pas » à une ligne, à sa place ou à celle des ressources (`strip`). Un nouveau feuillet suit la même règle
   (bloc « Grand écran » de `fieldbook.css`). `data-story="low"` descend le carnet de droite sous
   les portraits quand il les couperait. Sous 1200 px de large, les messages ont une place à eux :
   entre les feuillets, ou à droite de la rangée. S'ils débordent, `hudRects` les cache et l'alerte
