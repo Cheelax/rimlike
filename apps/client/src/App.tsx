@@ -38,12 +38,12 @@ import { clearBand, hudRects, useCompact, useTouch } from "./ui/compact";
 import { StatusBar } from "./ui/StatusBar";
 import { contractChanged, contractClock } from "./contractClock";
 import { TravelerPage } from "./TravelerPage";
-import { aidComparison, aidPage, aidTime, aidRows, medicReasons } from "./aidTiming";
+import { aidComparison, aidPage, aidPhrase, aidTime, aidRows, medicReasons } from "./aidTiming";
 import { raidNotice } from "./raidStatus";
 import { idleContext } from "./idleContext";
 import { colonyCenter, keepInside, noteTop, START_ZOOM, type Rect } from "./framing";
 import { addToast, pruneToasts, toastLabel, visibleToasts, withoutPage, type QueuedToast } from "./toastQueue";
-import { craftingPlan, emptyFoodStocks, hasShelter, hasShelterPlans, FIRST_STEPS, loadFirstSteps, nextStep, saveFirstSteps, type FirstStepId } from "./firstSteps";
+import { colonyLost, craftingPlan, emptyFoodStocks, hasShelter, hasShelterPlans, FIRST_STEPS, loadFirstSteps, nextStep, saveFirstSteps, type FirstStepId } from "./firstSteps";
 import { AlbumPage } from "./AlbumPage";
 import { keepsakes, type Keepsake } from "./album";
 import { loadLocal, readRescue, savePlayer, saveRescue, storageAdvice, type Rescue } from "./pins";
@@ -2035,6 +2035,7 @@ export function App() {
           lastReconnectNotified = state.lastReconnectAt;
           // Un choix d'avant n'est plus « envoyé » : son compte passe à l'avertissement, chaque page redonne la main.
           showSent(sentRef.current = {});
+          setSupportRequest(undefined);
           keepDoubt({
             unsent: state.lastReconnectLostCommands,
             unanswered: state.lastReconnectUnconfirmed ?? 0,
@@ -3711,7 +3712,7 @@ export function App() {
     return awaiting(sent, stats.tick) ? sentLine(stats.paused, sent.choice, !!net?.atRisk) : undefined;
   };
   const supportName = (id: number, h: { id: number }, meet: boolean) =>
-    meet ? `rendez-vous de ${stats.names[id]} avec ${stats.names[h.id]}` : `${stats.names[h.id]} soigne ${stats.names[id]}`;
+    meet ? aidPhrase.meet(stats.names[id], stats.names[h.id]) : aidPhrase.treat(stats.names[h.id], stats.names[id]);
   /** Bouton d'un ordre de secours. Celui qui est parti le dit à sa place, les autres attendent. */
   const aidButton = (page: string, choice: string, send: () => void, label: ReactNode, className = "portion-go") => {
     const sent = sentOn(page);
@@ -3720,17 +3721,19 @@ export function App() {
     </button>;
   };
   const replaceButton = (row: Uint32Array, id: number, owner: number, h: typeof helpers[number], label: ReactNode, className?: string) => {
-    const page = aidPage(row), choice = `${stats.names[h.id]} remplace ${stats.names[owner]} auprès de ${stats.names[id]}`;
+    const page = aidPage(row), choice = aidPhrase.replace(stats.names[h.id], stats.names[owner], stats.names[id]);
     return aidButton(page, choice, () => decide(page, choice, () => encodeReplaceMedic(row[0], row[1], id, owner, h)), label, className);
   };
   const firstAidButton = (h: typeof helpers[number]) => {
     const cancel = aidState === 2, page = aidPage(aid, cancel ? h.id : undefined);
-    const choice = cancel ? `annuler l’ordre de ${stats.names[h.id]}` : supportName(patient!, h, false);
+    const choice = cancel ? aidPhrase.cancel(stats.names[h.id]) : supportName(patient!, h, false);
     return aidButton(page, choice, () => decide(page, choice, () => encodeFirstAid(aidSerial, seen, patient!, h.id, h.job, cancel)),
       cancel ? "Annuler l’ordre" : "Envoyer " + stats.names[h.id]);
   };
   /** Le numéro n'a pas changé après le délai : l'ordre est resté sans effet. Le soutien (étape 5) a déjà sa ligne. */
   const aidLapsed = aidState === 5 ? undefined : lapsed(sentChoices[aidPage(aid)], stats.tick);
+  /** Tant que son bouton porte déjà la réponse, le soutien n'en affiche pas une seconde, qui la contredirait en pause. */
+  const supportSent = aidState === 5 && helpers.length > 0 && sentOn(aidPage(aid)) !== undefined;
   const reunionPage = "reunion " + reunion[0];
   const starsPage = ["stars", stars[0], stars[18]].join(" ");
   const lessonPage = ["lesson", lesson[0], lesson[15]].join(" ");
@@ -3773,6 +3776,8 @@ export function App() {
   const running = session !== null && (!multi || (net !== null && net.phase === "running" && net.ready));
   const inWorld = worldSession !== null;
   const canReturn = inWorld || roomTile !== null;
+  // En salle partagée, zéro colon peut aussi venir d'un départ en caravane.
+  const lost = session?.mode === "solo" && !inWorld && colonyLost(stats.tick, stats.colonists);
   /**
    * La mini-carte se monte en même temps que le HUD (`running`), mais peut
    * apparaître après le `map` déjà reçu par le Worker (un rejoignant multi :
@@ -3879,7 +3884,7 @@ export function App() {
     actionsRef.current?.focusPawn(urgent);
   }}>
     <strong>{stats.names[urgent] ?? "Colon " + urgent} · Hémorragie fatale ≈ {aidTime(emergency[3], stats.speed)} au débit actuel · ×{stats.speed}{stats.paused && " en pause"}</strong>
-    <span>{emergency[2] === 5 ? "Secouriste blessé · pansement de " + stats.names[emergency[4]] + " en cours" : emergency[2] === 4 ? "Transport en cours" : aidComparison(emergency[10], emergency[3], stats.speed)} · {emergency[2] === 1 && emergency.length > 4 ? "Choisir le secouriste"
+    <span>{emergency[2] === 5 ? "Secouriste blessé · " + aidPhrase.finishing(stats.names[emergency[4]]) : emergency[2] === 4 ? "Transport en cours" : aidComparison(emergency[10], emergency[3], stats.speed)} · {emergency[2] === 1 && emergency.length > 4 ? "Choisir le secouriste"
       : compact && faster ? stats.names[faster.id] + " peut arriver plus tôt · Comparer"
         : compact && support ? "Choisir un renfort" : "Secours"} →</span>
   </button>;
@@ -3892,7 +3897,7 @@ export function App() {
     </>, "raid-status danger")}
     {urgent !== undefined && emergency && support && aidButton(aidPage(emergency), supportName(urgent, support, false), () => sendSupport(emergency, urgent, support), <>
       <strong>Envoyer {stats.names[support.id]} soigner {stats.names[urgent]}</strong>
-      <span>{stats.names[urgent]} termine le pansement de {stats.names[emergency[4]]} · encore {aidTime(emergency[5], stats.speed)}</span>
+      <span>{stats.names[urgent]} {aidPhrase.finishing(stats.names[emergency[4]])} · encore {aidTime(emergency[5], stats.speed)}</span>
       <span>Compression ≈ {aidTime(support.first, stats.speed)} (+{aidTime(60, stats.speed)} max au départ) · {support.danger} ennemi à portée</span>
       <span>{supportRisk(support.id, support.job)}</span>
     </>, "raid-status danger")}
@@ -4182,7 +4187,7 @@ export function App() {
             {stats.story.length > 0 && (storyAway || recalled) && !(held === "story" && page === stats.story) && <button onClick={() => bringStory("story")}>{stats.story[1]}</button>}
             {stats.traveler.length > 0 && shelved("traveler") && (compact && page.length > 0 || storyAway && !stats.story.length) &&
               <button onClick={() => bringStory("traveler")}>{labels.traveler}</button>}
-            <span>{stats.colonists} {stats.colonists === 1 ? "colon" : "colons"}{stats.livestockCount === 1 ? " · 1 animal apprivoisé" : stats.livestockCount > 0 ? ` · ${stats.livestockCount} animaux apprivoisés` : ""}</span>
+            <span>{lost ? "Aucun survivant" : <>{stats.colonists} {stats.colonists === 1 ? "colon" : "colons"}</>}{stats.livestockCount === 1 ? " · 1 animal apprivoisé" : stats.livestockCount > 0 ? ` · ${stats.livestockCount} animaux apprivoisés` : ""}</span>
             {stats.blueprints > 0 && <span>{stats.blueprints} {stats.blueprints === 1 ? "chantier" : "chantiers"}</span>}
             {!compact && toolHint}
             {!compact && alarm}
@@ -4282,7 +4287,7 @@ export function App() {
               cancel={(x, y) => bridgeRef.current?.issue(encodeCancelBuild(x, y, x, y))} />}
           </StockPanel>}
 
-          {session?.mode === "solo" && worldSession === null && firstStepsVisible && (
+          {session?.mode === "solo" && worldSession === null && firstStepsVisible && !lost && (
             <FirstStepsPanel folded={guideFolded} plans={stats.shelterPlans} emptyFood={emptyFoodStocks(stats.stored)}
               shortageShown={!!hungry}
               hasCrops={stats.hasCrops} onInspect={() => actionsRef.current?.inspectCrops()}
@@ -4503,12 +4508,12 @@ export function App() {
                 <section className="portion first-aid" aria-label="Secours">
                   <strong>{["Secours", "Secours · triage automatique", "Secours sur ordre", "Soin automatique", "Transport en cours", "Secouriste blessé"][aidState ?? 0]}</strong>
                   {aidLog.map(e => <div className="portion-event" key={e.seq}>{e.tick} · {e.text.replace(/^Secours · /, "")}</div>)}
-                  {pending && <div role="status">{stats.tick > supportRequest.tick + 120
+                  {pending && !supportSent && <div role="status">{stats.tick > supportRequest.tick + 120
                     ? "Ordre non confirmé · délai dépassé, soin terminé ou trajet modifié. Vérifiez le journal."
                     : "En attente de confirmation du soutien…"}</div>}
                   {aidLapsed && <div role="status">Ordre non confirmé · {aidLapsed}. Vérifiez avant de le redonner.</div>}
-                  {aidState !== 2 && helpers.length > 0 && sentOn(aidPage(aid)) && <div role="status">Un ordre de secours attend déjà. Les autres se donnent ensuite, un à la fois.</div>}
-                  {aidState === 5 && <div>{sel.name} termine le pansement de {stats.names[aid[4]]} dans ≈ {aidTime(aid[5], stats.speed)}. Sans ordre, le triage continue.
+                  {aidState !== 2 && helpers.length > 0 && !net?.atRisk && sentOn(aidPage(aid)) && <div role="status">Un ordre de secours attend déjà. Les autres se donnent ensuite, un à la fois.</div>}
+                  {aidState === 5 && <div>{sel.name} {aidPhrase.finishing(stats.names[aid[4]])} · encore ≈ {aidTime(aid[5], stats.speed)}. Sans ordre, le triage continue.
                     {helpers.length ? ` Le renfort cesse de se défendre et peut perdre le contact après deux détours. Délai accepté au départ jusqu’à ${aidTime(60, stats.speed)} de plus, sans ennemi supplémentaire.` : " Soutien impossible · personne de disponible avec un trajet praticable."}</div>}
                   {aidState === 2 && <div>Le secouriste peut corriger son trajet deux fois. Annulez pour rendre la main au triage.</div>}
                   {aidState === 1 && <div>Sans ordre, le triage continue. Sur ordre, le secouriste cesse de se défendre.{!helpers.length && " Personne de disponible avec un trajet praticable."}</div>}
@@ -4527,7 +4532,7 @@ export function App() {
                       {aidState === 5 && h.reason === 0 && <div>{h.cover ? "En bleu, arrivée du renfort. En orange, repli prévu après le pansement. L’abri est vérifié au départ." : "Pas de repli court hors de portée. Soutien direct uniquement."}</div>}
                       {aidState === 5 && h.reason === 0 && <div className="aid-warning">{supportRisk(h.id, h.job)}</div>}
                       {aidState === 3 && h.reason === 0 && h !== helpers[0] && <div className="aid-warning">
-                        {stats.names[h.id]} cesse de se défendre. Le trajet de {stats.names[helpers[0].id]} sera abandonné. Gain incertain si le blessé bouge ou reçoit un coup.
+                        {stats.names[h.id]} cesse de se défendre. {aidPhrase.dropped(stats.names[helpers[0].id])} Gain incertain si le blessé bouge ou reçoit un coup.
                       </div>}
                       <div className="aid-buttons">
                         {aidState === 5 && h.reason === 0 && h.cover > 0 && aidButton(aidPage(aid), supportName(patient, h, true), () => sendSupport(aid, patient, h, true),
@@ -4838,7 +4843,7 @@ export function App() {
                 <div className="help">paisible : plus aucun raid, le reste de la vie de la colonie continue</div>
               )}
               {session?.mode === "solo" && worldSession === null && (
-                <button className="wide" onClick={reviewFirstSteps}>Revoir les premiers pas</button>
+                <button className="wide" disabled={lost} onClick={reviewFirstSteps}>{lost ? "Premiers pas · aucun survivant" : "Revoir les premiers pas"}</button>
               )}
               {!multi && <>
                 <div className="panel-section">Récits en solo</div>

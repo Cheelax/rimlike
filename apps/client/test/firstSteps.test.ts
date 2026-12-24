@@ -1,8 +1,9 @@
+import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { FirstStepsPanel } from "../src/FirstStepsPanel";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { craftingPlan, emptyFoodStocks, hasShelter, hasShelterPlans, FIRST_STEPS, loadFirstSteps, nextStep, saveFirstSteps, SPEED_UP_AFTER, suggestSpeedUp, type FirstStepId, type FirstStepsFrame, type FirstStepsMapLayers } from "../src/firstSteps";
+import { colonyLost, craftingPlan, emptyFoodStocks, hasShelter, hasShelterPlans, FIRST_STEPS, loadFirstSteps, nextStep, saveFirstSteps, SPEED_UP_AFTER, suggestSpeedUp, type FirstStepId, type FirstStepsFrame, type FirstStepsMapLayers } from "../src/firstSteps";
 import { ANIMAL_STRIDE, BLUEPRINT_STRIDE, BUILD_KIND, DESIGNATION, FACTION, FEATURE, ZONE } from "../src/render/terrain";
 import { PAWN_STRIDE } from "../src/render/Renderer";
 import { TOOLS } from "../src/tools";
@@ -250,6 +251,19 @@ describe("proposition de passer à ×2", () => {
     expect(suggestSpeedUp(["stockpile", "chop"], 2)).toBe(false);
     expect(suggestSpeedUp(["stockpile", "chop", "campfire"], 10)).toBe(false);
   });
+});
+
+it("ne demande plus rien sans survivant, sans confondre avec un chargement", () => {
+  expect(colonyLost(0, 0)).toBe(false); // aucune image lue encore
+  expect(colonyLost(0, 3)).toBe(false);
+  expect(colonyLost(5_000, 1)).toBe(false);
+  expect(colonyLost(5_000, 0)).toBe(true);
+  const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
+  // En solo seulement : ailleurs, les colons ont pu partir en caravane.
+  expect(app).toContain('const lost = session?.mode === "solo" && !inWorld && colonyLost(stats.tick, stats.colonists);');
+  expect(app).toContain("firstStepsVisible && !lost && (");
+  // Le guide revient à la partie suivante : son absence n'est pas enregistrée comme un choix du joueur.
+  expect(app.match(/hideFirstSteps\b/g)).toHaveLength(2);
 });
 
 it("distingue le poste du feu et suit le bois déjà livré", () => {

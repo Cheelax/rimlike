@@ -670,6 +670,18 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-24 — **Les fiches de secours se lisent sans faute ni contradiction.**
+  « L'ordre de Antoine » : les phrases de secours ne placent plus de prénom
+  après « de », plutôt que d'ajouter une règle d'élision au client. En pause,
+  un soutien retenu n'annonce plus en même temps une confirmation en attente,
+  et une coupure l'oublie comme les autres choix. Le titre d'un panneau couvre
+  la marge au-dessus de lui, où le texte défilait, et le panneau descend
+  jusqu'au bas de la rangée à toutes les tailles (il manquait 6 px à
+  360 × 568, 4 px entre 561 et 760 px de large). En solo, sans survivant,
+  « Premiers pas » s'efface et la rangée dit « Aucun survivant » ; le Journal
+  et le carnet restent accessibles. Un chargement n'est pas une fin : le compte
+  n'est cru qu'après la première image lue. Moteur, protocole et sauvegardes
+  inchangés.
 - 2026-12-24 — **Un ordre de secours se donne une fois, et se voit.** En
   pause, « Remplacer » ne montrait rien : trois appuis envoyaient trois
   ordres, dont le moteur refusait les deux derniers. Remplacement, soutien et

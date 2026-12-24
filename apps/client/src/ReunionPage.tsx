@@ -20,7 +20,7 @@ export function ReunionPage({ data, notes, renderer, sent, order, fold, album }:
     <aside className="first-steps beacon-page basket-page star-page" data-open="true" aria-label="Après le combat">
       <div className="first-steps-heading"><strong>Après le combat</strong>
         <button onClick={fold}>{phase < 3 ? "Replier" : "Fermer"}</button></div>
-      {phase < 3 && <p>La plaie de {patient} a guéri. C’est {medic} qui a arrêté le saignement.</p>}
+      {phase < 3 && <p>{patient} a guéri de sa plaie. C’est {medic} qui a arrêté le saignement.</p>}
       {phase < 3 && data.length === 9 && <button onClick={() => renderer.current?.frameAidRoute(new Uint32Array([x, y, mx, my]))}>Voir le duo · {medic} en {mx}, {my} ↗</button>}
       {phase === 0 ? <>
         <p>{patient} voudrait dire merci. Il faut le temps du trajet, puis quatre secondes à deux pour gagner 8 points d’opinion mutuelle. Un refus ou une urgence peut les séparer.</p>

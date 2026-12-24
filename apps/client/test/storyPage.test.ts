@@ -105,6 +105,12 @@ describe("choix retenu en pause", () => {
     // Une reconnexion rend la main : rien ne dit que l'ordre d'avant soit parti.
     const back = app.slice(app.indexOf("lastReconnectNotified = state.lastReconnectAt;"), app.indexOf("unsent: state.lastReconnectLostCommands"));
     expect(back).toContain("showSent(sentRef.current = {})");
+    // Le soutien d'avant la coupure ne reste pas « en attente de confirmation ».
+    expect(back).toContain("setSupportRequest(undefined)");
+    // Soutien retenu en pause : son bouton le dit, la fiche n'annonce pas en plus une confirmation à venir.
+    expect(app).toContain("const supportSent = aidState === 5 && helpers.length > 0 && sentOn(aidPage(aid)) !== undefined;");
+    expect(app).toContain("{pending && !supportSent && <div");
+    expect(app).toContain("!net?.atRisk && sentOn(aidPage(aid)) && <div");
     // Le survol qui colle au doigt ne peut plus passer pour un choix.
     const css = readFileSync(new URL("../src/ui/fieldbook.css", import.meta.url), "utf8");
     expect(css).toContain("@media (hover: hover) {\n  .first-steps button:where(:enabled):hover");

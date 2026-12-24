@@ -229,6 +229,8 @@ body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-hei
   body:has(.has-panel) { --panel-alerts: var(--alert-height, 0px); }
   body:has(.has-panel) .status-stack { z-index: 3; }
   body:has(.has-panel) .status-alerts { position: fixed; top: var(--panel-top); left: 8px; right: 8px; display: flex; flex-direction: column; gap: 5px; }
+  /* Jusqu'au bas de la rangée (96 px) : elle ne dépasse pas sous le panneau. */
+  .panel, .work-panel, .craft-panel, .research-panel, .factions-panel, .journal-panel, .trade-panel, .options-panel, .help-panel, .caravan-panel, .stock-panel { max-height: calc(100dvh - 301px - var(--panel-alerts, 0px)); }
   .minimap { right: 8px; }
   .minimap-canvas { width: 136px; height: 136px; }
   .minimap .minimap-toggle, .first-steps-heading button { min-height: 44px; }
@@ -302,7 +304,8 @@ body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-hei
 .command-grid::-webkit-scrollbar-thumb, .stock-panel::-webkit-scrollbar-thumb, .research-panel::-webkit-scrollbar-thumb, .craft-panel::-webkit-scrollbar-thumb, .panel::-webkit-scrollbar-thumb, .options-panel::-webkit-scrollbar-thumb, .help-panel::-webkit-scrollbar-thumb, .journal-panel::-webkit-scrollbar-thumb, .factions-panel::-webkit-scrollbar-thumb, .trade-panel::-webkit-scrollbar-thumb, .caravan-panel::-webkit-scrollbar-thumb, .work-table-scroll::-webkit-scrollbar-thumb { background: #798267; border-radius: 5px; }
 /* Sur Chromium avec SwiftShader, un titre opaque masque aussi son reflet
    vertical dans le canevas WebGL. Garder un peu de transparence ici et dans le carnet. */
-.panel-title { position: sticky; top: -1px; z-index: 2; background: #1e261ffc; padding-top: 4px; }
+/* Chromium l'arrête sous la marge intérieure du panneau : l'ombre couvre la bande où le texte défilerait au-dessus. */
+.panel-title { --title: #1e261ffc; position: sticky; top: -1px; z-index: 2; background: var(--title); box-shadow: 0 -20px 0 var(--title); padding-top: 4px; }
 .work-table-scroll { flex: none; max-width: 100%; overflow-x: auto; padding-bottom: 6px; overscroll-behavior: contain; }
 .work-table { width: 100%; min-width: 600px; }
 .work-table th:first-child { position: sticky; left: 0; background: #1e261f; z-index: 1; }

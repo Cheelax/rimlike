@@ -37,6 +37,17 @@ export function aidPage(row: Uint32Array, cancelled?: number): string {
   return cancelled === undefined ? "aid " + row[0] : `aid ${row[0]} ${cancelled}`;
 }
 
+/** Phrases des ordres de secours. Le prénom ne suit jamais « de » ni « que » : ni « de Antoine », ni élision à calculer. */
+export const aidPhrase = {
+  treat: (medic: string, patient: string) => `${medic} soigne ${patient}`,
+  meet: (patient: string, medic: string) => `rendez-vous à couvert entre ${patient} et ${medic}`,
+  replace: (medic: string, owner: string, patient: string) => `${medic} remplace ${owner} pour soigner ${patient}`,
+  cancel: (medic: string) => `annuler l’ordre donné à ${medic}`,
+  /** Le secouriste blessé finit son soin avant d'être soigné. */
+  finishing: (patient: string) => `termine de panser ${patient}`,
+  dropped: (owner: string) => `Le trajet confié à ${owner} sera abandonné.`,
+};
+
 export const medicReasons = [
   "", "Déjà au chevet ou soin commencé.", "Plus de saignement.",
   "Blessé déplacé, délai du secours en cours inconnu.",

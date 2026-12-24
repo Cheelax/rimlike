@@ -282,6 +282,9 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   suivent la même règle par `aidButton` (page `aidTiming.ts::aidPage` : le numéro de secours, que chaque ordre appliqué change),
   sur la fiche comme sur l'étiquette de grand écran, et la fiche signale un ordre resté sans effet (`lapsed`).
   Le fond de survol des feuillets reste sous `@media (hover: hover)` : au doigt, il colle après l'appui.
+- Phrases de secours : `aidTiming.ts::aidPhrase`. Un prénom n'y suit jamais « de » ni « que »
+  (« l'ordre donné à Antoine »), faute d'élision dans le client. En solo sans survivant (`colonyLost`,
+  jamais avant la première image lue), « Premiers pas » s'efface sans rien enregistrer et revient à la partie suivante.
 - Unités d'un texte figé par le moteur (`storyNotes`) : `travelerJournal.ts::plainUnits`, à l'affichage.
 - Petit écran : aucun bouton qui donne un ordre de secours dans la rangée du bas. L'urgence
   ouvre la fiche du blessé, qui écrit la conséquence juste avant le bouton.

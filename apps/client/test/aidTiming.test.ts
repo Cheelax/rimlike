@@ -1,5 +1,25 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import { aidComparison, aidRows, aidTime } from "../src/aidTiming";
+import { aidComparison, aidPhrase, aidRows, aidTime } from "../src/aidTiming";
+
+test("les phrases de secours se lisent avec tout prénom, à voyelle, à accent ou à consonne", () => {
+  for (const name of ["Antoine", "Élise", "Inès", "Hugo", "Yann", "Rosa"]) {
+    const phrases = [aidPhrase.treat(name, name), aidPhrase.meet(name, name), aidPhrase.replace(name, name, name),
+      aidPhrase.cancel(name), aidPhrase.finishing(name), aidPhrase.dropped(name)];
+    for (const phrase of phrases) {
+      expect(phrase).toContain(name);
+      // Aucun mot qui devrait s'élider juste avant le prénom.
+      expect(phrase).not.toMatch(new RegExp(`(^|[\\s’])(de|que|jusque|le|la|se|ne) ${name}`, "i"));
+    }
+  }
+  expect(aidPhrase.cancel("Antoine")).toBe("annuler l’ordre donné à Antoine");
+  expect(aidPhrase.replace("Rosa", "Luc", "Bo")).toBe("Rosa remplace Luc pour soigner Bo");
+  // Fiche, étiquette et urgence n'écrivent plus « de » devant un prénom ; la réservation de vivres n'est pas un secours.
+  const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
+  expect(app).not.toMatch(/(?<!réservation )\b(de|que) (\$?\{|" \+ )stats\.names\[/);
+  // L'annulation et le refus d'annuler lisent la même phrase.
+  expect(app).toContain("cancel ? aidPhrase.cancel(stats.names[h.id])");
+});
 
 test("la marge suit la vitesse et distingue les égalités", () => {
   expect(aidTime(90, 1)).toBe("1,5 s");

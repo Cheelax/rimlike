@@ -266,6 +266,25 @@ describe("partage de la hauteur sur petit écran", () => {
     expect(sideways).toContain("body:has(.has-panel):not(:has(.work-panel, .trade-panel)) { --panel-alerts: 0px; }");
   });
 
+  it("un panneau descend jusqu'au bas de la rangée, qu'il couvre en entier", () => {
+    const height = (block: string) => Number(/\.stock-panel \{[^}]*max-height: calc\(100dvh - (\d+)px - var\(--panel-alerts, 0px\)\)/.exec(block)?.[1]);
+    const at = (sheet: string, media: string) => sheet.slice(sheet.indexOf(`@media ${media} {`));
+    const top = (block: string) => Number(/--panel-top: (\d+)px/.exec(block)![1]);
+    const row = (block: string) => Number(/\.status-stack[^{]*\{[^}]*bottom: (\d+)px/.exec(block)![1]);
+    const wide = at(colony, COMPACT), narrow = at(colony, "(max-width: 560px)"), low = at(colony, "(max-height: 580px)");
+    expect(height(wide)).toBe(top(colony) + row(wide));
+    expect(height(narrow)).toBe(top(narrow) + row(narrow));
+    // 360 × 568 : haut remonté à 170 px, rangée toujours à 82 px. Il y restait une bande de 6 px.
+    expect(height(at(css, "(max-width: 560px) and (max-height: 580px)"))).toBe(top(low) + row(narrow));
+  });
+
+  it("le texte d'un panneau ne défile pas au-dessus de son titre", () => {
+    const cover = /\.panel-title \{ --title: #1e261ffc;[^}]*background: var\(--title\); box-shadow: 0 -(\d+)px 0 var\(--title\)/.exec(colony);
+    // Marge intérieure la plus grande : 20 px, celle du globe.
+    expect(Number(cover?.[1])).toBeGreaterThanOrEqual(20);
+    expect(css).toContain(".panel .panel-title { --title: #fbf0d7fc; }");
+  });
+
   it("« Premiers pas » ne dépasse pas derrière une fiche, et sa version ouverte ne cache plus l'en-tête", () => {
     const compact = css.slice(css.indexOf("@media " + COMPACT + " {"));
     expect(compact).toContain("body:has(.traveler, .has-panel) .first-steps:not(.traveler, .beacon-page, .aid-panel) { visibility: hidden; }");
@@ -279,7 +298,7 @@ describe("partage de la hauteur sur petit écran", () => {
     const alerts = app.slice(app.indexOf("const alerts = <>"), app.indexOf("const hunger ="));
     expect(alerts).not.toMatch(/encode|sendSupport/);
     // La fiche dit la conséquence juste avant le bouton de remplacement.
-    const warning = app.indexOf("sera abandonné. Gain incertain"), order = app.lastIndexOf("replaceButton(aid,");
+    const warning = app.indexOf("aidPhrase.dropped(stats.names[helpers[0].id])} Gain incertain"), order = app.lastIndexOf("replaceButton(aid,");
     expect(warning).toBeGreaterThan(0);
     expect(order).toBeGreaterThan(warning);
   });
