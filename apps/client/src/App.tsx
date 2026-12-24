@@ -35,7 +35,7 @@ import { AidPanel } from "./AidPanel";
 import { AidUnconfirmed, IN_ROW } from "./AidUnconfirmed";
 import { StoryPage } from "./StoryPage";
 import { awaiting, CHOICE, choiceLeft, choiceWaits, contractDue, ENDED, frontSheet, heldSheet, newsOf, rankOf, sentLine, storyRank, type AidAim, type SentChoice, type Sheet, type SheetId } from "./encounters";
-import { clearBand, hudRects, keyboardButton, useCompact, useCrowded, useTouch } from "./ui/compact";
+import { clearBand, dropPointerFocus, hudRects, keyboardButton, useCompact, useCrowded, useTouch } from "./ui/compact";
 import { StatusBar } from "./ui/StatusBar";
 import { contractChanged, contractClock } from "./contractClock";
 import { TravelerPage } from "./TravelerPage";
@@ -799,7 +799,8 @@ export function App() {
   type PanelToggle = boolean | ((open: boolean) => boolean);
   const setPanel = (id: PanelId, value: PanelToggle) => {
     const next = nextPanel(panelRef.current, id, value);
-    if (next && !panelRef.current) leftButton.current = keyboardButton();
+    if (dropPointerFocus()) leftButton.current = null;
+    else if (next && !panelRef.current) leftButton.current = keyboardButton();
     panelRef.current = next;
     showHelpRef.current = next === "help";
     setActivePanel(next);
@@ -3946,12 +3947,18 @@ export function App() {
   const lostTag = patient === undefined && aidLost.length > 0 && [...aidLost].reverse().map(({ choice, aid }) => <div key={aid?.order} role="status" className="raid-status danger">
     <strong>Ordre non confirmé</strong><span>Votre ordre · {choice}</span>
   </div>);
+  const raidTag = (className: string, leave?: () => void) => raid && <button className={className} title={raid.detail}
+    aria-label={`Observer le raid : ${raid.label}. ${raid.posture}`}
+    onClick={() => {
+      leave?.();
+      if (raid.target !== null) actionsRef.current?.focusPawn(raid.target);
+    }}>
+    <strong>{raid.posture}</strong><span>{raid.label}</span>
+  </button>;
+  /** Téléphone couché : Travail et Troc cachent la rangée, le raid se lit donc dans leur titre. L'observer les ferme. */
+  const raidInTitle = raidTag("panel-raid", closePanel);
   const alerts = <>
-    {raid && <button className="raid-status danger" title={raid.detail}
-      aria-label={`Observer le raid : ${raid.label}. ${raid.posture}`}
-      onClick={() => raid.target !== null && actionsRef.current?.focusPawn(raid.target)}>
-      <strong>{raid.posture}</strong><span>{raid.label}</span>
-    </button>}
+    {raidTag("raid-status danger")}
     {stats.fireCount > 0 && <span className="danger">Incendie · {stats.fireCount} cases</span>}
   </>;
   const hunger = hungry && <button className="raid-status danger food-shortage" onClick={() => {
@@ -4759,7 +4766,7 @@ export function App() {
           {showWork && (
             // Frère du canvas : ses écouteurs souris ne voient pas ces clics.
             <div className="work-panel" onContextMenu={(e) => e.preventDefault()}>
-              <div className="panel-title">Travail<button className="panel-close" aria-label="Fermer le travail" onClick={closePanel}><Icon name="close" size={18} /></button></div>
+              <div className="panel-title">Travail{raidInTitle}<button className="panel-close" aria-label="Fermer le travail" onClick={closePanel}><Icon name="close" size={18} /></button></div>
               <div className="work-table-scroll" tabIndex={0} aria-label="Priorités de travail, tableau défilable"><table className="work-table">
                 <thead>
                   <tr>
@@ -4824,6 +4831,7 @@ export function App() {
               stored={stats.stored}
               buyPrices={stats.buyPrices}
               onTrade={proposeTrade}
+              alert={raidInTitle}
               onClose={() => setShowTrade(false)}
             />
           )}

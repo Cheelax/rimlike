@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ColonistBar } from "../src/ColonistBar";
-import { clearBand, COMPACT, DESK_TAB, deskFoldsFor, deskGuide, fitHud, foldsFor, GUIDE_ROOM, GUIDE_TAB, hudRects, keyboardButton, PANEL_ROOM, RECEIPT, SHEET_LEAST, SITE_LEAST, siteRoom } from "../src/ui/compact";
+import { TradePanel } from "../src/TradePanel";
+import { clearBand, COMPACT, DESK_TAB, deskFoldsFor, deskGuide, dropPointerFocus, fitHud, foldsFor, GUIDE_ROOM, GUIDE_TAB, hudRects, keyboardButton, PANEL_ROOM, RECEIPT, SHEET_LEAST, SITE_LEAST, siteRoom } from "../src/ui/compact";
 
 /** Faux HUD : une classe et un rectangle par élément. */
 function hud(compact: boolean, items: Record<string, readonly [number, number, number, number]>, panel = false, sideways = false) {
@@ -300,14 +301,22 @@ describe("partage de la hauteur sur petit écran", () => {
     const upright = css.slice(css.indexOf("@media (max-width: 760px) and (min-height: 501px), (max-width: 560px) {"), css.indexOf("/* Tablette : le feuillet commence"));
     expect(upright).toContain("body:has(.has-panel) { --panel-alerts: calc(var(--alert-height, 0px) + var(--risks-height, 0px)); }");
     expect(upright).toContain("body:has(.has-panel) .status-risks { position: fixed; top: calc(var(--panel-top) + var(--alert-height, 0px));");
-    const [share, least, kept] = /max-height: min\((\d+)dvh, max\((\d+)px, 100dvh - var\(--panel-top\) - var\(--alert-height, 0px\) - (\d+)px\)\)/.exec(upright)!.slice(1).map(Number);
+    const [share, least, kept] = /max-height: min\((\d+)dvh, max\(var\(--site-least, (\d+)px\), 100dvh - var\(--panel-top\) - var\(--alert-height, 0px\) - (\d+)px\)\)/.exec(upright)!.slice(1).map(Number);
+    const [, floor, full, spare] = /details\[open\]\) \{ --site-least: max\((\d+)px, min\((\d+)px, 100dvh - var\(--panel-top\) - var\(--alert-height, 0px\) - (\d+)px\)\); \}/.exec(upright)!.map(Number);
+    expect(floor).toBe(least);
     for (const [height, top, bottom] of [[568, 170, 82], [640, 221, 82], [667, 221, 82], [844, 221, 82], [915, 221, 82], [501, 170, 96], [1024, 205, 96]]) for (const alerts of [0, ALARM]) {
       const risks = Math.min(height * share / 100, Math.max(least, height - top - alerts - kept)), sheet = height - top - bottom - alerts - risks - 5;
       // Un bouton entier pour le chantier, un titre et des boutons de secours pour la fiche.
       expect(risks, `${height} ${alerts}`).toBeGreaterThanOrEqual(52);
       if (height - alerts >= 550) expect(sheet, `${height} ${alerts}`).toBeGreaterThanOrEqual(190);
       else if (height > 501) expect(sheet, `${height} ${alerts}`).toBeGreaterThanOrEqual(170);
+      // Chantier ouvert : son plancher monte, la fiche garde celui d'un feuillet.
+      const open = Math.min(height * share / 100, Math.max(floor!, Math.min(full!, height - top - alerts - spare!), height - top - alerts - kept));
+      expect(open, `${height} ${alerts}`).toBeGreaterThanOrEqual(risks);
+      if (height > 501) expect(height - top - bottom - alerts - open - 5, `${height} ${alerts}`).toBeGreaterThanOrEqual(SHEET_LEAST);
     }
+    // 360 × 640, urgence de deux lignes relevée à 69 px : bordure, titre et premier bouton entiers.
+    expect(Math.min(full!, 640 - 221 - 69 - spare!)).toBeGreaterThanOrEqual(1 + 44 + 44);
     // `.colony-status` a un bas : sans `auto`, la zone s'étirerait jusqu'à son plafond et écraserait la fiche sous un vide.
     expect(colony).toMatch(/\n\.colony-status \{ position: fixed; bottom: 96px;/);
     expect(upright).toMatch(/body:has\(\.has-panel\) \.status-risks \{ position: fixed;[^}]* bottom: auto; max-height:/);
@@ -375,6 +384,35 @@ describe("partage de la hauteur sur petit écran", () => {
     const [, limit] = /@media \(max-height: 500px\) and \(min-width: 561px\) and \(max-width: (\d+)px\) \{\s*body:has\(\.work-panel, \.trade-panel\) \.resource-strip \{ visibility: hidden; \}/.exec(css)!.map(Number);
     const strip = Number(/\.resource-strip \{ top: 60px; left: 8px; width: min\((\d+)px,/.exec(block)![1]), wide = Number(/\.work-panel, \.trade-panel \{ width: min\((\d+)px,/.exec(block)![1]);
     expect(limit! + 1).toBe(8 + strip + 8 + wide + 8);
+    // Rendues, l'urgence ne les couvre pas : elle prend la largeur du panneau, à droite.
+    const [, from, beside] = /@media \(max-height: 500px\) and \(min-width: (\d+)px\) \{\s*body:has\(\.work-panel, \.trade-panel\) \.status-alerts \{ left: auto; width: (\d+)px; \}/.exec(css)!.map(Number);
+    expect(from).toBe(limit! + 1);
+    expect(beside).toBe(wide);
+  });
+
+  it("téléphone couché : le raid se lit dans le titre de « Travail » et de « Troc », qui cachent son étiquette", () => {
+    const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
+    expect(app).toContain('const raidInTitle = raidTag("panel-raid", closePanel);');
+    expect(app).toContain('<div className="panel-title">Travail{raidInTitle}<button className="panel-close"');
+    expect(app).toMatch(/<TradePanel[^]{0,400}alert=\{raidInTitle\}/);
+    const trade = { traderName: "Quentin", offers: [], stored: [], buyPrices: [], onTrade: () => {}, onClose: () => {} };
+    expect(renderToStaticMarkup(createElement(TradePanel, { ...trade, alert: createElement("b", null, "Raid") }))).toContain("Quentin</span><b>Raid</b><button");
+    expect(renderToStaticMarkup(createElement(TradePanel, trade))).toContain("Quentin</span><button");
+    // Ailleurs la rangée le montre. Ici, pas plus haut que la croix : le contenu garde sa place.
+    expect(colony).toContain(".panel-raid { display: none; }");
+    const block = sideways.slice(0, sideways.indexOf("/* Les ressources, 8 + 460 px"));
+    const cross = /\.panel-close \{ width: 44px; height: (\d+)px; \}/.exec(colony)![1];
+    expect(block).toMatch(new RegExp(`\\.panel-title > button\\.panel-raid \\{ display: block; flex: 1; min-width: 0; height: ${cross}px;`));
+  });
+
+  it("un champ atteint au clavier s'arrête sous le titre collant d'un panneau et à droite des noms", () => {
+    const room = Number(/\.stock-panel \{[^}]*scroll-padding-top: (\d+)px;/.exec(colony)![1]);
+    const [, below] = /\.panel-title \{[^}]*padding-bottom: (\d+)px;/.exec(colony)!.map(Number), [, above] = /\.panel-title \{ --title[^}]*padding-top: (\d+)px;/.exec(colony)!.map(Number);
+    // Marge du panneau, titre remonté d'un pixel, croix, filet : petit écran, puis bureau.
+    for (const [pad, cross] of [[13, 44], [16, 30]] as const) expect(room).toBeGreaterThanOrEqual(pad - 1 + above! + cross + below! + 1);
+    // 568 × 320 avec une urgence : une case de « Travail » tient encore dessous.
+    expect(320 - 120 - 53 - 2 - room).toBeGreaterThanOrEqual(42);
+    expect(Number(/\.work-table-scroll \{[^}]*scroll-padding-left: (\d+)px;/.exec(colony)![1])).toBeGreaterThanOrEqual(Number(/\.work-table tbody th \{ min-width: (\d+)px;/.exec(colony)![1]) + 10);
   });
 
   it("petit écran : le bouton quitté au clavier reprend le focus à la fermeture, jamais après un clic", () => {
@@ -389,8 +427,22 @@ describe("partage de la hauteur sur petit écran", () => {
     expect(focus(false, true)).toBe(false);
     const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
     // Pris avant que le panneau ne le cache, rendu seulement si le clavier n'est nulle part.
-    expect(app).toMatch(/if \(next && !panelRef\.current\) leftButton\.current = keyboardButton\(\);\n    panelRef\.current = next;/);
+    expect(app).toMatch(/if \(dropPointerFocus\(\)\) leftButton\.current = null;\n    else if \(next && !panelRef\.current\) leftButton\.current = keyboardButton\(\);\n    panelRef\.current = next;/);
     expect(app).toContain("if (document.activeElement === document.body) leftButton.current?.focus({ preventScroll: true });");
+  });
+
+  it("un bouton pressé à la souris rend le clavier, pour qu'Espace reste la pause", () => {
+    const drops = (tag: string, visible: boolean) => {
+      const blur = vi.fn();
+      vi.stubGlobal("document", { activeElement: { matches: (s: string) => s === "button:not(:focus-visible)" && tag === "button" && !visible, blur } });
+      const dropped = dropPointerFocus();
+      expect(blur).toHaveBeenCalledTimes(dropped ? 1 : 0);
+      return dropped;
+    };
+    expect(drops("button", false)).toBe(true);
+    // Atteint au clavier, il le garde ; un champ de saisie aussi.
+    expect(drops("button", true)).toBe(false);
+    expect(drops("input", false)).toBe(false);
   });
 
   it("le texte d'un panneau ne défile pas au-dessus de son titre", () => {
@@ -809,7 +861,10 @@ describe("grand écran : chaque chantier à risque reste accessible", () => {
         boxes["« Travail »"] = [width - 696, top, width - 16, width <= 1284 ? top + Math.max(96, height - top - 104 - status) : height - 100];
       }
       if (open.fiche) boxes["la fiche"] = [width - 396, 88, width - 16, height - 96];
-      return { zone, boxes, aside: aside(), tab: folds.includes("tab"), map: dataset.map };
+      const top = folds.includes("resources") ? 88 : folds.includes("portraits") ? 135 : low ? 170 : 205;
+      /** Haut d'une fiche, et son bas jusqu'à 984 px de large. */
+      const sheet = [top, top + Math.max(96, height - top - 104 - status)] as const;
+      return { zone, boxes, sheet, aside: aside(), tab: folds.includes("tab"), map: dataset.map };
     };
   }
 
@@ -851,6 +906,19 @@ describe("grand écran : chaque chantier à risque reste accessible", () => {
     }
   });
 
+  it("une fiche ne monte pas quand le retour d'un ordre arrive ou s'efface, et reste au-dessus des chantiers", () => {
+    for (const [width, height] of [[761, 501], [890, 667], [900, 675], [890, 690], [984, 690], [900, 700], [900, 708], [900, 709], [900, 720], [900, 780], [984, 900]] as const) for (const cards of [ONE, TWO]) {
+      const see = place(width, height, { fiche: true }, cards), steps = [see(false), see(true), see(false)];
+      expect(new Set(steps.map(({ sheet }) => sheet[0])).size, `${width}×${height}, ${cards}`).toBe(1);
+      if (height >= 667 && cards === ONE) for (const { sheet, zone } of steps) {
+        expect(sheet[1], `${width}×${height}`).toBeLessThanOrEqual(zone[1]);
+        expect(sheet[1] - sheet[0], `${width}×${height}`).toBeGreaterThanOrEqual(120);
+      }
+    }
+    // Fenêtre assez haute pour le retour : les portraits restent sous le double-clic qui ouvre la fiche.
+    expect(place(900, 720, { fiche: true }, ONE)(false).sheet[0]).toBe(205);
+  });
+
   it("la minicarte ne s'efface que si la zone placée à côté d'une page l'atteint, à la taille de la carte", () => {
     const under = (width: number, height: number, cards: number, map?: number, open: Open = { page: true }) => place(width, height, open, cards, map)(false).map;
     // Partie normale, 128 × 128 : dès un chantier sur une fenêtre basse. Petite carte d'essai : elle reste plus bas.
@@ -869,6 +937,7 @@ describe("grand écran : chaque chantier à risque reste accessible", () => {
     // Bordures du panneau, bouton de fermeture et filet du titre, puis la case la plus haute.
     const head = 2 + top! + 30 + bottom! + 1, cell = Number(/\.work-panel \.work-cell \{ width: 50px; height: (\d+)px; \}/.exec(colony)![1]);
     expect(head + cell).toBeLessThanOrEqual(96);
+    expect(Number(/\.work-panel \{ scroll-padding-top: (\d+)px; \}/.exec(css)![1])).toBeGreaterThanOrEqual(head - 2 - 1);
     expect(head + 2 * cell).toBeLessThanOrEqual(PANEL_ROOM + 2);
   });
 

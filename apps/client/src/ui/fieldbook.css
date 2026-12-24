@@ -298,6 +298,7 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
 @media (min-width: 761px) and (min-height: 501px) and (max-height: 580px) {
   .work-panel { padding: 8px 16px; }
   .work-panel .panel-title { padding: 0 0 4px; }
+  .work-panel { scroll-padding-top: 44px; }
 }
 /* Fenêtre moins large : la boussole est sous l'en-tête. Entière au-dessus des feuillets, ou cachée quand ils montent. */
 @media (min-width: 761px) and (max-width: 999px) and (min-height: 501px) {
@@ -410,7 +411,9 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
   /* Panneau ouvert : les colons qu'un chantier enfermerait et le retour de l'ordre passent sous l'urgence, au-dessus
      de lui. Ils défilent chez eux et lui laissent 200 px, sauf urgence sur l'écran le plus bas. */
   body:has(.has-panel) { --panel-alerts: calc(var(--alert-height, 0px) + var(--risks-height, 0px)); }
-  body:has(.has-panel) .status-risks { position: fixed; top: calc(var(--panel-top) + var(--alert-height, 0px)); left: 8px; right: 8px; bottom: auto; max-height: min(40dvh, max(52px, 100dvh - var(--panel-top) - var(--alert-height, 0px) - 301px)); }
+  body:has(.has-panel) .status-risks { position: fixed; top: calc(var(--panel-top) + var(--alert-height, 0px)); left: 8px; right: 8px; bottom: auto; max-height: min(40dvh, max(var(--site-least, 52px), 100dvh - var(--panel-top) - var(--alert-height, 0px) - 301px)); }
+  /* Ouvert, un chantier montre son titre et un bouton entiers si la fiche garde 160 px. */
+  body:has(.status-risks details[open]) { --site-least: max(52px, min(108px, 100dvh - var(--panel-top) - var(--alert-height, 0px) - 247px)); }
   /* La rangée est derrière le panneau : le retour de l'ordre prend le temps de sa lecture la place des portraits,
      comme un message. Rien ne se déplace quand il arrive ou s'efface. */
   body:has(.has-panel) .colony-status > [data-result] { position: fixed; top: calc(var(--panel-top) - 64px); left: 8px; right: 8px; max-width: none; max-height: 60px; padding: 6px 9px; overflow-y: auto; }
@@ -526,6 +529,10 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
   body:has(.work-panel, .trade-panel) .status-stack > .colony-status { visibility: hidden; }
   /* Ni moitié de portrait à côté d'eux, ni focus derrière. L'urgence, au-dessus, reste. */
   body:has(.work-panel, .trade-panel) :is(.colonist-bar, .field-compass) { visibility: hidden; }
+  /* Leur titre porte le raid : l'étiquette de la rangée est cachée. Même hauteur que la croix, il ne prend rien au contenu. */
+  .panel-title > button.panel-raid { display: block; flex: 1; min-width: 0; height: 44px; padding: 3px 9px; overflow: hidden; background: #542c28; color: #ffb09b; border: 1px solid #b86447; line-height: 1.3; text-align: left; }
+  .panel-raid > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .panel-raid strong { color: #ffe4d9; }
   /* Bouton en bas : il ne passe jamais sous la barre et ne bouge pas quand la carte s'ouvre. */
   .minimap { right: 8px; bottom: 60px; flex-direction: column-reverse; }
   .minimap-canvas { width: var(--map); height: var(--map); }
@@ -560,6 +567,10 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
 /* Les ressources, 8 + 460 px, ne tiennent à gauche de Travail et de Troc, 680 + 8 px, qu'à partir de 1164 px. */
 @media (max-height: 500px) and (min-width: 561px) and (max-width: 1163px) {
   body:has(.work-panel, .trade-panel) .resource-strip { visibility: hidden; }
+}
+/* Au-delà, elles restent : l'urgence s'aligne sur le panneau au lieu de les couvrir. */
+@media (max-height: 500px) and (min-width: 1164px) {
+  body:has(.work-panel, .trade-panel) .status-alerts { left: auto; width: 680px; }
 }
 /* Peu de hauteur : titre, recherche, matériau et fermeture du tiroir sur une ligne, le reste aux commandes. */
 @media (max-height: 500px) {

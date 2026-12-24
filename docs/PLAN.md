@@ -670,6 +670,17 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-24 — **Le retour d'un ordre ne fait plus monter une fiche, et le
+  raid reste lisible sous Travail couché.** La place du retour est comptée
+  dès l'ouverture : entre 667 et 708 px de haut environ, avec un chantier et
+  une urgence, les portraits se replient alors, et non à l'ordre. Écarté :
+  garder les portraits et réduire la fiche, qui tombait sous 100 px.
+  Téléphone couché, le raid passe dans le titre de Travail et de Troc, sans
+  hauteur prise aux commandes ; une ligne de plus en aurait ôté le tiers à
+  568 × 320. Un chantier ouvert au-dessus d'une fiche montre un bouton
+  entier : agrandir la zone avait été écarté, mais elle ne grandit que vers
+  le bas, à l'ouverture, sous la ligne touchée. La boussole sous une fiche
+  couchée reste : c'est un dessin, sans action ni focus.
 - 2026-12-24 — **Un chantier à risque ne prend que sa hauteur, et passe avant
   la minicarte.** Écran debout, sa ligne s'étirait jusqu'à son plafond au-dessus
   d'une fiche et l'écrasait. À côté d'une page, il pouvait passer sous la

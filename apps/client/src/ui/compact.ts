@@ -195,6 +195,8 @@ export function fitHud(): boolean {
   const awaited = receipt ? 0 : RECEIPT, reminder = document.querySelector(".meal-return, .frost-return");
   /** Part de la rangée prise par le retour d'un ordre, ou gardée pour lui. */
   let line = sent ? sent.offsetHeight + 5 : 0;
+  /** Fiche, panneau ou récit de côté : la rangée telle qu'elle sera avec le retour, pour qu'il ne le fasse pas monter en arrivant. */
+  let ahead = 0;
   if (desk?.aside && sites) heights.row += awaited;
   else if (desk && sites) {
     const others = heights.row - sites.offsetHeight, full = natural(sites);
@@ -208,10 +210,13 @@ export function fitHud(): boolean {
     if (desk.cover === "page" || desk.cover && full > room) {
       heights.row = others + Math.min(full, room) + awaited;
       line = line || awaited;
-    } else heights.row = others + Math.min(full, room + awaited);
+    } else {
+      heights.row = others + Math.min(full, room + awaited);
+      if (!desk.cover) ahead = others + Math.min(full, room) + awaited;
+    }
   }
-  /** Ce qui décide du haut d'une page ou d'un panneau : sans le retour, qui l'aurait fait monter puis rester en haut. */
-  const bare = heights.row - (desk?.cover ? line : 0);
+  /** Ce qui décide du haut d'une page ou d'un panneau : le même avant, pendant et après le retour, qui l'aurait fait monter puis rester en haut. */
+  const bare = Math.max(ahead, heights.row - (desk?.cover ? line : 0));
   // Petit écran, « Premiers pas » masqué ou rendu : les replis se recalculent sans leur marge.
   // Grand écran, la hauteur réservée ne redescend qu'avec une étiquette, l'urgence, l'avis ou ses détails, l'outil, le feuillet, le panneau ou la fenêtre.
   // Pendant l'urgence, une étiquette de moins (le retour d'un ordre, un raid fini) ne déplace pas une page ou une fiche ouverte.
@@ -269,6 +274,17 @@ export function fitHud(): boolean {
 export function keyboardButton(): HTMLElement | null {
   const at = document.activeElement as HTMLElement | null;
   return query().matches && at?.matches("button:focus-visible") ? at : null;
+}
+
+/**
+ * Bouton pressé à la souris ou au doigt : il rend le clavier, sinon Espace le rejouerait au lieu de mettre en pause.
+ * Vrai s'il l'a rendu. Un bouton atteint au clavier garde le sien.
+ */
+export function dropPointerFocus(): boolean {
+  const at = document.activeElement as HTMLElement | null;
+  if (!at?.matches("button:not(:focus-visible)")) return false;
+  at.blur();
+  return true;
 }
 
 /** Carte libre entre les feuillets et les étiquettes, ou null si rien ne gêne la vue. */
