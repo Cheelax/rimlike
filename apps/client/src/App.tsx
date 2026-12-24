@@ -17,7 +17,7 @@ import { CommandDock } from "./ui/CommandDock";
 import { Icon } from "./ui/Icon";
 import { Kitchen, StockPanel, Rations } from "./ui/StockPanel";
 import { isTextEntry, nextPanel, type DockAction, type PanelId } from "./ui/navigation";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { DEFAULT_BIOME, DEFAULT_DAY_SCALE, TICKS_PER_DAY, type SettledMessage } from "@rimlike/protocol";
 import { BIOME_NAMES, findRoute, type World } from "@rimlike/world";
@@ -35,7 +35,7 @@ import { AidPanel } from "./AidPanel";
 import { AidUnconfirmed, IN_ROW } from "./AidUnconfirmed";
 import { StoryPage } from "./StoryPage";
 import { awaiting, CHOICE, choiceLeft, choiceWaits, contractDue, ENDED, frontSheet, heldSheet, newsOf, rankOf, sentLine, storyRank, type AidAim, type SentChoice, type Sheet, type SheetId } from "./encounters";
-import { clearBand, hudRects, useCompact, useCrowded, useTouch } from "./ui/compact";
+import { clearBand, hudRects, keyboardButton, useCompact, useCrowded, useTouch } from "./ui/compact";
 import { StatusBar } from "./ui/StatusBar";
 import { contractChanged, contractClock } from "./contractClock";
 import { TravelerPage } from "./TravelerPage";
@@ -795,14 +795,22 @@ export function App() {
   const pageVisible = activePanel === null && !stats.inspect && !stats.selection.length;
   const panelRef = useRef<PanelId | null>(null);
   const showHelpRef = useRef(false);
+  const leftButton = useRef<HTMLElement | null>(null);
   type PanelToggle = boolean | ((open: boolean) => boolean);
   const setPanel = (id: PanelId, value: PanelToggle) => {
     const next = nextPanel(panelRef.current, id, value);
+    if (next && !panelRef.current) leftButton.current = keyboardButton();
     panelRef.current = next;
     showHelpRef.current = next === "help";
     setActivePanel(next);
   };
   const closePanel = () => { if (panelRef.current) setPanel(panelRef.current, false); };
+  // Bouton caché par le panneau : il reprend le clavier, sauf si le joueur l'a déjà ailleurs.
+  useLayoutEffect(() => {
+    if (activePanel) return;
+    if (document.activeElement === document.body) leftButton.current?.focus({ preventScroll: true });
+    leftButton.current = null;
+  }, [activePanel]);
   const showWork = activePanel === "work";
   const setShowWork = (value: PanelToggle) => setPanel("work", value);
   const showCraft = activePanel === "craft";

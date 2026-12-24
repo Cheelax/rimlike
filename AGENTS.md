@@ -253,6 +253,9 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   Écran debout, panneau ouvert : ces lignes passent sous l'urgence et au-dessus de lui (`--risks-height`), sans changer d'élément, donc avec leur dépli.
   Un panneau qui touche la rangée la cache en entier, clavier compris (`data-row="under"`, mesuré par `fitHud`) : le retour prend alors
   la place des portraits, comme un message. Tablette, elle s'arrête avant un panneau de côté.
+  Téléphone couché, Travail et Troc cachent aussi portraits, boussole et, s'ils les touchent, ressources. Le bouton quitté au clavier
+  pour un panneau reprend le focus à sa fermeture (`keyboardButton`), jamais après un clic ou un doigt.
+  `.colony-status` a un `bottom` : une de ces lignes posée en `fixed` avec un `top` prend `bottom: auto`, sinon elle s'étire.
 - Ordre de chantier (`BuildPost`) : le verrou est dans `SimBridge.issue`, par plan, pour tous les boutons. Le moteur ne garde que le
   premier ordre d'un plan entre deux pas. Il tombe quand un pas joué après la réponse montre encore ce plan à risque, ou au chargement,
   jamais avec le reçu ni après un délai. Rien n'est renvoyé. Tant qu'il tient, la raison se pose sur les boutons
@@ -270,7 +273,7 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   Les chantiers à risque y sont dans une seule zone qui défile (`.site-risks`), bornée par `siteRoom` sous l'en-tête, « Premiers pas », une page
   ou un panneau large, à qui elle laisse `PANEL_ROOM`. Elle occupe la place du retour d'un ordre (`RECEIPT`) et la rend quand il arrive, sans changer de haut.
   Il ne replie donc jamais rien au-dessus (`last.bare`). Le nom du colon et la raison d'une attente y restent visibles en défilant (`sticky`). Fenêtre de 760 px de haut au plus et page à gauche : la zone passe à sa droite
-  (`data-sites="aside"`) si la colonne est libre. Ne pas la remettre dans le flux de la rangée sans borne. Un nouveau feuillet suit la même règle
+  (`data-sites="aside"`) si la colonne est libre. Si elle atteint la minicarte, dont la taille suit celle de la carte, la minicarte s'efface (`data-map="under"`). Ne pas la remettre dans le flux de la rangée sans borne. Un nouveau feuillet suit la même règle
   (bloc « Grand écran » de `fieldbook.css`). `data-story="low"` descend le carnet de droite sous
   les portraits quand il les couperait. Sous 1200 px de large, les messages ont une place à eux :
   entre les feuillets, ou à droite de la rangée. S'ils débordent, `hudRects` les cache et l'alerte

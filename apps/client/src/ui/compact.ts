@@ -256,7 +256,19 @@ export function fitHud(): boolean {
   // Petit écran : un panneau qui touche la rangée la cache en entier, clavier compris. Le fermer la rend.
   const over = compact && row ? document.querySelector(PANELS) : null;
   root.dataset.row = over && overlaps(over.getBoundingClientRect(), row!.getBoundingClientRect()) ? "under" : "";
+  // Chantiers à côté d'une page : la zone l'emporte sur la minicarte, plus ou moins grande selon la carte.
+  const map = desk?.aside && sites ? document.querySelector(".minimap") : null;
+  root.dataset.map = map && overlaps(map.getBoundingClientRect(), sites!.getBoundingClientRect()) ? "under" : "";
   return folds.includes("guide");
+}
+
+/**
+ * Petit écran : bouton quitté au clavier pour un panneau qui peut le cacher, à reprendre à la fermeture. Rien après un
+ * clic ou un doigt : Espace doit rester la pause.
+ */
+export function keyboardButton(): HTMLElement | null {
+  const at = document.activeElement as HTMLElement | null;
+  return query().matches && at?.matches("button:focus-visible") ? at : null;
 }
 
 /** Carte libre entre les feuillets et les étiquettes, ou null si rien ne gêne la vue. */

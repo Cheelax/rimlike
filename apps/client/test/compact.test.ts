@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ColonistBar } from "../src/ColonistBar";
-import { clearBand, COMPACT, DESK_TAB, deskFoldsFor, deskGuide, fitHud, foldsFor, GUIDE_ROOM, GUIDE_TAB, hudRects, PANEL_ROOM, RECEIPT, SHEET_LEAST, SITE_LEAST, siteRoom } from "../src/ui/compact";
+import { clearBand, COMPACT, DESK_TAB, deskFoldsFor, deskGuide, fitHud, foldsFor, GUIDE_ROOM, GUIDE_TAB, hudRects, keyboardButton, PANEL_ROOM, RECEIPT, SHEET_LEAST, SITE_LEAST, siteRoom } from "../src/ui/compact";
 
 /** Faux HUD : une classe et un rectangle par élément. */
 function hud(compact: boolean, items: Record<string, readonly [number, number, number, number]>, panel = false, sideways = false) {
@@ -308,6 +308,9 @@ describe("partage de la hauteur sur petit écran", () => {
       if (height - alerts >= 550) expect(sheet, `${height} ${alerts}`).toBeGreaterThanOrEqual(190);
       else if (height > 501) expect(sheet, `${height} ${alerts}`).toBeGreaterThanOrEqual(170);
     }
+    // `.colony-status` a un bas : sans `auto`, la zone s'étirerait jusqu'à son plafond et écraserait la fiche sous un vide.
+    expect(colony).toMatch(/\n\.colony-status \{ position: fixed; bottom: 96px;/);
+    expect(upright).toMatch(/body:has\(\.has-panel\) \.status-risks \{ position: fixed;[^}]* bottom: auto; max-height:/);
     // Le retour n'est jamais dans la zone qui défile, qui n'a rien de collé. Rangée cachée par le panneau : au-dessus de lui, sous l'en-tête, à la place des portraits.
     const [, up, tall] = /\[data-result\] \{ position: fixed; top: calc\(var\(--panel-top\) - (\d+)px\); left: 8px; right: 8px; max-width: none; max-height: (\d+)px;/.exec(upright)!.map(Number);
     expect(tall).toBeLessThan(up);
@@ -360,6 +363,34 @@ describe("partage de la hauteur sur petit écran", () => {
     // Tablette : 10 px à gauche de la rangée, 380 px de panneau et ses 16 px, 8 px entre les deux.
     const [, kept] = /\(min-width: 561px\) and \(max-width: 760px\) and \(min-height: 501px\) \{\s*body:has\(\.has-panel\):not\(:has\(\.work-panel, \.trade-panel, \.help-panel\)\) \{ --beside-map: calc\(100% - (\d+)px\); \}/.exec(css)!.map(Number);
     expect(kept).toBe(10 + 380 + 16 + 8);
+  });
+
+  it("téléphone couché : « Travail » et « Troc » ne laissent rien à moitié à côté d'eux ni au clavier derrière", () => {
+    const block = sideways.slice(0, sideways.indexOf("/* Les ressources, 8 + 460 px"));
+    expect(block).toContain("body:has(.work-panel, .trade-panel) .status-stack > .colony-status { visibility: hidden; }");
+    expect(block).toContain("body:has(.work-panel, .trade-panel) :is(.colonist-bar, .field-compass) { visibility: hidden; }");
+    // L'urgence n'est pas dans cette règle : ses lignes sont un cran plus bas, dans `.status-alerts`.
+    expect(readFileSync(new URL("../src/ui/StatusBar.tsx", import.meta.url), "utf8")).toMatch(/className="status-alerts">\s*\{alarm && <div className="colony-status status-alarm">/);
+    // Ressources : cachées tant que le panneau les touche, rendues dès qu'elles tiennent à sa gauche.
+    const [, limit] = /@media \(max-height: 500px\) and \(min-width: 561px\) and \(max-width: (\d+)px\) \{\s*body:has\(\.work-panel, \.trade-panel\) \.resource-strip \{ visibility: hidden; \}/.exec(css)!.map(Number);
+    const strip = Number(/\.resource-strip \{ top: 60px; left: 8px; width: min\((\d+)px,/.exec(block)![1]), wide = Number(/\.work-panel, \.trade-panel \{ width: min\((\d+)px,/.exec(block)![1]);
+    expect(limit! + 1).toBe(8 + strip + 8 + wide + 8);
+  });
+
+  it("petit écran : le bouton quitté au clavier reprend le focus à la fermeture, jamais après un clic", () => {
+    const focus = (compact: boolean, visible: boolean) => {
+      const button = { matches: (s: string) => s === "button:focus-visible" && visible };
+      vi.stubGlobal("window", { matchMedia: () => ({ matches: compact }) });
+      vi.stubGlobal("document", { activeElement: button });
+      return keyboardButton() !== null;
+    };
+    expect(focus(true, true)).toBe(true);
+    expect(focus(true, false)).toBe(false);
+    expect(focus(false, true)).toBe(false);
+    const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
+    // Pris avant que le panneau ne le cache, rendu seulement si le clavier n'est nulle part.
+    expect(app).toMatch(/if \(next && !panelRef\.current\) leftButton\.current = keyboardButton\(\);\n    panelRef\.current = next;/);
+    expect(app).toContain("if (document.activeElement === document.body) leftButton.current?.focus({ preventScroll: true });");
   });
 
   it("le texte d'un panneau ne défile pas au-dessus de son titre", () => {
@@ -718,14 +749,23 @@ describe("grand écran : chaque chantier à risque reste accessible", () => {
   const ONE = 139, TWO = 281, BESIDE = [106, 141], AWAY = [134, 136];
 
   /** Passe par `fitHud`, puis place les éléments comme les feuilles de style. Rend l'écran avec ou sans le retour de l'ordre. */
-  function place(width: number, height: number, open: Open, cards: number) {
+  function place(width: number, height: number, open: Open, cards: number, map = 128) {
+    // Canevas d'un pixel et demi par case, son cadre, et le bouton « Carte − » au-dessus.
+    const minimap: Box = [width - 32 - 1.5 * map, height - 96 - 41 - 1.5 * map, width - 16, height - 96];
     const style = new Map<string, string>(), dataset: Record<string, string> = {};
     let receipt = 0;
     const at = (left: number, bottom = 0) => ({ getBoundingClientRect: () => ({ left, right: left, bottom }) });
     const name = [width, height, JSON.stringify(open), cards].join(" "), aside = () => dataset.sites === "aside";
     /** Sans retour d'ordre, la zone prend aussi la place qu'il aura. */
     const shown = () => Math.min(cards, parseInt(style.get("--site-room") ?? "9999") + (receipt ? 0 : RECEIPT));
-    const sites = { childElementCount: 1, get scrollHeight() { return cards; }, get offsetHeight() { return shown(); }, get clientHeight() { return shown(); } };
+    const zoneBox = (): Box => {
+      const pageTop = dataset.fold!.includes("resources") ? 88 : dataset.fold!.includes("portraits") ? 135 : 200, rowTop = height - 96 - others() - (aside() ? 0 : shown());
+      return aside()
+        ? [390, pageTop, 390 + Math.min(321, width - 466), pageTop + Math.min(cards, Math.max(SITE_LEAST, height - pageTop - 104 - parseInt(style.get("--status-height")!)))]
+        : [20, rowTop, 341, rowTop + shown()];
+    };
+    const rect = ([x, y, right, bottom]: Box) => ({ x, y, width: right - x, height: bottom - y });
+    const sites = { childElementCount: 1, getBoundingClientRect: () => rect(zoneBox()), get scrollHeight() { return cards; }, get offsetHeight() { return shown(); }, get clientHeight() { return shown(); } };
     const others = () => (aside() ? AWAY : BESIDE)[receipt]!;
     const row = {
       get scrollHeight() { return others() + (aside() ? 0 : shown()); }, offsetHeight: 0, clientHeight: 0,
@@ -740,7 +780,7 @@ describe("grand écran : chaque chantier à risque reste accessible", () => {
         : s.startsWith(".beacon-page") ? (open.page ? { ...at(16), getAttribute: () => name } : null)
           : s === ".traveler" ? (open.story ? { ...at(width - 330), getAttribute: (key: string) => key === "data-open" ? "true" : name } : null)
             : s.startsWith(".panel, ") ? (open.fiche ? { ...at(width - 396), className: name, matches: () => true } : open.work ? { ...at(width - 696), className: name, matches: () => false } : null)
-              : s === ".colonist-bar" ? at(16, portraits) : s === ".resource-strip" ? at(16, 122)
+              : s === ".colonist-bar" ? at(16, portraits) : s === ".resource-strip" ? at(16, 122) : s === ".minimap" ? { getBoundingClientRect: () => rect(minimap) }
                 : s.startsWith(".first-steps:not(") ? {} : null,
     });
     return (withReceipt: boolean) => {
@@ -752,10 +792,7 @@ describe("grand écran : chaque chantier à risque reste accessible", () => {
       expect(JSON.stringify([dataset, ...style]), name).toBe(settled);
       const folds = dataset.fold!.split(" "), status = parseInt(style.get("--status-height")!);
       const pageTop = folds.includes("resources") ? 88 : folds.includes("portraits") ? 135 : 200;
-      const rowTop = height - 96 - others() - (aside() ? 0 : shown());
-      const zone: Box = aside()
-        ? [390, pageTop, 390 + Math.min(321, width - 466), pageTop + Math.min(cards, Math.max(SITE_LEAST, height - pageTop - 104 - status))]
-        : [20, rowTop, 341, rowTop + shown()];
+      const zone = zoneBox();
       const boxes: Record<string, Box> = { "l'en-tête": [16, 12, width - 16, 80], "la boussole": [width - 68, 80, width - 21, 170], "l'urgence": [20, height - 96 - others(), 580, height - 96] };
       if (!folds.includes("portraits") && !folds.includes("bar")) boxes["les portraits"] = [16, low ? 126 : 135, width - 200, portraits];
       if (!folds.includes("resources") && !folds.includes("strip")) boxes["les ressources"] = [16, 88, 549, 122];
@@ -764,13 +801,15 @@ describe("grand écran : chaque chantier à risque reste accessible", () => {
         const top = folds.includes("strip") ? 88 : low ? 170 : 205;
         boxes["« Premiers pas »"] = [16, top, 316, top + (folds.includes("guide") ? DESK_TAB : Math.max(96, height - top - 104 - status))];
       }
+      // Un récit ou un panneau la cache déjà.
+      if (!open.story && !open.fiche && !open.work && dataset.map !== "under") boxes["la minicarte"] = minimap;
       if (open.story) boxes["le récit"] = [width - 330, 88, width - 18, height - 96];
       if (open.work) {
         const top = folds.includes("resources") ? 88 : folds.includes("portraits") ? 135 : low ? 170 : 205;
         boxes["« Travail »"] = [width - 696, top, width - 16, width <= 1284 ? top + Math.max(96, height - top - 104 - status) : height - 100];
       }
       if (open.fiche) boxes["la fiche"] = [width - 396, 88, width - 16, height - 96];
-      return { zone, boxes, aside: aside(), tab: folds.includes("tab") };
+      return { zone, boxes, aside: aside(), tab: folds.includes("tab"), map: dataset.map };
     };
   }
 
@@ -810,6 +849,18 @@ describe("grand écran : chaque chantier à risque reste accessible", () => {
       if (steps[0]!.aside) expect(steps.map(({ zone }) => zone)).toEqual([steps[0]!.zone, steps[0]!.zone, steps[0]!.zone]);
       if (open.page && !open.fiche && !open.story) expect(steps[0]!.aside).toBe(height <= 760);
     }
+  });
+
+  it("la minicarte ne s'efface que si la zone placée à côté d'une page l'atteint, à la taille de la carte", () => {
+    const under = (width: number, height: number, cards: number, map?: number, open: Open = { page: true }) => place(width, height, open, cards, map)(false).map;
+    // Partie normale, 128 × 128 : dès un chantier sur une fenêtre basse. Petite carte d'essai : elle reste plus bas.
+    expect(under(761, 501, ONE)).toBe("under");
+    expect(under(934, 501, ONE)).toBe("under");
+    expect(under(761, 501, ONE, 48)).toBe("");
+    // Assez large ou assez haut, ou sans page : elle reste.
+    for (const [width, height] of [[935, 501], [1024, 600], [1440, 900], [761, 760]] as const) expect(under(width, height, ONE), `${width}×${height}`).toBe("");
+    expect(under(761, 501, TWO, 128, {})).toBe("");
+    expect(readFileSync(new URL("../src/ui/fieldbook.css", import.meta.url), "utf8")).toContain(':root[data-map="under"] .minimap { visibility: hidden; }');
   });
 
   it("« Travail » : une ligne entière tient sous son titre, même à son plancher", () => {

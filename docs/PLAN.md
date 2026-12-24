@@ -670,6 +670,13 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-24 — **Un chantier à risque ne prend que sa hauteur, et passe avant
+  la minicarte.** Écran debout, sa ligne s'étirait jusqu'à son plafond au-dessus
+  d'une fiche et l'écrasait. À côté d'une page, il pouvait passer sous la
+  minicarte, qui s'efface alors. Écarté : le raccourcir jusqu'à elle, car sur une
+  carte de 128 cases il ne resterait que 76 px à 761 × 501. Téléphone couché,
+  Travail et Troc cachent portraits et ressources au lieu de les couper, et le
+  bouton quitté au clavier reprend le focus à la fermeture.
 - 2026-12-24 — **Une étiquette du bas est entière ou absente.** Sur petit
   écran, un panneau couvrait la rangée du bas, encore atteinte au clavier.
   Il la cache maintenant dès qu'il la touche ; le fermer la rend, et le
