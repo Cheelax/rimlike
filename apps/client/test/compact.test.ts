@@ -304,6 +304,24 @@ describe("partage de la hauteur sur petit écran", () => {
   });
 });
 
+describe("repères d'une rencontre sur la carte", () => {
+  it("passent sous toute l'interface, qui garde son texte et ses appuis", () => {
+    const read = (file: string) => readFileSync(new URL("../src/" + file, import.meta.url), "utf8");
+    const styles = read("styles.css") + read("ui/colony.css") + read("ui/fieldbook.css");
+    const level = (sheet: string, selector: string) => [...sheet.matchAll(new RegExp(`(?:^|\\n) *\\${selector} \\{([^}]*)\\}`, "g"))]
+      .flatMap(([, rule]) => [...rule.matchAll(/z-index: (\d+)/g)].map((m) => Number(m[1])));
+    expect(level(read("stars.css"), ".star-marker")).toEqual([0]);
+    for (const name of [".status-stack", ".colony-status", ".tool-hint", ".colonist-bar", ".resource-strip", ".minimap", ".colony-header", ".command-dock", ".first-steps", ".toasts", ".notice"]) {
+      const levels = level(styles, name);
+      expect(levels.length, name).toBeGreaterThan(0);
+      expect(Math.min(...levels), name).toBeGreaterThan(0);
+    }
+    // Rien ne se devine à travers une alerte, même éteinte.
+    expect(styles).toContain(".colony-status .danger { background: #542c28;");
+    expect(styles).toContain(".raid-status:disabled:not(:has(.aid-sent)) { filter: brightness(.7); }");
+  });
+});
+
 describe("grand écran : feuillets et rangée du bas", () => {
   const css = readFileSync(new URL("../src/ui/fieldbook.css", import.meta.url), "utf8");
   const colony = readFileSync(new URL("../src/ui/colony.css", import.meta.url), "utf8");

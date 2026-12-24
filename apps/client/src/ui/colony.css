@@ -48,7 +48,7 @@ button { -webkit-tap-highlight-color: transparent; }
 .status-stack, .status-alerts { display: contents; }
 .colony-status > * { padding: 6px 9px; background: #202721e8; border: 1px solid #6e775644; border-radius: 5px; color: var(--ui-muted); }
 .colony-status button { color: var(--ui-accent); }
-.colony-status .danger { background: #542c28ef; color: #ffb09b; border-color: #b8644755; }
+.colony-status .danger { background: #542c28; color: #ffb09b; border-color: #b8644755; }
 .colony-status .passage-risk { display: flex; flex-wrap: wrap; gap: 5px; max-width: 310px; padding: 9px; background: #422923f5; border: 1px solid #ff8863; border-radius: 9px; white-space: normal; }
 .passage-risk small { width: 100%; color: #fff1d2; line-height: 1.4; }
 .passage-risk strong { width: 100%; color: #ffe4d9; font-size: 13px; }
@@ -61,7 +61,7 @@ button { -webkit-tap-highlight-color: transparent; }
 .passage-risk[data-result] strong { color: #fff6e3; }
 .colony-status .raid-status { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; white-space: normal; }
 .colony-status .raid-status strong { color: #ffe4d9; font-size: 12px; }
-.colony-status .raid-status:hover { border-color: #ffb09b; background: #66342eef; }
+.colony-status .raid-status:hover { border-color: #ffb09b; background: #66342e; }
 .colonist-bar { top: 135px; left: 16px; right: 200px; max-width: none; flex-wrap: nowrap; gap: 7px; padding: 3px 1px 6px; overflow-x: auto; z-index: 2; scrollbar-width: thin; }
 .colonist-badge { display: grid; grid-template-columns: 30px minmax(40px, 1fr); grid-template-rows: 24px 7px; align-items: center; column-gap: 8px; row-gap: 2px; width: 116px; min-width: 116px; padding: 8px; border: 1px solid #6b7351aa; border-radius: 8px; color: var(--ui-text); background: #202721ef; text-align: left; }
 .colonist-badge:hover { background: var(--ui-raised); }
@@ -159,7 +159,7 @@ body { --panel-top: 205px; }
 .diagnostics { padding: 10px; background: #0002; border-radius: 7px; color: var(--ui-muted); font-size: 11px; overflow-wrap: anywhere; }
 .diagnostics summary { cursor: pointer; font-size: 12px; }
 .faction-relation.hostile, .faction-relation.wary, .faction-relation.ally { background: transparent; }
-.tool-hint { bottom: 125px; max-width: min(600px, calc(100% - 36px)); color: var(--ui-muted); background: #202721f0; border: 1px solid #64705255; padding: 8px 12px; text-align: center; line-height: 1.5; }
+.tool-hint { z-index: 1; bottom: 125px; max-width: min(600px, calc(100% - 36px)); color: var(--ui-muted); background: #202721f0; border: 1px solid #64705255; padding: 8px 12px; text-align: center; line-height: 1.5; }
 /* Grand écran, tiroir ouvert : l'urgence passe sur le titre de la colonie, que le tiroir n'atteint jamais. */
 @media (min-width: 761px) and (min-height: 501px) {
   body:has(.command-drawer) .colony-status:has(> .vital) { z-index: 4; }
@@ -367,7 +367,7 @@ body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-hei
 /* L'ordre parti reste net à la place de son bouton. */
 .aid-buttons button:disabled:has(.aid-sent) { opacity: 1; background: #ffe4a8; color: #5b2e13; }
 .colony-status .raid-status:disabled { cursor: default; }
-.colony-status .raid-status:disabled:not(:has(.aid-sent)) { opacity: .6; }
+.colony-status .raid-status:disabled:not(:has(.aid-sent)) { filter: brightness(.7); }
 .aid-sent { font-weight: 600; }
 .first-aid .aid-warning { color: var(--ui-accent); font-weight: bold; }
 

@@ -670,6 +670,17 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-24 — **Une annulation refusée ne se tait plus, et l'urgence passe
+  devant les repères.** Dans une même pause, envoyer un secouriste à un
+  blessé puis annuler l'ordre d'un autre promettait « s'applique à la
+  reprise », alors que le premier ordre périmait l'annulation. Elle attend
+  maintenant qu'il soit appliqué ; annuler puis envoyer passe toujours. Le
+  refus se lit à l'absence de la ligne que le moteur écrit au Journal, et non
+  plus au numéro de secours, qu'un autre joueur peut changer. Rien n'est
+  renvoyé. Le repère « ✦ » d'une rencontre couvrait les étiquettes et prenait
+  leur appui : il passe sous l'interface plutôt que de disparaître à son
+  approche, et reste entier ailleurs. Moteur, protocole et sauvegardes
+  inchangés.
 - 2026-12-24 — **Les fiches de secours se lisent sans faute ni contradiction.**
   « L'ordre de Antoine » : les phrases de secours ne placent plus de prénom
   après « de », plutôt que d'ajouter une règle d'élision au client. En pause,
@@ -688,8 +699,7 @@ est un joueur de plus, présent partout.
   premier secours passent par la garde des pages du carnet, un seul à la fois,
   tous blessés confondus : chaque ordre appliqué change le numéro de secours
   et périme les autres. L'ordre appliqué ouvre la suite, un refus redonne la
-  main après 120 ticks et le dit. Annuler ne change pas ce numéro et n'attend
-  donc pas. Une reconnexion redonne la main partout, car un choix peut n'être
+  main après 120 ticks et le dit. Une reconnexion redonne la main partout, car un choix peut n'être
   jamais parti ; son compte reste dans l'avertissement. Celui-ci s'affiche
   aussi sur les cartes de connexion après « Réessayer », lu dans le compte
   gardé par l'onglet. L'attente devant une salle pleine est annoncée à

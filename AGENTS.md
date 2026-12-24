@@ -280,7 +280,12 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   de `sentLine`, qui ne le dit jamais appliqué. Sans effet au bout de 120 ticks, la page redonne la main.
   Une reconnexion la redonne aussi : le compte de l'ordre passe à l'avertissement. Les ordres de secours
   suivent la même règle par `aidButton` (page `aidTiming.ts::aidPage` : le numéro de secours, que chaque ordre appliqué change),
-  sur la fiche comme sur l'étiquette de grand écran, et la fiche signale un ordre resté sans effet (`lapsed`).
+  sur la fiche comme sur l'étiquette de grand écran. Annuler ne change pas ce numéro mais le porte : l'annulation
+  attend l'ordre déjà parti (`after`), alors qu'un envoi peut suivre une annulation dans la même pause.
+  Tout ordre de secours passe à `decide` sa preuve (`aidProof`, texte du Journal écrit par le moteur) :
+  `aidLapsed` signale celui dont elle manque, dix secondes réelles, sur la fiche ou dans la rangée, sans rien renvoyer.
+- Repère d'une rencontre (`.star-marker`) : niveau 0, au-dessus de la carte et sous toute l'interface. Un élément
+  du HUD a donc un `z-index` d'au moins 1, et le fond d'une alerte est opaque.
   Le fond de survol des feuillets reste sous `@media (hover: hover)` : au doigt, il colle après l'appui.
 - Phrases de secours : `aidTiming.ts::aidPhrase`. Un prénom n'y suit jamais « de » ni « que »
   (« l'ordre donné à Antoine »), faute d'élision dans le client. En solo sans survivant (`colonyLost`,

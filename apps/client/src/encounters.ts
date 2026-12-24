@@ -65,6 +65,8 @@ export function choiceLeft(kind: keyof typeof RANKS, data: Row): number | undefi
 export interface SentChoice {
   readonly choice: string;
   readonly tick: number;
+  /** Ordre de secours : texte du Journal qui prouve son effet (`aidTiming.ts::aidProof`). */
+  readonly proof?: string;
 }
 
 /** Au-delà (2 s à ×1), l'ordre a été refusé ou perdu : la page redonne la main. */
@@ -75,9 +77,9 @@ export function awaiting(sent: SentChoice | undefined, tick: number): sent is Se
   return sent !== undefined && tick - sent.tick <= SENT_TICKS;
 }
 
-/** Choix parti resté sans effet, signalé dix secondes sans conclure : un réseau lent peut encore le rendre. */
-export function lapsed(sent: SentChoice | undefined, tick: number): string | undefined {
-  return sent !== undefined && tick - sent.tick > SENT_TICKS && tick - sent.tick <= 6 * SENT_TICKS ? sent.choice : undefined;
+/** Choix parti resté sans effet, signalé dix secondes réelles sans conclure : un réseau lent peut encore le rendre. */
+export function lapsed(sent: SentChoice, tick: number, speed = 1): boolean {
+  return tick - sent.tick > SENT_TICKS && tick - sent.tick <= (1 + 5 * speed) * SENT_TICKS;
 }
 
 /** État du choix parti, jamais annoncé comme appliqué. `cut` : connexion tombée, rien ne dit même qu'il soit parti. */

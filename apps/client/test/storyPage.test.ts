@@ -72,6 +72,12 @@ describe("choix retenu en pause", () => {
     expect(buttons.find(([label]) => label.includes("Décider plus tard"))![1]).not.toContain("disabled");
   });
 
+  it("connexion tombée : le choix n'est dit ni envoyé ni retenu", () => {
+    const html = render(shade(), { sent: 0, cut: true });
+    expect(html).toContain("Connexion coupée · à vérifier au retour");
+    expect(html).not.toMatch(/Choix (envoyé|retenu)/);
+  });
+
   it("n’en montre aucun avant l’appui ni une fois la décision prise", () => {
     for (const html of [render(shade()), render(shade("5 s engagées chacun"), { sent: 0, paused: true })]) {
       expect(html).not.toContain("aria-pressed");
@@ -101,16 +107,18 @@ describe("choix retenu en pause", () => {
     expect(app).not.toMatch(/issue\(encode(Reunion|Stone|Stars|TeachBuild|AssignBuild|HarvestMeal|Frost|BringFodder|Beacon|ChooseStory|HostTraveler|AidTraveler|ReplaceMedic|MedicSupport|FirstAid)\(/);
     // La fiche et l'étiquette de grand écran partagent le bouton, qui s'éteint dès le premier appui.
     expect(app.match(/encode(ReplaceMedic|MedicSupport|FirstAid)\(/g)).toHaveLength(3);
-    expect(app).toContain("disabled={sent !== undefined} onClick={send}");
+    expect(app).toContain("disabled={(sent ?? sentOn(after)) !== undefined} onClick={send}");
+    // « Annuler l'ordre » attend aussi l'ordre déjà parti, qui le périmerait, et la fiche dit pourquoi.
+    expect(app).toMatch(/cancel \? "Annuler l’ordre" : "Envoyer " \+ stats\.names\[h\.id\], undefined, aidPage\(aid\)\);/);
+    expect(app).toContain("{helpers.length > 0 && !net?.atRisk && sentOn(aidPage(aid)) && <div");
+    expect(app).toContain("Les autres, annulation comprise, se donnent ensuite");
+    // Chacun des trois ordres porte la preuve qui permet d'en signaler le refus.
+    expect(app.match(/aidProof\(stats\.names\[h\.id\], stats\.names\[(id|patient!)\](, cancel)?\)/g)).toHaveLength(3);
     // Une reconnexion rend la main : rien ne dit que l'ordre d'avant soit parti.
     const back = app.slice(app.indexOf("lastReconnectNotified = state.lastReconnectAt;"), app.indexOf("unsent: state.lastReconnectLostCommands"));
     expect(back).toContain("showSent(sentRef.current = {})");
-    // Le soutien d'avant la coupure ne reste pas « en attente de confirmation ».
-    expect(back).toContain("setSupportRequest(undefined)");
     // Soutien retenu en pause : son bouton le dit, la fiche n'annonce pas en plus une confirmation à venir.
-    expect(app).toContain("const supportSent = aidState === 5 && helpers.length > 0 && sentOn(aidPage(aid)) !== undefined;");
-    expect(app).toContain("{pending && !supportSent && <div");
-    expect(app).toContain("!net?.atRisk && sentOn(aidPage(aid)) && <div");
+    expect(app).not.toContain("En attente de confirmation du soutien");
     // Le survol qui colle au doigt ne peut plus passer pour un choix.
     const css = readFileSync(new URL("../src/ui/fieldbook.css", import.meta.url), "utf8");
     expect(css).toContain("@media (hover: hover) {\n  .first-steps button:where(:enabled):hover");

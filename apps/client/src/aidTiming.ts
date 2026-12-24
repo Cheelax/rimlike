@@ -1,3 +1,5 @@
+import { lapsed, type SentChoice } from "./encounters";
+
 /** Temps réel théorique à la vitesse choisie, même en pause. */
 export function aidTime(ticks: number, speed: number) {
   const seconds = ticks / (60 * speed);
@@ -31,10 +33,30 @@ export function aidRows(aid: Uint32Array) {
 /**
  * Page d'un ordre de secours (`decide`, App.tsx). Le moteur refuse tout ordre dont le numéro est
  * périmé, et chacun de ceux qu'il applique le change : un seul à la fois, tous blessés confondus.
- * Annuler (`cancelled`, le secouriste) ne le change pas et a donc sa propre page.
+ * Annuler (`cancelled`, le secouriste) ne le change pas et a donc sa propre page, mais porte ce numéro
+ * comme les autres : donnée après un ordre du même numéro, l'annulation serait refusée. Elle l'attend.
  */
 export function aidPage(row: Uint32Array, cancelled?: number): string {
   return cancelled === undefined ? "aid " + row[0] : `aid ${row[0]} ${cancelled}`;
+}
+
+/** Ce que le moteur écrit au Journal quand un ordre de secours prend effet (`rescue.rs::aid_note`). */
+export function aidProof(medic: string, patient: string, cancel = false): string {
+  return `${medic} → ${patient} · ${cancel ? "annulé" : "ordre reçu"}`;
+}
+
+/**
+ * Ordres de secours restés sans effet, quel que soit le numéro courant : celui d'un autre joueur a pu le changer.
+ * Seul le Journal prouve l'effet. Un ordre redonné remplace le premier.
+ */
+export function aidLapsed(sent: Readonly<Record<string, SentChoice>>, log: readonly { tick: number; text: string }[], tick: number, speed: number): string[] {
+  const orders = Object.values(sent);
+  return orders.filter((sent) => {
+    const { choice, proof, tick: at } = sent;
+    return proof !== undefined && lapsed(sent, tick, speed)
+      && !log.some((e) => e.tick >= at && e.text.includes(proof))
+      && !orders.some((o) => o.choice === choice && o.tick > at);
+  }).map((order) => order.choice);
 }
 
 /** Phrases des ordres de secours. Le prénom ne suit jamais « de » ni « que » : ni « de Antoine », ni élision à calculer. */

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { beforeAll, expect, it } from "vitest";
 import { initSync } from "../src/wasm/sim.js";
 import { SimHandle } from "../src/sim/SimHandle";
-import { aidPage, aidRows } from "../src/aidTiming";
+import { aidPage, aidProof, aidRows } from "../src/aidTiming";
 import { encodeFirstAid, encodeHarvestMeal, encodeTeachBuild, encodeReplaceMedic } from "../src/sim/commands";
 import { SimRunner } from "../src/worker/SimRunner";
 
@@ -178,11 +178,23 @@ it("un remplacement refusé garde sa page, un appliqué en ouvre une autre et p�
     const done = sim.firstAid(3);
     expect(aidRows(done)[0].id).toBe(helper.id);
     expect(aidPage(done)).not.toBe(aidPage(after));
-    // L'annulation ne change pas le numéro : elle n'attend pas les autres et ne les bloque pas.
-    sim.applyEncoded(encodeFirstAid(done[0], done[1], 3, helper.id, aidRows(done)[0].job, true));
+    const notes = () => Object.values(sim.storyNotes()).flat().join(" | ");
+    const proof = (cancel: boolean) => aidProof(sim.pawnName(helper.id), sim.pawnName(3), cancel);
+    expect(notes()).toContain(proof(false));
+    // Annulation donnée après un ordre du même numéro, dans la même pause : refusée sans un mot. Elle doit donc l'attendre.
+    sim.applyEncoded(encodeFirstAid(after[0], after[1], 3, helper.id, aidRows(done)[0].job, true));
     sim.step(1);
-    expect(aidPage(sim.firstAid(3))).toBe(aidPage(done));
-    expect(aidPage(done, helper.id)).not.toBe(aidPage(done));
+    expect(sim.firstAid(3)[2]).toBe(2);
+    expect(notes()).not.toContain(proof(true));
+    // Dans l'autre sens, les deux passent au même pas : annuler ne change pas le numéro.
+    const now = sim.firstAid(3);
+    expect(aidPage(now, helper.id)).not.toBe(aidPage(now));
+    sim.applyEncoded(encodeFirstAid(now[0], now[1], 3, helper.id, aidRows(now)[0].job, true));
+    sim.applyEncoded(encodeFirstAid(now[0], now[1], 3, helper.id, 0, false));
+    sim.step(1);
+    expect(notes()).toContain(proof(true));
+    expect(sim.firstAid(3)[2]).toBe(2);
+    expect(aidPage(sim.firstAid(3))).not.toBe(aidPage(now));
   } finally { sim.dispose(); }
 });
 

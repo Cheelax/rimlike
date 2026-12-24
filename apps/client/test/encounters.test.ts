@@ -186,8 +186,9 @@ describe("choix parti, en attente du moteur", () => {
     expect([499, 500, 620, 621].map((tick) => awaiting(sent, tick))).toEqual([true, true, true, false]);
     // Trois appuis en pause : le tick n'avance pas, seul le premier passe la garde.
     expect([500, 500].map((tick) => awaiting(sent, tick))).toEqual([true, true]);
-    expect([500, 620, 621, 1220, 1221].map((tick) => lapsed(sent, tick))).toEqual([undefined, undefined, "0", "0", undefined]);
-    expect(lapsed(undefined, 621)).toBeUndefined();
+    expect([500, 620, 621, 1220, 1221].map((tick) => lapsed(sent, tick))).toEqual([false, false, true, true, false]);
+    // Dix secondes à lire, même à ×10.
+    expect([621, 1221, 6620, 6621].map((tick) => lapsed(sent, tick, 10))).toEqual([true, true, true, false]);
   });
 
   it("ne le dit jamais appliqué", () => {

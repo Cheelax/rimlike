@@ -1,6 +1,24 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import { aidComparison, aidPhrase, aidRows, aidTime } from "../src/aidTiming";
+import { aidComparison, aidLapsed, aidPhrase, aidProof, aidRows, aidTime } from "../src/aidTiming";
+
+test("un ordre de secours sans effet se signale même quand le numéro a changé, annulation comprise", () => {
+  const cancel = { choice: aidPhrase.cancel("Luc"), tick: 500, proof: aidProof("Luc", "Ana", true) };
+  const send = { choice: aidPhrase.treat("Rosa", "Bo"), tick: 500, proof: aidProof("Rosa", "Bo") };
+  const applied = { tick: 500, text: "Secours · Rosa → Bo · ordre reçu (+0 s)" };
+  // Les deux dans la même pause : « Bo » passe, l'annulation non. Seule celle-ci est signalée.
+  const sent = { "aid 4": send, "aid 4 2": cancel, "story 1": { choice: "0", tick: 500 } };
+  expect(aidLapsed(sent, [applied], 620, 1)).toEqual([]);
+  expect(aidLapsed(sent, [applied], 621, 1)).toEqual([cancel.choice]);
+  // L'arrêt de Luc écrit au Journal prouve l'annulation. Un arrêt plus ancien, ou celui d'un autre, ne prouve rien.
+  const stopped = "Secours · Luc → Ana · annulé · retour au triage (+5,9 s)";
+  expect(aidLapsed(sent, [applied, { tick: 501, text: stopped }], 621, 1)).toEqual([]);
+  expect(aidLapsed(sent, [applied, { tick: 499, text: stopped }], 621, 1)).toEqual([cancel.choice]);
+  expect(aidLapsed(sent, [applied, { tick: 501, text: "Secours · Luc → Ana · ordre reçu (+0 s)" }], 621, 1)).toEqual([cancel.choice]);
+  // L'ordre d'un autre joueur est passé le premier : le mien est signalé, puis oublié quand je le redonne.
+  expect(aidLapsed({ "aid 4": send }, [], 700, 1)).toEqual([send.choice]);
+  expect(aidLapsed({ "aid 4": send, "aid 5": { ...send, tick: 690 } }, [], 700, 1)).toEqual([]);
+});
 
 test("les phrases de secours se lisent avec tout prénom, à voyelle, à accent ou à consonne", () => {
   for (const name of ["Antoine", "Élise", "Inès", "Hugo", "Yann", "Rosa"]) {
@@ -19,6 +37,8 @@ test("les phrases de secours se lisent avec tout prénom, à voyelle, à accent 
   expect(app).not.toMatch(/(?<!réservation )\b(de|que) (\$?\{|" \+ )stats\.names\[/);
   // L'annulation et le refus d'annuler lisent la même phrase.
   expect(app).toContain("cancel ? aidPhrase.cancel(stats.names[h.id])");
+  // Une fiche donne l'heure de la partie, pas le numéro du pas.
+  expect(app).not.toContain("{e.tick} ·");
 });
 
 test("la marge suit la vitesse et distingue les égalités", () => {

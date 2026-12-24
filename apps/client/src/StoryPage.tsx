@@ -1,6 +1,6 @@
 import { sentLine } from "./encounters";
 
-export function StoryPage({ data, folded, fold, compact, returning, sent, paused, choose, focus, tool, contract, back, close, other, aid, requested }: {
+export function StoryPage({ data, folded, fold, compact, returning, sent, paused, choose, focus, tool, contract, back, close, other, aid, requested, cut }: {
   data: string[];
   folded: boolean;
   fold: (folded: boolean) => void;
@@ -10,6 +10,8 @@ export function StoryPage({ data, folded, fold, compact, returning, sent, paused
   /** Choix déjà parti pour cette page, au format de `choose`. Lui seul reste enfoncé. */
   sent?: number;
   paused?: boolean;
+  /** Connexion tombée : rien ne dit que le choix soit parti. */
+  cut?: boolean;
   aid?: () => void;
   requested?: boolean;
   tool: (name: "mine" | "stockpile" | "select") => void;
@@ -59,7 +61,7 @@ export function StoryPage({ data, folded, fold, compact, returning, sent, paused
         <span>{deadline ?? (person
           ? `Encore ${seconds} s à ×1. Sans réponse, la vie reprend son cours.`
           : `Dépôt 20 s après le choix à ×1. Sans réponse dans ${seconds} s, vous gardez vos réserves.`)}</span>
-        {gone && <p className="sent-choice" role="status">{sentLine(!!paused)}</p>}
+        {gone && <p className="sent-choice" role="status">{sentLine(!!paused, undefined, cut)}</p>}
         {[left, right].map((label, index) => returning && index === 0 ? null :
           <button key={index} {...option(returning ? 4 : index, !!data[11 + index])}>
             <b>{label}</b><br />{data[9 + index]}
