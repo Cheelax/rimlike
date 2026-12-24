@@ -36,6 +36,8 @@ export interface Heights {
   readonly alerts: number;
   readonly row: number;
   readonly hint: number;
+  /** Colons qu'un chantier enfermerait, au-dessus de la rangée, 5 px d'écart compris. */
+  readonly risks?: number;
   /** `GUIDE_TAB` si « Premiers pas » est affiché. */
   readonly guide?: number;
   /** Haut du feuillet ouvert, 0 sans feuillet. */
@@ -58,18 +60,18 @@ export function foldsFor(h: Heights, sideways: boolean, beside: boolean, narrow:
   const fold = (name: Fold, need: number, free: number) => {
     if (need + (before.split(" ").includes(name) ? 20 : 0) > free) folds.push(name);
   };
-  const guide = h.guide ?? 0;
+  const guide = h.guide ?? 0, risks = h.risks ?? 0;
   /** Place du guide à son emplacement, puis avec ce que les replis lui rendent. */
   let room: number, left: number;
   if (sideways) {
     const free = (roof: number) => h.window - 65 - roof;
-    const alerts = beside ? h.alerts : 0, least = alerts + Math.min(h.row, TAG);
+    const alerts = (beside ? h.alerts : 0) + risks, least = alerts + Math.min(h.row, TAG);
     fold("portraits", alerts + h.row + h.hint, free(162));
     if (h.hint > 0) fold("hint", least + h.hint, free(104));
     fold("resources", least, free(104));
     left = room = beside ? Infinity : h.window - 120 - h.alerts;
   } else {
-    room = h.window - (narrow ? 221 + 87 : 205 + 101) - h.alerts - h.row - h.hint;
+    room = h.window - (narrow ? 221 + 87 : 205 + 101) - h.alerts - risks - h.row - h.hint;
     left = beside ? Infinity : room;
     // Le titre monte à la place de ce qui se replie.
     const free = (name: Fold, height: number) => {
@@ -79,7 +81,7 @@ export function foldsFor(h: Heights, sideways: boolean, beside: boolean, narrow:
     free("portraits", narrow ? 221 - 155 : 205 - 135);
     if (h.hint > 0) free("hint", h.hint);
     // Sous un feuillet à son plancher, la consigne passerait dessous : elle attend.
-    if (h.sheet && h.hint > 0) fold("hint", SHEET_LEAST, h.window - h.sheet - (narrow ? 92 : 109) - h.alerts - h.row - h.hint);
+    if (h.sheet && h.hint > 0) fold("hint", SHEET_LEAST, h.window - h.sheet - (narrow ? 92 : 109) - h.alerts - risks - h.row - h.hint);
     free("resources", narrow ? 155 - 107 : 135 - 88);
   }
   fold("guide", GUIDE_ROOM, room);
@@ -130,7 +132,10 @@ export function fitHud(): boolean {
   const root = document.documentElement, compact = query().matches;
   const tall = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)]
     .reduce((sum, e) => sum + (e.offsetHeight && e.offsetHeight + 5), 0);
-  const row = document.querySelector<HTMLElement>(".status-stack > .colony-status");
+  /** Hauteur naturelle, même bornée et défilante. */
+  const natural = (e: HTMLElement | null) => e ? e.scrollHeight + e.offsetHeight - e.clientHeight : 0;
+  const row = document.querySelector<HTMLElement>(".status-stack > .colony-status:not(.status-risks)");
+  const risks = natural(document.querySelector<HTMLElement>(".status-risks"));
   const heights = {
     window: window.innerHeight,
     guide: document.querySelector(".first-steps:not(.traveler, .beacon-page, .aid-panel)") ? GUIDE_TAB : 0,
@@ -138,8 +143,8 @@ export function fitHud(): boolean {
     alerts: tall(".status-alarm"),
     // Grand écran, la consigne est une étiquette de la rangée : sa hauteur y est déjà comptée.
     hint: compact ? tall(".tool-hint") : 0,
-    // Sa hauteur naturelle, même quand elle est bornée et défile.
-    row: row ? row.scrollHeight + row.offsetHeight - row.clientHeight : 0,
+    risks: risks && risks + 5,
+    row: natural(row),
   };
   const desk = compact ? null : deskHud();
   // Petit écran, « Premiers pas » masqué ou rendu : les replis se recalculent sans leur marge.

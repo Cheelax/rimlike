@@ -306,6 +306,9 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
   body .first-steps:is(.traveler, .beacon-page)[data-open="true"] > *, .status-held > * { animation: sheet-lands .35s step-end; }
   .colony-status.status-held { white-space: normal; }
   .status-held button { min-height: 44px; }
+  /* Feuillet ouvert : les boutons d'une dernière issue défilent chez elle plutôt que de pousser l'urgence dessous. */
+  body:has(:is(.traveler, .beacon-page)[data-open="true"], .aid-panel) .status-risks { max-height: max(96px, 100dvh - 570px); }
+  body:has(:is(.traveler, .beacon-page)[data-open="true"], .aid-panel) .status-alerts:has(.vital) + .status-risks { max-height: max(52px, 100dvh - 570px); }
   body .first-steps:is(.traveler, .beacon-page) { max-height: 47dvh; padding: 0 12px 10px; z-index: 5; overscroll-behavior: contain; }
   body .first-steps:is(.traveler, .beacon-page) .first-steps-heading { position: sticky; top: 0; z-index: 1; margin: 0 -12px; padding: 6px 12px; background: #fbf0d7fc; }
   body .first-steps:is(.traveler, .beacon-page) .first-steps-heading strong { flex: 1; min-width: 0; }

@@ -180,6 +180,27 @@ describe("partage de la hauteur sur petit écran", () => {
     expect(app).toContain("{!compact && ownTag}");
   });
 
+  it("la ligne d'une dernière issue compte dans la hauteur, repliée ou ouverte", () => {
+    // Titre sur deux lignes, puis ouvert avec ses boutons.
+    for (const risks of [57, 160]) {
+      for (let window = 568; window <= 900; window += 4) for (const alerts of [0, ALARM]) {
+        const { folds } = foldsFor({ window, alerts, hint: 0, row: BASILE, risks, guide: GUIDE_TAB }, false, false, true);
+        if (folds.includes("tab") || !folds.includes("guide")) continue;
+        const top = folds.includes("resources") ? 107 : folds.includes("portraits") ? 155 : 221;
+        expect(top + GUIDE_TAB, `${window} ${alerts} ${risks}`).toBeLessThanOrEqual(window - 87 - alerts - risks - BASILE);
+      }
+      // Téléphone couché : la pile de gauche tient sous ce qui reste affiché.
+      for (const [, window] of couched) {
+        const { folds } = foldsFor({ window, alerts: ALARM, hint: 0, row: BASILE, risks: 57 }, true, false, false);
+        const roof = folds.includes("resources") ? 56 : folds.includes("portraits") ? 104 : 162;
+        expect(window - 65 - roof, String(window)).toBeGreaterThanOrEqual(57 + BASILE);
+      }
+    }
+    // 360 × 568, avec un feuillet à son plancher : ouverte, elle ne le touche pas.
+    const [, most] = /\.status-risks \{ max-height: max\((\d+)px, 100dvh - 570px\); \}/.exec(css)!.map(Number);
+    expect(155 + SHEET_LEAST).toBeLessThanOrEqual(568 - 82 - most - 5 - BASILE);
+  });
+
   it("la consigne de l'outil passe sous le feuillet ouvert, ou attend s'il est à son plancher", () => {
     const HINT_LINE = 35;
     for (const [narrow, top, below] of [[true, 155, 92], [true, 220, 92], [false, 204, 109], [false, 268, 109]] as const) {
@@ -468,7 +489,7 @@ describe("grand écran : aucun élément n'en couvre un autre, aux limites des d
     vi.stubGlobal("window", { innerWidth: width, innerHeight: height, matchMedia: () => ({ matches: false }) });
     vi.stubGlobal("document", {
       documentElement: { dataset, style: { setProperty: () => {} } }, querySelectorAll: () => [],
-      querySelector: (s: string) => s === ".status-stack > .colony-status"
+      querySelector: (s: string) => s === ".status-stack > .colony-status:not(.status-risks)"
         ? { scrollHeight: row, offsetHeight: 0, clientHeight: 0, childElementCount: 3, querySelector: () => null }
         : s === ".beacon-page:not(.frost-return)" ? (page ? { getAttribute: () => "page " + row } : null)
           : s === ".traveler" ? (story ? { ...at(width - 330), getAttribute: (name: string) => name === "data-open" ? "true" : "carnet " + row } : null)
@@ -584,7 +605,7 @@ describe("mesure du HUD", () => {
     vi.stubGlobal("document", {
       documentElement: { dataset, style: { setProperty: (name: string, value: string) => style.set(name, value) } },
       querySelectorAll: (s: string) => (s === ".status-alarm" && state.alerts ? [{ offsetHeight: state.alerts - 5 }] : []),
-      querySelector: (s: string) => s === ".status-stack > .colony-status" ? row
+      querySelector: (s: string) => s === ".status-stack > .colony-status:not(.status-risks)" ? row
         : s === ".status-stack" ? { offsetHeight: (state.alerts ?? 0) + state.row }
           : s === ".beacon-page:not(.frost-return)" ? (state.page ? { getAttribute: () => state.page } : null)
             : s === ".meal-return, .frost-return" ? (state.reminder ? {} : null)

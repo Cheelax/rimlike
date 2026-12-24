@@ -227,6 +227,12 @@ body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-hei
   .status-alarm > * { flex: 1; }
   /* Une alerte à boutons se lit en entier, sans défiler de côté. */
   .colony-status :is(.passage-risk, .prairie) { max-width: 100%; }
+  /* Dernière issue : le titre, donc le nom et son numéro, tient d'emblée. Les boutons s'ouvrent dessous. */
+  .status-risks { flex-direction: column; max-height: 40dvh; overflow: hidden auto; }
+  .colony-status details.passage-risk { display: block; padding: 0; }
+  .passage-risk summary { min-height: 44px; padding: 7px 9px; cursor: pointer; line-height: 1.35; }
+  .passage-risk > div { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 9px 9px; }
+  .passage-risk > div > button { min-height: 44px; }
   /* Un panneau ne couvre ni l'urgence ni l'annonce : elles passent au-dessus, il commence dessous. */
   body:has(.has-panel) { --panel-alerts: var(--alert-height, 0px); }
   body:has(.has-panel) .status-stack { z-index: 3; }
@@ -371,6 +377,10 @@ body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-hei
 .colony-status .raid-status:disabled { cursor: default; }
 .colony-status .raid-status:disabled:not(:has(.aid-sent)) { filter: brightness(.7); }
 .aid-sent { font-weight: 600; }
+/* Collé au bas de la fiche, et rouge comme une alerte. Le secours réellement en cours a sa ligne verte. */
+.aid-unconfirmed { position: sticky; bottom: -1px; z-index: 1; flex: none; font-size: 12px; line-height: 1.35; color: #ffe4d9; background: #542c28; box-shadow: 0 20px 0 #542c28; }
+.aid-unconfirmed p { margin: 0; padding: 4px 9px; }
+.aid-unconfirmed .aid-running { color: #e4f5e6; background: #203d32; }
 .first-aid .aid-warning { color: var(--ui-accent); font-weight: bold; }
 
 .first-steps.aid-panel { left: auto; right: 16px; top: 180px; max-height: calc(100dvh - 290px); z-index: 6; width: min(335px, calc(100% - 32px)); background: var(--ui-panel); font-size: 13px; }

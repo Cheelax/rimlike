@@ -247,7 +247,8 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   Téléphone couché, `alarm` et `held` (`.status-alerts`) passent en haut à droite, au-dessus de
   « Premiers pas », sauf si un feuillet ou un panneau y est. `--roof` borne la pile de gauche. Un panneau masque « Premiers pas ».
   Panneau ouvert, elles passent au-dessus de lui (`--panel-alerts`), sauf couché à côté d'un
-  panneau étroit.
+  panneau étroit. Petit écran, `risks` donne à chaque colon qu'un chantier enfermerait sa ligne au-dessus de la
+  rangée : le nom entier d'emblée, les boutons à l'ouverture. Ne pas la remettre dans la rangée, qui la coupe.
 - `ui/compact.ts::foldsFor` partage la hauteur d'un petit écran, `fitHud` la mesure à chaque
   rendu. Si elle manque, il replie dans l'ordre portraits, consigne de l'outil, ressources
   (`data-fold` sur `:root`), et « Premiers pas » se réduit à son titre, entier ou caché
@@ -284,7 +285,9 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   attend l'ordre déjà parti (`after`), alors qu'un envoi peut suivre une annulation dans la même pause.
   Tout ordre de secours passe à `decide` les identités visées. Le Worker joue le pas sur deux copies, sans puis avec
   l'ordre à son rang (`SimHandle.changes`) : un ordre refusé ne change rien. `effective` ne revient que pour lui.
-  `aidLapsed` signale celui qui n'a pas cette preuve, dix secondes réelles, sur la fiche ou dans la rangée, sans rien renvoyer.
+  `aidLapsed` signale celui qui n'a pas cette preuve, dix secondes réelles, sans rien renvoyer : fiche ouverte, `AidUnconfirmed`
+  le colle au bas de la fiche, visible sans défiler, à côté du secours en cours lu par identité (`firstAid`) ; sinon il
+  prend une ligne fixe sur petit écran, la rangée sur grand écran. Un avis n'est vu que s'il est à l'écran, pas s'il est dans la page.
   Ne jamais prouver un effet par un texte du Journal ou un prénom : deux colons peuvent porter le même.
 - Homonymes : `SimRunner.namesFor` ajoute leur numéro (« Marie n°3 ») dans `frame.names`, donc partout. Ne pas ajouter
   l'identifiant à côté d'un nom. Les textes écrits par le moteur gardent le prénom seul.

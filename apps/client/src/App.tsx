@@ -32,6 +32,7 @@ import { FirstStepsPanel } from "./FirstStepsPanel";
 import { restoredJournal, storyEntry } from "./travelerJournal";
 import { Prairie } from "./Prairie";
 import { AidPanel } from "./AidPanel";
+import { AidUnconfirmed } from "./AidUnconfirmed";
 import { StoryPage } from "./StoryPage";
 import { awaiting, CHOICE, choiceLeft, choiceWaits, contractDue, ENDED, frontSheet, heldSheet, newsOf, rankOf, sentLine, storyRank, type AidAim, type SentChoice, type Sheet, type SheetId } from "./encounters";
 import { clearBand, hudRects, useCompact, useTouch } from "./ui/compact";
@@ -3906,11 +3907,11 @@ export function App() {
       <span>{stats.names[faster.id]} cesse de se défendre. Le trajet initial sera abandonné.</span>
     </>, "raid-status danger")}
   </>;
+  /** Sans fiche de colon ouverte, un ordre de secours resté sans effet se lit ici. */
+  const lostTag = patient === undefined && aidLost.length > 0 && aidLost.map(({ choice, aid }) => <div key={aid?.order} role="status" className="raid-status danger">
+    <strong>Ordre non confirmé</strong><span>Votre ordre · {choice}</span>
+  </div>);
   const alerts = <>
-    {/* Sans fiche de colon ouverte, un ordre de secours resté sans effet se lit ici. */}
-    {patient === undefined && aidLost.map(({ choice, aid }) => <div key={aid?.order} role="status" className="raid-status danger">
-      <strong>Ordre non confirmé</strong><span>{choice}</span>
-    </div>)}
     {raid && <button className="raid-status danger" title={raid.detail}
       aria-label={`Observer le raid : ${raid.label}. ${raid.posture}`}
       onClick={() => raid.target !== null && actionsRef.current?.focusPawn(raid.target)}>
@@ -3977,6 +3978,21 @@ export function App() {
   // avec l'urgence et un feuillet ouvert, il va dans la rangée, sinon les deux ne laisseraient plus sa place au feuillet.
   const sheetOpen = leaf !== undefined || bookOpen || reliefOpen || butcherOpen;
   const pinned = heldTag || ((!alarm || !pageVisible || !sheetOpen) && ownTag);
+  // Même règle pour l'ordre non confirmé : la rangée a pu défiler, ou passer derrière un panneau.
+  const pinnedLost = compact && (!alarm || !pageVisible || !sheetOpen) && lostTag;
+  /** Colon que ce chantier enfermerait. Petit écran : une ligne à lui, son nom entier d'emblée, le reste à la demande. */
+  const riskCards = Array.from({ length: (risks.length - 1) / 5 }, (_, n) => {
+    const [, planId, x, y, id, size] = risks.subarray(5 * n);
+    const key = bridgeRef.current?.scene + "-" + planId + "-" + id;
+    const title = <strong>{stats.names[id] ?? "Colon n°" + id} risque de rester enfermé · {size} case{size > 1 && "s"}</strong>;
+    const actions = <>
+      <button onClick={() => actionsRef.current?.focusTile(x, y)}>Voir la dernière issue ({x}, {y})</button>
+      <BuildPost pending={siteNotice?.result === "pending"} renderer={rendererRef.current} bridge={bridgeRef.current} plan={planId} pawn={id} speed={stats.speed} />
+    </>;
+    return compact ? <details key={key} className="passage-risk danger"><summary>{title}</summary><div>{actions}</div></details>
+      : <div key={key} className="passage-risk danger">{title}{actions}</div>;
+  });
+  const siteTag = siteNotice && <div role="status" data-result={siteNotice.result} className="passage-risk danger"><strong>{siteNotice.text}</strong></div>;
   /** Petit écran : ligne à part au-dessus de la rangée. Grand écran : une étiquette de la rangée, que rien ne croise. */
   const toolHint = tool !== "select" && (
     <div className="tool-hint">
@@ -4140,21 +4156,16 @@ export function App() {
             {[0, 1, 2, 3, 4].map((kind) => <button key={kind} onClick={() => setPanel("stock", true)} title="Voir toutes les réserves"><span aria-hidden="true" className="resource-art" style={{ backgroundPositionX: `${kind * 25}%` }} /><span>{ITEM_NAMES[kind]}</span><b>{stats.stored[kind] ?? 0}</b></button>)}
             <button className="all-stock" aria-label="Toutes les réserves" aria-expanded={activePanel === "stock"} onClick={() => setPanel("stock", (v) => !v)}><Icon name="box" size={16} /><span>{compact ? "Réserves" : "Toutes les réserves"}</span></button>
           </div>
-          <StatusBar alarm={compact && alarm} held={compact && pinned} onGuide={foldGuide}>
+          <StatusBar alarm={compact && alarm} held={compact && (pinnedLost || pinned) && <>{pinnedLost}{pinned}</>}
+            risks={compact && (riskCards.length > 0 || siteTag) && <>{siteTag}{riskCards}</>} onGuide={foldGuide}>
+            {compact && !pinnedLost && lostTag}
             {compact && alerts}
             {compact && pinned !== ownTag && ownTag}
             {compact && heldTag !== contractTag && contractTag}
             {compact && hunger}
             {compact && pavingTag}
-            {Array.from({ length: (risks.length - 1) / 5 }, (_, n) => {
-              const [, planId, x, y, id, size] = risks.subarray(5 * n);
-              return <div key={bridgeRef.current?.scene + "-" + planId + "-" + id} className="passage-risk danger">
-                <strong>{stats.names[id] ?? "Colon n°" + id} risque de rester enfermé · {size} case{size > 1 && "s"}</strong>
-                <button onClick={() => actionsRef.current?.focusTile(x, y)}>Voir la dernière issue ({x}, {y})</button>
-                <BuildPost pending={siteNotice?.result === "pending"} renderer={rendererRef.current} bridge={bridgeRef.current} plan={planId} pawn={id} speed={stats.speed} />
-              </div>;
-            })}
-            {siteNotice && <div role="status" data-result={siteNotice.result} className="passage-risk danger"><strong>{siteNotice.text}</strong></div>}
+            {!compact && riskCards}
+            {!compact && siteTag}
             {risks[0] === 1 && <span>Autres issues · examen incomplet</span>}
             {!multi && slowdown && <button className="contract-clock" aria-live="polite"
               onClick={() => actionsRef.current?.changeSpeed(slowdown.previous, true)}>
@@ -4194,6 +4205,7 @@ export function App() {
             {!compact && toolHint}
             {!compact && alarm}
             {!compact && orders}
+            {!compact && lostTag}
             {!compact && alerts}
             {!compact && ownTag}
             {stats.hasCarcass && <button className="raid-status relief-alert" aria-expanded={butcherOpen} onClick={() => {
@@ -4506,13 +4518,10 @@ export function App() {
                 {sel.job}{sel.carrying ? ` · porte ${sel.carrying}` : ""}
                 {idle && <span style={{ textTransform: "none" }}> · {idle.label}</span>}
               </div>
-              {patient !== undefined && (!!aidState || aidLog.length > 0 || aidLost.length > 0) && (
+              {patient !== undefined && (!!aidState || aidLog.length > 0) && (
                 <section className="portion first-aid" aria-label="Secours">
                   <strong>{["Secours", "Secours · triage automatique", "Secours sur ordre", "Soin automatique", "Transport en cours", "Secouriste blessé"][aidState ?? 0]}</strong>
                   {aidLog.map(e => <div className="portion-event" key={e.seq}>{formatEventTime(e.tick, stats.ticksPerDay, stats.clockOffsetTicks)} · {e.text.replace(/^Secours · /, "")}</div>)}
-                  {aidLost.map(({ choice, aid: aim }) => <div key={aim?.order} role="status">Ordre non confirmé · {choice}. {
-                    aidState === 2 && !aim?.cancel && aim?.patient === patient && aim?.medic === helpers[0]?.id
-                      ? "Ce secours est en cours, mais rien ne prouve qu’il vienne de votre ordre." : "Vérifiez avant de le redonner."}</div>)}
                   {helpers.length > 0 && !net?.atRisk && sentOn(aidPage(aid)) && <div role="status">Un ordre de secours attend déjà. Les autres, annulation comprise, se donnent ensuite, un à la fois.</div>}
                   {aidState === 5 && <div>{sel.name} {aidPhrase.finishing(stats.names[aid[4]])} · encore ≈ {aidTime(aid[5], stats.speed)}. Sans ordre, le triage continue.
                     {helpers.length ? ` Le renfort cesse de se défendre et peut perdre le contact après deux détours. Délai accepté au départ jusqu’à ${aidTime(60, stats.speed)} de plus, sans ennemi supplémentaire.` : " Soutien impossible · personne de disponible avec un trajet praticable."}</div>}
@@ -4696,6 +4705,8 @@ export function App() {
               )}
 
               <div className="help">clic droit : y aller, ou attaquer un ennemi ou un animal</div>
+              {patient !== undefined && <AidUnconfirmed lost={aidLost} patient={patient} names={stats.names}
+                medic={aidState === 2 || aidState === 3 ? helpers[0]?.id : undefined} />}
             </div>
           )}
 

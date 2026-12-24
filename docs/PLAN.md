@@ -670,6 +670,15 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-24 — **Un refus se voit sans défiler, une dernière issue nomme son
+  colon.** « Ordre non confirmé » était bien écrit, mais en haut d'une
+  fiche déjà défilée jusqu'au bouton : le joueur refusé ne lisait que le
+  secours obtenu par l'autre. L'avis se colle au bas de la fiche et ne
+  décale rien. Il sépare l'ordre du joueur du secours que le moteur donne
+  au blessé, par identité. Sur petit écran, la carte « risque de rester
+  enfermé » quitte la rangée qui défile pour une ligne à elle, repliée sur
+  son titre. Écarté : faire défiler la fiche vers l'avis, qui ferait
+  perdre sa position. Moteur, protocole et sauvegardes inchangés.
 - 2026-12-24 — **La preuve d'un ordre de secours suit le colon, plus son
   prénom.** À deux joueurs et avec deux « Marie », l'ordre refusé restait
   muet : la ligne « Marie → Maxime · ordre reçu » venait de l'autre joueur.
