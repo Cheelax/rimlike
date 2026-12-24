@@ -180,7 +180,7 @@ describe("partage de la hauteur sur petit écran", () => {
     // Les deux lignes ensemble ne tiennent pas avec un feuillet : devant l'urgence, il passe dans la rangée.
     expect(free(568, ALARM + HELD + BASILE)).toBeLessThan(0);
     const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
-    expect(app).toContain("const sheetOpen = leaf !== undefined || bookOpen || reliefOpen || butcherOpen;");
+    expect(app).toContain("const sheetOpen = leaf !== undefined || aidOpen || reliefOpen || butcherOpen;");
     expect(app).toContain("const pinned = heldTag || ((!alarm || !pageVisible || !sheetOpen) && ownTag);");
     expect(app).toContain("{compact && pinned !== ownTag && ownTag}");
     expect(app).toContain("{!compact && ownTag}");
