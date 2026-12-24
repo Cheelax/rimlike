@@ -51,8 +51,12 @@ button { -webkit-tap-highlight-color: transparent; }
 .colony-status .danger { background: #542c28; color: #ffb09b; border-color: #b8644755; }
 .colony-status .passage-risk { display: flex; flex-wrap: wrap; gap: 5px; max-width: 310px; padding: 9px; background: #422923f5; border: 1px solid #ff8863; border-radius: 9px; white-space: normal; }
 .passage-risk small { width: 100%; color: #fff1d2; line-height: 1.4; }
-/* À la place des boutons d'un chantier dont l'ordre attend. */
-.passage-risk .site-wait { display: flex; align-items: center; color: #ffe4a8; font-size: 12px; line-height: 1.35; }
+/* Boutons d'un chantier et raison de l'attente, dans la même case : elle les cache sans changer la hauteur de la carte. */
+.site-acts { display: grid; width: 100%; }
+.site-acts > * { grid-area: 1 / 1; }
+.site-acts > div { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 5px; }
+.site-acts[data-waiting] > div { visibility: hidden; }
+.passage-risk .site-wait { align-self: center; color: #ffe4a8; font-size: 12px; line-height: 1.35; }
 .passage-risk strong { width: 100%; color: #ffe4d9; font-size: 13px; }
 .colony-status .passage-risk button { font-size: 12px; padding: 6px; background: #fff1d2; color: #522814; border: 1px solid #ffbb8b; border-radius: 4px; }
 .colony-status .passage-risk button:hover { background: #ffd498; }
@@ -236,7 +240,7 @@ body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-hei
   .colony-status details.passage-risk { display: block; padding: 0; }
   .passage-risk summary { min-height: 44px; padding: 7px 9px; cursor: pointer; line-height: 1.35; }
   .passage-risk > div { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 9px 9px; }
-  .passage-risk > div > :is(button, .site-wait) { min-height: 44px; }
+  .passage-risk > div button { min-height: 44px; }
   /* Un panneau ne couvre ni l'urgence ni l'annonce : elles passent au-dessus, il commence dessous. */
   body:has(.has-panel) { --panel-alerts: var(--alert-height, 0px); }
   body:has(.has-panel) .status-stack { z-index: 3; }

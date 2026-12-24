@@ -22,7 +22,7 @@ export const useCompact = () => useMedia(COMPACT);
 export const useTouch = () => useMedia("(pointer: coarse)");
 
 /** Ce qui se replie quand la hauteur manque, dans l'ordre, et revient dès qu'elle suffit. */
-export type Fold = "portraits" | "hint" | "resources" | "guide" | "tab" | "strip";
+export type Fold = "portraits" | "hint" | "resources" | "guide" | "tab" | "strip" | "bar";
 /** Titre, consigne de deux lignes et bouton de « Premiers pas ». En dessous, il se réduit à son titre. */
 export const GUIDE_ROOM = 172;
 /** « Premiers pas » réduit à son titre et à « Ouvrir » : entier, ou caché le temps que la place revienne. */
@@ -159,11 +159,12 @@ export function fitHud(): boolean {
     risks: risks && risks + 5,
     row: natural(row),
   };
-  const desk = compact ? null : deskHud();
+  const desk = compact ? null : deskHud(), vital = Boolean(row?.querySelector(".vital"));
   // Petit écran, « Premiers pas » masqué ou rendu : les replis se recalculent sans leur marge.
   // Grand écran, la hauteur réservée ne redescend qu'avec une étiquette, l'urgence, l'avis ou ses détails, l'outil, le feuillet, le panneau ou la fenêtre.
+  // Pendant l'urgence, une étiquette de moins (le retour d'un ordre, un raid fini) ne déplace pas une page ou une fiche ouverte.
   const scene = compact ? `petit ${heights.guide}` : [window.innerWidth, window.innerHeight, desk?.sheet?.getAttribute("aria-label"), desk?.panel?.className,
-    row?.querySelector(".vital") ? "urgence" : row?.childElementCount, row?.querySelector(".tool-hint") ? "outil" : "",
+    vital, vital && (desk?.sheet || desk?.panel) ? "" : row?.childElementCount, row?.querySelector(".tool-hint") ? "outil" : "",
     row?.querySelector("details[open]") ? "détails" : row?.querySelector(".aid-unconfirmed") ? "avis" : ""].join(" ");
   const same = scene === last.scene;
   last = { scene, row: same ? Math.max(last.row, heights.row) : heights.row };
@@ -177,6 +178,13 @@ export function fitHud(): boolean {
         : desk.sheet ? deskFoldsFor(heights.window, last.row) : [] };
   // Sous une page de gauche, « Premiers pas » est déjà caché : rien ne lui cède la place.
   if (desk && heights.guide > 0 && !document.querySelector(".beacon-page")) folds.push(...deskGuide(heights.window, last.row));
+  if (desk) {
+    // Rangée haute : les portraits, puis les ressources, couvriraient sa première ligne, celle d'un chantier. Ils
+    // s'effacent sans déplacer page ni fiche, d'où `bar` et non `portraits`.
+    const under = (selector: string) => heights.window - 96 - last.row < (document.querySelector(selector)?.getBoundingClientRect().bottom ?? 0);
+    if (under(".colonist-bar")) folds.push("bar");
+    if (under(".resource-strip") && !folds.includes("strip")) folds.push("strip");
+  }
   root.dataset.fold = folds.join(" ");
   root.dataset.story = desk?.low ? "low" : "";
   const set = (name: string, px: number) => root.style.setProperty(name, `${px}px`);

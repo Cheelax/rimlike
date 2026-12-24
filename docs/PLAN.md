@@ -670,6 +670,14 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-24 — **Un chantier à risque garde sa place, portraits compris.** Sur
+  une fenêtre de 501 à 580 px de haut, portraits et ressources couvraient le
+  titre et « Voir la dernière issue ». Ils se cachent quand la rangée les
+  atteint et reviennent dès qu'elle redescend. La raison d'une attente se
+  pose maintenant sur les boutons cachés : la carte ne rétrécit plus et
+  l'urgence ne bouge plus. Au clavier, le focus passe à la raison puis
+  revient au bouton. Écarté : faire défiler la rangée, dont le bas porte
+  l'urgence.
 - 2026-12-24 — **La raison d'une attente se lit à la place du bouton.** Dans
   la zone de 52 px d'un chantier, « Déjà demandé » était hors de vue et le
   reçu couvrait les commandes sans fiche ouverte. La raison remplace

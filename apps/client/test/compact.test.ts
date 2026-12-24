@@ -644,7 +644,7 @@ describe("grand écran : aucun élément n'en couvre un autre, aux limites des d
 
 describe("mesure du HUD", () => {
   /** Faux écran : hauteurs des alertes et de la rangée, nombre d'étiquettes, page de gauche. */
-  function screen(at: { compact?: boolean; width: number; height: number; alerts?: number; row: number; tags?: number; vital?: boolean; page?: string; reminder?: boolean; guide?: boolean; tool?: boolean; open?: boolean; lost?: boolean; risks?: number }) {
+  function screen(at: { compact?: boolean; width: number; height: number; alerts?: number; row: number; tags?: number; vital?: boolean; page?: string; reminder?: boolean; guide?: boolean; tool?: boolean; open?: boolean; lost?: boolean; risks?: number; portraits?: number; stores?: number }) {
     const style = new Map<string, string>(), dataset: Record<string, string> = {};
     const state = { ...at };
     const row = {
@@ -663,6 +663,7 @@ describe("mesure du HUD", () => {
         : s === ".status-stack" ? { offsetHeight: (state.alerts ?? 0) + state.row }
           : s === ".status-risks" ? (state.risks ? { scrollHeight: state.risks, offsetHeight: state.risks, clientHeight: state.risks } : null)
           : s === ".beacon-page:not(.frost-return)" || s === ".beacon-page" ? (state.page ? { getAttribute: () => state.page } : null)
+            : s === ".colonist-bar" || s === ".resource-strip" ? { getBoundingClientRect: () => ({ left: 16, right: 549, bottom: s === ".colonist-bar" ? state.portraits ?? 0 : state.stores ?? 0 }) }
             : s === ".meal-return, .frost-return" ? (state.reminder ? {} : null)
               : s.startsWith(".first-steps:not(") ? (state.guide ? {} : null) : null,
     });
@@ -686,6 +687,39 @@ describe("mesure du HUD", () => {
     // Masqué par le joueur ou caché sous une page : les ressources restent.
     expect(fit({ open: true, lost: true, row: 208, guide: false })[0]).toBe("");
     expect(fit({ guide: true, page: "Premier panier" })[0]).not.toContain("strip");
+  });
+
+  // Hauteurs relevées avec une urgence et un chantier à risque : avant l'ordre, avec son retour, puis une fois effacé.
+  for (const [width, height, before, during] of [
+    [761, 501, "guide strip bar", "guide tab bar strip"],
+    [900, 560, "guide", "guide strip bar"],
+    [1024, 600, "guide", "guide strip"],
+    [1440, 900, "", ""],
+  ] as const) it(`${width} × ${height} : portraits et ressources laissent sa place au chantier, le temps du retour seulement`, () => {
+    const portraits = height <= 580 ? 169 : 195;
+    const fit = screen({ width, height, row: 244, tags: 8, vital: true, guide: true, portraits, stores: 122 });
+    for (const [row, tags, expected] of [[244, 8, before], [305, 9, during], [246, 8, before]] as const) {
+      const [folds] = fit({ row, tags }), top = height - 96 - row;
+      expect(folds).toBe(expected);
+      // Rien de visible au-dessus ne descend jusqu'à la première ligne, qui reste sous l'en-tête.
+      expect(top).toBeGreaterThanOrEqual(80);
+      if (!folds!.includes("bar")) expect(portraits).toBeLessThanOrEqual(top);
+      if (!folds!.includes("strip")) expect(122).toBeLessThanOrEqual(top);
+      const guide = folds!.includes("tab") ? 0 : folds!.includes("strip") ? 88 + DESK_TAB : folds!.includes("guide") ? (height <= 580 ? 170 : 205) + DESK_TAB : 0;
+      expect(guide).toBeLessThanOrEqual(top);
+    }
+    // Texte de l'urgence sur une ligne de moins : rien ne clignote.
+    expect(fit({ row: 230 })[0]).toBe(before);
+  });
+
+  it("grand écran : fiche ouverte, la fin du retour ne la déplace pas et les portraits se cachent sans la faire monter", () => {
+    const fit = screen({ width: 900, height: 560, row: 101, tags: 8, vital: true, page: "Premier panier", portraits: 169, stores: 122 });
+    const open = fit({ row: 305, tags: 9 });
+    expect(fit({ row: 244, tags: 8 })).toEqual(open);
+    const css = readFileSync(new URL("../src/ui/fieldbook.css", import.meta.url), "utf8");
+    // `bar` ne touche ni au haut des pages ni à celui des fiches.
+    expect(css.match(/data-fold~="bar"/g)).toHaveLength(1);
+    expect(css).toContain(':root:is([data-fold~="portraits"], [data-fold~="bar"]) .colonist-bar');
   });
 
   it("petit écran : mesure les lignes de chantier pour que le panneau commence dessous", () => {

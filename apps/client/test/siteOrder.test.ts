@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
-import { BuildPost } from "../src/BuildPost";
+import { BuildPost, handFocus } from "../src/BuildPost";
 import { initSync } from "../src/wasm/sim.js";
 import { SimHandle } from "../src/sim/SimHandle";
 import { encodeSecureBuild } from "../src/sim/commands";
@@ -93,25 +93,46 @@ it("à deux : l'attente, puis la coupure, gardent le verrou sans rien renvoyer",
   expect(sent).toHaveLength(2);
 });
 
-it("la carte met la raison de l'attente à la place de ses deux boutons, sans dire l'ordre exécuté", () => {
+it("la carte pose la raison de l'attente sur ses boutons cachés, sans dire l'ordre exécuté", () => {
   const { bridge } = silent("solo");
   const card = (plan = 5, pending = false) => renderToStaticMarkup(createElement(BuildPost, { renderer: null, bridge, plan, pawn: 3, speed: 1, pending }));
+  const free = /<div class="site-acts"><small tabindex="-1"[^>]*><\/small><div><button>Annuler ce chantier<\/button>/i;
+  // Les boutons restent en place, cachés par la feuille de style : ni leur nombre ni leur hauteur ne change.
+  const held = /<div class="site-acts" data-waiting="true"><small tabindex="0"[^>]*>[^<]+<\/small><div><button>Annuler ce chantier<\/button>/i;
   expect(card()).not.toContain("Déjà demandé");
-  expect(card()).toContain(">Annuler ce chantier</button>");
+  expect(card()).toMatch(free);
   bridge.issue(order(), 5, bridge.scene, "Poste (26, 26)");
   // Reçu effacé ou non : la carte ne dépend que du verrou. Aucun bouton gris sans explication.
   expect(card()).toContain("Déjà demandé : Poste (26, 26). Réessai possible au prochain pas si le risque reste.");
-  expect(card()).not.toMatch(/<button|exécuté|réussi/);
+  expect(card()).toMatch(held);
+  expect(card()).not.toMatch(/exécuté|réussi/);
   expect(card(5, true)).toContain("Déjà demandé : Poste (26, 26). Réponse attendue, dix secondes au plus.");
   // L'autre chantier : libre en solo, retenu à deux le temps de la réponse, et il le dit.
-  expect(card(6)).toContain(">Annuler ce chantier</button>");
+  expect(card(6)).toMatch(free);
   expect(card(6, true)).toContain("Un autre chantier attend sa réponse, dix secondes au plus. Celui-ci sera libre ensuite.");
-  expect(card(6, true)).not.toContain("<button");
+  expect(card(6, true)).toMatch(held);
   const source = readFileSync(new URL("../src/BuildPost.tsx", import.meta.url), "utf8");
   expect(source).not.toContain("disabled");
-  expect(source).toContain("{!waiting && <button onClick={() => send(`Poste (");
-  // Seule la carte touchée défile jusqu'à la raison, une fois.
-  expect(source).toContain("if (!waiting || !pressed.current) return;");
+  // Seule la carte touchée défile jusqu'à la raison, une fois. Entrée maintenue ne renvoie rien au retour des boutons.
+  expect(source).toContain('else if (press) at.scrollIntoView({ block: "nearest" });');
+  expect(source).toContain('if (event.repeat && event.key === "Enter") event.preventDefault();');
+  const css = readFileSync(new URL("../src/ui/colony.css", import.meta.url), "utf8");
+  expect(css).toContain(".site-acts { display: grid; width: 100%; }");
+  expect(css).toContain(".site-acts > * { grid-area: 1 / 1; }");
+  expect(css).toContain(".site-acts[data-waiting] > div { visibility: hidden; }");
+});
+
+it("le clavier passe à la raison puis revient au bouton, sans suivre un joueur parti ailleurs", () => {
+  const go = (waiting: boolean, active: string, keyboard = true) => handFocus(waiting, active, "page", "raison", "bouton", keyboard);
+  // Le navigateur a pu retirer le focus du bouton caché avant nous.
+  expect(go(true, "bouton")).toBe("raison");
+  expect(go(true, "page")).toBe("raison");
+  expect(go(false, "raison")).toBe("bouton");
+  for (const waiting of [true, false]) expect(go(waiting, "autre bouton")).toBeUndefined();
+  expect(go(false, "page")).toBeUndefined();
+  // Souris ou doigt : Espace doit rester la pause, donc rien ne prend le focus.
+  expect(go(true, "bouton", false)).toBeUndefined();
+  expect(go(false, "page", false)).toBeUndefined();
 });
 
 it("à deux : pendant l'attente d'un chantier, un autre n'envoie rien, puis se libère", () => {

@@ -233,7 +233,7 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
   :root[data-fold~="resources"] { --page-top: 88px; }
   :root[data-fold~="portraits"] body { --panel-top: 135px; }
   :root[data-fold~="resources"] body { --panel-top: 88px; }
-  :root[data-fold~="portraits"] .colonist-bar, :root[data-fold~="resources"] .resource-strip { visibility: hidden; }
+  :root:is([data-fold~="portraits"], [data-fold~="bar"]) .colonist-bar, :root[data-fold~="resources"] .resource-strip { visibility: hidden; }
   .first-steps { max-height: max(96px, calc(100dvh - 309px - var(--status-height, 47px))); }
   .first-steps.beacon-page:not(.frost-return) { top: var(--page-top); max-height: max(96px, calc(100dvh - var(--page-top) - max(185px, 104px + var(--status-height, 47px)))); }
   .first-steps.aid-panel { max-height: max(96px, calc(100dvh - max(370px, 306px + var(--status-height, 47px)))); }

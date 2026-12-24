@@ -139,7 +139,7 @@ describe("étiquettes et alertes du bas", () => {
     // Le retour d'un ordre est la première étiquette de la rangée, hors de la zone des commandes qu'il couvrait, et opaque.
     const css = readFileSync(new URL("../src/ui/colony.css", import.meta.url), "utf8");
     expect(css).not.toContain(".status-risks > [data-result]");
-    expect(css).toContain(".passage-risk > div > :is(button, .site-wait) { min-height: 44px; }");
+    expect(css).toContain(".passage-risk > div button { min-height: 44px; }");
     for (const [, color] of css.matchAll(/\[data-result="[a-z]+"\]\)? \{ background: (#[0-9a-f]+);/g)) expect(color).toHaveLength(7);
     expect(app).toContain("risks={compact && riskCards.length > 0 && riskCards} onGuide={foldGuide}>\n            {compact && siteTag}\n");
     expect(app).toContain('siteTagRef.current?.scrollIntoView({ block: "nearest", inline: "nearest" });');

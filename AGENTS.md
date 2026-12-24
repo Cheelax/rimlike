@@ -254,8 +254,9 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   La rangée est alors derrière lui : le retour prend la place des portraits, comme un message.
 - Ordre de chantier (`BuildPost`) : le verrou est dans `SimBridge.issue`, par plan, pour tous les boutons. Le moteur ne garde que le
   premier ordre d'un plan entre deux pas. Il tombe quand un pas joué après la réponse montre encore ce plan à risque, ou au chargement,
-  jamais avec le reçu ni après un délai. Rien n'est renvoyé. Tant qu'il tient, la raison remplace les boutons à leur place exacte
-  (`.site-wait`) : pas de bouton gris sans explication. À deux, la réponse attendue d'un chantier retient les autres, qui le disent.
+  jamais avec le reçu ni après un délai. Rien n'est renvoyé. Tant qu'il tient, la raison se pose sur les boutons
+  (`.site-acts`), cachés mais en place : la carte garde sa hauteur, et aucun bouton n'est gris sans explication. Au clavier elle prend le focus
+  puis le rend (`handFocus`), jamais si le joueur est ailleurs, ni après un clic ou un doigt : Espace doit rester la pause. À deux, la réponse attendue d'un chantier retient les autres, qui le disent.
 - `ui/compact.ts::foldsFor` partage la hauteur d'un petit écran, `fitHud` la mesure à chaque
   rendu. Si elle manque, il replie dans l'ordre portraits, consigne de l'outil, ressources
   (`data-fold` sur `:root`), et « Premiers pas » se réduit à son titre, entier ou caché
@@ -263,7 +264,8 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
 - Grand écran : `--status-height` porte la hauteur de la rangée du bas, sur une ou plusieurs
   lignes. Ce qui partage sa largeur s'arrête au-dessus, et `deskFoldsFor` replie portraits puis
   ressources si un feuillet ou un panneau manque de place. Si la rangée monte jusqu'à lui, `deskGuide` réduit
-  « Premiers pas » à une ligne, à sa place ou à celle des ressources (`strip`). Un nouveau feuillet suit la même règle
+  « Premiers pas » à une ligne, à sa place ou à celle des ressources (`strip`). Si elle monte jusqu'aux portraits ou aux ressources,
+  ils se cachent (`bar`, `strip`) sans déplacer page ni fiche : sa première ligne est celle d'un chantier. Un nouveau feuillet suit la même règle
   (bloc « Grand écran » de `fieldbook.css`). `data-story="low"` descend le carnet de droite sous
   les portraits quand il les couperait. Sous 1200 px de large, les messages ont une place à eux :
   entre les feuillets, ou à droite de la rangée. S'ils débordent, `hudRects` les cache et l'alerte
