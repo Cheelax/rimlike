@@ -670,6 +670,13 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-24 — **Les chantiers à risque ont leur zone sur grand écran.** Une
+  page ouverte sur une fenêtre basse couvrait leur titre, et un second
+  chantier poussait le premier sous l'en-tête. Page ouverte, la zone passe
+  à sa droite et les deux gardent la même hauteur. Sinon elle défile dans la
+  rangée, bornée par ce qui est au-dessus. La place du retour d'un ordre est
+  comptée d'avance. Écarté : borner seulement la zone sous la page, où il
+  ne restait que 72 px à 761 × 501.
 - 2026-12-24 — **Un chantier à risque garde sa place, portraits compris.** Sur
   une fenêtre de 501 à 580 px de haut, portraits et ressources couvraient le
   titre et « Voir la dernière issue ». Ils se cachent quand la rangée les

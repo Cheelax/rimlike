@@ -4179,7 +4179,7 @@ export function App() {
             {compact && heldTag !== contractTag && contractTag}
             {compact && hunger}
             {compact && pavingTag}
-            {!compact && riskCards}
+            {!compact && riskCards.length > 0 && <div className="site-risks danger">{riskCards}</div>}
             {!compact && siteTag}
             {risks[0] === 1 && <span>Autres issues · examen incomplet</span>}
             {!multi && slowdown && <button className="contract-clock" aria-live="polite"

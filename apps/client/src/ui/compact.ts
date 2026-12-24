@@ -121,8 +121,21 @@ export function deskGuide(window: number, row: number): Fold[] {
   return ["guide", 88 + DESK_TAB <= free ? "strip" : "tab"];
 }
 
+/** Le retour d'un ordre de chantier, sur une ligne, 5 px d'écart compris. */
+export const RECEIPT = 35;
+/** Titre et « Voir la dernière issue » : la zone des chantiers ne descend pas dessous. */
+export const SITE_LEAST = 64;
+
+/**
+ * Grand écran : hauteur de la zone des chantiers à risque dans la rangée, dont le haut ne dépasse pas `top`. `others` :
+ * les autres étiquettes, place du retour comprise même absent, pour que rien ne bouge sous l'appui qui le fait venir.
+ */
+export function siteRoom(window: number, others: number, top: number): number {
+  return Math.max(SITE_LEAST, window - 96 - top - others);
+}
+
 /** Dernière mesure : tant que la scène ne change pas, un texte qui bouge chaque seconde ne fait rien clignoter. */
-let last = { scene: "", row: 0 };
+let last = { scene: "", row: 0, sites: 0 };
 
 /** Grand écran : feuillets et panneaux qui partagent la largeur de la rangée, et place du carnet de droite. */
 function deskHud() {
@@ -132,8 +145,18 @@ function deskHud() {
   const badges = bar?.lastElementChild ? Math.min(bar.getBoundingClientRect().right, bar.lastElementChild.getBoundingClientRect().right) : 0;
   // La rangée finit à 580 px au plus, la page de gauche à 382 px.
   const wide = width < 952 && story?.getAttribute("data-open") === "true" ? story : null;
+  const page = document.querySelector(".beacon-page:not(.frost-return)"), aid = document.querySelector(".aid-panel");
+  // Colonne libre entre la page de gauche, qui finit à 382 px, et ce qui tient la droite, boussole comprise.
+  const book = page ?? (aid && left(aid) < 390 ? aid : null);
+  const edge = Math.min(width - 68, ...[story, panel, aid].flatMap((e) => e && e !== book ? [left(e)] : []));
+  // 390 px et la largeur : `.site-risks` dans `fieldbook.css`.
+  const aside = book !== null && height <= 760 && edge - 8 - 390 >= Math.min(321, width - 466);
   return {
-    sheet: document.querySelector(".beacon-page:not(.frost-return)") ?? wide,
+    /** Les chantiers à risque passent à droite de la page. */
+    aside,
+    /** Sinon, une page ou un panneau large est au-dessus d'eux. */
+    cover: !aside && (page !== null || panel !== null && left(panel) < 341),
+    sheet: page ?? wide,
     panel: panel && left(panel) <= 588 ? panel : null,
     /** Fenêtre basse : à 140 px du haut, le carnet couperait « Priorités » ou la boussole. */
     low: story !== null && height <= 760 && (width < 1000 || badges + 8 > left(story)),
@@ -148,6 +171,9 @@ export function fitHud(): boolean {
   /** Hauteur naturelle, même bornée et défilante. */
   const natural = (e: HTMLElement | null) => e ? e.scrollHeight + e.offsetHeight - e.clientHeight : 0;
   const row = document.querySelector<HTMLElement>(".status-stack > .colony-status:not(.status-risks)");
+  const desk = compact ? null : deskHud(), vital = Boolean(row?.querySelector(".vital"));
+  // Avant les mesures : à côté de la page, les chantiers ne comptent plus dans la rangée.
+  root.dataset.sites = desk?.aside ? "aside" : "";
   const riskLines = document.querySelector<HTMLElement>(".status-risks"), risks = natural(riskLines);
   const heights = {
     window: window.innerHeight,
@@ -159,23 +185,39 @@ export function fitHud(): boolean {
     risks: risks && risks + 5,
     row: natural(row),
   };
-  const desk = compact ? null : deskHud(), vital = Boolean(row?.querySelector(".vital"));
+  const sites = desk && row ? row.querySelector<HTMLElement>(".site-risks") : null, receipt = row?.querySelector("[data-result]") ? 1 : 0;
+  const awaited = receipt ? 0 : RECEIPT, reminder = document.querySelector(".meal-return, .frost-return");
+  if (desk?.aside && sites) heights.row += awaited;
+  else if (desk && sites) {
+    const others = heights.row - sites.offsetHeight, full = natural(sites);
+    // Au-dessus : l'en-tête, « Premiers pas » sur une ligne, une page réduite à 96 px ou un rappel.
+    const top = Math.max(desk.cover ? 192 : heights.guide ? 88 + DESK_TAB + 2 : 88, reminder ? reminder.getBoundingClientRect().bottom + 8 : 0);
+    const room = siteRoom(heights.window, others + awaited, top);
+    root.style.setProperty("--site-room", `${room}px`);
+    heights.row = others + Math.min(full, room) + (desk.cover && full > room ? awaited : 0);
+  }
   // Petit écran, « Premiers pas » masqué ou rendu : les replis se recalculent sans leur marge.
   // Grand écran, la hauteur réservée ne redescend qu'avec une étiquette, l'urgence, l'avis ou ses détails, l'outil, le feuillet, le panneau ou la fenêtre.
   // Pendant l'urgence, une étiquette de moins (le retour d'un ordre, un raid fini) ne déplace pas une page ou une fiche ouverte.
   const scene = compact ? `petit ${heights.guide}` : [window.innerWidth, window.innerHeight, desk?.sheet?.getAttribute("aria-label"), desk?.panel?.className,
-    vital, vital && (desk?.sheet || desk?.panel) ? "" : row?.childElementCount, row?.querySelector(".tool-hint") ? "outil" : "",
+    desk?.aside, vital, !row ? "" : !desk?.sheet && !desk?.panel ? `${row.childElementCount} ${sites?.childElementCount}` : vital ? "" : row.childElementCount - receipt, row?.querySelector(".tool-hint") ? "outil" : "",
     row?.querySelector("details[open]") ? "détails" : row?.querySelector(".aid-unconfirmed") ? "avis" : ""].join(" ");
   const same = scene === last.scene;
-  last = { scene, row: same ? Math.max(last.row, heights.row) : heights.row };
+  const kept = same ? last : { row: 0, sites: 0 };
+  last = { scene, row: Math.max(kept.row, heights.row), sites: Math.max(kept.sites, desk?.aside ? natural(sites) : 0) };
   const { folds, room }: ReturnType<typeof foldsFor> = !desk
     ? foldsFor(heights, window.matchMedia(SIDEWAYS).matches,
       document.querySelector(".traveler, .beacon-page, .aid-panel, .has-panel") !== null, window.innerWidth <= 560, same ? root.dataset.fold : "")
     // Un rappel posé sous l'en-tête garde sa place : la page ne monte pas dessous.
-    : { room: Infinity, folds: document.querySelector(".meal-return, .frost-return") ? []
+    : { room: Infinity, folds: reminder ? []
       // Une fiche s'ouvre depuis les portraits : ils restent sous un double-clic tant qu'elle garde 120 px.
       : desk.panel ? deskFoldsFor(heights.window, last.row, heights.window <= 580 ? 170 : 205, 152, desk.panel.matches(".panel") ? 120 : 200)
         : desk.sheet ? deskFoldsFor(heights.window, last.row) : [] };
+  // À côté de la page, les chantiers partagent son haut : elle monte aussi s'il leur manque de la place.
+  if (last.sites && !reminder) {
+    const wanted = deskFoldsFor(heights.window, last.row, 200, 0, last.sites);
+    if (wanted.length > folds.length) folds.splice(0, folds.length, ...wanted);
+  }
   // Sous une page de gauche, « Premiers pas » est déjà caché : rien ne lui cède la place.
   if (desk && heights.guide > 0 && !document.querySelector(".beacon-page")) folds.push(...deskGuide(heights.window, last.row));
   if (desk) {

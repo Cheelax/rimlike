@@ -249,6 +249,12 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
   :root[data-fold~="strip"] .first-steps.guide-tab { top: 88px; }
   :root[data-fold~="strip"] .resource-strip, body:has(.guide-open) :is(.resource-strip, .colonist-bar),
   :root[data-fold~="tab"] .first-steps:is(.guide-tab, .guide-open) { visibility: hidden; }
+  /* Colons qu'un chantier enfermerait : ils défilent chez eux plutôt que de passer sous une page ou l'en-tête. La place de
+     la barre est toujours gardée, le texte ne change donc pas de lignes quand elle apparaît. */
+  .colony-status > .site-risks { display: flex; flex-direction: column; gap: 5px; max-height: var(--site-room, none); padding: 0; overflow: hidden auto; scrollbar-width: thin; scrollbar-gutter: stable; background: none; border: 0; }
+  .site-risks > * { flex: none; }
+  /* Fenêtre basse et page à gauche : à droite d'elle, entre les mêmes bords. */
+  :root[data-sites="aside"] .site-risks { position: fixed; top: var(--page-top); left: 390px; width: min(321px, calc(100% - 466px)); max-height: max(64px, calc(100dvh - var(--page-top) - 104px - var(--status-height, 47px))); }
   .relief-panel { bottom: max(155px, calc(104px + var(--status-height, 47px))); max-height: calc(100dvh - 30px - max(155px, 104px + var(--status-height, 47px))); }
   :root[data-story="low"] .first-steps.traveler { top: var(--page-top); max-height: max(96px, calc(100dvh - var(--page-top) - 119px)); }
   :root[data-fold~="resources"] body:has(.traveler, .has-panel) .field-compass { visibility: hidden; }

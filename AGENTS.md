@@ -265,7 +265,10 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   lignes. Ce qui partage sa largeur s'arrête au-dessus, et `deskFoldsFor` replie portraits puis
   ressources si un feuillet ou un panneau manque de place. Si la rangée monte jusqu'à lui, `deskGuide` réduit
   « Premiers pas » à une ligne, à sa place ou à celle des ressources (`strip`). Si elle monte jusqu'aux portraits ou aux ressources,
-  ils se cachent (`bar`, `strip`) sans déplacer page ni fiche : sa première ligne est celle d'un chantier. Un nouveau feuillet suit la même règle
+  ils se cachent (`bar`, `strip`) sans déplacer page ni fiche : sa première ligne est celle d'un chantier.
+  Les chantiers à risque y sont dans une seule zone qui défile (`.site-risks`), bornée par `siteRoom` sous l'en-tête, « Premiers pas » ou une page.
+  La place du retour d'un ordre y est réservée d'avance. Fenêtre de 760 px de haut au plus et page à gauche : la zone passe à sa droite
+  (`data-sites="aside"`) si la colonne est libre. Ne pas la remettre dans le flux de la rangée sans borne. Un nouveau feuillet suit la même règle
   (bloc « Grand écran » de `fieldbook.css`). `data-story="low"` descend le carnet de droite sous
   les portraits quand il les couperait. Sous 1200 px de large, les messages ont une place à eux :
   entre les feuillets, ou à droite de la rangée. S'ils débordent, `hudRects` les cache et l'alerte

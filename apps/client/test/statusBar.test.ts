@@ -135,7 +135,8 @@ describe("étiquettes et alertes du bas", () => {
     // Repliée : les boutons ne coupent pas le nom. Ouverte par le joueur, elle le reste.
     const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
     expect(app).toContain('<details key={key} className="passage-risk danger"><summary>{title}</summary>');
-    expect(app).toContain("{!compact && riskCards}");
+    // Grand écran : une seule zone, qui défile, et `danger` pour que la consigne de l'outil cède toujours sa place.
+    expect(app).toContain('{!compact && riskCards.length > 0 && <div className="site-risks danger">{riskCards}</div>}');
     // Le retour d'un ordre est la première étiquette de la rangée, hors de la zone des commandes qu'il couvrait, et opaque.
     const css = readFileSync(new URL("../src/ui/colony.css", import.meta.url), "utf8");
     expect(css).not.toContain(".status-risks > [data-result]");

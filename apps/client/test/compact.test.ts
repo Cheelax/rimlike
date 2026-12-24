@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ColonistBar } from "../src/ColonistBar";
-import { clearBand, COMPACT, DESK_TAB, deskFoldsFor, deskGuide, fitHud, foldsFor, GUIDE_ROOM, GUIDE_TAB, hudRects, SHEET_LEAST } from "../src/ui/compact";
+import { clearBand, COMPACT, DESK_TAB, deskFoldsFor, deskGuide, fitHud, foldsFor, GUIDE_ROOM, GUIDE_TAB, hudRects, SHEET_LEAST, SITE_LEAST, siteRoom } from "../src/ui/compact";
 
 /** Faux HUD : une classe et un rectangle par élément. */
 function hud(compact: boolean, items: Record<string, readonly [number, number, number, number]>, panel = false, sideways = false) {
@@ -639,6 +639,101 @@ describe("grand écran : aucun élément n'en couvre un autre, aux limites des d
     const { boxes } = layout(1280, 720, 48, { story: true }, 990);
     expect(boxes.carnet[1]).toBe(200);
     expect(boxes.portraits[3]).toBeLessThanOrEqual(200);
+  });
+});
+
+describe("grand écran : chaque chantier à risque reste accessible", () => {
+  type Open = { page?: boolean; story?: boolean; fiche?: boolean };
+  type Box = readonly [left: number, top: number, right: number, bottom: number];
+  /** Hauteurs relevées avec une urgence : un chantier, puis deux et leur écart ; les autres étiquettes, zone dans la rangée ou à côté. */
+  const ONE = 139, TWO = 281, BESIDE = [106, 141], AWAY = [134, 136];
+
+  /** Passe par `fitHud`, puis place les éléments comme les feuilles de style. Rend l'écran avec ou sans le retour de l'ordre. */
+  function place(width: number, height: number, open: Open, cards: number) {
+    const style = new Map<string, string>(), dataset: Record<string, string> = {};
+    let receipt = 0;
+    const at = (left: number, bottom = 0) => ({ getBoundingClientRect: () => ({ left, right: left, bottom }) });
+    const name = [width, height, JSON.stringify(open), cards].join(" "), aside = () => dataset.sites === "aside";
+    const shown = () => Math.min(cards, parseInt(style.get("--site-room") ?? "9999"));
+    const sites = { childElementCount: 1, get scrollHeight() { return cards; }, get offsetHeight() { return shown(); }, get clientHeight() { return shown(); } };
+    const others = () => (aside() ? AWAY : BESIDE)[receipt]!;
+    const row = {
+      get scrollHeight() { return others() + (aside() ? 0 : shown()); }, offsetHeight: 0, clientHeight: 0,
+      get childElementCount() { return cards + receipt; },
+      querySelector: (s: string) => s === ".site-risks" ? sites : s === ".vital" || (s === "[data-result]" && receipt) ? {} : null,
+    };
+    const low = height <= 580, portraits = low ? 169 : 195;
+    vi.stubGlobal("window", { innerWidth: width, innerHeight: height, matchMedia: () => ({ matches: false }) });
+    vi.stubGlobal("document", {
+      documentElement: { dataset, style: { setProperty: (key: string, value: string) => style.set(key, value) } }, querySelectorAll: () => [],
+      querySelector: (s: string) => s === ".status-stack > .colony-status:not(.status-risks)" ? row
+        : s.startsWith(".beacon-page") ? (open.page ? { ...at(16), getAttribute: () => name } : null)
+          : s === ".traveler" ? (open.story ? { ...at(width - 330), getAttribute: (key: string) => key === "data-open" ? "true" : name } : null)
+            : s.startsWith(".panel, ") ? (open.fiche ? { ...at(width - 396), className: name, matches: () => true } : null)
+              : s === ".colonist-bar" ? at(16, portraits) : s === ".resource-strip" ? at(16, 122)
+                : s.startsWith(".first-steps:not(") ? {} : null,
+    });
+    return (withReceipt: boolean) => {
+      receipt = withReceipt ? 1 : 0;
+      fitHud();
+      const settled = JSON.stringify([dataset, ...style]);
+      // Bornée, la zone ne change pas la mesure suivante.
+      fitHud();
+      expect(JSON.stringify([dataset, ...style]), name).toBe(settled);
+      const folds = dataset.fold!.split(" "), status = parseInt(style.get("--status-height")!);
+      const pageTop = folds.includes("resources") ? 88 : folds.includes("portraits") ? 135 : 200;
+      const rowTop = height - 96 - others() - (aside() ? 0 : shown());
+      const zone: Box = aside()
+        ? [390, pageTop, 390 + Math.min(321, width - 466), pageTop + Math.min(cards, Math.max(SITE_LEAST, height - pageTop - 104 - status))]
+        : [20, rowTop, 341, rowTop + shown()];
+      const boxes: Record<string, Box> = { "l'en-tête": [16, 12, width - 16, 80], "la boussole": [width - 68, 80, width - 21, 170], "l'urgence": [20, height - 96 - others(), 580, height - 96] };
+      if (!folds.includes("portraits") && !folds.includes("bar")) boxes["les portraits"] = [16, low ? 126 : 135, width - 200, portraits];
+      if (!folds.includes("resources") && !folds.includes("strip")) boxes["les ressources"] = [16, 88, 549, 122];
+      if (open.page) boxes["la page"] = [16, pageTop, 382, pageTop + Math.max(96, height - pageTop - Math.max(185, 104 + status))];
+      else if (!folds.includes("tab")) {
+        const top = folds.includes("strip") ? 88 : low ? 170 : 205;
+        boxes["« Premiers pas »"] = [16, top, 316, top + (folds.includes("guide") ? DESK_TAB : Math.max(96, height - top - 104 - status))];
+      }
+      if (open.story) boxes["le récit"] = [width - 330, 88, width - 18, height - 96];
+      if (open.fiche) boxes["la fiche"] = [width - 396, 88, width - 16, height - 96];
+      return { zone, boxes, aside: aside(), tab: folds.includes("tab") };
+    };
+  }
+
+  const SIZES = [[761, 501], [761, 520], [800, 501], [900, 560], [900, 580], [900, 581], [1024, 600], [1024, 768], [1280, 720], [1440, 900]] as const;
+  const OPEN: Open[] = [{}, { page: true }, { fiche: true }, { page: true, fiche: true }, { page: true, story: true }];
+
+  for (const open of OPEN) for (const cards of [ONE, TWO]) it(`${cards === ONE ? "un chantier" : "deux chantiers"}, ouverts : ${JSON.stringify(open)}`, () => {
+    for (const [width, height] of SIZES) {
+      const see = place(width, height, open, cards), steps = [see(false), see(true), see(false)];
+      for (const [i, { zone, boxes, tab }] of steps.entries()) {
+        const id = `${width}×${height}, ${["avant", "pendant", "après"][i]} le retour`;
+        for (const [other, box] of Object.entries(boxes)) {
+          const hit = zone[0] < box[2] && box[0] < zone[2] && zone[1] < box[3] && box[1] < zone[3];
+          expect(hit, `${id} : chantiers [${zone}] et ${other} [${box}]`).toBe(false);
+        }
+        // Un chantier entier sans défiler, sauf si une page et la colonne de droite sont prises : titre et « Voir » alors.
+        expect(zone[3] - zone[1], id).toBeGreaterThanOrEqual(open.page && (open.fiche || open.story) ? SITE_LEAST : ONE);
+        if (!open.page) expect(tab, id).toBe(false);
+      }
+      // Le retour ne raccourcit pas la zone : la raison qui vient d'y être amenée reste entière.
+      const tall = steps.map(({ zone }) => zone[3] - zone[1]);
+      expect(tall, `${width}×${height}`).toEqual([tall[0], tall[0], tall[0]]);
+      if (open.page && height <= 760) expect(new Set(steps.map(({ boxes }) => boxes["la page"]![1])).size).toBe(1);
+      // À côté de la page, rien ne bouge du tout.
+      if (steps[0]!.aside) expect(steps.map(({ zone }) => zone)).toEqual([steps[0]!.zone, steps[0]!.zone, steps[0]!.zone]);
+      if (open.page && !open.fiche && !open.story) expect(steps[0]!.aside).toBe(height <= 760);
+    }
+  });
+
+  it("garde le titre et « Voir la dernière issue », et les repères de la feuille de style", () => {
+    expect(siteRoom(501, 141, 124)).toBe(140);
+    expect(siteRoom(501, 300, 192)).toBe(SITE_LEAST);
+    const css = readFileSync(new URL("../src/ui/fieldbook.css", import.meta.url), "utf8");
+    expect(css).toMatch(/\.colony-status > \.site-risks \{[^}]*max-height: var\(--site-room, none\);[^}]*overflow: hidden auto;[^}]*scrollbar-gutter: stable;/);
+    expect(css).toContain(`:root[data-sites="aside"] .site-risks { position: fixed; top: var(--page-top); left: 390px; width: min(321px, calc(100% - 466px)); max-height: max(${SITE_LEAST}px, calc(100dvh - var(--page-top) - 104px - var(--status-height, 47px))); }`);
+    // Petit écran : la zone des chantiers est bornée et défile déjà.
+    expect(readFileSync(new URL("../src/ui/colony.css", import.meta.url), "utf8")).toContain(".status-risks { flex-direction: column; max-height: 40dvh; overflow: hidden auto; }");
   });
 });
 
