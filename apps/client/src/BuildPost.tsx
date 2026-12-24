@@ -39,13 +39,16 @@ export function BuildPost({ renderer, bridge, plan, pawn, speed, pending }: {
     return () => { stopped = true; window.clearTimeout(timer); renderer?.setBuildRoute(pawn); };
   }, [renderer, bridge, plan, pawn]);
 
+  // Relu à chaque rendu : la lecture ci-dessus en provoque un tous les quarts de seconde, même en pause.
+  const sent = bridge?.siteOrder(plan), held = pending || sent !== undefined;
   const route = offer && Array.from({ length: (offer.length - 4) / 2 },
     (_, i) => "(" + offer[4 + 2*i] + ", " + offer[5 + 2*i] + ")").join(" → ");
   return <>
+    {sent !== undefined && <small role="status">Déjà demandé : {sent}. Si le risque reste au prochain pas de jeu, vous pourrez redonner un ordre.</small>}
     {offer?.[0] === 0 ? <>
       <small>Marche · {route} · {offer[3]} ticks (≈ {(offer[3] / (60 * speed)).toLocaleString("fr", { maximumFractionDigits: 2 })} s à ×{speed})</small>
-      <button disabled={pending} onClick={() => bridge?.issue(encodeSecureBuild(plan, pawn, offer), plan, scene, `Poste (${offer[1]}, ${offer[2]})`)}>Finir depuis ({offer[1]}, {offer[2]})</button>
+      <button disabled={held} onClick={() => bridge?.issue(encodeSecureBuild(plan, pawn, offer), plan, scene, `Poste (${offer[1]}, ${offer[2]})`)}>Finir depuis ({offer[1]}, {offer[2]})</button>
     </> : <small>{offer ? refusals[offer[0]] ?? "Lecture indisponible" : "Recherche du côté libre…"}</small>}
-    <button disabled={pending} onClick={() => bridge?.issue(encodeSecureBuild(plan, pawn), plan, scene, "Annulation")}>Annuler ce chantier</button>
+    <button disabled={held} onClick={() => bridge?.issue(encodeSecureBuild(plan, pawn), plan, scene, "Annulation")}>Annuler ce chantier</button>
   </>;
 }

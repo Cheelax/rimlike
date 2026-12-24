@@ -222,13 +222,13 @@ export function hudRects(): Rect[] {
   const desk = compact ? [] : [...sheets, ...rects(PANELS + ", .colony-status > *" + (window.innerWidth < 1200 ? ", .colonist-bar > *" : ""))];
   // Téléphone couché, la hauteur manque : un message n'y monte pas non plus sur les colons, les ressources ou l'en-tête.
   const above = window.matchMedia(SIDEWAYS).matches ? rects(".colony-header, .resource-strip, .colonist-bar") : [];
-  // À côté d'un panneau, un message cède seulement devant l'urgence, l'annonce et le titre du panneau.
-  const covers = !compact ? desk : document.querySelector(".has-panel") ? rects(".status-alarm, .panel-title") : [...sheets, ...above];
+  // À côté d'un panneau, un message cède seulement devant l'urgence, l'annonce, le retour de chantier et le titre du panneau.
+  const covers = !compact ? desk : document.querySelector(".has-panel") ? rects(".status-alarm, .status-risks > [data-result], .panel-title") : [...sheets, ...above];
   for (const toast of all(".toast")) {
     const box = toast.getBoundingClientRect();
     toast.style.visibility = covers.some((s) => overlaps(s, box)) ? "hidden" : "";
   }
   return [...sheets, ...rects(".toast, .command-dock, .minimap, .colony-header, .field-compass, " + PANELS + ", "
     // Petit écran, ces rangées prennent la largeur ; au bureau, la carte se voit entre leurs éléments.
-    + (compact ? ".colony-status, .tool-hint, .colonist-bar, .resource-strip" : ".colony-status > *, .colonist-bar > *, .resource-strip > *"))];
+    + (compact ? ".colony-status, .status-risks > [data-result], .tool-hint, .colonist-bar, .resource-strip" : ".colony-status > *, .colonist-bar > *, .resource-strip > *"))];
 }

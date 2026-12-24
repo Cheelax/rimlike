@@ -670,6 +670,14 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-24 — **Un chantier n'attend qu'un ordre à la fois.** En pause,
+  « Finir depuis » restait actif après son envoi et partait deux fois. Le
+  moteur ne garde que le premier ordre d'un plan, même suivi d'une
+  annulation : le client bloque donc les deux boutons de ce chantier et
+  dit « Déjà demandé ». Le verrou tombe quand un pas de jeu montre que le
+  risque reste, jamais avec le reçu. Écarté : un délai, que la pause rend
+  faux. Le reçu quitte aussi la zone basse du chantier, dont il couvrait
+  les boutons, pour la place des portraits.
 - 2026-12-24 — **« Premiers pas » et la fiche cèdent à ce qui répond au
   joueur.** À 761 × 501, l'avis déplié faisait monter la rangée sous le
   guide, qui couvrait l'urgence et le dernier ordre refusé. Le guide se

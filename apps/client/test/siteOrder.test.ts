@@ -1,9 +1,109 @@
 import { readFileSync } from "node:fs";
-import { beforeAll, expect, it } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, beforeAll, expect, it, vi } from "vitest";
+import { BuildPost } from "../src/BuildPost";
 import { initSync } from "../src/wasm/sim.js";
 import { SimHandle } from "../src/sim/SimHandle";
 import { encodeSecureBuild } from "../src/sim/commands";
+import { SimBridge } from "../src/worker/SimBridge";
 import { queueSiteOrder } from "../src/worker/siteOrder";
+import type { SiteResult } from "../src/worker/protocol";
+
+afterEach(() => vi.unstubAllGlobals());
+
+/** Bridge réel devant un Worker muet : les réponses sont données à la main. */
+function silent(mode: "solo" | "multi") {
+  const sent: { site?: number; bytes: number[] }[] = [];
+  let answer: (event: { data: unknown }) => void = () => {};
+  vi.stubGlobal("Worker", class {
+    addEventListener(type: string, listener: typeof answer) { if (type === "message") answer = listener; }
+    postMessage(m: { type: string; site?: number; bytes: Uint8Array }) { if (m.type === "issue") sent.push({ site: m.site, bytes: [...m.bytes] }); }
+  });
+  const noop = () => {}, results: SiteResult[] = [];
+  const bridge = new SimBridge({
+    onMap: noop, onOverlays: noop, onIndoor: noop, onFire: noop, onFrame: noop, onNet: noop, onSaved: noop, onLoaded: noop, onError: noop,
+    onSiteResult: (_plan, result) => { results.push(result); },
+  });
+  bridge.start(mode === "solo" ? { mode, seed: 1, width: 32, height: 32, difficulty: 0, biome: 4, dayScale: 1 } : { mode, server: "", room: "", name: "" });
+  return {
+    bridge, sent, results,
+    result: (plan: number, tick: number, result: SiteResult) => answer({ data: { type: "siteResult", plan, tick, result } }),
+    frame: (tick: number, ...plans: number[]) => answer({ data: { type: "frame", tick, passageRisks: new Uint32Array([0, ...plans.flatMap((plan) => [plan, 1, 1, 3, 1])]) } }),
+    loaded: (error?: string) => answer({ data: { type: "loaded", error } }),
+  };
+}
+const order = () => new Uint8Array([47, 5]);
+
+it("en pause : un seul envoi par chantier, reçu effacé ou non, sans bloquer un autre chantier", () => {
+  const { bridge, sent, result, frame } = silent("solo");
+  frame(10, 5, 6);
+  bridge.issue(order(), 5, bridge.scene, "Poste (26, 26)");
+  // Double appui avant même la réponse, puis après, et l'annulation que le moteur refuserait.
+  bridge.issue(order(), 5, bridge.scene, "Poste (26, 26)");
+  result(5, 10, "queued");
+  bridge.issue(order(), 5, bridge.scene, "Poste (26, 26)");
+  bridge.issue(order(), 5, bridge.scene, "Annulation");
+  // Une image du même tick, partie avant la pause, ne prouve rien.
+  frame(10, 5, 6);
+  expect(sent.map((s) => s.site)).toEqual([5]);
+  expect(bridge.siteOrder(5)).toBe("Poste (26, 26)");
+  bridge.issue(order(), 6, bridge.scene, "Annulation");
+  bridge.issue(order());
+  expect(sent.map((s) => s.site)).toEqual([5, 6, undefined]);
+});
+
+it("un ordre refusé peut être redonné, un plan remplacé ou une partie chargée n'est pas bloqué", () => {
+  const { bridge, sent, result, frame, loaded } = silent("solo");
+  bridge.issue(order(), 5);
+  result(5, 10, "queued");
+  // Appliqué : le risque a disparu, rien à redonner. Il revient plus tard : l'ordre a de nouveau un sens.
+  frame(11, 7);
+  expect(bridge.siteOrder(5)).toBe("Ordre");
+  expect(bridge.siteOrder(7)).toBeUndefined();
+  frame(12, 7, 5);
+  expect(bridge.siteOrder(5)).toBeUndefined();
+  expect(sent).toHaveLength(1);
+  bridge.issue(order(), 5);
+  expect(sent).toHaveLength(2);
+  // Chargement raté : la partie continue, le verrou aussi. Réussi : le même numéro désigne un autre plan.
+  loaded("illisible");
+  expect(bridge.siteOrder(5)).toBe("Ordre");
+  loaded();
+  expect(bridge.siteOrder(5)).toBeUndefined();
+  expect(sent).toHaveLength(2);
+});
+
+it("à deux : l'attente, puis la coupure, gardent le verrou sans rien renvoyer", () => {
+  const { bridge, sent, results, result, frame } = silent("multi");
+  bridge.issue(order(), 5);
+  result(5, 10, "pending");
+  // Le relais n'a pas répondu : les pas qui passent ne disent rien de cet ordre.
+  frame(40, 5);
+  bridge.issue(order(), 5);
+  expect(bridge.siteOrder(5)).toBe("Ordre");
+  result(5, 40, "unknown");
+  frame(40, 5);
+  expect(bridge.siteOrder(5)).toBe("Ordre");
+  frame(41, 5);
+  expect(bridge.siteOrder(5)).toBeUndefined();
+  expect(sent).toHaveLength(1);
+  expect(results).toEqual(["pending", "unknown"]);
+  bridge.issue(order(), 5);
+  expect(sent).toHaveLength(2);
+});
+
+it("la carte dit que l'ordre est parti sans le dire exécuté, et bloque ses deux boutons", () => {
+  const { bridge } = silent("solo");
+  const card = () => renderToStaticMarkup(createElement(BuildPost, { renderer: null, bridge, plan: 5, pawn: 3, speed: 1 }));
+  expect(card()).not.toContain("Déjà demandé");
+  expect(card()).not.toContain("disabled");
+  bridge.issue(order(), 5, bridge.scene, "Poste (26, 26)");
+  expect(card()).toContain("Déjà demandé : Poste (26, 26). Si le risque reste au prochain pas de jeu, vous pourrez redonner un ordre.");
+  expect(card()).toMatch(/<button disabled="">Annuler ce chantier/);
+  const source = readFileSync(new URL("../src/BuildPost.tsx", import.meta.url), "utf8");
+  expect(source.match(/<button disabled=\{held\}/g)).toHaveLength(2);
+});
 
 beforeAll(() => {
   initSync({ module: readFileSync(new URL("../src/wasm/sim_bg.wasm", import.meta.url)) });

@@ -249,7 +249,11 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   Panneau ouvert, elles passent au-dessus de lui (`--panel-alerts`), sauf couché à côté d'un
   panneau étroit. Petit écran, `risks` donne à chaque colon qu'un chantier enfermerait sa ligne au-dessus de la
   rangée : le nom entier d'emblée, les boutons à l'ouverture, le retour d'un ordre collé en haut. Ne pas la remettre dans la rangée, qui la coupe.
-  Écran debout, panneau ouvert : ces lignes passent sous l'urgence et au-dessus de lui (`--risks-height`), sans changer d'élément, donc avec leur dépli et leur retour.
+  Écran debout, panneau ouvert : ces lignes passent sous l'urgence et au-dessus de lui (`--risks-height`), sans changer d'élément, donc avec leur dépli.
+  Le retour de l'ordre (`[data-result]`) y prend la place des portraits, comme un message, pour ne pas couvrir les boutons de cette zone basse.
+- Ordre de chantier (`BuildPost`) : le verrou est dans `SimBridge.issue`, par plan, pour tous les boutons. Le moteur ne garde que le
+  premier ordre d'un plan entre deux pas. Il tombe quand un pas joué après la réponse montre encore ce plan à risque, ou au chargement,
+  jamais avec le reçu ni après un délai. Rien n'est renvoyé.
 - `ui/compact.ts::foldsFor` partage la hauteur d'un petit écran, `fitHud` la mesure à chaque
   rendu. Si elle manque, il replie dans l'ordre portraits, consigne de l'outil, ressources
   (`data-fold` sur `:root`), et « Premiers pas » se réduit à son titre, entier ou caché

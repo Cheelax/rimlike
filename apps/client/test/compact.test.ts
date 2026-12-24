@@ -39,6 +39,12 @@ describe("interface évitée par les étiquettes de la carte", () => {
     expect(hudRects().map((r) => [r.x, r.y, r.width])).toEqual([[16, 88, 90], [16, 126, 130], [20, 350, 200], [16, 12, 729], [365, 170, 380]]);
   });
 
+  it("un message cède au retour de chantier, que la carte évite aussi", () => {
+    const toast = hud(true, { "status-risks > [data-result]": [8, 157, 344, 37], toast: [8, 155, 218, 40] }, true)[1];
+    expect(hudRects().map((r) => r.height)).toContain(37);
+    expect(toast.style.visibility).toBe("hidden");
+  });
+
   it("cache un message sous un feuillet, sauf à côté d'un panneau sur petit écran", () => {
     const over = { "first-steps": [8, 155, 374, 300], toast: [10, 430, 218, 60] } as const;
     for (const [compact, panel, expected] of [[true, false, "hidden"], [false, false, "hidden"], [true, true, ""]] as const) {
@@ -302,6 +308,13 @@ describe("partage de la hauteur sur petit écran", () => {
       if (height - alerts >= 550) expect(sheet, `${height} ${alerts}`).toBeGreaterThanOrEqual(190);
       else if (height > 501) expect(sheet, `${height} ${alerts}`).toBeGreaterThanOrEqual(170);
     }
+    // Le retour sort de la zone qui défile : au-dessus du panneau, sous l'en-tête, à la place des portraits.
+    const [, up, tall] = /\[data-result\] \{ position: fixed; top: calc\(var\(--panel-top\) - (\d+)px\); left: 8px; right: 8px; max-width: none; max-height: (\d+)px;/.exec(upright)!.map(Number);
+    expect(tall).toBeLessThan(up);
+    // En-tête : jusqu'à 103 px sur téléphone, 80 px au-delà de 560 px de large.
+    for (const [top, header] of [[170, 103], [221, 103], [170, 80], [205, 80]]) expect(top - up).toBeGreaterThan(header);
+    expect(upright).toContain("body:has(.has-panel):has(.status-risks > [data-result]) :is(.colonist-bar, .field-compass) { visibility: hidden; }");
+    expect(css.split('.toast:not([style*="hidden"]), .status-risks > [data-result]) .resource-strip { visibility: hidden; }')).toHaveLength(3);
     // Téléphone couché : à gauche de la fiche, rien ne change.
     expect(sideways).not.toContain("--risks-height");
     // Ligne montée ou dépliée après coup : la fiche suit. Le retour garde son texte, l'ordre n'est pas renvoyé.
