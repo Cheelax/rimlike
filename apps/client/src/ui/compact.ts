@@ -24,6 +24,15 @@ export const useTouch = () => useMedia("(pointer: coarse)");
 /** Le carnet d'entraide ou le feu de prairie toucherait le panneau ouvert. `wide` : Travail, Troc et Aide. */
 export const useCrowded = (wide: boolean) => useMedia(`(max-width: ${wide ? 1054 : 839}px), (max-height: 500px)`);
 
+/** Fenêtres où le panneau ouvert prend la largeur de la rangée du bas. Ailleurs sur petit écran, il est à côté d'elle. */
+export const titleMedia = (wide: boolean) => wide ? COMPACT : "(max-width: 560px)";
+/**
+ * Petit écran : le raid se lit dans le titre du panneau ouvert plutôt que dans la rangée, qu'il peut cacher. Décidé par
+ * la fenêtre et le panneau, jamais par une mesure (`data-row`) : le rappel change la hauteur du titre, donc la mesure,
+ * et l'un défaisait l'autre sans fin. `wide` : comme `useCrowded`.
+ */
+export const useRaidTitle = (wide: boolean) => useMedia(titleMedia(wide));
+
 /** Ce qui se replie quand la hauteur manque, dans l'ordre, et revient dès qu'elle suffit. */
 export type Fold = "portraits" | "hint" | "resources" | "guide" | "tab" | "strip" | "bar";
 /** Titre, consigne de deux lignes et bouton de « Premiers pas ». En dessous, il se réduit à son titre. */

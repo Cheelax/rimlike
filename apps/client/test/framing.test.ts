@@ -220,6 +220,8 @@ describe("pillard observé sur petit écran", () => {
     // Sur tous les écrans : au bureau aussi, une carte de chantier peut tenir le centre.
     expect(app).toContain("watchRaider(id) { watched = { id, frames: 2 }; },");
     expect(app).toMatch(/for \(const type of \["pointerdown", "wheel", "keydown"\] as const\) \{\n      window\.addEventListener\(type, unwatch, true\);/);
+    // La fiche quitte l'écran dans le même rendu : relue 500 ms plus tard, elle comptait encore comme une gêne.
+    expect(app).toMatch(/clearSelection\(\) \{\n        applySelection\(\[\]\);\n[^\n]*\n        setStats\(\(prev\) => \(\{ \.\.\.prev, selected: null, selection: \[\], inspect: null \}\)\);/);
     // Mesuré au moment de cadrer, jamais avant.
     expect(app).toMatch(/--watched\.frames === 0\) \{[^}]*watched = null;\n        hud = hudRects\(\);\n[^\n]*\n        const lent = lentRects\(\);\n        if \(raider\) renderer\.focusClear\(raider\.x, raider\.y, lent \? \[\.\.\.hud, \.\.\.lent\.zone, \.\.\.lent\.after\] : hud, lent\?\.after\);/);
   });

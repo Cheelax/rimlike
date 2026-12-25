@@ -35,7 +35,7 @@ import { AidPanel } from "./AidPanel";
 import { AidUnconfirmed, IN_ROW } from "./AidUnconfirmed";
 import { StoryPage } from "./StoryPage";
 import { awaiting, CHOICE, choiceLeft, choiceWaits, contractDue, ENDED, frontSheet, heldSheet, newsOf, rankOf, sentLine, storyRank, type AidAim, type SentChoice, type Sheet, type SheetId } from "./encounters";
-import { clearBand, dropPointerFocus, dropPressedFocus, hudRects, keyboardButton, lentRects, revealCell, useCompact, useCrowded, useTouch } from "./ui/compact";
+import { clearBand, dropPointerFocus, dropPressedFocus, hudRects, keyboardButton, lentRects, revealCell, useCompact, useCrowded, useRaidTitle, useTouch } from "./ui/compact";
 import { StatusBar } from "./ui/StatusBar";
 import { contractChanged, contractClock } from "./contractClock";
 import { TravelerPage } from "./TravelerPage";
@@ -1069,7 +1069,8 @@ export function App() {
   const [aidLeaf, setAidLeaf] = useState<string>();
   const bookOpen = aidLeaf === "book", fireOpen = !!ownCamp && !!front && aidLeaf === fireKey, aidOpen = bookOpen || fireOpen;
   /** Un panneau ou une fiche les couvrirait : ils attendent dessous, leur étiquette les ramène. */
-  const crowded = useCrowded(activePanel === "work" || activePanel === "trade" || activePanel === "help");
+  const widePanel = activePanel === "work" || activePanel === "trade" || activePanel === "help";
+  const crowded = useCrowded(widePanel), titled = useRaidTitle(widePanel);
   const aidHidden = !pageVisible && crowded;
   const openAid = (leaf?: string) => {
     if (leaf && aidHidden) {
@@ -2359,7 +2360,11 @@ export function App() {
         }
         return null;
       },
-      clearSelection() { applySelection([]); },
+      clearSelection() {
+        applySelection([]);
+        // Sans attendre la prochaine lecture du HUD, 500 ms plus tard : le raid observé serait cadré autour de la fiche.
+        setStats((prev) => ({ ...prev, selected: null, selection: [], inspect: null }));
+      },
       selectPawn(id, additive) {
         applySelection(additive ? toggle(selection, id) : [id]);
       },
@@ -3990,11 +3995,12 @@ export function App() {
     }}>
     <strong>{raid.posture}</strong><span>{raid.label}</span>
   </button>;
-  /** Petit écran : une fiche ou un panneau peut cacher la rangée, le raid se lit alors dans son titre. L'observer les ferme. */
-  const raidInTitle = running && raidTag("panel-raid", activePanel ? closePanel : () => actionsRef.current?.clearSelection());
+  const panelOpen = running && (activePanel !== null || !!stats.selected || !!stats.inspect || multiSelection);
+  /** Petit écran : une fiche ou un panneau peut cacher la rangée, le raid se lit dans son titre. L'observer les ferme. */
+  const raidInTitle = panelOpen && titled && raidTag("panel-raid", activePanel ? closePanel : () => actionsRef.current?.clearSelection());
   const selectionClose = <>{raidInTitle}<button className="panel-close" aria-label="Fermer la sélection" onClick={() => actionsRef.current?.clearSelection()}><Icon name="close" size={18} /></button></>;
   const alerts = <>
-    {raidTag("raid-status danger")}
+    {!raidInTitle && raidTag("raid-status danger")}
     {stats.fireCount > 0 && <span className="danger">Incendie · {stats.fireCount} cases</span>}
   </>;
   const hunger = hungry && <button className="raid-status danger food-shortage" onClick={() => {
@@ -4105,7 +4111,7 @@ export function App() {
         <div ref={supplyRef} className="stone-note" data-x={paving[17] ?? paving[7]} data-y={paving[18] ?? paving[8]}>
           {paving[16] ?? <>{paving[6] || paving[4]} · {paving[6] === paving[3] ? paving[9] : paving[10]}</>}
         </div>}
-      {running && <div className={`ui-layout-marker${activePanel || stats.selected || stats.inspect || multiSelection ? " has-panel" : ""}`} aria-hidden="true" />}
+      {running && <div className={`ui-layout-marker${panelOpen ? " has-panel" : ""}`} aria-hidden="true" />}
       {/* Hors du bloc `running` exprès : l'aide (touche `?`/`F1`) doit rester
           consultable depuis l'accueil ou le lobby, pas seulement en partie. */}
       {showHelp && <HelpPanel alert={raidInTitle} onClose={() => setShowHelp(false)} />}

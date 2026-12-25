@@ -254,8 +254,10 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   Un panneau qui touche la rangée la cache en entier, clavier compris (`data-row="under"`, mesuré par `fitHud`) : le retour prend alors
   la place des portraits, comme un message. Tablette, elle s'arrête avant un panneau de côté.
   Un chantier ouvert y montre son titre et un bouton entiers (`--site-least`) si la fiche garde 160 px.
-  Téléphone couché, Travail et Troc cachent aussi portraits, boussole et, s'ils les touchent, ressources. Dès que la rangée est cachée, le titre de la fiche ou du panneau porte le raid
-  (`.panel-raid`), debout aussi, à côté de la croix : une fiche l'a par `selectionClose`, un panneau par sa propriété `alert`, un nouveau aussi.
+  Téléphone couché, Travail et Troc cachent aussi portraits, boussole et, s'ils les touchent, ressources. Le titre d'une fiche ou d'un panneau qui prend la largeur porte le raid à la place de la rangée
+  (`.panel-raid`), à côté de la croix : une fiche l'a par `selectionClose`, un panneau par sa propriété `alert`, un nouveau aussi.
+  La fenêtre et le panneau seuls en décident (`useRaidTitle`), jamais `data-row` : mesuré sur la hauteur du panneau, il ne change que
+  `visibility`, sinon le titre défait la mesure et l'écran clignote. Jusqu'à 560 × 500 px, un panneau va de l'en-tête aux commandes, ou couvre l'en-tête avec l'urgence ou un chantier.
   L'observer ferme ce qui le cache. Un nom long passe à la ligne ; dès 1164 px, l'urgence s'aligne sur eux et laisse les ressources libres. Le bouton quitté au clavier
   pour un panneau reprend le focus à sa fermeture (`keyboardButton`), jamais après un clic ou un doigt : pressé ainsi, tout
   bouton rend le clavier (`dropPressedFocus`, sur la fenêtre ; `dropPointerFocus` avant l'ouverture d'un panneau), sinon Espace le rejouerait
@@ -304,7 +306,7 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
 - Petit écran, panneau ouvert : un message remplace portraits et boussole le temps de sa lecture, au-dessus du
   panneau, et absorbe les appuis. Les ressources aussi si la fenêtre fait 580 px de haut ou moins. Il est entier ou absent :
   `hudRects` cache celui que sa zone rognerait ou qui couvrirait un chantier. Couché, la zone s'arrête au-dessus de la pile (`--toast-room`).
-- Observer le raid (`watchRaider`, rangée ou titre, tous les écrans) : le pillard est cadré deux images après l'appui, quand la page revient et que
+- Observer le raid (`watchRaider`, rangée ou titre, tous les écrans) : `clearSelection` retire la fiche dans le même rendu, sans attendre la lecture du HUD (500 ms), et le pillard est cadré deux images après l'appui, quand la page revient et que
   `fitHud` a replié le HUD, au point libre le plus proche de sa place habituelle (`freeSpot`, d'après `hudRects`). Un appui, la molette ou une
   touche entre-temps annule. Panneau ouvert, la place prêtée par un message est comptée comme prise (`lentRects`) : sa zone absorbe les appuis,
   puis les portraits y reviennent. Parmi les points où le personnage dessiné (`DRAWN`, en cases) sera entier après le message, `sharedSpot` prend

@@ -670,6 +670,14 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-25 — **La place du raid ne dépend plus d'une mesure.** Le rappel du
+  raid dans un titre raccourcissait le panneau de 4 px : il ne touchait plus la
+  rangée, qui revenait, ôtait le rappel, et tout recommençait dix fois par
+  seconde. La fenêtre et le panneau ouvert décident désormais seuls, et le raid
+  n'est écrit qu'à un endroit. Écarté : une marge ou un délai, qui déplacent la
+  boucle au lieu de la supprimer. Une fiche fermée quitte aussitôt l'écran :
+  le pillard observé était cadré comme si elle y était encore. À 540 × 320, un
+  panneau ouvert prend la place de l'en-tête quand une urgence est au-dessus.
 - 2026-12-25 — **Le raid reste écrit sous toute fiche et tout panneau, et un
   appui n'agit que là où il a été posé.** Debout, une fiche cachait la rangée
   et rien ne disait plus le raid, à plusieurs sans pause automatique : son

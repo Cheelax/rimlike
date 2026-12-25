@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { ColonistBar } from "../src/ColonistBar";
 import { TradePanel } from "../src/TradePanel";
 import { StockPanel } from "../src/ui/StockPanel";
-import { clearBand, COMPACT, DESK_TAB, deskFoldsFor, deskGuide, dropPointerFocus, dropPressedFocus, fitHud, foldsFor, GUIDE_ROOM, GUIDE_TAB, hudRects, keyboardButton, lentRects, PANEL_ROOM, RECEIPT, revealCell, SHEET_LEAST, SITE_LEAST, siteRoom } from "../src/ui/compact";
+import { clearBand, COMPACT, DESK_TAB, deskFoldsFor, deskGuide, dropPointerFocus, dropPressedFocus, fitHud, foldsFor, GUIDE_ROOM, GUIDE_TAB, hudRects, keyboardButton, lentRects, PANEL_ROOM, RECEIPT, revealCell, SHEET_LEAST, SITE_LEAST, siteRoom, titleMedia } from "../src/ui/compact";
 
 /** Faux HUD : une classe et un rectangle par élément. */
 function hud(compact: boolean, items: Record<string, readonly [number, number, number, number]>, panel = false, sideways = false) {
@@ -453,10 +453,67 @@ describe("partage de la hauteur sur petit écran", () => {
     expect(beside).toBe(wide);
   });
 
+  it("un panneau qui frôle la rangée ne la fait jamais clignoter, à toutes les hauteurs", () => {
+    // Relevé à 360 × 640 : 172 px sans le rappel, 168 avec. La rangée revenait, le rappel partait, et ainsi de suite.
+    const rules = [...(colony + css).matchAll(/([^{}]*\[data-row[^{}]*)\{([^{}]*)\}/g)].map(([, selector, body]) => ({ selector: selector!, body: body! }));
+    expect(rules.length).toBeGreaterThan(0);
+    // Ce qui vient de la mesure ne change aucune hauteur : c'est ce qui la garde stable.
+    for (const { selector, body } of rules) expect(body.trim(), selector).toMatch(/^visibility: \w+;$/);
+    const resizes = rules.some(({ selector }) => selector.includes("panel"));
+    for (let height = 150; height <= 200; height++) for (const before of ["", "under"]) {
+      const dataset: Record<string, string> = { row: before }, box = (y: number, tall: number) => ({ x: 8, y, width: 344, height: tall, left: 8, right: 352, top: y, bottom: y + tall });
+      vi.stubGlobal("window", { innerWidth: 360, innerHeight: 640, matchMedia: (text: string) => ({ matches: text === COMPACT }) });
+      vi.stubGlobal("document", {
+        documentElement: { dataset, style: { setProperty: () => {} } }, querySelectorAll: () => [],
+        querySelector: (s: string) => s === ".status-stack > .colony-status:not(.status-risks)"
+          ? { getBoundingClientRect: () => box(511, 47), scrollHeight: 47, offsetHeight: 47, clientHeight: 47, childElementCount: 3, querySelector: () => null }
+          : s.startsWith(".panel, ") ? { getBoundingClientRect: () => box(341, height - (resizes && dataset.row === "under" ? 4 : 0)), className: "panel", matches: () => true } : null,
+      });
+      const seen = Array.from({ length: 6 }, () => { fitHud(); return dataset.row; });
+      // La même réponse à chaque rendu, quel que soit l'état de départ.
+      expect(seen, `${height} ${before}`).toEqual(Array(6).fill(341 + height > 511 ? "under" : ""));
+    }
+  });
+
+  it("le raid est à un seul endroit, choisi par la fenêtre et le panneau, jamais par une mesure", () => {
+    const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
+    expect(app).toContain('const widePanel = activePanel === "work" || activePanel === "trade" || activePanel === "help";');
+    expect(app).toContain("titled = useRaidTitle(widePanel);");
+    expect(app).toContain('{!raidInTitle && raidTag("raid-status danger")}');
+    expect(app).not.toMatch(/dataset\.row|data-row/);
+    expect(colony + css).not.toMatch(/panel-raid \{[^}]*display/);
+    // Panneau étroit : la rangée reste à sa gauche dès 561 px, et garde le raid. Large : il la prend sur tout petit écran.
+    expect(titleMedia(false)).toBe("(max-width: 560px)");
+    expect(titleMedia(true)).toBe(COMPACT);
+  });
+
+  it("540 × 320 : le panneau garde son titre et du contenu, sous l'urgence et le chantier", () => {
+    const low = css.slice(css.indexOf("@media (max-width: 560px) and (max-height: 500px) {"), css.indexOf("/* Téléphone couché : la colonne de droite porte"));
+    const [, calm] = /body:has\(\.has-panel\) \{ --panel-top: (\d+)px; \}/.exec(low)!.map(Number);
+    const [, busy] = /body:has\(\.has-panel\):has\(\.status-alarm, \.status-risks\) \{ --panel-top: (\d+)px; \}/.exec(low)!.map(Number);
+    const [, under] = /\.stock-panel\) \{ max-height: calc\(100dvh - var\(--panel-top\) - (\d+)px - var\(--panel-alerts, 0px\)\); \}/.exec(low)!.map(Number);
+    // En-tête jusqu'à 103 px, commandes sur 66 px, rangée entre 82 et 134 px du bas.
+    expect(calm).toBeGreaterThan(103);
+    expect(under).toBeGreaterThanOrEqual(66 + 8);
+    expect(under).toBeLessThanOrEqual(82);
+    // Marges, bordure, titre de deux lignes : 13 + 1 + 4 + 44 + 8 + 1. L'urgence à 480 px de large, un chantier replié, 5 px chacun.
+    const title = 71, alarm = 69, site = 52 + 5;
+    for (const height of [320, 330, 360, 480, 500]) {
+      expect(height - calm! - under!, String(height)).toBeGreaterThanOrEqual(title + 44);
+      expect(height - busy! - under! - alarm - site, String(height)).toBeGreaterThanOrEqual(title + 40);
+    }
+    // Le retour d'un ordre serait hors de l'écran à 64 px au-dessus du panneau.
+    expect(low).toContain("body:has(.has-panel) .colony-status > [data-result] { top: auto; bottom: 8px; }");
+    const dock = Number(/\.command-dock \{ position: fixed; z-index: (\d+);/.exec(colony)![1]);
+    expect(Number(/\.status-stack \{ z-index: (\d+); \}/.exec(low)![1])).toBeGreaterThan(dock);
+    // Après les règles qu'il remplace, à priorité égale.
+    expect(css.indexOf(low)).toBeGreaterThan(css.indexOf("top: calc(var(--panel-top) - 64px)"));
+  });
+
   it("petit écran : le raid se lit dans le titre de toute fiche et de tout panneau qui cachent son étiquette", () => {
     const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
     // L'observer ferme ce qui le cache, et lui seul : la fiche sous un panneau revient, comme avec la croix.
-    expect(app).toContain('const raidInTitle = running && raidTag("panel-raid", activePanel ? closePanel : () => actionsRef.current?.clearSelection());');
+    expect(app).toContain('const raidInTitle = panelOpen && titled && raidTag("panel-raid", activePanel ? closePanel : () => actionsRef.current?.clearSelection());');
     // Fiches : la croix commune l'apporte. Aucune n'a la sienne.
     expect(app).toContain('const selectionClose = <>{raidInTitle}<button className="panel-close"');
     const sheets = app.match(/<(?:div|section) className="panel(?: inspect-panel)?"/g)!;
@@ -475,8 +532,7 @@ describe("partage de la hauteur sur petit écran", () => {
     expect(app).toMatch(/<StockPanel [^\n]*alert=\{raidInTitle\}/);
     const stock = { stored: [], freshness: [], onClose: () => {} };
     expect(renderToStaticMarkup(createElement(StockPanel, { ...stock, alert: createElement("b", null, "Raid") }))).toContain("Réserves<b>Raid</b><button");
-    // Ailleurs la rangée le montre. Ici, pas plus haut que la croix : le contenu garde sa place.
-    expect(colony).toContain(".panel-raid { display: none; }");
+    // Pas plus haut que la croix : le contenu garde sa place.
     const block = sideways.slice(0, sideways.indexOf("/* Les ressources, 8 + 460 px"));
     const cross = /\.panel-close \{ width: 44px; height: (\d+)px; \}/.exec(colony)![1];
     const small = css.slice(css.indexOf("@media " + COMPACT + " {"), css.indexOf("@media (max-width: 760px) and (min-height: 501px), (max-width: 560px) {"));
@@ -487,13 +543,8 @@ describe("partage de la hauteur sur petit écran", () => {
     // Une ligne pour la posture, deux pour le raid, la bordure : rien de rogné.
     expect(3 * size! * line! + 2 * pad! + 2).toBeLessThanOrEqual(height!);
     expect(small).toContain("-webkit-line-clamp: 2;");
-    // Montré exactement là où la rangée est cachée : panneau qui la touche, ou Travail et Troc couchés.
-    expect(small).toContain(':root[data-row="under"] .status-stack > .colony-status:not(.status-risks) { visibility: hidden; }');
-    expect(small).toContain(':root[data-row="under"] .panel-title > button.panel-raid { display: block; }');
     expect(block).toContain("body:has(.work-panel, .trade-panel) .status-stack > .colony-status { visibility: hidden; }");
-    expect(block).toContain(":is(.work-panel, .trade-panel) > .panel-title > button.panel-raid { display: block;");
     expect(block).toContain(".panel-raid span { -webkit-line-clamp: 1; }");
-    expect((colony + css).match(/panel-raid \{ display: block/g)).toHaveLength(2);
   });
 
   it("« Travail » au clavier : chaque case est entière à droite des noms, dans les deux sens", () => {
