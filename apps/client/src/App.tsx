@@ -2613,7 +2613,11 @@ export function App() {
     const beforeUi = (e: MouseEvent) => {
       if (!(e.target instanceof Element) || host.contains(e.target)) return;
       if (e.type === "pointerdown") {
-        if (!presses.press(e as PointerEvent, tapOf(e), down !== null)) return;
+        const tap = tapOf(e);
+        // Chromium donne un appui au doigt au bouton distant de 10 à 16 px, mais laisse à l'événement son point réel.
+        const onMap = toolRef.current === "select" && !pickCamp.current && !igniteArmedRef.current
+          && host.contains(document.elementFromPoint(tap.x, tap.y));
+        if (!presses.press(e as PointerEvent, tap, down !== null, onMap ? renderer.pickPawn(tap.x, tap.y) : null)) return;
         dropGesture();
       } else {
         if (e.detail === 0) return; // clavier
@@ -2627,12 +2631,20 @@ export function App() {
       window.addEventListener(type, beforeUi, true);
       cleanups.push(() => window.removeEventListener(type, beforeUi, true));
     }
+    // Sur la fenêtre : le doigt reste rattaché au bouton voisin, pas à la carte.
+    on(window, "pointerup", (e: PointerEvent) => {
+      const pawn = presses.release(e, tapOf(e));
+      if (pawn === null || !live()) return;
+      inspectClick(renderer.pickTile(e.clientX, e.clientY), pawn);
+      host.click(); // le clic du doigt est retenu : la carte en reçoit un, qui ferme le tiroir comme d'habitude
+    });
     on(host, "pointercancel", (e: PointerEvent) => {
       fingers.release(e);
       dropGesture();
     });
     on(host, "pointerdown", (e: PointerEvent) => {
       const tap = tapOf(e), portrait = e.button === 0 && presses.portrait(tap);
+      presses.release(e, tap); // un doigt de plus, sur la carte : l'appui retenu n'en est plus un
       if (!fingers.press(e) || presses.through(tap) || portrait) {
         dropGesture();
         // Double-clic dont le premier appui a replié le portrait : il centre la vue, comme sur lui.

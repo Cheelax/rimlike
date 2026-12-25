@@ -683,6 +683,10 @@ est un joueur de plus, présent partout.
   pillard va alors là où il sera entier une fois le message parti et, parmi
   ces points, là où il se voit le plus pendant. La place se juge sur le
   personnage dessiné, pas sur une marge fixe qui en refusait de suffisantes.
+  Au doigt, un appui sur ce pillard partait à l'alerte 9 px dessous :
+  Chromium donne l'appui au bouton le plus proche. L'événement garde son
+  point réel : s'il est sur un personnage, l'appui lui revient. Écarté :
+  éloigner le pillard des alertes, qui le recachait pendant le message.
 - 2026-12-25 — **« Travail » au clavier montre chaque case entière, et le raid
   reste annoncé debout.** La marge fixe de la colonne des noms laissait
   jusqu'à 7 px visibles sur 50 à 375 px : le navigateur ne défile pas pour une

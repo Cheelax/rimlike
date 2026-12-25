@@ -25,14 +25,18 @@ export function throughButton(button: Tap | null, tap: Tap, within = DOUBLE_TAP_
 export class Presses {
   private last: { readonly tap: Tap; readonly still: () => boolean; readonly portrait: boolean } | null = null;
   private held = false;
+  private aimed: { readonly id: number; readonly tap: Tap; readonly pawn: number } | null = null;
 
   /**
    * Vrai si l'appui est à retenir : second doigt d'un geste commencé sur la carte (`drawing`),
-   * ou seconde touche là où le bouton pressé vient de céder la place à une autre commande.
+   * seconde touche là où le bouton pressé vient de céder la place à une autre commande, ou doigt
+   * posé sur un personnage de la carte (`pawn`) que le navigateur a donné au bouton voisin.
    * La souris n'est jamais retenue.
    */
-  press(e: Finger, tap: Tap, drawing: boolean): boolean {
-    this.held = e.pointerType === "touch" && !e.isPrimary && drawing
+  press(e: Finger, tap: Tap, drawing: boolean, pawn: number | null = null): boolean {
+    this.aimed = pawn !== null && e.pointerType === "touch" && e.isPrimary && !this.through(tap) && !this.portrait(tap)
+      ? { id: e.pointerId, tap, pawn } : null;
+    this.held = this.aimed !== null || e.pointerType === "touch" && !e.isPrimary && drawing
       || e.pointerType !== "mouse" && this.through(tap) && !this.last?.still();
     return this.held;
   }
@@ -41,6 +45,13 @@ export class Presses {
   click(tap: Tap, still: () => boolean, portrait = false): boolean {
     if (!this.held) this.last = { tap, still, portrait };
     return this.held;
+  }
+
+  /** Personnage visé par l'appui retenu, si ce doigt se lève sans avoir glissé. Ne répond qu'une fois. */
+  release(e: Pick<PointerEvent, "pointerId">, tap: Tap): number | null {
+    const aimed = this.aimed;
+    this.aimed = null;
+    return aimed?.id === e.pointerId && Math.hypot(tap.x - aimed.tap.x, tap.y - aimed.tap.y) <= tapSlop("touch") ? aimed.pawn : null;
   }
 
   /** Seconde touche au même endroit, quoi qu'il y ait dessous. */

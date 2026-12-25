@@ -357,7 +357,9 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
 - Doigt (`touch.ts`) : un seul suit la règle du glisser gauche, deux zooment et déplacent sans
   rien tracer ni choisir, même posé sur un bouton, qui ne s'active pas. La seconde touche au même
   endroit est retenue si le bouton pressé n'y est plus (`Presses`, en capture sur la fenêtre) ;
-  appuis répétés, souris et clavier passent. Un portrait pressé peut se replier au battement suivant :
+  appuis répétés, souris et clavier passent. Chromium donne un appui au doigt au bouton distant de 10 à 16 px : si le point
+  réel (`elementFromPoint`) est sur un personnage de la carte, l'appui lui revient (`Presses.release`), outil Sélection
+  seulement. Sur la carte vide, le bouton voisin le garde. Un portrait pressé peut se replier au battement suivant :
   la carte lui laisse l'appui gauche au même endroit pendant 1,2 s (`Presses.portrait`), sinon il viderait la sélection. Un libellé qui cite le clavier ou le clic droit a sa version `useTouch`.
 - Partie solo non sauvegardée : `pins.ts::saveRescue` écrit une copie sous sa propre clé, jamais
   sous `SAVE_KEY`, et `beforeunload` demande confirmation. Aucune entrée d'historique ajoutée.

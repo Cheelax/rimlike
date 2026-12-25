@@ -89,6 +89,56 @@ describe("gestes au doigt sur la carte", () => {
     expect(presses.press(finger(13, true), at(5000), true)).toBe(false);
   });
 
+  describe("doigt posé sur un personnage, donné par le navigateur à l’alerte voisine", () => {
+    const raider = 23;
+    const at = (ms: number, x = 301, y = 213) => ({ x, y, at: ms });
+
+    it("choisit ce personnage au relâchement, une fois, et retient le clic de l’alerte", () => {
+      const presses = new Presses();
+      expect(presses.press(finger(5, true), at(1000), false, raider)).toBe(true);
+      expect(presses.release(finger(5), at(1080, 306, 219))).toBe(raider);
+      expect(presses.release(finger(5), at(1080))).toBeNull();
+      // Le clic arrive ensuite, déplacé dans l'alerte : elle ne s'ouvre pas.
+      expect(presses.click(at(1085, 301, 223), () => true)).toBe(true);
+      // Appui suivant, sur l'alerte elle-même : elle répond.
+      expect(presses.press(finger(6, true), at(1200, 301, 235), false, null)).toBe(false);
+      expect(presses.release(finger(6), at(1260, 301, 235))).toBeNull();
+      expect(presses.click(at(1265, 301, 235), () => true)).toBe(false);
+    });
+
+    it("ne choisit rien si le doigt glisse, si un autre se pose ou si le geste est repris", () => {
+      const presses = new Presses();
+      const press = (id: number) => presses.press(finger(id, true), at(id * 1000), false, raider);
+      press(1);
+      expect(presses.release(finger(1), at(1100, 314))).toBeNull();
+      press(2);
+      expect(presses.release(finger(3), at(2100))).toBeNull(); // second doigt sur la carte
+      expect(presses.release(finger(2), at(2200))).toBeNull();
+      press(4); // jamais relâché : le système a repris le geste
+      expect(presses.press(finger(5, true), at(5000), false)).toBe(false);
+      expect(presses.release(finger(5), at(5100))).toBeNull();
+    });
+
+    it("laisse la souris, le second doigt et les appuis répétés sur un bouton", () => {
+      const presses = new Presses();
+      expect(presses.press(mouse, at(1000), false, raider)).toBe(false);
+      expect(presses.release(mouse, at(1050))).toBeNull();
+      expect(presses.press(finger(7), at(2000), false, raider)).toBe(false);
+      presses.press(finger(8, true), at(3000, 301, 220), false);
+      presses.click(at(3010, 301, 220), () => true); // l'alerte vient d'être pressée et n'a pas bougé
+      expect(presses.press(finger(9, true), at(3200), false, raider)).toBe(false);
+    });
+
+    it("ne vaut que pour l’outil de sélection, au point réel du doigt, et n’envoie aucun ordre", () => {
+      const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8").replaceAll("\r\n", "\n");
+      expect(app).toContain(`const onMap = toolRef.current === "select" && !pickCamp.current && !igniteArmedRef.current
+          && host.contains(document.elementFromPoint(tap.x, tap.y));`);
+      const lift = app.slice(app.indexOf("const pawn = presses.release("), app.indexOf("host.click();"));
+      expect(lift).toContain("inspectClick(renderer.pickTile(e.clientX, e.clientY), pawn);");
+      expect(lift).not.toMatch(/issue\(|focusPawn|focusClear/);
+    });
+  });
+
   it("tolère le tremblement d’un doigt, garde le seuil de la souris", () => {
     expect(tapSlop("touch")).toBeGreaterThan(tapSlop("mouse"));
     expect(tapSlop("mouse")).toBe(5);
