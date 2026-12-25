@@ -680,7 +680,9 @@ est un joueur de plus, présent partout.
   prise pour libre. Écarté : recadrer à la fin du message, un saut tardif.
   Téléphone couché et bas, aucune place ne va pendant et après le message : le
   point le plus dégagé était une lisière de 8 px, au bord de l'écran. Le
-  pillard va alors là où il sera entier une fois le message parti.
+  pillard va alors là où il sera entier une fois le message parti et, parmi
+  ces points, là où il se voit le plus pendant. La place se juge sur le
+  personnage dessiné, pas sur une marge fixe qui en refusait de suffisantes.
 - 2026-12-25 — **« Travail » au clavier montre chaque case entière, et le raid
   reste annoncé debout.** La marge fixe de la colonne des noms laissait
   jusqu'à 7 px visibles sur 50 à 375 px : le navigateur ne défile pas pour une

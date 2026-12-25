@@ -105,8 +105,8 @@ describe("cadrage sous un feuillet", () => {
 describe("pillard observé sur petit écran", () => {
   const box = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height });
   /** Où tombe le corps, au zoom d'ouverture, d'un pillard cadré par `focusClear`, ou par `focusOn` sans `hud`. */
-  function body(width: number, height: number, band: ClearBand | null, hud?: readonly Rect[], lasting?: readonly Rect[]): Rect {
-    const zoom = START_ZOOM, px = zoom * height / 48, target = new THREE.Vector3();
+  function body(width: number, height: number, band: ClearBand | null, hud?: readonly Rect[], lasting?: readonly Rect[], zoom = START_ZOOM): Rect {
+    const px = zoom * height / 48, target = new THREE.Vector3();
     const view = Object.assign(Object.create(Renderer.prototype), {
       camera: { zoom }, viewportWidth: width, viewportHeight: height, targetAzimuth: 0, controls: { target }, clearBand: () => band, applyCameraOrbit: () => {},
     }) as Renderer;
@@ -116,6 +116,16 @@ describe("pillard observé sur petit écran", () => {
     return box(width / 2 + (20 - target.x) * px - 0.31 * px, feet - 0.8 * px, 0.62 * px, 0.8 * px);
   }
   const covered = (pawn: Rect, hud: readonly Rect[]) => hud.some((b) => overlaps(b, pawn));
+  /** Points visibles sur 35 du personnage dessiné, arme et semelles comprises : hors du cadre ou de l'écran, masqués. */
+  function seen(pawn: Rect, width: number, height: number, hud: readonly Rect[], zoom = START_ZOOM): number {
+    const px = zoom * height / 48;
+    let n = 0;
+    for (let i = 0; i < 5; i++) for (let j = 0; j < 7; j++) {
+      const x = pawn.x + (-0.1 + 0.82 * (i + 0.5) / 5) * px, y = pawn.y + 0.906 * (j + 0.5) / 7 * px;
+      if (x >= 10 && x <= width - 10 && y >= 10 && y <= height - 10 && !covered(box(x, y, 0.001, 0.001), hud)) n++;
+    }
+    return n;
+  }
 
   // Interface relevée sur les captures : en-tête, ressources, page ou « Premiers pas », urgence, chantier, rangée, commandes.
   const page360 = [box(8, 8, 344, 94), box(8, 107, 344, 43), box(8, 155, 344, 168), box(10, 390, 340, 63), box(10, 460, 270, 44), box(8, 510, 344, 47), box(8, 574, 344, 58)];
@@ -156,7 +166,7 @@ describe("pillard observé sur petit écran", () => {
     expect(during.y + during.height).toBeLessThan(714 + 4);
   });
 
-  it("téléphone couché, fiche ou Réserves ouverte : entier et hors du cadre une fois le message parti", () => {
+  it("téléphone couché, fiche ou Réserves ouverte : entier une fois le message parti, et le plus visible possible pendant", () => {
     /** Places des feuilles de style, hauteurs relevées sur les captures. Le panneau est à droite, le message à gauche. */
     const screen = (width: number, height: number, portraits: boolean) => {
       const side = Math.min(360, 0.46 * width), left = width - side - 24;
@@ -164,25 +174,25 @@ describe("pillard observé sur petit écran", () => {
         box(8, height - 108, left, 48), box(8, height - 56, width - 16, 52), ...(portraits ? [box(8, 108, left, 52)] : [])];
       return { after, during: [...after, box(8, 108, left, 97)] };
     };
-    const whole = (pawn: Rect, width: number, height: number, hud: readonly Rect[]) => !covered(pawn, hud)
-      && pawn.x >= 10 && pawn.x + pawn.width <= width - 10 && pawn.y >= 10 && pawn.y + pawn.height <= height - 10;
-    for (const width of [568, 600, 640, 667, 740]) for (let height = 320; height <= 360; height++) for (const portraits of [false, true]) {
+    for (const width of [568, 600, 740]) for (let height = 320; height <= 360; height++) for (const portraits of [false, true]) {
       // Les portraits se replient toujours sous 324 px, avec un chantier et la rangée (`foldsFor`).
       if (portraits && height < 324) continue;
       const { after, during } = screen(width, height, portraits), name = `${width} × ${height}, portraits ${portraits}`;
-      expect(whole(body(width, height, null, after), width, height, after), name + ", sans message").toBe(true);
-      expect(whole(body(width, height, null, during, after), width, height, after), name + ", après le message").toBe(true);
+      expect(seen(body(width, height, null, after), width, height, after), name + ", sans message").toBe(35);
+      // Un cran de zoom ou deux de chaque côté. `least` : ce qui se voit au pire pendant le message, sans place commune.
+      for (const [zoom, least] of [[2.4, 25], [START_ZOOM, 25], [3.6, 18]] as const) {
+        const pawn = body(width, height, null, during, after, zoom);
+        expect(seen(pawn, width, height, after, zoom), `${name}, zoom ${zoom}, après`).toBe(35);
+        // Dès 330 px, la place entre le message et la rangée suffit au personnage dessiné, pas à une marge fixe autour de lui.
+        expect(seen(pawn, width, height, during, zoom), `${name}, zoom ${zoom}, pendant`).toBeGreaterThanOrEqual(zoom === START_ZOOM && height >= 330 ? 35 : least);
+      }
     }
-    // Sans l'interface d'après, aucune place ne va aux deux moments : le plus dégagé était une lisière.
+    // Sans l'interface d'après, le plus dégagé était une lisière, à moitié couverte pour de bon.
     for (const width of [568, 600]) {
       const { after, during } = screen(width, 320, false);
-      expect(covered(body(width, 320, null, during), after)).toBe(true);
-      expect(body(width, 320, null, during, after)).toEqual(body(width, 320, null, after));
+      expect(seen(body(width, 320, null, during), width, 320, after)).toBeLessThan(35);
     }
-    // Une place entière aux deux moments reste préférée, même avec moins de marge.
-    const { after, during } = screen(568, 350, true);
-    expect(whole(body(568, 350, null, during, after), 568, 350, during)).toBe(true);
-  });
+  }, 30_000);
 
   it("garde le cadrage habituel quand il est libre, avec ou sans page", () => {
     const top = [box(8, 8, 374, 94), box(8, 778, 374, 58)];

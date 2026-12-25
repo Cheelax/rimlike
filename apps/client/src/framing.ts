@@ -38,7 +38,7 @@ export function overlaps(a: Rect, b: Rect): boolean {
 const FRAME = 10;
 
 /** Place autour d'un point avant l'interface (`blocked`) ou le cadre de la carte, en px ; négative dessous. */
-export function roomAt(u: number, v: number, width: number, height: number, blocked: readonly Rect[]): number {
+function roomAt(u: number, v: number, width: number, height: number, blocked: readonly Rect[]): number {
   return Math.min(u - FRAME, v - FRAME, width - FRAME - u, height - FRAME - v,
     ...blocked.map((b) => Math.max(b.x - u, u - b.x - b.width, b.y - v, v - b.y - b.height)));
 }
@@ -57,6 +57,52 @@ export function freeSpot(x: number, y: number, half: number, width: number, heig
   test(x, y);
   if (most === half) return best;
   for (let v = 0; v <= height; v += 4) for (let u = 0; u <= width; u += 4) test(u, v);
+  return best;
+}
+
+/**
+ * Personnage dessiné, en cases autour du milieu de son corps : largeur avec l'arme, tête, semelles sous les pieds.
+ * Un quarantième de case de moins que le tracé de chaque côté : le contour peut effleurer une étiquette.
+ */
+const DRAWN = { side: 0.39, top: 0.38, bottom: 0.48 };
+
+/** Part de `box` hors de l'interface, sur une grille de 8 × 8 points. */
+function shown(box: Rect, blocked: readonly Rect[]): number {
+  const over = blocked.filter((b) => overlaps(b, box));
+  if (!over.length) return 1;
+  let seen = 0;
+  for (let i = 0; i < 64; i++) {
+    const u = box.x + box.width * (i % 8 + 0.5) / 8, v = box.y + box.height * (Math.floor(i / 8) + 0.5) / 8;
+    if (!over.some((b) => u >= b.x && u <= b.x + b.width && v >= b.y && v <= b.y + b.height)) seen++;
+  }
+  return seen / 64;
+}
+
+/**
+ * Comme `freeSpot`, quand un message couvre une partie de l'écran : parmi les points où le personnage dessiné sera
+ * entier une fois le message parti (`after`), celui où il se voit le plus pendant (`during`), puis le plus dégagé,
+ * puis le plus proche. Null s'il ne tient entier nulle part, même après.
+ */
+export function sharedSpot(x: number, y: number, half: number, pxPerTile: number, width: number, height: number,
+  during: readonly Rect[], after: readonly Rect[]): readonly [x: number, y: number] | null {
+  const side = DRAWN.side * pxPerTile, top = DRAWN.top * pxPerTile, bottom = DRAWN.bottom * pxPerTile;
+  // Au ras de chaque élément aussi : une grille de 4 px manquerait une place juste assez grande.
+  const us = [x], vs = [y];
+  for (const b of during) {
+    us.push(b.x - side - 0.01, b.x + b.width + side + 0.01);
+    vs.push(b.y - bottom - 0.01, b.y + b.height + top + 0.01);
+  }
+  for (let u = 0; u <= width; u += 4) us.push(u);
+  for (let v = 0; v <= height; v += 4) vs.push(v);
+  let best: readonly [number, number] | null = null, seen = -1, most = 0, near = 0;
+  for (const v of vs) for (const u of us) {
+    const box = { x: u - side, y: v - top, width: 2 * side, height: top + bottom };
+    if (box.x < FRAME || box.y < FRAME || u + side > width - FRAME || v + bottom > height - FRAME || after.some((b) => overlaps(b, box))) continue;
+    const part = shown(box, during);
+    if (part < seen) continue;
+    const room = Math.min(half, roomAt(u, v, width, height, during)), far = Math.hypot(u - x, v - y);
+    if (part > seen || room > most || room === most && far < near) { best = [u, v]; seen = part; most = room; near = far; }
+  }
   return best;
 }
 

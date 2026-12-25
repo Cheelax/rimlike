@@ -5,7 +5,7 @@ import { stackPlates } from "./stacks";
 import groveUrl from "./grove.webp";
 import soilUrl from "./soil.webp";
 import { Portraits, portraitIndex, Structures } from "./illustrations";
-import { bandShift, CAMERA_ELEVATION, freeSpot, roomAt, sideShift, zoomAround, type ClearBand, type Rect } from "../framing";
+import { bandShift, CAMERA_ELEVATION, freeSpot, sharedSpot, sideShift, zoomAround, type ClearBand, type Rect } from "../framing";
 import { hatch, NOTE_HEIGHT, NOTE_WIDTH, paintNote, placeNote, type Side } from "./annotations";
 import { Ground } from "./ground";
 import * as THREE from "three";
@@ -1203,15 +1203,14 @@ export class Renderer {
   /**
    * Comme `focusOn`, pour un personnage que l'interface (`hud`) ne doit pas couvrir : à sa place habituelle si
    * elle est libre, sinon à la plus proche. Le milieu du corps est à 0,4 case au-dessus des pieds, tête comprise.
-   * `lasting` : l'interface une fois le message parti. Elle seule compte si le corps entier ne tient nulle part dans `hud`.
+   * `lasting` : l'interface une fois le message parti. Il y sera entier si possible, et le plus visible d'ici là.
    */
   focusClear(x: number, z: number, hud: readonly Rect[], lasting?: readonly Rect[]): void {
     const pxPerTile = (this.camera.zoom * this.viewportHeight) / VIEW_HEIGHT, body = 0.4 * pxPerTile;
     const band = this.clearBand();
-    const spot = (blocked: readonly Rect[]) => freeSpot((band?.[2] ?? this.viewportWidth) / 2, (band ? band[0] + band[1] : this.viewportHeight) / 2 - body,
-      0.6 * pxPerTile, this.viewportWidth, this.viewportHeight, blocked);
-    let [u, v] = spot(hud);
-    if (lasting && roomAt(u, v, this.viewportWidth, this.viewportHeight, hud) < body) [u, v] = spot(lasting);
+    const middle = (band?.[2] ?? this.viewportWidth) / 2, line = (band ? band[0] + band[1] : this.viewportHeight) / 2 - body, half = 0.6 * pxPerTile;
+    const [u, v] = (lasting && sharedSpot(middle, line, half, pxPerTile, this.viewportWidth, this.viewportHeight, hud, lasting))
+      ?? freeSpot(middle, line, half, this.viewportWidth, this.viewportHeight, lasting ?? hud);
     // Une bande sans hauteur, dont le milieu est ce point.
     this.focusOn(x, z, [v + body, v + body, 2 * u]);
   }
