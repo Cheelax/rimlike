@@ -3996,8 +3996,8 @@ export function App() {
     <strong>{raid.posture}</strong><span>{raid.label}</span>
   </button>;
   const panelOpen = running && (activePanel !== null || !!stats.selected || !!stats.inspect || multiSelection);
-  /** Petit écran : une fiche ou un panneau peut cacher la rangée, le raid se lit dans son titre. L'observer les ferme. */
-  const raidInTitle = panelOpen && titled && raidTag("panel-raid", activePanel ? closePanel : () => actionsRef.current?.clearSelection());
+  /** Petit écran : une fiche ou un panneau peut cacher la rangée, le raid se lit dans son titre. L'observer ferme le panneau et la fiche dessous. */
+  const raidInTitle = panelOpen && titled && raidTag("panel-raid", () => { closePanel(); actionsRef.current?.clearSelection(); });
   const selectionClose = <>{raidInTitle}<button className="panel-close" aria-label="Fermer la sélection" onClick={() => actionsRef.current?.clearSelection()}><Icon name="close" size={18} /></button></>;
   const alerts = <>
     {!raidInTitle && raidTag("raid-status danger")}

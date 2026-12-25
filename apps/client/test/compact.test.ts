@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { ColonistBar } from "../src/ColonistBar";
 import { TradePanel } from "../src/TradePanel";
 import { StockPanel } from "../src/ui/StockPanel";
+import { nextPanel, type PanelId } from "../src/ui/navigation";
 import { clearBand, COMPACT, DESK_TAB, deskFoldsFor, deskGuide, dropPointerFocus, dropPressedFocus, fitHud, foldsFor, GUIDE_ROOM, GUIDE_TAB, hudRects, keyboardButton, lentRects, PANEL_ROOM, RECEIPT, revealCell, SHEET_LEAST, SITE_LEAST, siteRoom, titleMedia } from "../src/ui/compact";
 
 /** Faux HUD : une classe et un rectangle par élément. */
@@ -512,8 +513,8 @@ describe("partage de la hauteur sur petit écran", () => {
 
   it("petit écran : le raid se lit dans le titre de toute fiche et de tout panneau qui cachent son étiquette", () => {
     const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
-    // L'observer ferme ce qui le cache, et lui seul : la fiche sous un panneau revient, comme avec la croix.
-    expect(app).toContain('const raidInTitle = panelOpen && titled && raidTag("panel-raid", activePanel ? closePanel : () => actionsRef.current?.clearSelection());');
+    // Ce que l'observer ferme est joué dans le test suivant.
+    expect(app).toContain('const raidInTitle = panelOpen && titled && raidTag("panel-raid", () => {');
     // Fiches : la croix commune l'apporte. Aucune n'a la sienne.
     expect(app).toContain('const selectionClose = <>{raidInTitle}<button className="panel-close"');
     const sheets = app.match(/<(?:div|section) className="panel(?: inspect-panel)?"/g)!;
@@ -545,6 +546,35 @@ describe("partage de la hauteur sur petit écran", () => {
     expect(small).toContain("-webkit-line-clamp: 2;");
     expect(block).toContain("body:has(.work-panel, .trade-panel) .status-stack > .colony-status { visibility: hidden; }");
     expect(block).toContain(".panel-raid span { -webkit-line-clamp: 1; }");
+  });
+
+  it("observer depuis un titre ferme le panneau et la fiche dessous, la croix du panneau rend la fiche", () => {
+    const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
+    // Le code même de l'application, joué sur un état réduit au panneau et aux trois sortes de fiche.
+    const leave = /raidTag\("panel-raid", (\(\) => \{[^\n]*?\})\);/.exec(app)![1]!;
+    const clear = /\n      clearSelection\(\) \{\n([^]*?)\n      \},/.exec(app)![1]!;
+    const close = /\n  const closePanel = (\(\) => \{[^\n]*\});\n/.exec(app)![1]!;
+    // Ouvrir ou fermer un panneau ne touche pas à la sélection : sa croix rend la fiche.
+    expect(/\n  const setPanel = [^]*?\n  \};/.exec(app)![0]).not.toMatch(/[sS]elect|setStats/);
+    const none = { selected: null, selection: [], inspect: null };
+    const sheets = { aucune: none, colon: { ...none, selected: { id: 1 }, selection: [1] }, plusieurs: { ...none, selected: { id: 1 }, selection: [1, 2] }, case: { ...none, inspect: { title: "Arbre" } } };
+    for (const [name, sheet] of Object.entries(sheets)) for (const open of ["work", "factions", null] as const) {
+      const panelRef: { current: PanelId | null } = { current: open };
+      let stats: object = { ...sheet, tick: 9 }, picked: readonly number[] = sheet.selection;
+      const closePanel = new Function("panelRef", "setPanel", `return ${close}`)(panelRef, (id: PanelId, value: boolean) => { panelRef.current = nextPanel(panelRef.current, id, value); }) as () => void;
+      const clearSelection = new Function("applySelection", "setStats", clear)
+        .bind(null, (ids: readonly number[]) => { picked = ids; }, (next: (prev: object) => object) => { stats = next(stats); }) as () => void;
+      const observe = new Function("closePanel", "actionsRef", `return ${leave}`)(closePanel, { current: { clearSelection } }) as () => void;
+      closePanel();
+      expect({ panel: panelRef.current, stats, picked }, name).toEqual({ panel: null, stats: { ...sheet, tick: 9 }, picked: sheet.selection });
+      panelRef.current = open;
+      observe();
+      expect({ panel: panelRef.current, stats, picked }, `${name} ${open}`).toEqual({ panel: null, stats: { ...none, tick: 9 }, picked: [] });
+    }
+    // Chaque croix de panneau ne ferme que lui.
+    for (const name of ["le travail", "les options"]) expect(app).toContain(`aria-label="Fermer ${name}" onClick={closePanel}`);
+    // Rangée, à côté d'un panneau de tablette : rien ne se ferme.
+    expect(app).toContain('{!raidInTitle && raidTag("raid-status danger")}');
   });
 
   it("« Travail » au clavier : chaque case est entière à droite des noms, dans les deux sens", () => {
