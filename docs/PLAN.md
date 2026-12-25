@@ -670,6 +670,17 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-25 — **Le raid reste écrit sous toute fiche et tout panneau, et un
+  appui n'agit que là où il a été posé.** Debout, une fiche cachait la rangée
+  et rien ne disait plus le raid, à plusieurs sans pause automatique : son
+  rappel suit la croix de chaque titre. Un doigt posé sur la carte ne déplie
+  plus le chantier venu dessous. Un second doigt ne choisit ni ne trace, même
+  si le premier est sur l'interface : le navigateur le sait, notre compte des
+  doigts ne le voyait pas, il disparaît. Tout bouton pressé à la souris ou au
+  doigt rend Espace à la pause, sauf dans l'album, qui retient les raccourcis.
+  Un message est entier ou absent, le Journal garde tout. Écarté : raccourcir
+  les messages par des points de suspension, qui cachent la fin du texte.
+  Observer le raid suit le même cadrage sur grand écran.
 - 2026-12-25 — **Petit écran, le pillard observé n'est plus cadré sous
   l'interface.** Depuis le titre d'un panneau, la place libre était mesurée
   avant le retour de la page. Sans page, ou téléphone couché, rien n'était

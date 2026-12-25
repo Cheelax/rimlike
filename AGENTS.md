@@ -254,10 +254,12 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   Un panneau qui touche la rangée la cache en entier, clavier compris (`data-row="under"`, mesuré par `fitHud`) : le retour prend alors
   la place des portraits, comme un message. Tablette, elle s'arrête avant un panneau de côté.
   Un chantier ouvert y montre son titre et un bouton entiers (`--site-least`) si la fiche garde 160 px.
-  Téléphone couché, Travail et Troc cachent aussi portraits, boussole et, s'ils les touchent, ressources. Dès que la rangée est cachée, le titre de Travail, Troc et Réserves porte le raid
-  (`.panel-raid`), debout aussi, sans prendre de hauteur ; dès 1164 px, l'urgence s'aligne sur eux et laisse les ressources libres. Le bouton quitté au clavier
-  pour un panneau reprend le focus à sa fermeture (`keyboardButton`), jamais après un clic ou un doigt : pressé ainsi, un bouton qui ouvre
-  ou ferme un panneau rend le clavier (`dropPointerFocus`), sinon Espace le rejouerait. Le titre d'un panneau est collant :
+  Téléphone couché, Travail et Troc cachent aussi portraits, boussole et, s'ils les touchent, ressources. Dès que la rangée est cachée, le titre de la fiche ou du panneau porte le raid
+  (`.panel-raid`), debout aussi, à côté de la croix : une fiche l'a par `selectionClose`, un panneau par sa propriété `alert`, un nouveau aussi.
+  L'observer ferme ce qui le cache. Un nom long passe à la ligne ; dès 1164 px, l'urgence s'aligne sur eux et laisse les ressources libres. Le bouton quitté au clavier
+  pour un panneau reprend le focus à sa fermeture (`keyboardButton`), jamais après un clic ou un doigt : pressé ainsi, tout
+  bouton rend le clavier (`dropPressedFocus`, sur la fenêtre ; `dropPointerFocus` avant l'ouverture d'un panneau), sinon Espace le rejouerait
+  au lieu de mettre en pause. Exception : une boîte de dialogue, qui retient les raccourcis par son focus. Le titre d'un panneau est collant :
   `scroll-padding-top` arrête dessous un champ atteint au clavier, à garder au moins aussi haut que lui.
   Une case de Travail passe par `revealCell` : Chromium ne défile pas pour une case en partie visible. Clavier seulement, pas de marge fixe en CSS.
   `.colony-status` a un `bottom` : une de ces lignes posée en `fixed` avec un `top` prend `bottom: auto`, sinon elle s'étire.
@@ -300,8 +302,9 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   (`--hint`) retirée de la sienne, ou repliée s'il est à son plancher (`SHEET_LEAST`). Elle seule nomme l'outil. `.notice` reste réservé aux
   confirmations brèves et s'affiche au-dessus des étiquettes.
 - Petit écran, panneau ouvert : un message remplace portraits et boussole le temps de sa lecture, au-dessus du
-  panneau, et absorbe les appuis. Les ressources aussi si la fenêtre fait 580 px de haut ou moins.
-- Petit écran, observer le raid (`watchRaider`, rangée ou titre) : le pillard est cadré deux images après l'appui, quand la page revient et que
+  panneau, et absorbe les appuis. Les ressources aussi si la fenêtre fait 580 px de haut ou moins. Il est entier ou absent :
+  `hudRects` cache celui que sa zone rognerait ou qui couvrirait un chantier. Couché, la zone s'arrête au-dessus de la pile (`--toast-room`).
+- Observer le raid (`watchRaider`, rangée ou titre, tous les écrans) : le pillard est cadré deux images après l'appui, quand la page revient et que
   `fitHud` a replié le HUD, au point libre le plus proche de sa place habituelle (`freeSpot`, d'après `hudRects`). Un appui, la molette ou une
   touche entre-temps annule. Panneau ouvert, la place prêtée par un message est comptée comme prise (`lentRects`) : sa zone absorbe les appuis,
   puis les portraits y reviennent. Parmi les points où le personnage dessiné (`DRAWN`, en cases) sera entier après le message, `sharedSpot` prend
@@ -355,7 +358,9 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   caméra ; glisser droit et flèches déplacent toujours ; clic droit = ordre en sélection,
   retour à la sélection en mode outil.
 - Doigt (`touch.ts`) : un seul suit la règle du glisser gauche, deux zooment et déplacent sans
-  rien tracer ni choisir, même posé sur un bouton, qui ne s'active pas. La seconde touche au même
+  rien tracer ni choisir, même posé sur un bouton, qui ne s'active pas. La carte refuse tout doigt qui n'est pas `isPrimary` :
+  elle ne voit pas celui qui est sur l'interface. Un doigt posé sur la carte lui reste (`Presses.onMap`) : ni le focus, ni le clic natif,
+  ni une double touche ne vont au bouton venu dessous. La seconde touche au même
   endroit est retenue si le bouton pressé n'y est plus (`Presses`, en capture sur la fenêtre) ;
   appuis répétés, souris et clavier passent. Chromium donne un appui au doigt au bouton distant de 10 à 16 px : si le point
   réel (`elementFromPoint`) est sur un personnage de la carte, l'appui lui revient (`Presses.release`), outil Sélection

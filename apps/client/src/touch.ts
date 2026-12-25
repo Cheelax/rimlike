@@ -24,21 +24,31 @@ export function throughButton(button: Tap | null, tap: Tap, within = DOUBLE_TAP_
  */
 export class Presses {
   private last: { readonly tap: Tap; readonly still: () => boolean; readonly portrait: boolean } | null = null;
-  private held = false;
+  /** Le geste en cours est retenu : ni bouton, ni focus. */
+  held = false;
+  private map: Tap | null = null;
   private aimed: { readonly id: number; readonly tap: Tap; readonly pawn: number } | null = null;
 
   /**
    * Vrai si l'appui est à retenir : second doigt d'un geste commencé sur la carte (`drawing`),
-   * seconde touche là où le bouton pressé vient de céder la place à une autre commande, ou doigt
-   * posé sur un personnage de la carte (`pawn`) que le navigateur a donné au bouton voisin.
+   * seconde touche là où le bouton pressé vient de céder la place à une autre commande, ou là où
+   * la carte pressée vient de passer sous un bouton, ou doigt posé sur un personnage de la carte
+   * (`pawn`) que le navigateur a donné au bouton voisin.
    * La souris n'est jamais retenue.
    */
   press(e: Finger, tap: Tap, drawing: boolean, pawn: number | null = null): boolean {
     this.aimed = pawn !== null && e.pointerType === "touch" && e.isPrimary && !this.through(tap) && !this.portrait(tap)
       ? { id: e.pointerId, tap, pawn } : null;
-    this.held = this.aimed !== null || e.pointerType === "touch" && !e.isPrimary && drawing
+    this.held = this.aimed !== null || e.pointerType === "touch" && (!e.isPrimary && drawing || throughButton(this.map, tap))
       || e.pointerType !== "mouse" && this.through(tap) && !this.last?.still();
     return this.held;
+  }
+
+  /** Doigt posé sur la carte : elle garde ce geste. Son clic natif n'ira pas au bouton venu dessous entre-temps. */
+  onMap(e: Finger, tap: Tap): void {
+    this.aimed = null;
+    this.held = e.pointerType === "touch";
+    this.map = this.held ? tap : null;
   }
 
   /** Vrai si le clic est à retenir. Sinon mémorise le bouton, `still` disant s'il est encore sous le doigt. */
@@ -62,23 +72,5 @@ export class Presses {
   /** Appui sur la carte là où un portrait vient d'être pressé : il s'est replié, et l'appui viderait sa sélection. */
   portrait(tap: Tap): boolean {
     return this.last?.portrait === true && throughButton(this.last.tap, tap, PORTRAIT_MS);
-  }
-}
-
-/** Doigts posés : dès le deuxième, le geste zoome ou déplace la vue, il ne trace ni ne choisit rien. */
-export class Fingers {
-  private readonly down = new Set<number>();
-
-  /** Faux si un autre doigt est déjà posé. Souris et stylet restent toujours seuls. */
-  press(e: Finger): boolean {
-    if (e.pointerType !== "touch") return true;
-    // Premier doigt de l'écran : un relâchement perdu ne doit pas bloquer la suite.
-    if (e.isPrimary) this.down.clear();
-    this.down.add(e.pointerId);
-    return this.down.size === 1;
-  }
-
-  release(e: Pick<PointerEvent, "pointerId">): void {
-    this.down.delete(e.pointerId);
   }
 }

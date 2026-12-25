@@ -24,7 +24,7 @@ import type { IdentitySummary, WorldClientState } from "./net/WorldClient";
 import { GlobeRenderer } from "./render/GlobeRenderer";
 import { acquireGl } from "./render/gl";
 import { ITEM_NAMES } from "./render/terrain";
-import { Fingers, tapSlop } from "./touch";
+import { tapSlop } from "./touch";
 import { useCompact, useTouch } from "./ui/compact";
 
 /** Liste vide stable : une nouvelle à chaque rendu rebâtirait le calque des colonies. */
@@ -250,10 +250,9 @@ export function WorldScreen({
     rendererRef.current = renderer;
 
     let down: { x: number; y: number; tile: number | null } | null = null;
-    const fingers = new Fingers();
     const onPointerDown = (e: PointerEvent) => {
-      if (!fingers.press(e)) {
-        down = null; // deux doigts : zoom, aucune case choisie
+      if (!e.isPrimary) {
+        down = null; // un doigt de plus, le premier fût-il sur le panneau : zoom, aucune case choisie
         return;
       }
       down = { x: e.clientX, y: e.clientY, tile: renderer.pickAt(e.clientX, e.clientY) };
@@ -268,12 +267,8 @@ export function WorldScreen({
         tooltip.style.top = `${e.clientY + 16}px`;
       }
     };
-    const onPointerCancel = (e: PointerEvent) => {
-      fingers.release(e);
-      down = null;
-    };
+    const onPointerCancel = () => { down = null; };
     const onPointerUp = (e: PointerEvent) => {
-      fingers.release(e);
       const start = down;
       down = null;
       if (start === null) return;

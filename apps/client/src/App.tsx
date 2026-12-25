@@ -35,7 +35,7 @@ import { AidPanel } from "./AidPanel";
 import { AidUnconfirmed, IN_ROW } from "./AidUnconfirmed";
 import { StoryPage } from "./StoryPage";
 import { awaiting, CHOICE, choiceLeft, choiceWaits, contractDue, ENDED, frontSheet, heldSheet, newsOf, rankOf, sentLine, storyRank, type AidAim, type SentChoice, type Sheet, type SheetId } from "./encounters";
-import { clearBand, COMPACT, dropPointerFocus, hudRects, keyboardButton, lentRects, revealCell, useCompact, useCrowded, useTouch } from "./ui/compact";
+import { clearBand, dropPointerFocus, dropPressedFocus, hudRects, keyboardButton, lentRects, revealCell, useCompact, useCrowded, useTouch } from "./ui/compact";
 import { StatusBar } from "./ui/StatusBar";
 import { contractChanged, contractClock } from "./contractClock";
 import { TravelerPage } from "./TravelerPage";
@@ -177,7 +177,7 @@ import { TOOLS, type Tool } from "./tools";
 import { SimBridge } from "./worker/SimBridge";
 import { TemperatureNotice } from "./temperature";
 import { loadStorySpeed, saveStorySpeed } from "./storySpeed";
-import { Fingers, Presses, tapSlop } from "./touch";
+import { Presses, tapSlop } from "./touch";
 import type { FrameMessage } from "./worker/protocol";
 
 /** Écart de rendu borné : au retour d'un onglet masqué, la pluie ne bondit pas. */
@@ -2387,10 +2387,7 @@ export function App() {
           }
         }
       },
-      watchRaider(id) {
-        if (window.matchMedia(COMPACT).matches) watched = { id, frames: 2 };
-        else actions.focusPawn(id);
-      },
+      watchRaider(id) { watched = { id, frames: 2 }; },
       resolveEventTarget(kind, arg) {
         return eventTarget(kind, arg, buildEventFocusCtx());
       },
@@ -2446,7 +2443,6 @@ export function App() {
     }
 
     // --- Entrées ---
-    const fingers = new Fingers();
     const presses = new Presses();
     const tapOf = (e: MouseEvent) => ({ x: e.clientX, y: e.clientY, at: e.timeStamp });
     let down: {
@@ -2619,6 +2615,8 @@ export function App() {
           && host.contains(document.elementFromPoint(tap.x, tap.y));
         if (!presses.press(e as PointerEvent, tap, down !== null, onMap ? renderer.pickPawn(tap.x, tap.y) : null)) return;
         dropGesture();
+      } else if (e.type === "mousedown") {
+        if (!presses.held) return; // sinon le bouton venu sous le doigt prendrait le clavier
       } else {
         if (e.detail === 0) return; // clavier
         const button = e.target.closest("button, a, label") ?? e.target;
@@ -2627,10 +2625,11 @@ export function App() {
       e.preventDefault();
       e.stopPropagation();
     };
-    for (const type of ["pointerdown", "click"] as const) {
+    for (const type of ["pointerdown", "mousedown", "click"] as const) {
       window.addEventListener(type, beforeUi, true);
       cleanups.push(() => window.removeEventListener(type, beforeUi, true));
     }
+    on(window, "click", dropPressedFocus);
     // Sur la fenêtre : le doigt reste rattaché au bouton voisin, pas à la carte.
     on(window, "pointerup", (e: PointerEvent) => {
       const pawn = presses.release(e, tapOf(e));
@@ -2638,14 +2637,12 @@ export function App() {
       inspectClick(renderer.pickTile(e.clientX, e.clientY), pawn);
       host.click(); // le clic du doigt est retenu : la carte en reçoit un, qui ferme le tiroir comme d'habitude
     });
-    on(host, "pointercancel", (e: PointerEvent) => {
-      fingers.release(e);
-      dropGesture();
-    });
+    on(host, "pointercancel", dropGesture);
     on(host, "pointerdown", (e: PointerEvent) => {
       const tap = tapOf(e), portrait = e.button === 0 && presses.portrait(tap);
-      presses.release(e, tap); // un doigt de plus, sur la carte : l'appui retenu n'en est plus un
-      if (!fingers.press(e) || presses.through(tap) || portrait) {
+      presses.onMap(e, tap);
+      // Un doigt de plus, le premier fût-il sur l'interface : le geste zoome ou déplace, il ne trace ni ne choisit rien.
+      if (!e.isPrimary || presses.through(tap) || portrait) {
         dropGesture();
         // Double-clic dont le premier appui a replié le portrait : il centre la vue, comme sur lui.
         if (portrait && presses.through(tap) && selected !== null) actionsRef.current?.focusPawn(selected);
@@ -2675,7 +2672,6 @@ export function App() {
       }
     });
     on(host, "pointerup", (e: PointerEvent) => {
-      fingers.release(e);
       if (!down) return;
       const start = down;
       down = null;
@@ -2782,7 +2778,7 @@ export function App() {
     on(host, "contextmenu", (e: MouseEvent) => e.preventDefault());
     on(window, "keydown", (e: KeyboardEvent) => {
       if (isTextEntry(e.target)) return;
-      if (e.target instanceof HTMLElement && e.target.closest("button, summary") && (e.code === "Space" || e.key === "Enter")) return;
+      if (e.target instanceof HTMLElement && e.target.closest("button, summary, [role=button]") && (e.code === "Space" || e.key === "Enter")) return;
       if (e.code === "Space") {
         // Pas de pause en multi : l'horloge du serveur ne s'arrête jamais.
         if (!isMulti) setPause(!paused);
@@ -3926,7 +3922,6 @@ export function App() {
   const toolDescriptions: Partial<Record<Tool, string>> = {
     select: "Inspecter et diriger les colons", chop: "Désigner les arbres à couper", mine: "Extraire pierre et minerai", harvest: "Récolter les ressources mûres", stockpile: "Tracer une zone de stockage", growing: "Tracer une parcelle cultivée", cancel: "Retirer ordres, zones et chantiers", wall: "Délimiter une pièce, case par case", door: "Créer un passage dans un mur", floor: "Poser un plancher ou un dallage", bed: "Un couchage pour un colon", campfire: "Cuisiner et chauffer une pièce", craftingSpot: "Dépecer le gibier, fabriquer armes et vêtements",
   };
-  const selectionClose = <button className="panel-close" aria-label="Fermer la sélection" onClick={() => actionsRef.current?.clearSelection()}><Icon name="close" size={18} /></button>;
   const dockActions: DockAction[] = [
     ...TOOLS.map((t): DockAction => ({ id: t.id, group: t.group, label: t.label, key: t.key, hint: t.hint ?? toolDescriptions[t.id] ?? "Placer sur la grille", active: tool === t.id, disabledReason: t.id === "forge" && !metallurgyDone ? "Rechercher Métallurgie pour débloquer" : undefined, run: () => setTool(t.id) })),
     { id: "stock", group: "colony", label: "Réserves", hint: "Consulter toutes les ressources et leur fraîcheur", run: () => setPanel("stock", true) },
@@ -3995,8 +3990,9 @@ export function App() {
     }}>
     <strong>{raid.posture}</strong><span>{raid.label}</span>
   </button>;
-  /** Petit écran : Travail, Troc et Réserves peuvent cacher la rangée, le raid se lit alors dans leur titre. L'observer les ferme. */
-  const raidInTitle = raidTag("panel-raid", closePanel);
+  /** Petit écran : une fiche ou un panneau peut cacher la rangée, le raid se lit alors dans son titre. L'observer les ferme. */
+  const raidInTitle = running && raidTag("panel-raid", activePanel ? closePanel : () => actionsRef.current?.clearSelection());
+  const selectionClose = <>{raidInTitle}<button className="panel-close" aria-label="Fermer la sélection" onClick={() => actionsRef.current?.clearSelection()}><Icon name="close" size={18} /></button></>;
   const alerts = <>
     {raidTag("raid-status danger")}
     {stats.fireCount > 0 && <span className="danger">Incendie · {stats.fireCount} cases</span>}
@@ -4112,7 +4108,7 @@ export function App() {
       {running && <div className={`ui-layout-marker${activePanel || stats.selected || stats.inspect || multiSelection ? " has-panel" : ""}`} aria-hidden="true" />}
       {/* Hors du bloc `running` exprès : l'aide (touche `?`/`F1`) doit rester
           consultable depuis l'accueil ou le lobby, pas seulement en partie. */}
-      {showHelp && <HelpPanel onClose={() => setShowHelp(false)} />}
+      {showHelp && <HelpPanel alert={raidInTitle} onClose={() => setShowHelp(false)} />}
       {inWorld && globe !== null && worldSession !== null && (
         <WorldScreen
           world={globe}
@@ -4852,6 +4848,7 @@ export function App() {
               hasCraftingSpot={stats.hasCraftingSpot}
               hasForge={stats.hasForge}
               onSetTarget={setCraftTarget}
+              alert={raidInTitle}
               onClose={() => setShowCraft(false)}
             />
           )}
@@ -4861,6 +4858,7 @@ export function App() {
               hasResearchBench={stats.hasResearchBench}
               onSelect={setResearch}
               onStop={() => setResearch(255)}
+              alert={raidInTitle}
               onClose={() => setShowResearch(false)}
             />
           )}
@@ -4882,6 +4880,7 @@ export function App() {
               stored={stats.stored}
               buyPrices={stats.buyPrices}
               onGift={giftFaction}
+              alert={raidInTitle}
               onClose={() => setShowFactions(false)}
             />
           )}
@@ -4901,6 +4900,7 @@ export function App() {
               clockOffsetTicks={stats.clockOffsetTicks}
               filter={journalFilter}
               onFilterChange={setJournalFilter}
+              alert={raidInTitle}
               onClose={() => setShowJournal(false)}
               resolveTarget={(kind, arg) => actionsRef.current?.resolveEventTarget(kind, arg) ?? null}
               onActivate={(kind, arg) => actionsRef.current?.focusEvent(kind, arg)}
@@ -4908,7 +4908,7 @@ export function App() {
           )}
           {showOptions && (
             <div className="options-panel" onContextMenu={(e) => e.preventDefault()}>
-              <div className="panel-title">Options<button className="panel-close" aria-label="Fermer les options" onClick={closePanel}><Icon name="close" size={18} /></button></div>
+              <div className="panel-title">Options{raidInTitle}<button className="panel-close" aria-label="Fermer les options" onClick={closePanel}><Icon name="close" size={18} /></button></div>
               <div className="panel-section">Son · {sound.muted ? 0 : sound.volume} %</div>
               <div className="options-row">
                 <input type="range" min="0" max="100" aria-label="Volume sonore"
@@ -5056,6 +5056,7 @@ export function App() {
                   );
                 }
               }}
+              alert={raidInTitle}
               onClose={() => setCaravanOpen(false)}
             />
           )}
@@ -5104,7 +5105,9 @@ export function App() {
                 onKeyDown={
                   t.target
                     ? (e) => {
-                        if (e.key === "Enter" || e.key === " ") activate();
+                        if (e.key !== "Enter" && e.key !== " ") return;
+                        e.preventDefault();
+                        activate();
                       }
                     : undefined
                 }

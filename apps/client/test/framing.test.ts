@@ -217,7 +217,8 @@ describe("pillard observé sur petit écran", () => {
     const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
     // Rangée et titre passent par le même chemin ; les autres cadrages ne changent pas.
     expect(app.match(/watchRaider\(raid\.target\)/g)).toHaveLength(1);
-    expect(app).toContain("watched = { id, frames: 2 };");
+    // Sur tous les écrans : au bureau aussi, une carte de chantier peut tenir le centre.
+    expect(app).toContain("watchRaider(id) { watched = { id, frames: 2 }; },");
     expect(app).toMatch(/for \(const type of \["pointerdown", "wheel", "keydown"\] as const\) \{\n      window\.addEventListener\(type, unwatch, true\);/);
     // Mesuré au moment de cadrer, jamais avant.
     expect(app).toMatch(/--watched\.frames === 0\) \{[^}]*watched = null;\n        hud = hudRects\(\);\n[^\n]*\n        const lent = lentRects\(\);\n        if \(raider\) renderer\.focusClear\(raider\.x, raider\.y, lent \? \[\.\.\.hud, \.\.\.lent\.zone, \.\.\.lent\.after\] : hud, lent\?\.after\);/);

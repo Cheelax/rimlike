@@ -8,9 +8,12 @@ import { Icon } from "./ui/Icon";
  * ne touche pas `paused` en l'ouvrant.
  */
 
+import type { ReactNode } from "react";
 import { SHORTCUTS, type ShortcutGroup } from "./shortcuts";
 
 export interface HelpPanelProps {
+  /** Alerte à garder lisible quand le panneau cache la rangée du bas. */
+  readonly alert?: ReactNode;
   readonly onClose: () => void;
 }
 
@@ -23,10 +26,10 @@ const GROUP_LABELS: Readonly<Record<ShortcutGroup, string>> = {
   "partie": "Partie",
 };
 
-export function HelpPanel({ onClose }: HelpPanelProps) {
+export function HelpPanel({ alert, onClose }: HelpPanelProps) {
   return (
     <div className="help-panel" onContextMenu={(e) => e.preventDefault()}>
-      <div className="panel-title">Aide<button className="panel-close" aria-label="Fermer : Aide" onClick={onClose}><Icon name="close" size={18} /></button></div>
+      <div className="panel-title">Aide{alert}<button className="panel-close" aria-label="Fermer : Aide" onClick={onClose}><Icon name="close" size={18} /></button></div>
       <div className="help-panel-mouse">
         <div>Glisser gauche : trace un rectangle si un outil est actif, sinon déplace la caméra.</div>
         <div>Glisser droit, ou les flèches : déplace toujours la caméra.</div>

@@ -44,7 +44,7 @@ export function CommandDock({ actions, toolLabel, toolGroup, selected, activePan
       {open !== null && <section className="command-drawer" aria-label={DOCK_GROUPS.find((g) => g.id === open)?.label} id="command-drawer">
         <div className="command-heading">
           <div><span className="eyebrow">Actions de la colonie</span><h2>{query ? "Toutes les commandes" : DOCK_GROUPS.find((g) => g.id === open)?.label}</h2></div>
-          <button className="icon-button" aria-label="Fermer les commandes" onClick={() => { setOpen(null); trigger.current?.focus(); }}><Icon name="close" /></button>
+          <button className="icon-button" aria-label="Fermer les commandes" onClick={(event) => { setOpen(null); if (event.detail === 0) trigger.current?.focus(); }}><Icon name="close" /></button>
         </div>
         <label className="command-search"><Icon name="search" size={17} /><input type="search" aria-label="Rechercher une commande" placeholder="Rechercher parmi toutes les commandes…" value={query} onChange={(e) => setQuery(e.target.value)} /></label>
         {open === "build" && !query && <div className="material-choice"><span>Matériau</span>{["Bois", "Pierre"].map((label, i) => <button key={label} aria-pressed={material === i} onClick={() => onMaterial(i)}>{label}</button>)}<kbd>T</kbd></div>}

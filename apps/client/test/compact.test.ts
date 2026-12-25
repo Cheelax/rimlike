@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { ColonistBar } from "../src/ColonistBar";
 import { TradePanel } from "../src/TradePanel";
 import { StockPanel } from "../src/ui/StockPanel";
-import { clearBand, COMPACT, DESK_TAB, deskFoldsFor, deskGuide, dropPointerFocus, fitHud, foldsFor, GUIDE_ROOM, GUIDE_TAB, hudRects, keyboardButton, lentRects, PANEL_ROOM, RECEIPT, revealCell, SHEET_LEAST, SITE_LEAST, siteRoom } from "../src/ui/compact";
+import { clearBand, COMPACT, DESK_TAB, deskFoldsFor, deskGuide, dropPointerFocus, dropPressedFocus, fitHud, foldsFor, GUIDE_ROOM, GUIDE_TAB, hudRects, keyboardButton, lentRects, PANEL_ROOM, RECEIPT, revealCell, SHEET_LEAST, SITE_LEAST, siteRoom } from "../src/ui/compact";
 
 /** Faux HUD : une classe et un rectangle par élément. */
 function hud(compact: boolean, items: Record<string, readonly [number, number, number, number]>, panel = false, sideways = false) {
@@ -45,6 +45,23 @@ describe("interface évitée par les étiquettes de la carte", () => {
     const toast = hud(true, { "colony-status > [data-result]": [8, 157, 344, 37], toast: [8, 155, 218, 40] }, true)[1];
     expect(hudRects().map((r) => r.height)).toContain(37);
     expect(toast.style.visibility).toBe("hidden");
+  });
+
+  it("un message est entier ou absent : jamais sur un chantier, jamais rogné par sa zone", () => {
+    // 600 × 330, fiche ouverte : zone des messages arrêtée au-dessus du chantier.
+    const items = { "status-risks": [8, 171, 270, 46], toasts: [8, 108, 300, 60], toast: [8, 108, 243, 28] } as const;
+    const shown = (toast: readonly [number, number, number, number], compact = true) => {
+      const box = hud(compact, { ...items, toast }, true, true)[2]!;
+      Object.assign(window, { innerWidth: 600 });
+      hudRects();
+      return box.style.visibility === "";
+    };
+    expect(shown([8, 108, 243, 28])).toBe(true);
+    expect(shown([8, 142, 300, 43])).toBe(false); // sur le chantier
+    expect(shown([8, 130, 300, 39])).toBe(true); // au ras de la zone, au pixel d'arrondi près
+    expect(shown([8, 130, 300, 40.5])).toBe(false); // rogné, sans rien toucher
+    // Au bureau la zone n'est pas bornée : seuls les éléments couverts comptent.
+    expect(shown([700, 130, 300, 60], false)).toBe(true);
   });
 
   it("cache un message sous un feuillet, sauf à côté d'un panneau sur petit écran", () => {
@@ -276,6 +293,18 @@ describe("partage de la hauteur sur petit écran", () => {
     }
   });
 
+  it("panneau ouvert : la zone des messages laisse le chantier à portée, et trois lignes y tiennent", () => {
+    // Couché : du bas des ressources, 108 px, à 5 px au-dessus de la pile, posée à 60 px du bas.
+    const [, cap, spare] = /--toast-room: min\((\d+)px, 100dvh - (\d+)px - var\(--status-height, 47px\) - var\(--hint, 0px\)\)/.exec(sideways)!.map(Number);
+    const top = Number(/body:has\(\.has-panel\) \.toasts \{ inset: (\d+)px auto auto 8px;[^}]*max-height: var\(--toast-room\)/.exec(sideways)![1]);
+    for (const [window, stack] of [[320, 97], [330, 97], [360, 150], [430, 47]] as const)
+      expect(top + Math.min(cap!, window - spare! - stack)).toBeLessThanOrEqual(window - 60 - stack - 5);
+    // Le plancher de la zone ne passe pas outre.
+    expect(sideways).toContain(`.toasts:has(.toast:not([style*="hidden"])) { min-height: min(60px, var(--toast-room)); }`);
+    const [, pad, size, line] = /body:has\(\.has-panel\) \.toasts \.toast \{ padding: (\d+)px 12px; font-size: (\d+)px; line-height: ([\d.]+); \}/.exec(css)!.map(Number);
+    expect(3 * size! * line! + 2 * pad! + 2).toBeLessThanOrEqual(60);
+  });
+
   it("un message bref s'affiche au-dessus des étiquettes et de l'urgence", () => {
     // Pile à 96 px du bas, 82 debout, 60 couché.
     const above = /\.notice \{ top: auto; bottom: max\(32% - 20px, (\d+)px \+ var\(--status-height, 47px\) \+ var\(--hint, 0px\)\)/.exec(colony);
@@ -424,9 +453,20 @@ describe("partage de la hauteur sur petit écran", () => {
     expect(beside).toBe(wide);
   });
 
-  it("petit écran : le raid se lit dans le titre de « Travail », « Troc » et « Réserves » quand ils cachent son étiquette", () => {
+  it("petit écran : le raid se lit dans le titre de toute fiche et de tout panneau qui cachent son étiquette", () => {
     const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
-    expect(app).toContain('const raidInTitle = raidTag("panel-raid", closePanel);');
+    // L'observer ferme ce qui le cache, et lui seul : la fiche sous un panneau revient, comme avec la croix.
+    expect(app).toContain('const raidInTitle = running && raidTag("panel-raid", activePanel ? closePanel : () => actionsRef.current?.clearSelection());');
+    // Fiches : la croix commune l'apporte. Aucune n'a la sienne.
+    expect(app).toContain('const selectionClose = <>{raidInTitle}<button className="panel-close"');
+    const sheets = app.match(/<(?:div|section) className="panel(?: inspect-panel)?"/g)!;
+    expect(app.match(/<\/span>\{selectionClose\}<\/div>/g)).toHaveLength(sheets.length);
+    expect(app).toContain('<div className="panel-title">Options{raidInTitle}<button className="panel-close"');
+    for (const name of ["CraftingPanel", "ResearchPanel", "FactionsPanel", "HelpPanel", "JournalPanel", "CaravanPanel"]) {
+      expect(readFileSync(new URL(`../src/${name}.tsx`, import.meta.url), "utf8"), name).toMatch(/<div className="panel-title">.*\{alert\}<button className="panel-close"/);
+      expect(app, name).toMatch(new RegExp(`<${name}\\b[^]{0,1500}?alert=\\{raidInTitle\\}`));
+    }
+    expect(app.match(/alert=\{raidInTitle\}/g)).toHaveLength(8);
     expect(app).toContain('<div className="panel-title">Travail{raidInTitle}<button className="panel-close"');
     expect(app).toMatch(/<TradePanel[^]{0,400}alert=\{raidInTitle\}/);
     const trade = { traderName: "Quentin", offers: [], stored: [], buyPrices: [], onTrade: () => {}, onClose: () => {} };
@@ -440,7 +480,9 @@ describe("partage de la hauteur sur petit écran", () => {
     const block = sideways.slice(0, sideways.indexOf("/* Les ressources, 8 + 460 px"));
     const cross = /\.panel-close \{ width: 44px; height: (\d+)px; \}/.exec(colony)![1];
     const small = css.slice(css.indexOf("@media " + COMPACT + " {"), css.indexOf("@media (max-width: 760px) and (min-height: 501px), (max-width: 560px) {"));
-    const [, height, pad, size, line] = /\n  \.panel-title > button\.panel-raid \{ flex: 1; min-width: 0; height: (\d+)px; padding: (\d+)px 8px;[^}]*font-size: (\d+)px; line-height: ([\d.]+);/.exec(small)!.map(Number);
+    const [, height, pad, size, line] = /\n  \.panel-title > button\.panel-raid \{ flex: 1 0 clamp\(90px, 32vw, 120px\); min-width: 0; height: (\d+)px; padding: (\d+)px 8px;[^}]*font-size: (\d+)px; line-height: ([\d.]+);/.exec(small)!.map(Number);
+    // Un nom long passe à la ligne au lieu de réduire le raid à rien ou de pousser la croix dehors.
+    expect(small).toContain(".panel-title > span { min-width: 0; overflow-wrap: anywhere; }");
     expect(height).toBe(Number(cross));
     // Une ligne pour la posture, deux pour le raid, la bordure : rien de rogné.
     expect(3 * size! * line! + 2 * pad! + 2).toBeLessThanOrEqual(height!);
@@ -526,6 +568,27 @@ describe("partage de la hauteur sur petit écran", () => {
     // Atteint au clavier, il le garde ; un champ de saisie aussi.
     expect(drops("button", true)).toBe(false);
     expect(drops("input", false)).toBe(false);
+  });
+
+  it("tout bouton pressé à la souris ou au doigt rend le clavier, jamais au clavier ni dans un dialogue", () => {
+    const click = ({ detail = 1, focused = true, dialog = false, role = "button" } = {}) => {
+      const blur = vi.fn(), pressed = { blur, closest: (s: string) => (s === "dialog" && dialog ? {} : null) };
+      vi.stubGlobal("document", { activeElement: focused ? pressed : {} });
+      // La cible est souvent l'icône ou le texte du bouton.
+      dropPressedFocus({ detail, target: { closest: (s: string) => (s.split(", ").includes(role) ? pressed : null) } } as unknown as MouseEvent);
+      return blur.mock.calls.length === 1;
+    };
+    for (const role of ["button", "summary", "[role=button]"]) expect(click({ role }), role).toBe(true);
+    expect(click({ detail: 0 })).toBe(false); // Entrée ou Espace
+    expect(click({ focused: false })).toBe(false); // l'appui a mené le focus ailleurs
+    expect(click({ dialog: true })).toBe(false); // l'album retient les raccourcis tant qu'il a le focus
+    expect(click({ role: "input" })).toBe(false);
+    const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
+    expect(app).toContain('on(window, "click", dropPressedFocus);');
+    // Un message ou une ligne du Journal au clavier : Espace l'active sans basculer la pause.
+    expect(app).toContain('e.target.closest("button, summary, [role=button]") && (e.code === "Space" || e.key === "Enter")) return;');
+    // Fermé à la souris, le tiroir ne rend pas le clavier au bouton qui le rouvrirait.
+    expect(readFileSync(new URL("../src/ui/CommandDock.tsx", import.meta.url), "utf8")).toContain("if (event.detail === 0) trigger.current?.focus();");
   });
 
   it("le texte d'un panneau ne défile pas au-dessus de son titre", () => {

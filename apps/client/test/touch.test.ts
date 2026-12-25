@@ -2,30 +2,59 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import * as THREE from "three";
 import { Renderer } from "../src/render/Renderer";
-import { Fingers, Presses, tapSlop, throughButton } from "../src/touch";
+import { Presses, tapSlop, throughButton } from "../src/touch";
 
 const finger = (pointerId: number, isPrimary = false) => ({ pointerId, isPrimary, pointerType: "touch" });
 const mouse = { pointerId: 1, isPrimary: true, pointerType: "mouse" };
 
 describe("gestes au doigt sur la carte", () => {
-  it("laisse un doigt tracer, et arrête tout dès le deuxième", () => {
-    const fingers = new Fingers();
-    expect(fingers.press(finger(10, true))).toBe(true);
-    expect(fingers.press(finger(11))).toBe(false);
-    // Un doigt levé sur deux : celui qui se repose fait encore partie du même geste.
-    fingers.release(finger(10));
-    expect(fingers.press(finger(12))).toBe(false);
-    fingers.release(finger(11));
-    fingers.release(finger(12));
-    expect(fingers.press(finger(13, true))).toBe(true);
+  it("un second doigt ne trace ni ne choisit rien, même si le premier est sur l’interface", () => {
+    // Le navigateur sait seul où sont tous les doigts : celui de l'interface n'arrive jamais à la carte.
+    const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8").replaceAll("\r\n", "\n");
+    expect(app).toMatch(/if \(!e\.isPrimary \|\| presses\.through\(tap\) \|\| portrait\) \{\n        dropGesture\(\);/);
+    // Refusé avant que le geste existe : aucun ordre ne peut partir au relâchement.
+    const press = app.slice(app.indexOf('on(host, "pointerdown"'), app.indexOf('on(host, "pointermove"'));
+    expect(press.indexOf("!e.isPrimary")).toBeLessThan(press.indexOf("down = { x: e.clientX"));
+    const world = readFileSync(new URL("../src/WorldScreen.tsx", import.meta.url), "utf8").replaceAll("\r\n", "\n");
+    expect(world).toMatch(/onPointerDown = \(e: PointerEvent\) => \{\n      if \(!e\.isPrimary\) \{\n        down = null;[^\n]*\n        return;/);
   });
 
-  it("oublie un relâchement perdu et ne compte ni souris ni stylet", () => {
-    const fingers = new Fingers();
-    fingers.press(finger(10, true)); // jamais relâché
-    expect(fingers.press(finger(20, true))).toBe(true);
-    expect(fingers.press(mouse)).toBe(true);
-    expect(fingers.press({ ...mouse, pointerType: "pen" })).toBe(true);
+  describe("doigt posé sur la carte, bouton venu dessous entre-temps", () => {
+    const at = (ms: number, x = 199, y = 699) => ({ x, y, at: ms });
+
+    it("retient le clic natif et le focus, puis laisse le bouton répondre", () => {
+      const presses = new Presses();
+      presses.onMap(finger(1, true), at(1000));
+      expect(presses.held).toBe(true); // « mousedown » : le chantier ne prend pas le clavier
+      expect(presses.click(at(1090), () => true)).toBe(true); // ni ne se déplie
+      expect(presses.press(finger(2, true), at(1700), false)).toBe(false);
+      expect(presses.click(at(1790), () => true)).toBe(false);
+    });
+
+    it("retient aussi la seconde touche d’une double touche, pas un autre bouton", () => {
+      const presses = new Presses();
+      presses.onMap(finger(1, true), at(1000));
+      expect(presses.press(finger(2, true), at(1150), false)).toBe(true);
+      expect(presses.click(at(1200), () => true)).toBe(true);
+      expect(presses.press(finger(3, true), at(1300, 199, 760), false)).toBe(false);
+    });
+
+    it("ne retient jamais la souris, et abandonne l’appui rendu à un personnage", () => {
+      const presses = new Presses();
+      presses.onMap(mouse, at(1000));
+      expect(presses.held).toBe(false);
+      expect(presses.press(mouse, at(1100), false)).toBe(false);
+      presses.press(finger(4, true), at(3000), false, 23);
+      presses.onMap(finger(5), at(3050, 80)); // second doigt sur la carte
+      expect(presses.release(finger(4), at(3100))).toBeNull();
+    });
+
+    it("est branché sur la carte, l’appui, le focus et le clic", () => {
+      const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
+      expect(app).toContain("presses.onMap(e, tap);");
+      expect(app).toContain('for (const type of ["pointerdown", "mousedown", "click"] as const)');
+      expect(app).toContain("if (!presses.held) return;");
+    });
   });
 
   it("ignore le second appui d’une double-touche sur un bouton refermé, pas les gestes suivants", () => {
@@ -112,7 +141,7 @@ describe("gestes au doigt sur la carte", () => {
       press(1);
       expect(presses.release(finger(1), at(1100, 314))).toBeNull();
       press(2);
-      expect(presses.release(finger(3), at(2100))).toBeNull(); // second doigt sur la carte
+      presses.onMap(finger(3), at(2100)); // second doigt sur la carte
       expect(presses.release(finger(2), at(2200))).toBeNull();
       press(4); // jamais relâché : le système a repris le geste
       expect(presses.press(finger(5, true), at(5000), false)).toBe(false);

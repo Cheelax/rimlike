@@ -12,6 +12,7 @@ import { Icon } from "./ui/Icon";
  * sans qu'on ait besoin de le suivre ici (mission « clic sur un événement » §3).
  */
 
+import type { ReactNode } from "react";
 import { eventCategory, formatEventTime, type EventCategory } from "./render/terrain";
 import type { EventTarget } from "./eventFocus";
 
@@ -35,6 +36,8 @@ export interface JournalPanelProps {
   readonly clockOffsetTicks: number;
   readonly filter: JournalFilter;
   readonly onFilterChange: (filter: JournalFilter) => void;
+  /** Alerte à garder lisible quand le panneau cache la rangée du bas. */
+  readonly alert?: ReactNode;
   readonly onClose: () => void;
   /**
    * Cible d'une entrée (`eventFocus.ts`), recalculée à chaque rendu — donc à
@@ -59,6 +62,7 @@ export function JournalPanel({
   clockOffsetTicks,
   filter,
   onFilterChange,
+  alert,
   onClose,
   resolveTarget,
   onActivate,
@@ -68,7 +72,7 @@ export function JournalPanel({
     .reverse();
   return (
     <div className="journal-panel" onContextMenu={(e) => e.preventDefault()}>
-      <div className="panel-title">Journal<button className="panel-close" aria-label="Fermer : Journal" onClick={onClose}><Icon name="close" size={18} /></button></div>
+      <div className="panel-title">Journal{alert}<button className="panel-close" aria-label="Fermer : Journal" onClick={onClose}><Icon name="close" size={18} /></button></div>
       {own && <section className="journal-own">
         <strong>{own.title}</strong>
         <small>Pour vous seul, sur cet appareil</small>
@@ -97,7 +101,9 @@ export function JournalPanel({
               onKeyDown={
                 target
                   ? (ev) => {
-                      if (ev.key === "Enter" || ev.key === " ") onActivate(e.kind, e.arg);
+                      if (ev.key !== "Enter" && ev.key !== " ") return;
+                      ev.preventDefault(); // Espace ferait défiler la liste
+                      onActivate(e.kind, e.arg);
                     }
                   : undefined
               }

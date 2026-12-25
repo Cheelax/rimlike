@@ -14,6 +14,7 @@ import { Icon } from "./ui/Icon";
  * à la forge (`Feature::Forge`), d'où sa propre note.
  */
 
+import type { ReactNode } from "react";
 import { clampCraftTarget, ITEM_NAMES } from "./render/terrain";
 
 /**
@@ -47,6 +48,8 @@ export interface CraftingPanelProps {
   /** Faux si aucun `Feature::Forge` n'existe encore sur la carte (compté comme `hasCraftingSpot`). */
   readonly hasForge: boolean;
   readonly onSetTarget: (kind: number, target: number) => void;
+  /** Alerte à garder lisible quand le panneau cache la rangée du bas. */
+  readonly alert?: ReactNode;
   readonly onClose: () => void;
 }
 
@@ -56,11 +59,12 @@ export function CraftingPanel({
   hasCraftingSpot,
   hasForge,
   onSetTarget,
+  alert,
   onClose,
 }: CraftingPanelProps) {
   return (
     <div className="craft-panel" onContextMenu={(e) => e.preventDefault()}>
-      <div className="panel-title">Fabrication<button className="panel-close" aria-label="Fermer : Fabrication" onClick={onClose}><Icon name="close" size={18} /></button></div>
+      <div className="panel-title">Fabrication{alert}<button className="panel-close" aria-label="Fermer : Fabrication" onClick={onClose}><Icon name="close" size={18} /></button></div>
       {!hasCraftingSpot && <div className="help">nécessite un poste de fabrication</div>}
       {!hasForge && <div className="help">Lingots : nécessite une forge</div>}
       <ul className="craft-list">

@@ -13,7 +13,7 @@ import { Icon } from "./ui/Icon";
  * biome et l'itinéraire prévisualisé par `findRoute`.
  */
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ITEM_NAMES } from "./render/terrain";
 
 /** Un colon embarquable, tel que le HUD le connaît. */
@@ -55,6 +55,8 @@ export interface CaravanPanelProps {
   readonly onSend: (pawnIds: number[], items: [number, number][]) => void;
   /** Donne la destination courante aux manifestes restés en attente. */
   readonly onSendWaiting: () => void;
+  /** Alerte à garder lisible quand le panneau cache la rangée du bas. */
+  readonly alert?: ReactNode;
   readonly onClose: () => void;
 }
 
@@ -75,6 +77,7 @@ export function CaravanPanel({
   onPickDestination,
   onSend,
   onSendWaiting,
+  alert,
   onClose,
 }: CaravanPanelProps) {
   const [chosen, setChosen] = useState<readonly number[]>([]);
@@ -101,7 +104,7 @@ export function CaravanPanel({
 
   return (
     <div className="caravan-panel" onContextMenu={(e) => e.preventDefault()}>
-      <div className="panel-title"><span>Caravane · depuis la case {fromTile}</span><button className="panel-close" aria-label="Fermer la caravane" onClick={onClose}><Icon name="close" size={18} /></button></div>
+      <div className="panel-title"><span>Caravane · depuis la case {fromTile}</span>{alert}<button className="panel-close" aria-label="Fermer la caravane" onClick={onClose}><Icon name="close" size={18} /></button></div>
 
       <div className="panel-section">Colons ({boarding.length} au départ)</div>
       <ul className="caravan-list">

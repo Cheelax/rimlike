@@ -288,6 +288,16 @@ export function dropPointerFocus(): boolean {
 }
 
 /**
+ * Clic de souris ou de doigt, n'importe où dans la partie : le bouton pressé rend le clavier, pour qu'Espace reste la
+ * pause. Rien si l'appui a donné le focus à autre chose. Une boîte de dialogue le garde : elle retient les raccourcis.
+ */
+export function dropPressedFocus(e: MouseEvent): void {
+  if (e.detail === 0) return; // clavier
+  const pressed = (e.target as Element).closest<HTMLElement>("button, summary, [role=button]");
+  if (pressed && pressed === document.activeElement && !pressed.closest("dialog")) pressed.blur();
+}
+
+/**
  * Case de « Travail » atteinte au clavier : Chromium ne défile pas pour une case en partie visible, alors qu'il peut
  * n'en rester que 3 px. Elle est amenée entière à droite de la colonne des noms, collante, mesurée car un nom peut
  * l'élargir. Rien au pointeur : la case se déroberait sous l'appui.
@@ -336,11 +346,14 @@ export function hudRects(): Rect[] {
   const desk = compact ? [] : [...sheets, ...rects(PANELS + ", .colony-status > *" + (window.innerWidth < 1200 ? ", .colonist-bar > *" : ""))];
   // Téléphone couché, la hauteur manque : un message n'y monte pas non plus sur les colons, les ressources ou l'en-tête.
   const above = window.matchMedia(SIDEWAYS).matches ? rects(".colony-header, .resource-strip, .colonist-bar") : [];
-  // À côté d'un panneau, un message cède seulement devant l'urgence, l'annonce, le retour de chantier et le titre du panneau.
-  const covers = !compact ? desk : document.querySelector(".has-panel") ? rects(".status-alarm, .colony-status > [data-result], .panel-title") : [...sheets, ...above];
+  // À côté d'un panneau, un message cède seulement devant l'urgence, l'annonce, un chantier, son retour et le titre du panneau.
+  const covers = !compact ? desk : document.querySelector(".has-panel") ? rects(".status-alarm, .status-risks, .colony-status > [data-result], .panel-title") : [...sheets, ...above];
+  // Leur zone est bornée et rogne ce qui en dépasse : un message y tient en entier, ou attend.
+  const zone = compact ? rects(".toasts")[0] : undefined;
   for (const toast of document.querySelectorAll<HTMLElement>(".toast")) {
     const box = toast.getBoundingClientRect();
-    toast.style.visibility = covers.some((s) => overlaps(s, box)) ? "hidden" : "";
+    const cut = zone !== undefined && box.y + box.height > zone.y + zone.height + 1;
+    toast.style.visibility = cut || covers.some((s) => overlaps(s, box)) ? "hidden" : "";
   }
   return [...rects(".toast"), ...fixedRects()];
 }

@@ -10,7 +10,7 @@ import { Icon } from "./ui/Icon";
  * (`crates/sim/src/factions.rs::GIFT_VALUE_PER_POINT`).
  */
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { FACTION_KIND, FACTIONS, giftGain, relationLabel, type RelationLabel } from "./factions";
 import { ITEM_NAMES } from "./render/terrain";
 
@@ -24,6 +24,8 @@ export interface FactionsPanelProps {
   /** Prix unitaire d'achat par genre, index = `items::ItemKind` (le `buyPrices` du `frame`). */
   readonly buyPrices: readonly number[];
   readonly onGift: (faction: number, kind: number, count: number) => void;
+  /** Alerte à garder lisible quand le panneau cache la rangée du bas. */
+  readonly alert?: ReactNode;
   readonly onClose: () => void;
 }
 
@@ -40,11 +42,12 @@ export function FactionsPanel({
   stored,
   buyPrices,
   onGift,
+  alert,
   onClose,
 }: FactionsPanelProps) {
   return (
     <div className="factions-panel" onContextMenu={(e) => e.preventDefault()}>
-      <div className="panel-title">Factions<button className="panel-close" aria-label="Fermer : Factions" onClick={onClose}><Icon name="close" size={18} /></button></div>
+      <div className="panel-title">Factions{alert}<button className="panel-close" aria-label="Fermer : Factions" onClick={onClose}><Icon name="close" size={18} /></button></div>
       <div className="help">Une tribu alliée ne vous attaque plus ; la Guilde alliée vend moins cher.</div>
       <ul className="faction-list">
         {FACTIONS.map((faction) => {
