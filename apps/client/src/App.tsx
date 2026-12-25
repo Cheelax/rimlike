@@ -2227,7 +2227,8 @@ export function App() {
         watched = null;
         hud = hudRects();
         // La place prêtée par un message ne compte pas : le pillard y finirait sous les portraits.
-        if (raider) renderer.focusClear(raider.x, raider.y, [...hud, ...lentRects()]);
+        const lent = lentRects();
+        if (raider) renderer.focusClear(raider.x, raider.y, lent ? [...hud, ...lent.zone, ...lent.after] : hud, lent?.after);
       }
       renderer.blocked = [...hud, ...noteRect];
       renderer.syncPawns(curPawns, prevPawns, alpha, gestureTime);

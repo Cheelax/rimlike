@@ -71,21 +71,21 @@ describe("place prêtée par un message, panneau ouvert", () => {
       querySelector: () => (panel ? {} : null),
       querySelectorAll: (s: string) => (s === ".toast" ? toasts : s === ".toasts" ? [zone] : [bar, strip]),
     });
-    return { toasts, tops: () => lentRects().map((r) => r.y) };
+    return { toasts, tops: () => { const lent = lentRects(); return lent && [lent.zone, lent.after].map((part) => part.map((r) => r.y)); } };
   }
 
-  it("compte la zone du message et les portraits qui reviendront, puis rend le message", () => {
+  it("donne la zone du message et l'interface d'après, portraits revenus, puis rend le message", () => {
     const { toasts, tops } = screen();
-    expect(tops()).toEqual([156, 160, 107]);
+    expect(tops()).toEqual([[156], [160, 107]]);
     expect(toasts[0]!.style.visibility).toBe("");
     // Portraits repliés pour une autre raison : ils ne reviendront pas avec la fin du message.
-    expect(screen({ folded: true }).tops()).toEqual([156, 107]);
+    expect(screen({ folded: true }).tops()).toEqual([[156], [107]]);
   });
 
   it("ne compte rien sans message visible, sans panneau ou sur grand écran", () => {
     for (const state of [{ toast: "hidden" }, { panel: false }, { compact: false }]) {
       const { toasts, tops } = screen(state);
-      expect(tops()).toEqual([]);
+      expect(tops()).toBeNull();
       expect(toasts[0]!.style.visibility).toBe(state.toast ?? "");
     }
   });

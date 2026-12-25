@@ -34,15 +34,23 @@ export function overlaps(a: Rect, b: Rect): boolean {
   return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 }
 
+/** Cadre de la carte (`.field-frame`) à son plus épais : 5 px d'écart, 4 de trait, 1 d'ombre. */
+const FRAME = 10;
+
+/** Place autour d'un point avant l'interface (`blocked`) ou le cadre de la carte, en px ; négative dessous. */
+export function roomAt(u: number, v: number, width: number, height: number, blocked: readonly Rect[]): number {
+  return Math.min(u - FRAME, v - FRAME, width - FRAME - u, height - FRAME - v,
+    ...blocked.map((b) => Math.max(b.x - u, u - b.x - b.width, b.y - v, v - b.y - b.height)));
+}
+
 /**
- * Point le plus proche de `x`, `y` dont `half` px à la ronde ne touchent ni l'interface (`blocked`) ni le bord de
- * l'écran. Lui-même s'il est libre ; si rien ne l'est assez, le plus dégagé.
+ * Point le plus proche de `x`, `y` dont `half` px à la ronde ne touchent ni l'interface (`blocked`) ni le cadre de
+ * la carte. Lui-même s'il est libre ; si rien ne l'est assez, le plus dégagé.
  */
 export function freeSpot(x: number, y: number, half: number, width: number, height: number, blocked: readonly Rect[]): readonly [x: number, y: number] {
   let best: readonly [number, number] = [x, y], most = -Infinity, near = 0;
   const test = (u: number, v: number) => {
-    const room = Math.min(half, u, v, width - u, height - v,
-      ...blocked.map((b) => Math.max(b.x - u, u - b.x - b.width, b.y - v, v - b.y - b.height)));
+    const room = Math.min(half, roomAt(u, v, width, height, blocked));
     const far = Math.hypot(u - x, v - y);
     if (room > most || room === most && far < near) { best = [u, v]; most = room; near = far; }
   };

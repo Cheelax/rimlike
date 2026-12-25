@@ -105,12 +105,12 @@ describe("cadrage sous un feuillet", () => {
 describe("pillard observé sur petit écran", () => {
   const box = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height });
   /** Où tombe le corps, au zoom d'ouverture, d'un pillard cadré par `focusClear`, ou par `focusOn` sans `hud`. */
-  function body(width: number, height: number, band: ClearBand | null, hud?: readonly Rect[], zoom = START_ZOOM): Rect {
-    const px = zoom * height / 48, target = new THREE.Vector3();
+  function body(width: number, height: number, band: ClearBand | null, hud?: readonly Rect[], lasting?: readonly Rect[]): Rect {
+    const zoom = START_ZOOM, px = zoom * height / 48, target = new THREE.Vector3();
     const view = Object.assign(Object.create(Renderer.prototype), {
       camera: { zoom }, viewportWidth: width, viewportHeight: height, targetAzimuth: 0, controls: { target }, clearBand: () => band, applyCameraOrbit: () => {},
     }) as Renderer;
-    if (hud) view.focusClear(20, 30, hud);
+    if (hud) view.focusClear(20, 30, hud, lasting);
     else view.focusOn(20, 30);
     const feet = height / 2 + (30 - target.z) * px * Math.sin(CAMERA_ELEVATION);
     return box(width / 2 + (20 - target.x) * px - 0.31 * px, feet - 0.8 * px, 0.62 * px, 0.8 * px);
@@ -146,13 +146,42 @@ describe("pillard observé sur petit écran", () => {
     const lent = body(390, 844, null, [...fixed, ...toasts]);
     expect(covered(lent, [zone])).toBe(true);
     expect(covered(lent, portraits)).toBe(true);
-    const during = body(390, 844, null, [...fixed, ...toasts, zone, ...portraits]), after = body(390, 844, null, [...fixed, ...portraits]);
+    const settled = [...fixed, ...portraits];
+    const during = body(390, 844, null, [...fixed, ...toasts, zone, ...settled], settled), after = body(390, 844, null, settled);
     expect(covered(during, [zone, ...portraits])).toBe(false);
     // Le même point qu'une fois le message parti : un second appui ne le déplace pas.
     expect(during).toEqual(after);
     // Entre le panneau et la rangée, 37 px pour 42 : le milieu du corps y est, à 3 px près de chaque côté.
     expect(during.y).toBeGreaterThan(677 - 4);
     expect(during.y + during.height).toBeLessThan(714 + 4);
+  });
+
+  it("téléphone couché, fiche ou Réserves ouverte : entier et hors du cadre une fois le message parti", () => {
+    /** Places des feuilles de style, hauteurs relevées sur les captures. Le panneau est à droite, le message à gauche. */
+    const screen = (width: number, height: number, portraits: boolean) => {
+      const side = Math.min(360, 0.46 * width), left = width - side - 24;
+      const after = [box(8, 6, width - 16, 48), box(8, 60, left, 44), box(width - 8 - side, 60, side, height - 120), box(8, height - 158, 269, 44),
+        box(8, height - 108, left, 48), box(8, height - 56, width - 16, 52), ...(portraits ? [box(8, 108, left, 52)] : [])];
+      return { after, during: [...after, box(8, 108, left, 97)] };
+    };
+    const whole = (pawn: Rect, width: number, height: number, hud: readonly Rect[]) => !covered(pawn, hud)
+      && pawn.x >= 10 && pawn.x + pawn.width <= width - 10 && pawn.y >= 10 && pawn.y + pawn.height <= height - 10;
+    for (const width of [568, 600, 640, 667, 740]) for (let height = 320; height <= 360; height++) for (const portraits of [false, true]) {
+      // Les portraits se replient toujours sous 324 px, avec un chantier et la rangée (`foldsFor`).
+      if (portraits && height < 324) continue;
+      const { after, during } = screen(width, height, portraits), name = `${width} × ${height}, portraits ${portraits}`;
+      expect(whole(body(width, height, null, after), width, height, after), name + ", sans message").toBe(true);
+      expect(whole(body(width, height, null, during, after), width, height, after), name + ", après le message").toBe(true);
+    }
+    // Sans l'interface d'après, aucune place ne va aux deux moments : le plus dégagé était une lisière.
+    for (const width of [568, 600]) {
+      const { after, during } = screen(width, 320, false);
+      expect(covered(body(width, 320, null, during), after)).toBe(true);
+      expect(body(width, 320, null, during, after)).toEqual(body(width, 320, null, after));
+    }
+    // Une place entière aux deux moments reste préférée, même avec moins de marge.
+    const { after, during } = screen(568, 350, true);
+    expect(whole(body(568, 350, null, during, after), 568, 350, during)).toBe(true);
   });
 
   it("garde le cadrage habituel quand il est libre, avec ou sans page", () => {
@@ -167,9 +196,9 @@ describe("pillard observé sur petit écran", () => {
   it("prend le point le plus proche, ou le plus dégagé faute de place", () => {
     expect(freeSpot(50, 50, 10, 200, 100, [])).toEqual([50, 50]);
     expect(freeSpot(50, 50, 10, 200, 100, [box(0, 0, 60, 100)])).toEqual([72, 48]);
-    // Rien ne tient : le milieu du plus grand vide.
+    // Rien ne tient : le milieu du plus grand vide, cadre de la carte exclu.
     const [x, y] = freeSpot(50, 50, 40, 200, 100, [box(0, 0, 160, 100)]);
-    expect(x).toBe(180);
+    expect(x).toBe(176);
     expect(y).toBeGreaterThanOrEqual(20);
     expect(y).toBeLessThanOrEqual(80);
   });
@@ -181,6 +210,6 @@ describe("pillard observé sur petit écran", () => {
     expect(app).toContain("watched = { id, frames: 2 };");
     expect(app).toMatch(/for \(const type of \["pointerdown", "wheel", "keydown"\] as const\) \{\n      window\.addEventListener\(type, unwatch, true\);/);
     // Mesuré au moment de cadrer, jamais avant.
-    expect(app).toMatch(/--watched\.frames === 0\) \{[^}]*watched = null;\n        hud = hudRects\(\);\n[^\n]*\n        if \(raider\) renderer\.focusClear\(raider\.x, raider\.y, \[\.\.\.hud, \.\.\.lentRects\(\)\]\);/);
+    expect(app).toMatch(/--watched\.frames === 0\) \{[^}]*watched = null;\n        hud = hudRects\(\);\n[^\n]*\n        const lent = lentRects\(\);\n        if \(raider\) renderer\.focusClear\(raider\.x, raider\.y, lent \? \[\.\.\.hud, \.\.\.lent\.zone, \.\.\.lent\.after\] : hud, lent\?\.after\);/);
   });
 });
