@@ -985,9 +985,13 @@ describe("grand écran : chaque chantier à risque reste accessible", () => {
     const css = readFileSync(new URL("../src/ui/fieldbook.css", import.meta.url), "utf8"), colony = readFileSync(new URL("../src/ui/colony.css", import.meta.url), "utf8");
     const [, top, bottom] = /\(max-height: 580px\) \{\n  \.work-panel \{ padding: (\d+)px 16px; \}\n  \.work-panel \.panel-title \{ padding: 0 0 (\d+)px; \}/.exec(css)!.map(Number);
     // Bordures du panneau, bouton de fermeture et filet du titre, puis la case la plus haute.
-    const head = 2 + top! + 30 + bottom! + 1, cell = Number(/\.work-panel \.work-cell \{ width: 50px; height: (\d+)px; \}/.exec(colony)![1]);
+    const head = 2 + top! + 30 + bottom! + 1;
+    const [, cell = 0, margin = 0] = /\.work-panel \.work-cell \{ width: 50px; height: (\d+)px; scroll-margin: (\d+)px; \}/.exec(colony)!.map(Number);
     expect(head + cell).toBeLessThanOrEqual(96);
-    expect(Number(/\.work-panel \{ scroll-padding-top: (\d+)px; \}/.exec(css)![1])).toBeGreaterThanOrEqual(head - 2 - 1);
+    const under = Number(/\.work-panel \{ scroll-padding-top: (\d+)px; \}/.exec(css)![1]);
+    expect(under).toBeGreaterThanOrEqual(head - 2 - 1);
+    // Atteinte au clavier, elle y tient avec sa marge.
+    expect(under + cell + 2 * margin).toBeLessThanOrEqual(96 - 2);
     expect(head + 2 * cell).toBeLessThanOrEqual(PANEL_ROOM + 2);
   });
 
