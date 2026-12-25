@@ -511,6 +511,34 @@ describe("partage de la hauteur sur petit écran", () => {
     expect(css.indexOf(low)).toBeGreaterThan(css.indexOf("top: calc(var(--panel-top) - 64px)"));
   });
 
+  it("540 × 320 sans panneau : l'en-tête s'arrête au-dessus de l'urgence, du chantier et du raid", () => {
+    const low = css.slice(css.indexOf("@media (max-width: 560px) and (max-height: 500px) {"), css.indexOf("/* Téléphone couché : la colonne de droite porte"));
+    const narrow = colony.slice(colony.indexOf("@media (max-width: 560px) {\n  .colony-header"));
+    const [, top, tall, pad] = /\.colony-header \{ left: 8px; right: 8px; top: (\d+)px; height: (\d+)px; padding: (\d+)px/.exec(narrow)!.map(Number);
+    const [, under] = /\.status-stack, \.minimap \{ bottom: (\d+)px; \}/.exec(narrow)!.map(Number);
+    const [, short] = /body:has\(\.status-alarm, \.status-risks\) \.colony-header \{ height: (\d+)px; \}/.exec(low)!.map(Number);
+    const [, taken] = /\.status-stack \{ max-height: calc\(100dvh - (\d+)px\); \}/.exec(low)!.map(Number);
+    // Les vitesses et le menu, 44 px, restent entiers : le jour et la météo passent sur leur ligne, à la place du titre.
+    expect(short).toBe(44 + 2 * pad! + 2);
+    expect(low).toContain(".colony-heading { display: none; }");
+    expect(low).toMatch(/\.colony-calendar \{ grid-area: 1 \/ 1;/);
+    // La pile, à `under` px du bas, ne monte jamais dans l'en-tête. L'urgence et la rangée du raid ne cèdent rien.
+    expect(taken).toBe(top! + short! + under!);
+    expect(low).toContain(".status-stack .colony-status:not(.status-risks) { flex: none; }");
+    // Relevé à 540 × 320 : urgence 48, chantier replié 46, rangée 48, 5 px d'écart. L'ancien en-tête en couvrait 17 px.
+    const row = 48, site = 46, stack = 48 + 5 + site + 5 + row;
+    expect(320 - under! - stack).toBe(86);
+    expect(top! + tall!).toBe(86 + 17);
+    // Deux lignes de texte ou trois : le chantier garde son titre entier.
+    for (const height of [320, 330, 360, 400, 500]) for (const alarm of [48, 63]) {
+      expect(height - taken! - alarm - 5 - 5 - row, `${height} ${alarm}`).toBeGreaterThanOrEqual(site);
+    }
+    // Un choix annoncé en plus : à droite de l'urgence, jamais sur une ligne prise au chantier.
+    expect(low).toMatch(/\.status-alerts:has\(> \.status-alarm \+ \.status-held\):has\(\+ \.status-risks\) \{ display: flex; flex: none;[^}]*overflow-x: auto;/);
+    // À 390 × 844, l'en-tête garde ses deux lignes : la règle n'existe que dans ce bloc.
+    expect((colony + css).split(".colony-header { height: 56px; }")).toHaveLength(2);
+  });
+
   it("petit écran : le raid se lit dans le titre de toute fiche et de tout panneau qui cachent son étiquette", () => {
     const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
     // Ce que l'observer ferme est joué dans le test suivant.

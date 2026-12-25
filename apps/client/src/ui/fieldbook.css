@@ -497,6 +497,18 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
   body:has(.has-panel) .toasts { display: none; }
   body:has(.has-panel) .status-stack { z-index: 11; }
   body:has(.has-panel) .colony-status > [data-result] { top: auto; bottom: 8px; }
+  /* Sans panneau, l'en-tête couvrait le haut de l'urgence : avec elle ou un chantier, il tient sur une ligne. Le jour et la
+     météo prennent la place du titre, la pause et les vitesses ne bougent pas. */
+  body:has(.status-alarm, .status-risks) .colony-header { height: 56px; }
+  body:has(.status-alarm, .status-risks) .colony-heading { display: none; }
+  body:has(.status-alarm, .status-risks) .colony-calendar { grid-area: 1 / 1; flex-flow: column; align-items: flex-start; gap: 0; min-width: 0; line-height: 1.2; }
+  body:has(.status-alarm, .status-risks) .colony-calendar > * { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* La pile s'arrête dessous. Seuls les chantiers cèdent, en défilant chez eux. */
+  .status-stack { max-height: calc(100dvh - 146px); }
+  .status-stack .colony-status:not(.status-risks) { flex: none; }
+  /* Urgence, choix annoncé et chantier : trois lignes ne tiennent pas. Le choix passe à droite de l'urgence, entière, et dépasse assez pour se voir. */
+  body:not(:has(.has-panel, .command-drawer)) .status-alerts:has(> .status-alarm + .status-held):has(+ .status-risks) { display: flex; flex: none; gap: 5px; max-width: 100%; overflow-x: auto; pointer-events: auto; }
+  body:not(:has(.has-panel, .command-drawer)) .status-alerts:has(+ .status-risks) > .status-alarm:has(+ .status-held) { max-width: 84%; }
 }
 /* Téléphone couché : la colonne de droite porte le feuillet ou le panneau, sur toute
    la hauteur libre. La carte, les étiquettes et les messages gardent la gauche. */

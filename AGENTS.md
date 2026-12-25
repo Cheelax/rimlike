@@ -257,7 +257,7 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   Téléphone couché, Travail et Troc cachent aussi portraits, boussole et, s'ils les touchent, ressources. Le titre d'une fiche ou d'un panneau qui prend la largeur porte le raid à la place de la rangée
   (`.panel-raid`), à côté de la croix : une fiche l'a par `selectionClose`, un panneau par sa propriété `alert`, un nouveau aussi.
   La fenêtre et le panneau seuls en décident (`useRaidTitle`), jamais `data-row` : mesuré sur la hauteur du panneau, il ne change que
-  `visibility`, sinon le titre défait la mesure et l'écran clignote. Jusqu'à 560 × 500 px, un panneau va de l'en-tête aux commandes, ou couvre l'en-tête avec l'urgence ou un chantier.
+  `visibility`, sinon le titre défait la mesure et l'écran clignote. Jusqu'à 560 × 500 px, un panneau va de l'en-tête aux commandes, ou couvre l'en-tête avec l'urgence ou un chantier. Sans panneau, l'en-tête y tient alors sur une ligne et la pile s'arrête dessous : seuls les chantiers cèdent, en défilant.
   L'observer ferme le panneau et la fiche dessous, sinon elle reviendrait sur le pillard ; la croix rend cette fiche. Un nom long passe à la ligne ; dès 1164 px, l'urgence s'aligne sur eux et laisse les ressources libres. Le bouton quitté au clavier
   pour un panneau reprend le focus à sa fermeture (`keyboardButton`), jamais après un clic ou un doigt : pressé ainsi, tout
   bouton rend le clavier (`dropPressedFocus`, sur la fenêtre ; `dropPointerFocus` avant l'ouverture d'un panneau), sinon Espace le rejouerait
