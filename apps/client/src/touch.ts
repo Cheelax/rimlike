@@ -2,6 +2,8 @@
 
 /** Fenêtre d'une double-touche, et écart toléré entre ses deux appuis. */
 const DOUBLE_TAP_MS = 500, DOUBLE_TAP_PX = 24;
+/** Un portrait peut se replier jusqu'à 500 ms après l'appui (battement du HUD) : le second appui, parti pour lui, reste le sien un peu plus longtemps. */
+const PORTRAIT_MS = 1200;
 
 export interface Tap { readonly x: number; readonly y: number; readonly at: number }
 
@@ -11,8 +13,8 @@ type Finger = Pick<PointerEvent, "pointerId" | "pointerType" | "isPrimary">;
 export const tapSlop = (pointerType: string) => pointerType === "touch" ? 12 : 5;
 
 /** Second appui d'une double-touche dont le premier a refermé le bouton : il ne vise pas la carte. */
-export function throughButton(button: Tap | null, tap: Tap): boolean {
-  return button !== null && tap.at - button.at < DOUBLE_TAP_MS
+export function throughButton(button: Tap | null, tap: Tap, within = DOUBLE_TAP_MS): boolean {
+  return button !== null && tap.at - button.at < within
     && Math.hypot(tap.x - button.x, tap.y - button.y) < DOUBLE_TAP_PX;
 }
 
@@ -21,7 +23,7 @@ export function throughButton(button: Tap | null, tap: Tap): boolean {
  * de l'appui qui le précède ; le clavier ne passe pas par ici.
  */
 export class Presses {
-  private last: { readonly tap: Tap; readonly still: () => boolean } | null = null;
+  private last: { readonly tap: Tap; readonly still: () => boolean; readonly portrait: boolean } | null = null;
   private held = false;
 
   /**
@@ -36,14 +38,19 @@ export class Presses {
   }
 
   /** Vrai si le clic est à retenir. Sinon mémorise le bouton, `still` disant s'il est encore sous le doigt. */
-  click(tap: Tap, still: () => boolean): boolean {
-    if (!this.held) this.last = { tap, still };
+  click(tap: Tap, still: () => boolean, portrait = false): boolean {
+    if (!this.held) this.last = { tap, still, portrait };
     return this.held;
   }
 
   /** Seconde touche au même endroit, quoi qu'il y ait dessous. */
   through(tap: Tap): boolean {
     return throughButton(this.last?.tap ?? null, tap);
+  }
+
+  /** Appui sur la carte là où un portrait vient d'être pressé : il s'est replié, et l'appui viderait sa sélection. */
+  portrait(tap: Tap): boolean {
+    return this.last?.portrait === true && throughButton(this.last.tap, tap, PORTRAIT_MS);
   }
 }
 

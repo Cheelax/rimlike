@@ -4,7 +4,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ColonistBar } from "../src/ColonistBar";
 import { TradePanel } from "../src/TradePanel";
-import { clearBand, COMPACT, DESK_TAB, deskFoldsFor, deskGuide, dropPointerFocus, fitHud, foldsFor, GUIDE_ROOM, GUIDE_TAB, hudRects, keyboardButton, PANEL_ROOM, RECEIPT, SHEET_LEAST, SITE_LEAST, siteRoom } from "../src/ui/compact";
+import { StockPanel } from "../src/ui/StockPanel";
+import { clearBand, COMPACT, DESK_TAB, deskFoldsFor, deskGuide, dropPointerFocus, fitHud, foldsFor, GUIDE_ROOM, GUIDE_TAB, hudRects, keyboardButton, PANEL_ROOM, RECEIPT, revealCell, SHEET_LEAST, SITE_LEAST, siteRoom } from "../src/ui/compact";
 
 /** Faux HUD : une classe et un rectangle par élément. */
 function hud(compact: boolean, items: Record<string, readonly [number, number, number, number]>, panel = false, sideways = false) {
@@ -390,7 +391,7 @@ describe("partage de la hauteur sur petit écran", () => {
     expect(beside).toBe(wide);
   });
 
-  it("téléphone couché : le raid se lit dans le titre de « Travail » et de « Troc », qui cachent son étiquette", () => {
+  it("petit écran : le raid se lit dans le titre de « Travail », « Troc » et « Réserves » quand ils cachent son étiquette", () => {
     const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
     expect(app).toContain('const raidInTitle = raidTag("panel-raid", closePanel);');
     expect(app).toContain('<div className="panel-title">Travail{raidInTitle}<button className="panel-close"');
@@ -398,21 +399,70 @@ describe("partage de la hauteur sur petit écran", () => {
     const trade = { traderName: "Quentin", offers: [], stored: [], buyPrices: [], onTrade: () => {}, onClose: () => {} };
     expect(renderToStaticMarkup(createElement(TradePanel, { ...trade, alert: createElement("b", null, "Raid") }))).toContain("Quentin</span><b>Raid</b><button");
     expect(renderToStaticMarkup(createElement(TradePanel, trade))).toContain("Quentin</span><button");
+    expect(app).toMatch(/<StockPanel [^\n]*alert=\{raidInTitle\}/);
+    const stock = { stored: [], freshness: [], onClose: () => {} };
+    expect(renderToStaticMarkup(createElement(StockPanel, { ...stock, alert: createElement("b", null, "Raid") }))).toContain("Réserves<b>Raid</b><button");
     // Ailleurs la rangée le montre. Ici, pas plus haut que la croix : le contenu garde sa place.
     expect(colony).toContain(".panel-raid { display: none; }");
     const block = sideways.slice(0, sideways.indexOf("/* Les ressources, 8 + 460 px"));
     const cross = /\.panel-close \{ width: 44px; height: (\d+)px; \}/.exec(colony)![1];
-    expect(block).toMatch(new RegExp(`\\.panel-title > button\\.panel-raid \\{ display: block; flex: 1; min-width: 0; height: ${cross}px;`));
+    const small = css.slice(css.indexOf("@media " + COMPACT + " {"), css.indexOf("@media (max-width: 760px) and (min-height: 501px), (max-width: 560px) {"));
+    const [, height, pad, size, line] = /\n  \.panel-title > button\.panel-raid \{ flex: 1; min-width: 0; height: (\d+)px; padding: (\d+)px 8px;[^}]*font-size: (\d+)px; line-height: ([\d.]+);/.exec(small)!.map(Number);
+    expect(height).toBe(Number(cross));
+    // Une ligne pour la posture, deux pour le raid, la bordure : rien de rogné.
+    expect(3 * size! * line! + 2 * pad! + 2).toBeLessThanOrEqual(height!);
+    expect(small).toContain("-webkit-line-clamp: 2;");
+    // Montré exactement là où la rangée est cachée : panneau qui la touche, ou Travail et Troc couchés.
+    expect(small).toContain(':root[data-row="under"] .status-stack > .colony-status:not(.status-risks) { visibility: hidden; }');
+    expect(small).toContain(':root[data-row="under"] .panel-title > button.panel-raid { display: block; }');
+    expect(block).toContain("body:has(.work-panel, .trade-panel) .status-stack > .colony-status { visibility: hidden; }");
+    expect(block).toContain(":is(.work-panel, .trade-panel) > .panel-title > button.panel-raid { display: block;");
+    expect(block).toContain(".panel-raid span { -webkit-line-clamp: 1; }");
+    expect((colony + css).match(/panel-raid \{ display: block/g)).toHaveLength(2);
   });
 
-  it("un champ atteint au clavier s'arrête sous le titre collant d'un panneau et à droite des noms", () => {
+  it("« Travail » au clavier : chaque case est entière à droite des noms, dans les deux sens", () => {
+    // Relevé sur le tableau de 600 px : bord gauche des sept cases, largeur d'une case et de la colonne des noms.
+    const cells = [114, 187, 259, 311, 400, 462, 523], wide = 50, margin = 4;
+    for (const names of [113, 150]) for (const view of [276, 316, 331, 346, 368, 386, 526, 598]) {
+      const table = { style: { scrollPaddingLeft: "" }, querySelector: () => ({ offsetWidth: names }) };
+      let left = 0;
+      /** Défilement « nearest » du navigateur, marges comprises. */
+      const nearest = (at: number) => {
+        const from = left + parseFloat(table.style.scrollPaddingLeft || "0"), to = left + view, start = at - margin, end = at + wide + margin;
+        if (start < from) left += start - from;
+        else if (end > to) left += end - to;
+        left = Math.max(0, Math.min(600 - view, left));
+      };
+      const reach = (at: number, keyboard = true) => {
+        const scrollIntoView = vi.fn(() => nearest(at));
+        revealCell({ matches: (s: string) => s === ".work-cell:focus-visible" && keyboard, closest: () => table, scrollIntoView } as unknown as Element);
+        if (keyboard) expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest", inline: "nearest" });
+        else expect(scrollIntoView).not.toHaveBeenCalled();
+      };
+      // Une colonne de noms plus large repousse les cases d'autant.
+      const moved = cells.map((at) => Math.min(at + names - 113, 600 - wide));
+      for (const at of [...moved, ...moved, ...[...moved].reverse()]) {
+        reach(at);
+        expect(at - left, `${view} ${names} ${at}`).toBeGreaterThanOrEqual(names);
+        expect(at + wide - left, `${view} ${names} ${at}`).toBeLessThanOrEqual(view);
+      }
+      // À la souris ou au doigt, rien ne bouge sous l'appui.
+      const before = left;
+      reach(moved[6]!, false);
+      expect(left).toBe(before);
+    }
+    expect(readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8")).toMatch(/className="work-table-scroll"[^\n]*onFocus=\{\(e\) => revealCell\(e\.target\)\}/);
+    expect(colony).toContain(`.work-panel .work-cell { width: ${wide}px; height: 42px; scroll-margin: ${margin}px; }`);
+  });
+
+  it("un champ atteint au clavier s'arrête sous le titre collant d'un panneau", () => {
     const room = Number(/\.stock-panel \{[^}]*scroll-padding-top: (\d+)px;/.exec(colony)![1]);
     const [, below] = /\.panel-title \{[^}]*padding-bottom: (\d+)px;/.exec(colony)!.map(Number), [, above] = /\.panel-title \{ --title[^}]*padding-top: (\d+)px;/.exec(colony)!.map(Number);
     // Marge du panneau, titre remonté d'un pixel, croix, filet : petit écran, puis bureau.
     for (const [pad, cross] of [[13, 44], [16, 30]] as const) expect(room).toBeGreaterThanOrEqual(pad - 1 + above! + cross + below! + 1);
     // 568 × 320 avec une urgence : une case de « Travail » tient encore dessous.
     expect(320 - 120 - 53 - 2 - room).toBeGreaterThanOrEqual(42);
-    expect(Number(/\.work-table-scroll \{[^}]*scroll-padding-left: (\d+)px;/.exec(colony)![1])).toBeGreaterThanOrEqual(Number(/\.work-table tbody th \{ min-width: (\d+)px;/.exec(colony)![1]) + 10);
   });
 
   it("petit écran : le bouton quitté au clavier reprend le focus à la fermeture, jamais après un clic", () => {

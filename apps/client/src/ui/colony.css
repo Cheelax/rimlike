@@ -133,7 +133,7 @@ body { --panel-top: 205px; }
 .help { color: var(--ui-muted); opacity: 1; font-size: 12px; }
 .panel button:not(.panel-close), .work-panel button:not(.panel-close), .craft-panel button:not(.panel-close), .research-panel button:not(.panel-close), .factions-panel button:not(.panel-close), .journal-panel button:not(.panel-close), .trade-panel button:not(.panel-close), .options-panel button:not(.panel-close), .help-panel button:not(.panel-close), .caravan-panel button:not(.panel-close) { border-color: #69715899; border-radius: 6px; min-height: 32px; color: var(--ui-text); font-family: inherit; font-size: 12px; }
 .panel button:hover:not(:disabled), .research-panel button:hover:not(:disabled) { border-color: var(--ui-accent); }
-.work-panel .work-cell { width: 50px; height: 42px; }
+.work-panel .work-cell { width: 50px; height: 42px; scroll-margin: 4px; }
 .work-cell small { display: block; font-size: 10px; color: var(--ui-muted); }
 .work-cell.p1 small { color: inherit; }
 .work-table th { font-size: 11px; color: var(--ui-muted); opacity: 1; white-space: normal; }
@@ -325,8 +325,8 @@ body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-hei
    vertical dans le canevas WebGL. Garder un peu de transparence ici et dans le carnet. */
 /* Chromium l'arrête sous la marge intérieure du panneau : l'ombre couvre la bande où le texte défilerait au-dessus. */
 .panel-title { --title: #1e261ffc; position: sticky; top: -1px; z-index: 2; background: var(--title); box-shadow: 0 -20px 0 var(--title); padding-top: 4px; }
-/* Même règle de côté : la colonne des noms est collante. */
-.work-table-scroll { flex: none; max-width: 100%; overflow-x: auto; scroll-padding-left: 120px; padding-bottom: 6px; overscroll-behavior: contain; }
+/* De côté, `ui/compact.ts::revealCell` amène la case entière à droite des noms. */
+.work-table-scroll { flex: none; max-width: 100%; overflow-x: auto; padding-bottom: 6px; overscroll-behavior: contain; }
 .work-table { width: 100%; min-width: 600px; }
 .work-table th:first-child { position: sticky; left: 0; background: #1e261f; z-index: 1; }
 

@@ -670,6 +670,14 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-25 — **« Travail » au clavier montre chaque case entière, et le raid
+  reste annoncé debout.** La marge fixe de la colonne des noms laissait
+  jusqu'à 7 px visibles sur 50 à 375 px : le navigateur ne défile pas pour une
+  case en partie visible. La case est amenée entière, la colonne des noms
+  mesurée, au clavier seulement. Le raid passe dans le titre de Travail, Troc
+  et Réserves dès que la rangée est cachée. Un second appui sur un portrait
+  replié ne vide plus la sélection pendant 1,2 s. Écarté : retarder le repli,
+  qui aurait fait monter la fiche sous l'appui.
 - 2026-12-24 — **Le retour d'un ordre ne fait plus monter une fiche, et le
   raid reste lisible sous Travail couché.** La place du retour est comptée
   dès l'ouverture : entre 667 et 708 px de haut environ, avec un chantier et

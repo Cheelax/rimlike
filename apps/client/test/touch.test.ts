@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import * as THREE from "three";
 import { Renderer } from "../src/render/Renderer";
 import { Fingers, Presses, tapSlop, throughButton } from "../src/touch";
@@ -54,6 +55,27 @@ describe("gestes au doigt sur la carte", () => {
     presses.click(at(1120), () => false);
     expect(presses.press(finger(3, true), at(1200, 240), false)).toBe(false);
     expect(presses.press(mouse, at(1200), false)).toBe(false);
+  });
+
+  it("portrait replié : le second appui, même lent, ne vide pas la sélection, puis la carte reprend la main", () => {
+    const at = (ms: number, x = 80) => ({ x, y: 170, at: ms });
+    const presses = new Presses();
+    presses.press(mouse, at(1000), false);
+    presses.click(at(1000), () => false, true);
+    for (const ms of [1150, 1500, 1800, 2100]) expect(presses.portrait(at(ms)), `${ms}`).toBe(true);
+    // Assez rapide, c'est un double-clic : la vue se centre.
+    expect([1150, 1499, 1500].map((ms) => presses.through(at(ms)))).toEqual([true, true, false]);
+    // Ailleurs, ou plus tard, la carte répond.
+    expect(presses.portrait(at(1300, 110))).toBe(false);
+    expect(presses.portrait(at(2200))).toBe(false);
+    // Tout autre bouton garde le délai d'une double-touche.
+    presses.click(at(3000), () => false);
+    expect(presses.portrait(at(3100))).toBe(false);
+    expect(presses.through(at(3600))).toBe(false);
+    const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
+    expect(app).toContain('button.matches(".colonist-badge")))');
+    // Le clic droit reste un ordre.
+    expect(app).toContain("portrait = e.button === 0 && presses.portrait(tap);");
   });
 
   it("retient un second doigt sur l’interface pendant un geste sur la carte, pas avant ni après", () => {

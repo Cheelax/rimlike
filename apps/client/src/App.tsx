@@ -35,7 +35,7 @@ import { AidPanel } from "./AidPanel";
 import { AidUnconfirmed, IN_ROW } from "./AidUnconfirmed";
 import { StoryPage } from "./StoryPage";
 import { awaiting, CHOICE, choiceLeft, choiceWaits, contractDue, ENDED, frontSheet, heldSheet, newsOf, rankOf, sentLine, storyRank, type AidAim, type SentChoice, type Sheet, type SheetId } from "./encounters";
-import { clearBand, dropPointerFocus, hudRects, keyboardButton, useCompact, useCrowded, useTouch } from "./ui/compact";
+import { clearBand, dropPointerFocus, hudRects, keyboardButton, revealCell, useCompact, useCrowded, useTouch } from "./ui/compact";
 import { StatusBar } from "./ui/StatusBar";
 import { contractChanged, contractClock } from "./contractClock";
 import { TravelerPage } from "./TravelerPage";
@@ -2593,7 +2593,7 @@ export function App() {
       } else {
         if (e.detail === 0) return; // clavier
         const button = e.target.closest("button, a, label") ?? e.target;
-        if (!presses.click(tapOf(e), () => button.contains(document.elementFromPoint(e.clientX, e.clientY)))) return;
+        if (!presses.click(tapOf(e), () => button.contains(document.elementFromPoint(e.clientX, e.clientY)), button.matches(".colonist-badge"))) return;
       }
       e.preventDefault();
       e.stopPropagation();
@@ -2607,8 +2607,11 @@ export function App() {
       dropGesture();
     });
     on(host, "pointerdown", (e: PointerEvent) => {
-      if (!fingers.press(e) || presses.through(tapOf(e))) {
+      const tap = tapOf(e), portrait = e.button === 0 && presses.portrait(tap);
+      if (!fingers.press(e) || presses.through(tap) || portrait) {
         dropGesture();
+        // Double-clic dont le premier appui a replié le portrait : il centre la vue, comme sur lui.
+        if (portrait && presses.through(tap) && selected !== null) actionsRef.current?.focusPawn(selected);
         return;
       }
       const tile = renderer.pickTile(e.clientX, e.clientY);
@@ -3955,7 +3958,7 @@ export function App() {
     }}>
     <strong>{raid.posture}</strong><span>{raid.label}</span>
   </button>;
-  /** Téléphone couché : Travail et Troc cachent la rangée, le raid se lit donc dans leur titre. L'observer les ferme. */
+  /** Petit écran : Travail, Troc et Réserves peuvent cacher la rangée, le raid se lit alors dans leur titre. L'observer les ferme. */
   const raidInTitle = raidTag("panel-raid", closePanel);
   const alerts = <>
     {raidTag("raid-status danger")}
@@ -4336,7 +4339,7 @@ export function App() {
               </div>
             </section>
           )}
-          {activePanel === "stock" && <StockPanel stored={stats.stored} freshness={stats.foodFreshness} onClose={closePanel}>
+          {activePanel === "stock" && <StockPanel stored={stats.stored} freshness={stats.foodFreshness} onClose={closePanel} alert={raidInTitle}>
             {rations.length > 0 && <Rations advice={advice} data={rations} names={stats.names} day={stats.ticksPerDay}
               change={enabled => bridgeRef.current?.issue(encodeRation(enabled))} />}
             {kitchen.length > 0 && <Kitchen data={kitchen} names={stats.names}
@@ -4767,7 +4770,7 @@ export function App() {
             // Frère du canvas : ses écouteurs souris ne voient pas ces clics.
             <div className="work-panel" onContextMenu={(e) => e.preventDefault()}>
               <div className="panel-title">Travail{raidInTitle}<button className="panel-close" aria-label="Fermer le travail" onClick={closePanel}><Icon name="close" size={18} /></button></div>
-              <div className="work-table-scroll" tabIndex={0} aria-label="Priorités de travail, tableau défilable"><table className="work-table">
+              <div className="work-table-scroll" tabIndex={0} aria-label="Priorités de travail, tableau défilable" onFocus={(e) => revealCell(e.target)}><table className="work-table">
                 <thead>
                   <tr>
                     <th />

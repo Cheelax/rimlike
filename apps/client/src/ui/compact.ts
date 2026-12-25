@@ -287,6 +287,18 @@ export function dropPointerFocus(): boolean {
   return true;
 }
 
+/**
+ * Case de « Travail » atteinte au clavier : Chromium ne défile pas pour une case en partie visible, alors qu'il peut
+ * n'en rester que 3 px. Elle est amenée entière à droite de la colonne des noms, collante, mesurée car un nom peut
+ * l'élargir. Rien au pointeur : la case se déroberait sous l'appui.
+ */
+export function revealCell(cell: Element): void {
+  if (!cell.matches(".work-cell:focus-visible")) return;
+  const table = cell.closest<HTMLElement>(".work-table-scroll"), name = table?.querySelector<HTMLElement>("tbody th");
+  if (table && name) table.style.scrollPaddingLeft = `${name.offsetWidth}px`;
+  cell.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
 /** Carte libre entre les feuillets et les étiquettes, ou null si rien ne gêne la vue. */
 export function clearBand(): ClearBand | null {
   if (!query().matches) return null;

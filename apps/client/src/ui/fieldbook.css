@@ -355,6 +355,11 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
   .status-held button { min-height: 44px; }
   /* Rangée touchée par un panneau (`ui/compact.ts::fitHud`) : aucune étiquette à moitié dessous, aucun focus derrière. */
   :root[data-row="under"] .status-stack > .colony-status:not(.status-risks) { visibility: hidden; }
+  /* Le raid en cours passe alors dans le titre de Travail, Troc et Réserves. Même hauteur que la croix, il ne prend rien au contenu. */
+  .panel-title > button.panel-raid { flex: 1; min-width: 0; height: 44px; padding: 1px 8px; overflow: hidden; background: #542c28; color: #ffb09b; border: 1px solid #b86447; border-radius: 6px; font-family: inherit; font-size: 11px; line-height: 1.2; text-align: left; }
+  .panel-raid strong { display: block; overflow: hidden; color: #ffe4d9; text-overflow: ellipsis; white-space: nowrap; }
+  .panel-raid span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  :root[data-row="under"] .panel-title > button.panel-raid { display: block; }
   /* Feuillet ouvert : les boutons d'une dernière issue défilent chez elle plutôt que de pousser l'urgence dessous. */
   body:has(:is(.traveler, .beacon-page)[data-open="true"], .aid-panel) .status-risks { max-height: max(96px, 100dvh - 570px); }
   body:has(:is(.traveler, .beacon-page)[data-open="true"], .aid-panel) .status-alerts:has(.vital) + .status-risks { max-height: max(52px, 100dvh - 570px); }
@@ -529,10 +534,9 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
   body:has(.work-panel, .trade-panel) .status-stack > .colony-status { visibility: hidden; }
   /* Ni moitié de portrait à côté d'eux, ni focus derrière. L'urgence, au-dessus, reste. */
   body:has(.work-panel, .trade-panel) :is(.colonist-bar, .field-compass) { visibility: hidden; }
-  /* Leur titre porte le raid : l'étiquette de la rangée est cachée. Même hauteur que la croix, il ne prend rien au contenu. */
-  .panel-title > button.panel-raid { display: block; flex: 1; min-width: 0; height: 44px; padding: 3px 9px; overflow: hidden; background: #542c28; color: #ffb09b; border: 1px solid #b86447; line-height: 1.3; text-align: left; }
-  .panel-raid > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .panel-raid strong { color: #ffe4d9; }
+  /* Leur titre porte le raid, même s'ils ne touchent pas la rangée : elle est cachée. */
+  :is(.work-panel, .trade-panel) > .panel-title > button.panel-raid { display: block; padding: 3px 9px; font-size: 12px; line-height: 1.3; }
+  .panel-raid span { -webkit-line-clamp: 1; }
   /* Bouton en bas : il ne passe jamais sous la barre et ne bouge pas quand la carte s'ouvre. */
   .minimap { right: 8px; bottom: 60px; flex-direction: column-reverse; }
   .minimap-canvas { width: var(--map); height: var(--map); }

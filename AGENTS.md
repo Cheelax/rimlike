@@ -254,11 +254,12 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   Un panneau qui touche la rangée la cache en entier, clavier compris (`data-row="under"`, mesuré par `fitHud`) : le retour prend alors
   la place des portraits, comme un message. Tablette, elle s'arrête avant un panneau de côté.
   Un chantier ouvert y montre son titre et un bouton entiers (`--site-least`) si la fiche garde 160 px.
-  Téléphone couché, Travail et Troc cachent aussi portraits, boussole et, s'ils les touchent, ressources. Leur titre porte alors le raid
-  (`.panel-raid`), sans prendre de hauteur ; dès 1164 px, l'urgence s'aligne sur eux et laisse les ressources libres. Le bouton quitté au clavier
+  Téléphone couché, Travail et Troc cachent aussi portraits, boussole et, s'ils les touchent, ressources. Dès que la rangée est cachée, le titre de Travail, Troc et Réserves porte le raid
+  (`.panel-raid`), debout aussi, sans prendre de hauteur ; dès 1164 px, l'urgence s'aligne sur eux et laisse les ressources libres. Le bouton quitté au clavier
   pour un panneau reprend le focus à sa fermeture (`keyboardButton`), jamais après un clic ou un doigt : pressé ainsi, un bouton qui ouvre
   ou ferme un panneau rend le clavier (`dropPointerFocus`), sinon Espace le rejouerait. Le titre d'un panneau est collant :
   `scroll-padding-top` arrête dessous un champ atteint au clavier, à garder au moins aussi haut que lui.
+  Une case de Travail passe par `revealCell` : Chromium ne défile pas pour une case en partie visible. Clavier seulement, pas de marge fixe en CSS.
   `.colony-status` a un `bottom` : une de ces lignes posée en `fixed` avec un `top` prend `bottom: auto`, sinon elle s'étire.
 - Ordre de chantier (`BuildPost`) : le verrou est dans `SimBridge.issue`, par plan, pour tous les boutons. Le moteur ne garde que le
   premier ordre d'un plan entre deux pas. Il tombe quand un pas joué après la réponse montre encore ce plan à risque, ou au chargement,
@@ -351,7 +352,8 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
 - Doigt (`touch.ts`) : un seul suit la règle du glisser gauche, deux zooment et déplacent sans
   rien tracer ni choisir, même posé sur un bouton, qui ne s'active pas. La seconde touche au même
   endroit est retenue si le bouton pressé n'y est plus (`Presses`, en capture sur la fenêtre) ;
-  appuis répétés, souris et clavier passent. Un libellé qui cite le clavier ou le clic droit a sa version `useTouch`.
+  appuis répétés, souris et clavier passent. Un portrait pressé peut se replier au battement suivant :
+  la carte lui laisse l'appui gauche au même endroit pendant 1,2 s (`Presses.portrait`), sinon il viderait la sélection. Un libellé qui cite le clavier ou le clic droit a sa version `useTouch`.
 - Partie solo non sauvegardée : `pins.ts::saveRescue` écrit une copie sous sa propre clé, jamais
   sous `SAVE_KEY`, et `beforeunload` demande confirmation. Aucune entrée d'historique ajoutée.
   `savePlayer` n'efface la copie qu'après une sauvegarde réussie, ou la remet si la place manque.
