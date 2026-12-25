@@ -5,7 +5,7 @@ import { stackPlates } from "./stacks";
 import groveUrl from "./grove.webp";
 import soilUrl from "./soil.webp";
 import { Portraits, portraitIndex, Structures } from "./illustrations";
-import { bandShift, CAMERA_ELEVATION, sideShift, zoomAround, type ClearBand, type Rect } from "../framing";
+import { bandShift, CAMERA_ELEVATION, freeSpot, sideShift, zoomAround, type ClearBand, type Rect } from "../framing";
 import { hatch, NOTE_HEIGHT, NOTE_WIDTH, paintNote, placeNote, type Side } from "./annotations";
 import { Ground } from "./ground";
 import * as THREE from "three";
@@ -1192,13 +1192,25 @@ export class Renderer {
    * clic sur une pastille, `App.tsx`). Sous ou à côté d'un feuillet de petit
    * écran, la position tombe au milieu de la carte restée libre.
    */
-  focusOn(x: number, z: number): void {
+  focusOn(x: number, z: number, band = this.clearBand()): void {
     const pxPerTile = (this.camera.zoom * this.viewportHeight) / VIEW_HEIGHT;
-    const band = this.clearBand();
     const up = bandShift(band, this.viewportHeight, pxPerTile), side = sideShift(band, this.viewportWidth, pxPerTile);
     const sin = Math.sin(this.targetAzimuth), cos = Math.cos(this.targetAzimuth);
     this.controls.target.set(x - sin * up + cos * side, 0, z - cos * up - sin * side);
     this.applyCameraOrbit();
+  }
+
+  /**
+   * Comme `focusOn`, pour un personnage que l'interface (`hud`) ne doit pas couvrir : à sa place habituelle si
+   * elle est libre, sinon à la plus proche. Le milieu du corps est à 0,4 case au-dessus des pieds, tête comprise.
+   */
+  focusClear(x: number, z: number, hud: readonly Rect[]): void {
+    const pxPerTile = (this.camera.zoom * this.viewportHeight) / VIEW_HEIGHT, body = 0.4 * pxPerTile;
+    const band = this.clearBand();
+    const [u, v] = freeSpot((band?.[2] ?? this.viewportWidth) / 2, (band ? band[0] + band[1] : this.viewportHeight) / 2 - body,
+      0.6 * pxPerTile, this.viewportWidth, this.viewportHeight, hud);
+    // Une bande sans hauteur, dont le milieu est ce point.
+    this.focusOn(x, z, [v + body, v + body, 2 * u]);
   }
 
   /** Bande de carte libre, fournie par l'interface ; null : tout l'écran. */

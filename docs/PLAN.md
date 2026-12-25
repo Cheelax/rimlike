@@ -670,6 +670,12 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-25 — **Petit écran, le pillard observé n'est plus cadré sous
+  l'interface.** Depuis le titre d'un panneau, la place libre était mesurée
+  avant le retour de la page. Sans page, ou téléphone couché, rien n'était
+  mesuré et le centre de l'écran pouvait être sous « Premiers pas » ou sous
+  l'urgence. Elle l'est maintenant deux images après l'appui, sur toute
+  l'interface. Écarté : changer `clearBand`, qui cadre aussi les rencontres.
 - 2026-12-25 — **« Travail » au clavier montre chaque case entière, et le raid
   reste annoncé debout.** La marge fixe de la colonne des noms laissait
   jusqu'à 7 px visibles sur 50 à 375 px : le navigateur ne défile pas pour une

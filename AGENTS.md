@@ -301,6 +301,9 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   confirmations brèves et s'affiche au-dessus des étiquettes.
 - Petit écran, panneau ouvert : un message remplace portraits et boussole le temps de sa lecture, au-dessus du
   panneau, et absorbe les appuis. Les ressources aussi si la fenêtre fait 580 px de haut ou moins.
+- Petit écran, observer le raid (`watchRaider`, rangée ou titre) : le pillard est cadré deux images après l'appui, quand la page revient et que
+  `fitHud` a replié le HUD, au point libre le plus proche de sa place habituelle (`freeSpot`, d'après `hudRects`). Un appui, la molette ou une
+  touche entre-temps annule. Les rencontres gardent `clearBand` ; un cadrage lancé avec `closePanel` mesure, lui, l'écran d'avant.
 - Tiroir de commandes ouvert : l'urgence (`.vital`) passe sur l'en-tête, que le tiroir n'atteint
   jamais, sur tous les écrans. `leavesDrawer` attend le clic pour le fermer quand l'appui la vise.
 - Choix d'une page de rencontre : toujours par `decide` (`App.tsx`), jamais par `issue` directement. Un

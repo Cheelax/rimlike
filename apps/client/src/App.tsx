@@ -35,7 +35,7 @@ import { AidPanel } from "./AidPanel";
 import { AidUnconfirmed, IN_ROW } from "./AidUnconfirmed";
 import { StoryPage } from "./StoryPage";
 import { awaiting, CHOICE, choiceLeft, choiceWaits, contractDue, ENDED, frontSheet, heldSheet, newsOf, rankOf, sentLine, storyRank, type AidAim, type SentChoice, type Sheet, type SheetId } from "./encounters";
-import { clearBand, dropPointerFocus, hudRects, keyboardButton, revealCell, useCompact, useCrowded, useTouch } from "./ui/compact";
+import { clearBand, COMPACT, dropPointerFocus, hudRects, keyboardButton, revealCell, useCompact, useCrowded, useTouch } from "./ui/compact";
 import { StatusBar } from "./ui/StatusBar";
 import { contractChanged, contractClock } from "./contractClock";
 import { TravelerPage } from "./TravelerPage";
@@ -619,6 +619,8 @@ interface Actions {
   inspectCrops(): void;
   /** Centre la caméra sur un colon, sans changer le zoom (`ColonistBar`, double clic). */
   focusPawn(id: number): void;
+  /** Observe un pillard : petit écran, il est cadré hors de l'interface une fois celle-ci redessinée. */
+  watchRaider(id: number): void;
   focusTile(x: number, y: number): void;
   /**
    * Cible d'un événement du sim (`eventFocus.ts`), recalculée sur l'état
@@ -2193,6 +2195,17 @@ export function App() {
     });
     dispatcherRef.current = dispatcher;
 
+    /**
+     * Pillard à cadrer dans `frames` images : l'appui ferme un panneau, une page revient et le HUD se replie, ce que
+     * la première image fait mesurer (`fitHud`). Le joueur qui reprend la main entre-temps garde sa vue.
+     */
+    let watched: { readonly id: number; frames: number } | null = null;
+    const unwatch = () => { watched = null; };
+    for (const type of ["pointerdown", "wheel", "keydown"] as const) {
+      window.addEventListener(type, unwatch, true);
+      cleanups.push(() => window.removeEventListener(type, unwatch, true));
+    }
+
     // --- Boucle de rendu : plus un seul tick ici, uniquement du rendu ---
     const draw = (now: number) => {
       framesInWindow++;
@@ -2208,6 +2221,12 @@ export function App() {
       if (now - hudAt > 100) {
         hudAt = now;
         hud = hudRects();
+      }
+      if (watched && --watched.frames === 0) {
+        const raider = buildEventFocusCtx().pawnById(watched.id);
+        watched = null;
+        hud = hudRects();
+        if (raider) renderer.focusClear(raider.x, raider.y, hud);
       }
       renderer.blocked = [...hud, ...noteRect];
       renderer.syncPawns(curPawns, prevPawns, alpha, gestureTime);
@@ -2365,6 +2384,10 @@ export function App() {
             break;
           }
         }
+      },
+      watchRaider(id) {
+        if (window.matchMedia(COMPACT).matches) watched = { id, frames: 2 };
+        else actions.focusPawn(id);
       },
       resolveEventTarget(kind, arg) {
         return eventTarget(kind, arg, buildEventFocusCtx());
@@ -3954,7 +3977,7 @@ export function App() {
     aria-label={`Observer le raid : ${raid.label}. ${raid.posture}`}
     onClick={() => {
       leave?.();
-      if (raid.target !== null) actionsRef.current?.focusPawn(raid.target);
+      if (raid.target !== null) actionsRef.current?.watchRaider(raid.target);
     }}>
     <strong>{raid.posture}</strong><span>{raid.label}</span>
   </button>;

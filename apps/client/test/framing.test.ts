@@ -1,7 +1,9 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { bandShift, CAMERA_ELEVATION, colonyCenter, keepInside, noteTop, sideShift, START_ZOOM, zoomAround } from "../src/framing";
+import * as THREE from "three";
+import { bandShift, CAMERA_ELEVATION, type ClearBand, colonyCenter, freeSpot, keepInside, noteTop, overlaps, type Rect, sideShift, START_ZOOM, zoomAround } from "../src/framing";
 import { FACTION } from "../src/render/terrain";
-import { PAWN_STRIDE } from "../src/render/Renderer";
+import { PAWN_STRIDE, Renderer } from "../src/render/Renderer";
 
 function pawn(id: number, x: number, z: number, faction: number = FACTION.Colony): number[] {
   const row = Array<number>(PAWN_STRIDE).fill(0);
@@ -97,5 +99,71 @@ describe("cadrage sous un feuillet", () => {
     // Le point le plus éloigné, à cinq cases, reste dans la vue centrée sur la cible.
     expect(5 * zoom).toBeLessThanOrEqual(10 / 2);
     expect(zoomAround(20.5, 15.5, [], 40, 1.6)).toBe(1.6);
+  });
+});
+
+describe("pillard observé sur petit écran", () => {
+  const box = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height });
+  /** Où tombe le corps, au zoom d'ouverture, d'un pillard cadré par `focusClear`, ou par `focusOn` sans `hud`. */
+  function body(width: number, height: number, band: ClearBand | null, hud?: readonly Rect[], zoom = START_ZOOM): Rect {
+    const px = zoom * height / 48, target = new THREE.Vector3();
+    const view = Object.assign(Object.create(Renderer.prototype), {
+      camera: { zoom }, viewportWidth: width, viewportHeight: height, targetAzimuth: 0, controls: { target }, clearBand: () => band, applyCameraOrbit: () => {},
+    }) as Renderer;
+    if (hud) view.focusClear(20, 30, hud);
+    else view.focusOn(20, 30);
+    const feet = height / 2 + (30 - target.z) * px * Math.sin(CAMERA_ELEVATION);
+    return box(width / 2 + (20 - target.x) * px - 0.31 * px, feet - 0.8 * px, 0.62 * px, 0.8 * px);
+  }
+  const covered = (pawn: Rect, hud: readonly Rect[]) => hud.some((b) => overlaps(b, pawn));
+
+  // Interface relevée sur les captures : en-tête, ressources, page ou « Premiers pas », urgence, chantier, rangée, commandes.
+  const page360 = [box(8, 8, 344, 94), box(8, 107, 344, 43), box(8, 155, 344, 168), box(10, 390, 340, 63), box(10, 460, 270, 44), box(8, 510, 344, 47), box(8, 574, 344, 58)];
+  const guide390 = [box(8, 8, 374, 94), box(8, 107, 374, 43), box(8, 160, 330, 50), box(346, 166, 36, 36), box(8, 222, 299, 297), box(10, 580, 286, 77),
+    box(10, 664, 269, 44), box(8, 714, 288, 47), box(304, 704, 78, 58), box(8, 778, 374, 58)];
+  const page568 = [box(8, 8, 552, 46), box(8, 78, 283, 78), box(8, 162, 269, 44), box(8, 212, 284, 48), box(299, 60, 261, 168), box(8, 264, 552, 52)];
+
+  it("le montre en entier là où le centre de l'écran est couvert", () => {
+    for (const [name, width, height, hud] of [["360 page", 360, 640, page360], ["390 sans page", 390, 844, guide390], ["568 page", 568, 320, page568]] as const) {
+      // Ancien cadrage, bande absente au moment de l'appui : dessous.
+      expect(covered(body(width, height, null), hud), name).toBe(true);
+      const seen = body(width, height, null, hud);
+      expect(covered(seen, hud), name).toBe(false);
+      expect(seen.x >= 0 && seen.x + seen.width <= width && seen.y >= 0 && seen.y + seen.height <= height, name).toBe(true);
+    }
+    // Page revenue : entre elle et l'urgence, comme depuis la rangée.
+    const seen = body(360, 640, [323, 390], page360);
+    expect(covered(seen, page360)).toBe(false);
+    expect(seen.y).toBeGreaterThan(323);
+    expect(seen.y + seen.height).toBeLessThan(390);
+  });
+
+  it("garde le cadrage habituel quand il est libre, avec ou sans page", () => {
+    const top = [box(8, 8, 374, 94), box(8, 778, 374, 58)];
+    for (const [band, hud] of [[null, top], [[323, 569], [...top, box(8, 155, 374, 168), box(8, 569, 374, 60)]]] as const) {
+      const free = body(390, 844, band, hud), usual = body(390, 844, band);
+      expect(free.x).toBeCloseTo(usual.x);
+      expect(free.y).toBeCloseTo(usual.y);
+    }
+  });
+
+  it("prend le point le plus proche, ou le plus dégagé faute de place", () => {
+    expect(freeSpot(50, 50, 10, 200, 100, [])).toEqual([50, 50]);
+    expect(freeSpot(50, 50, 10, 200, 100, [box(0, 0, 60, 100)])).toEqual([72, 48]);
+    // Rien ne tient : le milieu du plus grand vide.
+    const [x, y] = freeSpot(50, 50, 40, 200, 100, [box(0, 0, 160, 100)]);
+    expect(x).toBe(180);
+    expect(y).toBeGreaterThanOrEqual(20);
+    expect(y).toBeLessThanOrEqual(80);
+  });
+
+  it("attend l'interface redessinée, et cède à tout geste du joueur", () => {
+    const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
+    // Rangée et titre passent par le même chemin ; les autres cadrages ne changent pas.
+    expect(app.match(/watchRaider\(raid\.target\)/g)).toHaveLength(1);
+    expect(app).toContain("watched = { id, frames: 2 };");
+    expect(app).toMatch(/for \(const type of \["pointerdown", "wheel", "keydown"\] as const\) \{\n      window\.addEventListener\(type, unwatch, true\);/);
+    // Mesuré au moment de cadrer, jamais avant.
+    expect(app).toMatch(/--watched\.frames === 0\) \{[^}]*watched = null;\n        hud = hudRects\(\);\n        if \(raider\) renderer\.focusClear\(raider\.x, raider\.y, hud\);/);
   });
 });

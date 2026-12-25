@@ -34,6 +34,24 @@ export function overlaps(a: Rect, b: Rect): boolean {
   return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 }
 
+/**
+ * Point le plus proche de `x`, `y` dont `half` px à la ronde ne touchent ni l'interface (`blocked`) ni le bord de
+ * l'écran. Lui-même s'il est libre ; si rien ne l'est assez, le plus dégagé.
+ */
+export function freeSpot(x: number, y: number, half: number, width: number, height: number, blocked: readonly Rect[]): readonly [x: number, y: number] {
+  let best: readonly [number, number] = [x, y], most = -Infinity, near = 0;
+  const test = (u: number, v: number) => {
+    const room = Math.min(half, u, v, width - u, height - v,
+      ...blocked.map((b) => Math.max(b.x - u, u - b.x - b.width, b.y - v, v - b.y - b.height)));
+    const far = Math.hypot(u - x, v - y);
+    if (room > most || room === most && far < near) { best = [u, v]; most = room; near = far; }
+  };
+  test(x, y);
+  if (most === half) return best;
+  for (let v = 0; v <= height; v += 4) for (let u = 0; u <= width; u += 4) test(u, v);
+  return best;
+}
+
 /** Haut de l'étiquette d'une cible à l'ordonnée `y` : dessous, sinon dessus, hors des rectangles `blocked` ; null sans place. */
 export function noteTop(x: number, y: number, width: number, height: number, blocked: readonly Rect[]): number | null {
   return [y + 38, y - 38 - height].find((top) => !blocked.some((b) => overlaps(b, { x, y: top, width, height }))) ?? null;
