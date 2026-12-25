@@ -676,6 +676,8 @@ est un joueur de plus, présent partout.
   mesuré et le centre de l'écran pouvait être sous « Premiers pas » ou sous
   l'urgence. Elle l'est maintenant deux images après l'appui, sur toute
   l'interface. Écarté : changer `clearBand`, qui cadre aussi les rencontres.
+  Panneau ouvert, la place des portraits masqués par un message n'est plus
+  prise pour libre. Écarté : recadrer à la fin du message, un saut tardif.
 - 2026-12-25 — **« Travail » au clavier montre chaque case entière, et le raid
   reste annoncé debout.** La marge fixe de la colonne des noms laissait
   jusqu'à 7 px visibles sur 50 à 375 px : le navigateur ne défile pas pour une

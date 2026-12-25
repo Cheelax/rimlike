@@ -316,15 +316,16 @@ export function clearBand(): ClearBand | null {
   return bottom > top ? [top, bottom] : null;
 }
 
+/** Rectangles des éléments visibles : un élément caché garde le sien. */
+const rects = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)]
+  .filter((e) => getComputedStyle(e).visibility !== "hidden").map((e) => e.getBoundingClientRect());
+
 /**
  * Rectangles de l'interface que les étiquettes de la carte évitent, sur tous les écrans.
  * Un message qui déborderait sous un feuillet attend, caché, que la place se libère.
  */
 export function hudRects(): Rect[] {
   const compact = query().matches;
-  const all = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)];
-  const rects = (selector: string) => all(selector)
-    .filter((e) => getComputedStyle(e).visibility !== "hidden").map((e) => e.getBoundingClientRect());
   const sheets = rects(".first-steps, .relief-panel");
   // Grand écran : les feuilles de style leur donnent une place libre. S'ils en débordent, ils attendent aussi,
   // l'étiquette de raid reste dans la rangée et le Journal garde tout.
@@ -333,11 +334,26 @@ export function hudRects(): Rect[] {
   const above = window.matchMedia(SIDEWAYS).matches ? rects(".colony-header, .resource-strip, .colonist-bar") : [];
   // À côté d'un panneau, un message cède seulement devant l'urgence, l'annonce, le retour de chantier et le titre du panneau.
   const covers = !compact ? desk : document.querySelector(".has-panel") ? rects(".status-alarm, .colony-status > [data-result], .panel-title") : [...sheets, ...above];
-  for (const toast of all(".toast")) {
+  for (const toast of document.querySelectorAll<HTMLElement>(".toast")) {
     const box = toast.getBoundingClientRect();
     toast.style.visibility = covers.some((s) => overlaps(s, box)) ? "hidden" : "";
   }
   return [...sheets, ...rects(".toast, .command-dock, .minimap, .colony-header, .field-compass, " + PANELS + ", "
     // Petit écran, ces rangées prennent la largeur ; au bureau, la carte se voit entre leurs éléments.
     + (compact ? ".colony-status, .colony-status > [data-result], .tool-hint, .colonist-bar, .resource-strip" : ".colony-status > *, .colonist-bar > *, .resource-strip > *"))];
+}
+
+/**
+ * Petit écran, panneau ouvert : la place qu'un message ne prête que le temps de sa lecture. Sa zone absorbe les appuis,
+ * et ce qu'il remplace revient ensuite. Les messages sont cachés le temps de lire ce retour, sans image entre les deux.
+ * À lire après `hudRects`, qui a déjà fait céder ceux qui débordent.
+ */
+export function lentRects(): Rect[] {
+  const shown = [...document.querySelectorAll<HTMLElement>(".toast")].filter((toast) => toast.style.visibility !== "hidden");
+  if (!query().matches || !shown.length || !document.querySelector(".has-panel")) return [];
+  const zone = rects(".toasts");
+  for (const toast of shown) toast.style.visibility = "hidden";
+  const back = rects(".colonist-bar, .field-compass, .resource-strip");
+  for (const toast of shown) toast.style.visibility = "";
+  return [...zone, ...back];
 }

@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { ColonistBar } from "../src/ColonistBar";
 import { TradePanel } from "../src/TradePanel";
 import { StockPanel } from "../src/ui/StockPanel";
-import { clearBand, COMPACT, DESK_TAB, deskFoldsFor, deskGuide, dropPointerFocus, fitHud, foldsFor, GUIDE_ROOM, GUIDE_TAB, hudRects, keyboardButton, PANEL_ROOM, RECEIPT, revealCell, SHEET_LEAST, SITE_LEAST, siteRoom } from "../src/ui/compact";
+import { clearBand, COMPACT, DESK_TAB, deskFoldsFor, deskGuide, dropPointerFocus, fitHud, foldsFor, GUIDE_ROOM, GUIDE_TAB, hudRects, keyboardButton, lentRects, PANEL_ROOM, RECEIPT, revealCell, SHEET_LEAST, SITE_LEAST, siteRoom } from "../src/ui/compact";
 
 /** Faux HUD : une classe et un rectangle par élément. */
 function hud(compact: boolean, items: Record<string, readonly [number, number, number, number]>, panel = false, sideways = false) {
@@ -54,6 +54,39 @@ describe("interface évitée par les étiquettes de la carte", () => {
       toast.style.visibility = "hidden"; // reste d'une lecture précédente
       hudRects();
       expect(toast.style.visibility).toBe(expected);
+    }
+  });
+});
+
+describe("place prêtée par un message, panneau ouvert", () => {
+  /** Portraits cachés tant qu'un message se voit, comme `fieldbook.css` ; `folded` : cachés de toute façon. */
+  function screen({ compact = true, panel = true, folded = false, toast = "" } = {}) {
+    const element = (y: number, visibility = "") => ({ style: { visibility }, getBoundingClientRect: () => ({ x: 8, y, width: 374, height: 50 }) });
+    const toasts = [element(155, toast)], zone = element(156), bar = element(160), strip = element(107);
+    vi.stubGlobal("window", { matchMedia: () => ({ matches: compact }) });
+    vi.stubGlobal("getComputedStyle", (e: unknown) => ({
+      visibility: e === bar && (folded || toasts.some((t) => t.style.visibility !== "hidden")) ? "hidden" : "",
+    }));
+    vi.stubGlobal("document", {
+      querySelector: () => (panel ? {} : null),
+      querySelectorAll: (s: string) => (s === ".toast" ? toasts : s === ".toasts" ? [zone] : [bar, strip]),
+    });
+    return { toasts, tops: () => lentRects().map((r) => r.y) };
+  }
+
+  it("compte la zone du message et les portraits qui reviendront, puis rend le message", () => {
+    const { toasts, tops } = screen();
+    expect(tops()).toEqual([156, 160, 107]);
+    expect(toasts[0]!.style.visibility).toBe("");
+    // Portraits repliés pour une autre raison : ils ne reviendront pas avec la fin du message.
+    expect(screen({ folded: true }).tops()).toEqual([156, 107]);
+  });
+
+  it("ne compte rien sans message visible, sans panneau ou sur grand écran", () => {
+    for (const state of [{ toast: "hidden" }, { panel: false }, { compact: false }]) {
+      const { toasts, tops } = screen(state);
+      expect(tops()).toEqual([]);
+      expect(toasts[0]!.style.visibility).toBe(state.toast ?? "");
     }
   });
 });

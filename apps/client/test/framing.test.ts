@@ -138,6 +138,23 @@ describe("pillard observé sur petit écran", () => {
     expect(seen.y + seen.height).toBeLessThan(390);
   });
 
+  it("Travail ouvert, message à la place des portraits : cadré d'emblée là où il restera visible", () => {
+    // 390 × 844, relevé sur les captures : « Travail », un chantier au-dessus, la rangée dessous.
+    const fixed = [box(8, 8, 374, 94), box(8, 107, 374, 43), box(8, 221, 374, 46), box(8, 272, 374, 405), box(8, 714, 374, 47), box(8, 778, 374, 58)];
+    const toasts = [box(139, 155, 243, 37), box(8, 197, 374, 20)], zone = box(8, 155, 374, 62), portraits = [box(8, 160, 330, 50), box(346, 166, 36, 36)];
+    // Sans la place prêtée : à gauche du message, dans sa zone, puis sous les portraits.
+    const lent = body(390, 844, null, [...fixed, ...toasts]);
+    expect(covered(lent, [zone])).toBe(true);
+    expect(covered(lent, portraits)).toBe(true);
+    const during = body(390, 844, null, [...fixed, ...toasts, zone, ...portraits]), after = body(390, 844, null, [...fixed, ...portraits]);
+    expect(covered(during, [zone, ...portraits])).toBe(false);
+    // Le même point qu'une fois le message parti : un second appui ne le déplace pas.
+    expect(during).toEqual(after);
+    // Entre le panneau et la rangée, 37 px pour 42 : le milieu du corps y est, à 3 px près de chaque côté.
+    expect(during.y).toBeGreaterThan(677 - 4);
+    expect(during.y + during.height).toBeLessThan(714 + 4);
+  });
+
   it("garde le cadrage habituel quand il est libre, avec ou sans page", () => {
     const top = [box(8, 8, 374, 94), box(8, 778, 374, 58)];
     for (const [band, hud] of [[null, top], [[323, 569], [...top, box(8, 155, 374, 168), box(8, 569, 374, 60)]]] as const) {
@@ -164,6 +181,6 @@ describe("pillard observé sur petit écran", () => {
     expect(app).toContain("watched = { id, frames: 2 };");
     expect(app).toMatch(/for \(const type of \["pointerdown", "wheel", "keydown"\] as const\) \{\n      window\.addEventListener\(type, unwatch, true\);/);
     // Mesuré au moment de cadrer, jamais avant.
-    expect(app).toMatch(/--watched\.frames === 0\) \{[^}]*watched = null;\n        hud = hudRects\(\);\n        if \(raider\) renderer\.focusClear\(raider\.x, raider\.y, hud\);/);
+    expect(app).toMatch(/--watched\.frames === 0\) \{[^}]*watched = null;\n        hud = hudRects\(\);\n[^\n]*\n        if \(raider\) renderer\.focusClear\(raider\.x, raider\.y, \[\.\.\.hud, \.\.\.lentRects\(\)\]\);/);
   });
 });

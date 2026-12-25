@@ -35,7 +35,7 @@ import { AidPanel } from "./AidPanel";
 import { AidUnconfirmed, IN_ROW } from "./AidUnconfirmed";
 import { StoryPage } from "./StoryPage";
 import { awaiting, CHOICE, choiceLeft, choiceWaits, contractDue, ENDED, frontSheet, heldSheet, newsOf, rankOf, sentLine, storyRank, type AidAim, type SentChoice, type Sheet, type SheetId } from "./encounters";
-import { clearBand, COMPACT, dropPointerFocus, hudRects, keyboardButton, revealCell, useCompact, useCrowded, useTouch } from "./ui/compact";
+import { clearBand, COMPACT, dropPointerFocus, hudRects, keyboardButton, lentRects, revealCell, useCompact, useCrowded, useTouch } from "./ui/compact";
 import { StatusBar } from "./ui/StatusBar";
 import { contractChanged, contractClock } from "./contractClock";
 import { TravelerPage } from "./TravelerPage";
@@ -2226,7 +2226,8 @@ export function App() {
         const raider = buildEventFocusCtx().pawnById(watched.id);
         watched = null;
         hud = hudRects();
-        if (raider) renderer.focusClear(raider.x, raider.y, hud);
+        // La place prêtée par un message ne compte pas : le pillard y finirait sous les portraits.
+        if (raider) renderer.focusClear(raider.x, raider.y, [...hud, ...lentRects()]);
       }
       renderer.blocked = [...hud, ...noteRect];
       renderer.syncPawns(curPawns, prevPawns, alpha, gestureTime);
