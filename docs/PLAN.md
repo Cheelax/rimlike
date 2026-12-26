@@ -670,6 +670,13 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-26 — **Une page ouverte ne passe plus sur l'urgence, à aucune
+  hauteur.** Dès 501 px de haut, elle gardait 160 px à sa place habituelle et
+  couvrait l'urgence dès qu'un chantier à risque s'y ajoutait. Le HUD calcule
+  maintenant si la page tient au-dessus de la pile du bas. Sinon l'urgence,
+  l'annonce et les chantiers passent au-dessus d'elle, comme sous 501 px.
+  Écarté : un seuil de hauteur de plus, que trois lignes d'urgence ou un choix
+  annoncé auraient encore dépassé ; mesurer la page, que son déplacement change.
 - 2026-12-25 — **La place du raid ne dépend plus d'une mesure.** Le rappel du
   raid dans un titre raccourcissait le panneau de 4 px : il ne touchait plus la
   rangée, qui revenait, ôtait le rappel, et tout recommençait dix fois par

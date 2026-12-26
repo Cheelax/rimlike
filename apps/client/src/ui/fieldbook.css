@@ -362,6 +362,7 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
      Il garde sa largeur : c'est un nom long qui passe à la ligne, entier. */
   .colony-header > button.panel-raid,
   .panel-title > button.panel-raid { flex: 1 0 clamp(90px, 32vw, 120px); min-width: 0; height: 44px; padding: 1px 8px; overflow: hidden; background: #542c28; color: #ffb09b; border: 1px solid #b86447; border-radius: 6px; font-family: "Segoe UI", system-ui, sans-serif; font-size: 11px; line-height: 1.2; text-align: left; }
+  .page-raid, :root:not([data-leaf="under"]) .row-tab { display: none; }
   .panel-raid strong { display: block; overflow: hidden; color: #ffe4d9; text-overflow: ellipsis; white-space: nowrap; }
   .panel-raid span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   .panel-title:has(> .panel-raid) { gap: 8px; padding-bottom: 8px; font-size: 16px; }
@@ -481,6 +482,30 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
   /* La page arrive au niveau de la minicarte, qui revient quand on la replie. */
   body:has(.beacon-page[data-open="true"]) .minimap { visibility: hidden; }
   body:has(.beacon-page[data-open="true"]) { --beside-map: calc(100% - 20px); }
+}
+/* Page ouverte, urgence, annonce ou chantier : quand elle n'a plus ses 160 px au-dessus d'eux (`ui/compact.ts::leafUnder`),
+   ils passent au-dessus d'elle, sous l'en-tête, à la place des ressources, comme sur une fenêtre très basse. Elle s'arrête
+   avant la rangée, ou la couvre jusqu'aux commandes s'il lui reste moins de 160 px. Leur largeur ne change pas : leur hauteur
+   mesurée non plus, et la page ne va pas et vient. */
+@media (max-width: 760px) and (min-height: 501px) {
+  :root[data-leaf="under"] { --leaf-top: 88px; --leaf-end: 88px; --leaf: calc(var(--leaf-top) + var(--alert-height, 0px) + var(--risks-height, 0px)); }
+  :root[data-leaf="under"] .first-steps:is(.traveler, .beacon-page)[data-open="true"], :root[data-leaf="under"] .first-steps.aid-panel { top: var(--leaf); max-height: min(100dvh - var(--leaf) - var(--leaf-end), max(160px, 100dvh - var(--leaf) - var(--leaf-end) - 16px - var(--status-height, 47px))); }
+  :root[data-leaf="under"] .first-steps:is(.traveler, .beacon-page) .first-steps-heading { position: static; }
+  :root[data-leaf="under"] body:not(:has(.command-drawer)) .status-alerts { position: fixed; top: var(--leaf-top); left: 10px; max-width: var(--beside-map); display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
+  :root[data-leaf="under"] .status-risks { position: fixed; top: calc(var(--leaf-top) + var(--alert-height, 0px)); left: 10px; max-width: var(--beside-map); }
+  /* La languette d'un récit en attente laisse sa place : son étiquette la remplace dans la rangée. */
+  :root[data-leaf="under"] :is(.resource-strip, .colonist-bar, .field-compass, .minimap, .tool-hint, .first-steps[data-open="false"]) { visibility: hidden; }
+  /* Le retour d'un ordre de chantier se lit sur les commandes, le raid dans l'en-tête à la place du titre : la page peut couvrir la rangée. */
+  :root[data-leaf="under"] body:not(:has(.command-drawer)) .status-stack { z-index: 11; }
+  :root[data-leaf="under"] .colony-status > [data-result] { position: fixed; inset: auto 8px 8px; max-width: none; max-height: 60px; padding: 6px 9px; overflow-y: auto; }
+  :root[data-leaf="under"] .page-raid { display: block; grid-area: 1 / 1; }
+  :root[data-leaf="under"] :is(.row-raid, .colony-header:has(> .page-raid) .colony-heading) { display: none; }
+}
+@media (max-width: 560px) and (min-height: 501px) {
+  :root[data-leaf="under"] { --leaf-top: 107px; --leaf-end: 74px; }
+  /* Le carnet d'entraide aussi rend à l'urgence la largeur de la minicarte. */
+  body:has(.aid-panel):has(.status-alarm, .status-risks) { --beside-map: calc(100% - 20px); }
+  body:has(.aid-panel):has(.status-alarm, .status-risks) .minimap { visibility: hidden; }
 }
 /* Le panneau commence à 170 px et couvrirait les portraits à moitié : ils attendent, le message prend les ressources. */
 @media (max-width: 560px) and (max-height: 580px) {

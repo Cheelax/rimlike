@@ -7,7 +7,7 @@ import { CHOICE, ENDED, frontSheet, heldSheet, type SheetId } from "../src/encou
 import { TradePanel } from "../src/TradePanel";
 import { StockPanel } from "../src/ui/StockPanel";
 import { nextPanel, type PanelId } from "../src/ui/navigation";
-import { clearBand, COMPACT, DESK_TAB, deskFoldsFor, deskGuide, dropPointerFocus, dropPressedFocus, fitHud, foldsFor, GUIDE_ROOM, GUIDE_TAB, hudRects, keyboardButton, lentRects, LOW, PANEL_ROOM, RECEIPT, revealCell, SHEET_LEAST, SITE_LEAST, siteRoom, titleMedia } from "../src/ui/compact";
+import { clearBand, COMPACT, DESK_TAB, deskFoldsFor, deskGuide, dropPointerFocus, dropPressedFocus, fitHud, foldsFor, GUIDE_ROOM, GUIDE_TAB, hudRects, keyboardButton, leafUnder, lentRects, LOW, PANEL_ROOM, RECEIPT, revealCell, SHEET_LEAST, SITE_LEAST, siteRoom, titleMedia } from "../src/ui/compact";
 
 /** Faux HUD : une classe et un rectangle par élément. */
 function hud(compact: boolean, items: Record<string, readonly [number, number, number, number]>, panel = false, sideways = false) {
@@ -574,10 +574,17 @@ describe("partage de la hauteur sur petit écran", () => {
   const lowest = css.slice(css.indexOf(`@media ${LOW} {`), css.indexOf("/* Téléphone couché : la colonne de droite porte"));
   const [base, beside, tight, least] = [LOW, "(max-width: 560px) and (max-height: 417px)", "(max-width: 560px) and (max-height: 400px)", "(max-width: 560px) and (max-height: 360px)"]
     .map((media) => lowest.slice(lowest.indexOf(`@media ${media} {`)).split("\n}\n")[0]!);
+  /** Le même rangement au-dessus de 500 px de haut, quand la page n'a plus sa place (`leafUnder`). */
+  const moved = css.slice(css.indexOf("/* Page ouverte, urgence, annonce ou chantier"), css.indexOf("/* Le panneau commence à 170 px"));
+  const compiled = new Map<string, (...args: unknown[]) => number>();
   const px = (text: string, height: number, vars: Record<string, number>): number => {
-    const plain = text.replace(/var\((--[\w-]+)(?:, \w+)?\)/g, (_, name: string) => `(${vars[name]})`).replaceAll("calc", "")
-      .replace(/(\d+)dvh/g, (_, n: string) => String(Number(n) * height / 100)).replaceAll("px", "");
-    return new Function("min", "max", "clamp", "return " + plain)(Math.min, Math.max, (a: number, b: number, c: number) => Math.max(a, Math.min(b, c)));
+    let value = compiled.get(text);
+    if (!value) {
+      const plain = text.replace(/var\((--[\w-]+)(?:, \w+)?\)/g, 'vars["$1"]').replaceAll("calc", "").replace(/(\d+)dvh/g, "($1 * height / 100)").replace(/(\d)px/g, "$1");
+      value = new Function("min", "max", "clamp", "height", "vars", "return " + plain) as (...args: unknown[]) => number;
+      compiled.set(text, value);
+    }
+    return value(Math.min, Math.max, (a: number, b: number, c: number) => Math.max(a, Math.min(b, c)), height, vars);
   };
   const read = (block: string, rule: RegExp) => {
     const found = rule.exec(block);
@@ -610,8 +617,92 @@ describe("partage de la hauteur sur petit écran", () => {
     }
     expect(base).toContain("body:has(.status-alarm, .status-risks) .first-steps:is(.traveler, .beacon-page) .first-steps-heading { position: static; }");
     expect(tight).toContain("body .first-steps:is(.traveler, .beacon-page) .first-steps-heading { position: static; }");
-    // Nulle part ailleurs : 561 × 320, 540 × 501 et 390 × 844 gardent leurs règles.
-    expect((colony + css).replace(lowest, "")).not.toMatch(/--leaf|--shelf/);
+    // Nulle part ailleurs : 561 × 320 et 390 × 844 gardent leurs règles.
+    expect(moved.length).toBeGreaterThan(0);
+    expect((colony + css).replace(lowest, "").replace(moved, "")).not.toMatch(/--leaf|--shelf/);
+  });
+
+  it("de 501 px de haut à 844, page ouverte : l'urgence, l'annonce et le chantier restent entiers, la réponse aussi", () => {
+    const bare = css.replace(lowest, "").replace(moved, "");
+    /** Dernière valeur d'une règle dans les blocs d'un même @media, hors du nouveau. */
+    const blocks = bare.split("\n@media ");
+    const rule = (media: string, selector: string) => {
+      const bodies = blocks.filter((block) => block.startsWith(media + " {")).flatMap((block) => block.split("\n}\n")[0]!.split("\n"))
+        .filter((line) => line.startsWith("  " + selector + " {"));
+      expect(bodies.length, media + selector).toBeGreaterThan(0);
+      return bodies.map((line) => ({ top: /(?:top|inset): (\d+)px/.exec(line)?.[1], most: /max-height: (.+?); }/.exec(line)?.[1] }))
+        .reduce((all, one) => ({ top: one.top ?? all.top, most: one.most ?? all.most }));
+    };
+    const leaf = "body .first-steps:is(.traveler, .beacon-page)", tab = "body:has(.traveler) .first-steps.beacon-page", aid = ".first-steps.aid-panel";
+    const [phone, short, tablet, low] = ["(max-width: 560px)", "(max-width: 560px) and (max-height: 760px)", "(min-width: 561px) and (max-width: 760px) and (min-height: 581px)",
+      "(min-width: 561px) and (max-width: 760px) and (min-height: 501px) and (max-height: 580px)"];
+    const book = /\.first-steps\.aid-panel \{ left: auto; right: 16px; top: (\d+)px;/.exec(colony)![1]!;
+    /** Place habituelle, lue dans les feuilles de style : haut et hauteur la plus grande. */
+    const usual = (narrow: boolean, height: number, page: "leaf" | "tab" | "aid") => {
+      if (page === "aid") return { top: book, most: rule(narrow ? phone : "(max-width: 760px) and (min-height: 501px), (max-width: 560px)", aid).most };
+      const at = rule(narrow ? phone : height > 580 ? tablet : low, page === "tab" ? tab : leaf);
+      return narrow && height <= 760 ? { ...at, most: rule(short, page === "tab" ? tab : leaf).most } : at;
+    };
+    const [wideTop, phoneTop] = [...moved.matchAll(/--leaf-top: (\d+)px; --leaf-end: \d+px;/g)].map((m) => Number(m[1]));
+    const [wideEnd, phoneEnd] = [...moved.matchAll(/--leaf-end: (\d+)px;/g)].map((m) => Number(m[1]));
+    const start = read(moved, /--leaf: ([^;]+);/), most = read(moved, /\{ top: var\(--leaf\); max-height: ([^;]+); \}/);
+    const zone = (vital: boolean) => read(css, vital ? /\.status-alerts:has\(\.vital\) \+ \.status-risks \{ max-height: ([^;]+); \}/ : /\.aid-panel\) \.status-risks \{ max-height: (max\(96px[^;]+); \}/);
+    const [calmZone, vitalZone] = [zone(false), zone(true)];
+    let swapped = 0;
+    for (const width of [320, 560, 561, 760]) for (const page of ["leaf", "tab", "aid"] as const) {
+      const narrow = width <= 560, under = narrow ? 82 : 96;
+      for (let height = 501; height <= 844; height++) {
+        const place = usual(narrow, height, page);
+        // Urgence de 2, 3 ou 4 lignes, choix annoncé, chantier replié ou déplié, 5 px d'écart compris.
+        for (const alarm of [0, 53, 68, 84]) for (const held of [0, 53, 70]) for (const site of [0, 46, 166]) for (const row of [47, 53]) {
+          const risks = site && Math.min(site, px(alarm ? vitalZone : calmZone, height, {})) + 5, pile = alarm + held + risks + row;
+          if (pile === row) continue;
+          const name = [width, height, page, alarm, held, site, row].join(" ");
+          if (!leafUnder(width, height, pile, page)) {
+            // À sa place, elle s'arrête au-dessus de la pile.
+            const bottom = Number(place.top) + px(place.most!, height, { "--status-height": pile, "--hint": 0 });
+            if (bottom > height - under - pile) expect.fail(`${name} : la page descend à ${bottom}`);
+            continue;
+          }
+          swapped++;
+          const from = narrow ? phoneTop! : wideTop!, end = narrow ? phoneEnd! : wideEnd!;
+          const top = px(start, height, { "--leaf-top": from, "--alert-height": alarm + held, "--risks-height": risks });
+          const tall = px(most, height, { "--leaf": top, "--leaf-end": end, "--status-height": row });
+          // Sous l'en-tête, l'urgence, l'annonce et le chantier ; au-dessus des commandes ; une réponse de 90 px entière.
+          if (top !== from + alarm + held + risks || top + tall > height - end || tall < 92) expect.fail(`${name} : page de ${top}, haute de ${tall}`);
+          // La rangée n'est couverte que si la page n'a pas 160 px sans elle.
+          if (top + tall > height - under - row && tall > 160) expect.fail(`${name} : rangée couverte pour rien`);
+          // À peine déplacée, elle ne revient pas : la même pile donne la même place.
+          if (!leafUnder(width, height, pile, page, true)) expect.fail(`${name} : oscille`);
+          if (narrow && height === 844) expect.fail(`${name} : un téléphone de 844 px change`);
+        }
+      }
+    }
+    expect(swapped).toBeGreaterThan(0);
+    // L'en-tête, 8 + 95 px ou 12 + 68 px, reste au-dessus.
+    expect([phoneTop, wideTop]).toEqual([8 + 95 + 4, 12 + 68 + 8]);
+    // 540 × 501, urgence, chantier replié et rangée : le cas relevé, jusqu'à la dernière hauteur touchée. L'urgence seule y tenait.
+    expect([501, 548, 549].map((height) => leafUnder(540, height, 53 + 51 + 48, "leaf"))).toEqual([true, true, false]);
+    expect(leafUnder(540, 501, 53 + 48, "leaf")).toBe(false);
+    // Une ligne de marge pour revenir, comme les autres replis.
+    expect([549, 568, 569].map((height) => leafUnder(540, height, 53 + 51 + 48, "leaf", true))).toEqual([true, true, false]);
+  });
+
+  it("page déplacée : l'urgence garde sa largeur, le raid passe dans l'en-tête et le récit en attente dans la rangée", () => {
+    const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8"), on = ':root[data-leaf="under"]';
+    // Une largeur de plus ou de moins changerait le nombre de lignes, donc la mesure qui a déplacé la page.
+    expect(colony).toMatch(/\.status-stack \{ position: fixed; left: 10px;[^}]*max-width: var\(--beside-map\);/);
+    expect(moved).toMatch(/\.status-alerts \{ position: fixed; top: var\(--leaf-top\); left: 10px; max-width: var\(--beside-map\);[^}]*align-items: flex-start; gap: 5px; \}/);
+    expect(moved).toContain(on + " .status-risks { position: fixed; top: calc(var(--leaf-top) + var(--alert-height, 0px)); left: 10px; max-width: var(--beside-map); }");
+    // La largeur elle-même ne dépend jamais de la place de la page.
+    expect(css + colony).not.toMatch(/data-leaf[^{]*\{[^}]*--beside-map:/);
+    expect(moved).toContain(on + " .page-raid { display: block; grid-area: 1 / 1; }");
+    expect(moved).toContain(on + " :is(.row-raid, .colony-header:has(> .page-raid) .colony-heading) { display: none; }");
+    // La languette cachée a son étiquette, qui ne se montre que là.
+    expect(moved).toContain('.first-steps[data-open="false"]) { visibility: hidden; }');
+    expect(css).toContain('  .page-raid, :root:not([data-leaf="under"]) .row-tab { display: none; }');
+    expect(app).toContain("const storyTab = compact && leaf !== undefined && leaf !== storySheet.id;");
+    expect(app.match(/ : "row-tab"\} onClick=\{\(\) => bringStory\("(story|traveler)"\)\}/g)).toHaveLength(2);
   });
 
   it("fenêtre très basse, page ouverte : la pause, les vitesses et le raid restent dans l'en-tête, sans rien dessus", () => {
@@ -627,15 +718,16 @@ describe("partage de la hauteur sur petit écran", () => {
     expect(hides).toEqual([`  ${page}:has(.status-alarm + .status-held):has(.status-risks) .colony-header { visibility: hidden; }`]);
     expect(least).toContain(hides[0]);
     // Le raid prend la place du titre, ou du jour s'il n'y a qu'une ligne. Une seule étiquette : celle de la rangée s'efface.
-    expect(app).toContain('const raidInHeader = low && !panelOpen && raidTag("panel-raid page-raid", ');
+    expect(app).toContain('const raidInHeader = compact && !panelOpen && raidTag("panel-raid page-raid", ');
     expect(app).toMatch(/<h1>La colonie<\/h1><\/div><\/div>\n *\{raidInHeader\}\n/);
     expect(base).toContain(".page-raid { display: none; grid-area: 1 / 1; }");
     expect(base).toContain(page + " .page-raid { display: block; }");
     expect(base).toContain(page + " :is(.row-raid, .colony-header:has(> .page-raid) .colony-heading) { display: none; }");
     expect(base).toContain(page + ":has(.status-alarm, .status-risks) .colony-header:has(> .page-raid) .colony-calendar { display: none; }");
     expect(css).toMatch(/\.colony-header > button\.panel-raid,\n {2}\.panel-title > button\.panel-raid \{[^}]* height: 44px;/);
-    // Rien de tout cela ailleurs.
-    expect((colony + css).replace(lowest, "")).not.toContain("page-raid");
+    // Ailleurs, elle est cachée, sauf quand la page a dû céder sa place à l'urgence.
+    expect((colony + css).replace(lowest, "").replace(moved, "").split("\n").filter((line) => line.includes("page-raid")))
+      .toEqual(['  .page-raid, :root:not([data-leaf="under"]) .row-tab { display: none; }']);
   });
 
   it("fenêtre très basse : observer le raid depuis l'en-tête range la page, même un outil de pose en main", () => {
@@ -1389,11 +1481,12 @@ describe("grand écran : chaque chantier à risque reste accessible", () => {
 
 describe("mesure du HUD", () => {
   /** Faux écran : hauteurs des alertes et de la rangée, nombre d'étiquettes, page de gauche. */
-  function screen(at: { compact?: boolean; width: number; height: number; alerts?: number; row: number; tags?: number; vital?: boolean; page?: string; reminder?: boolean; guide?: boolean; tool?: boolean; open?: boolean; lost?: boolean; risks?: number; portraits?: number; stores?: number }) {
+  function screen(at: { compact?: boolean; width: number; height: number; alerts?: number; row: number; tags?: number; vital?: boolean; page?: string; reminder?: boolean; guide?: boolean; tool?: boolean; open?: boolean; lost?: boolean; risks?: number; portraits?: number; stores?: number; leaf?: boolean }) {
     const style = new Map<string, string>(), dataset: Record<string, string> = {};
     const state = { ...at };
     const row = {
       get scrollHeight() { return state.row; }, offsetHeight: 0, clientHeight: 0,
+      getBoundingClientRect: () => ({ x: 10, y: state.height - 82 - state.row, width: 300, height: state.row }),
       get childElementCount() { return state.tags ?? 3; },
       querySelector: (s: string) => (({ ".vital": state.vital, ".tool-hint": state.tool, "details[open]": state.open, ".aid-unconfirmed": state.lost } as Record<string, boolean | undefined>)[s] ? {} : null),
     };
@@ -1410,12 +1503,13 @@ describe("mesure du HUD", () => {
           : s === ".beacon-page:not(.frost-return)" || s === ".beacon-page" ? (state.page ? { getAttribute: () => state.page } : null)
             : s === ".colonist-bar" || s === ".resource-strip" ? { getBoundingClientRect: () => ({ left: 16, right: 549, bottom: s === ".colonist-bar" ? state.portraits ?? 0 : state.stores ?? 0 }) }
             : s === ".meal-return, .frost-return" ? (state.reminder ? {} : null)
-              : s.startsWith(".first-steps:not(") ? (state.guide ? {} : null) : null,
+              : s.startsWith(".first-steps:not(") ? (state.guide ? {} : null)
+                : s.startsWith('.traveler[data-open="true"]') && state.leaf ? { matches: (own: string) => own === ".beacon-page", getBoundingClientRect: () => ({ x: 8, y: 155, top: 155, width: 344, height: 100 }) } : null,
     });
     return (next: Partial<typeof at> = {}) => {
       Object.assign(state, next);
       fitHud();
-      return [dataset.fold, style.get("--status-height"), style.get("--risks-height")].slice(0, state.risks === undefined ? 2 : 3);
+      return [dataset.fold, style.get("--status-height"), style.get("--risks-height"), dataset.leaf].slice(0, state.leaf !== undefined ? 4 : state.risks === undefined ? 2 : 3);
     };
   }
 
@@ -1471,6 +1565,19 @@ describe("mesure du HUD", () => {
     const fit = screen({ compact: true, width: 390, height: 844, row: 50, risks: 120 });
     expect(fit()[2]).toBe("125px");
     expect(fit({ risks: 0 })[2]).toBe("0px");
+  });
+
+  it("petit écran : la page ne cède sa place qu'ouverte, sous une urgence ou un chantier, au-dessus de 500 px, et la reprend", () => {
+    const fit = screen({ compact: true, width: 540, height: 501, alerts: 53, risks: 46, row: 48, leaf: true });
+    const place = (next: Parameters<typeof fit>[0] = {}) => fit(next)[3];
+    expect([place(), place(), place()]).toEqual(["under", "under", "under"]);
+    expect(place({ height: 500 })).toBe("");
+    expect(place({ height: 501 })).toBe("under");
+    expect(place({ risks: 0 })).toBe("under"); // 3 px libres : elle attend une ligne de plus.
+    expect(place({ alerts: 0 })).toBe("");
+    expect(place({ alerts: 53 })).toBe("");
+    expect(place({ risks: 46, leaf: false })).toBe("");
+    expect(place({ leaf: true, height: 844, width: 390 })).toBe("");
   });
 
   it("grand écran : la place suit la rangée sans suivre un texte qui change chaque seconde", () => {

@@ -262,6 +262,10 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   dans la rangée la rouvre (`useLow`). Page ouverte, l'en-tête reste, avec la pause et les vitesses, et porte le raid (`.page-raid`) à la place du titre ou du jour :
   l'observer range la page. Avec urgence et chantier jusqu'à 400 px de haut, il se réduit à ses boutons. Il ne s'efface que si un choix annoncé s'y ajoute, sous 361 px.
   « Carte − » y reste en bas, à la place de « Carte + », et `--map` borne la carte à la hauteur libre.
+  Dès 501 px de haut, `leafUnder` (`compact.ts`) décide du même rangement (`data-leaf="under"`) quand la page à son plancher couvrirait
+  l'urgence, l'annonce ou un chantier. Il recopie les hauts et planchers de `fieldbook.css`, un test les compare : la page n'est jamais mesurée.
+  Urgence et chantiers gardent la même largeur (`--beside-map`) aux deux places, sinon leurs lignes, donc la décision, oscilleraient.
+  La languette d'un récit y cède sa place à une étiquette (`.row-tab`).
   L'observer ferme le panneau et la fiche dessous, sinon elle reviendrait sur le pillard ; la croix rend cette fiche. Un nom long passe à la ligne ; dès 1164 px, l'urgence s'aligne sur eux et laisse les ressources libres. Le bouton quitté au clavier
   pour un panneau reprend le focus à sa fermeture (`keyboardButton`), jamais après un clic ou un doigt : pressé ainsi, tout
   bouton rend le clavier (`dropPressedFocus`, sur la fenêtre ; `dropPointerFocus` avant l'ouverture d'un panneau), sinon Espace le rejouerait

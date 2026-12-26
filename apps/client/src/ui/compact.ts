@@ -110,6 +110,19 @@ export function foldsFor(h: Heights, sideways: boolean, beside: boolean, narrow:
   return { folds, room };
 }
 
+/**
+ * Petit écran debout de plus de 500 px de haut : à sa place habituelle et à son plancher, la page ouverte couvrirait-elle
+ * l'urgence, l'annonce ou un chantier ? `pile` : hauteur de tout ce qui est au-dessus des commandes. Repères des feuilles de
+ * style : la page n'est jamais mesurée, elle vient peut-être d'être déplacée. `tab` : languette d'un récit au-dessus d'elle.
+ * `before` : déjà déplacée, il lui faut une ligne de plus pour revenir (voir `foldsFor`).
+ */
+export function leafUnder(width: number, height: number, pile: number, page: "leaf" | "tab" | "aid", before = false): boolean {
+  const narrow = width <= 560, low = !narrow && height <= 580;
+  const top = page === "aid" ? 180 : (narrow ? 155 : low ? 170 : 204) + (page === "leaf" ? 0 : narrow ? 65 : 64);
+  const least = low && page !== "aid" ? 96 : SHEET_LEAST;
+  return top + least + (before ? 20 : 0) > height - (narrow ? 82 : 96) - pile;
+}
+
 /** Panneaux de droite, un seul à la fois. */
 const PANELS = ".panel, .work-panel, .craft-panel, .research-panel, .factions-panel, .journal-panel, .trade-panel, .options-panel, .help-panel, .caravan-panel, .stock-panel";
 
@@ -269,7 +282,13 @@ export function fitHud(): boolean {
   const set = (name: string, px: number) => root.style.setProperty(name, `${px}px`);
   set("--alert-height", heights.alerts);
   // Après l'urgence, qui borne les lignes de chantier posées sous elle au-dessus d'un panneau.
-  set("--risks-height", riskLines?.offsetHeight ? riskLines.offsetHeight + 5 : 0);
+  const site = riskLines?.offsetHeight ? riskLines.offsetHeight + 5 : 0;
+  set("--risks-height", site);
+  // Page ouverte et pile trop haute pour elle : l'urgence et les chantiers passent au-dessus de la page. Avant `--status-height`,
+  // qui ne compte alors plus que la rangée. Même largeur aux deux places (`fieldbook.css`), donc même hauteur : rien n'oscille.
+  const leaf = compact && window.innerHeight > 500 && heights.alerts + site > 0 && !document.querySelector(".has-panel") ? document.querySelector(OPEN_SHEET) : null;
+  root.dataset.leaf = leaf && leafUnder(window.innerWidth, window.innerHeight, heights.alerts + site + heights.row,
+    leaf.matches(".aid-panel") ? "aid" : leaf.matches(".beacon-page") && document.querySelector(".traveler") ? "tab" : "leaf", root.dataset.leaf === "under") ? "under" : "";
   set("--hint", folds.includes("hint") ? 0 : heights.hint);
   set("--guide-room", Math.min(room, window.innerHeight));
   // En dernier : les replis viennent de changer la place de la pile.

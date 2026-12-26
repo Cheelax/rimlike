@@ -1145,6 +1145,8 @@ export function App() {
   /** Petit écran : sans choix à faire, le récit attend dans une étiquette du bas, pas dans une languette de plus. Fenêtre très basse : toujours. */
   const storyTucked = compact && leaf !== storySheet.id && (low || placing || held === storySheet.id || storySheet.rank === ENDED || (leaf !== undefined && storySheet.rank !== CHOICE));
   const storyAway = !pageVisible || storyTucked;
+  /** Sa languette est au-dessus d'une autre page, qui peut lui prendre sa place : une étiquette (`.row-tab`) la remplace alors. */
+  const storyTab = compact && leaf !== undefined && leaf !== storySheet.id;
   const waiting = (id: SheetId) => leaf !== id && sheets.some((s) => s.id === id && s.open);
   /** Titres des feuillets dans les étiquettes du bas. */
   const labels: Record<SheetId, string> = {
@@ -3998,8 +4000,8 @@ export function App() {
   const panelOpen = running && (activePanel !== null || !!stats.selected || !!stats.inspect || multiSelection);
   /** Petit écran : une fiche ou un panneau peut cacher la rangée, le raid se lit dans son titre. L'observer ferme le panneau et la fiche dessous. */
   const raidInTitle = panelOpen && titled && raidTag("panel-raid", () => { closePanel(); actionsRef.current?.clearSelection(); });
-  /** Fenêtre très basse : une page ouverte cache la rangée, le raid se lit dans l'en-tête (`.page-raid`). L'observer range la page, son étiquette la rouvre. */
-  const raidInHeader = low && !panelOpen && raidTag("panel-raid page-raid", () => { openBook(false); ask("map"); });
+  /** Petit écran : une page ouverte peut cacher la rangée, le raid se lit alors dans l'en-tête (`.page-raid`, montré par `fieldbook.css`). L'observer range la page. */
+  const raidInHeader = compact && !panelOpen && raidTag("panel-raid page-raid", () => { openBook(false); ask("map"); });
   const selectionClose = <>{raidInTitle}<button className="panel-close" aria-label="Fermer la sélection" onClick={() => actionsRef.current?.clearSelection()}><Icon name="close" size={18} /></button></>;
   const alerts = <>
     {!raidInTitle && raidTag("raid-status danger row-raid")}
@@ -4286,9 +4288,9 @@ export function App() {
             </button>}
             {!compact && pavingTag}
             {!compact && contractTag}
-            {stats.story.length > 0 && (storyAway || recalled) && !(held === "story" && page === stats.story) && <button onClick={() => bringStory("story")}>{stats.story[1]}</button>}
-            {stats.traveler.length > 0 && shelved("traveler") && (compact && page.length > 0 || storyAway && !stats.story.length) &&
-              <button onClick={() => bringStory("traveler")}>{labels.traveler}</button>}
+            {stats.story.length > 0 && (storyAway || recalled || storyTab) && !(held === "story" && page === stats.story) && <button className={storyAway || recalled ? undefined : "row-tab"} onClick={() => bringStory("story")}>{stats.story[1]}</button>}
+            {stats.traveler.length > 0 && shelved("traveler") && (compact && page.length > 0 || (storyAway || storyTab) && !stats.story.length) &&
+              <button className={page.length > 0 || storyAway ? undefined : "row-tab"} onClick={() => bringStory("traveler")}>{labels.traveler}</button>}
             <span>{lost ? "Aucun survivant" : <>{stats.colonists} {stats.colonists === 1 ? "colon" : "colons"}</>}{stats.livestockCount === 1 ? " · 1 animal apprivoisé" : stats.livestockCount > 0 ? ` · ${stats.livestockCount} animaux apprivoisés` : ""}</span>
             {stats.blueprints > 0 && <span>{stats.blueprints} {stats.blueprints === 1 ? "chantier" : "chantiers"}</span>}
             {!compact && toolHint}
