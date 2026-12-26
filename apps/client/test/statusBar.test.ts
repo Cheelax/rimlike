@@ -111,7 +111,7 @@ describe("ordre de secours non confirmé, sur la fiche du blessé", () => {
     expect(app).toContain("last={compact ? IN_ROW - 1 : IN_ROW}");
     expect(app.match(/<AidUnconfirmed /g)).toHaveLength(1);
     expect(app).toContain("const lostTag = patient === undefined && aidLost.length > 0 &&");
-    expect(app).toContain("{compact && !pinnedLost && lostTag}");
+    expect(app).toContain("const ahead = compact ? Children.toArray([!pinnedLost && lostTag, ");
     expect(app).toContain("{!compact && lostTag}");
     // Sans fiche, le dernier d'abord : la ligne défile de côté.
     expect(app).toContain("[...aidLost].reverse().map(");
@@ -160,6 +160,17 @@ describe("étiquettes et alertes du bas", () => {
       expect(render(none).split("colony-status")).toHaveLength(2);
       expect(render(none, none)).not.toContain("status-alarm");
     }
+  });
+
+  it("les alertes qu’un choix pressé couvrirait ont leur ligne sous l’urgence et le choix annoncé, avant les chantiers", () => {
+    const line = (text: string) => createElement("button", null, text);
+    const html = renderToStaticMarkup(createElement(StatusBar, { alarm, held: line("Premier panier"), lifted: line("Colonie exposée"), risks: line("Mur"), children: labels }));
+    const lines = ["Hémorragie fatale", "Premier panier", "Colonie exposée", "Mur", "Nuit des étoiles"].map((text) => html.indexOf(text));
+    expect(lines).toEqual([...lines].sort((a, b) => a - b));
+    // Comptée avec l'urgence (`.status-alarm`), dans le bloc que la page ouverte pousse au-dessus d'elle.
+    expect(html).toContain('<div class="colony-status status-alarm status-lifted">');
+    expect(html.indexOf("status-lifted")).toBeLessThan(html.indexOf("status-risks"));
+    expect(render(alarm)).not.toContain("status-lifted");
   });
 
   it("annonce le choix retenu sous l’urgence, hors de la rangée qui défile", () => {

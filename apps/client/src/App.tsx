@@ -17,7 +17,7 @@ import { CommandDock } from "./ui/CommandDock";
 import { Icon } from "./ui/Icon";
 import { Kitchen, StockPanel, Rations } from "./ui/StockPanel";
 import { isTextEntry, nextPanel, type DockAction, type PanelId } from "./ui/navigation";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Children, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { DEFAULT_BIOME, DEFAULT_DAY_SCALE, TICKS_PER_DAY, type SettledMessage } from "@rimlike/protocol";
 import { BIOME_NAMES, findRoute, type World } from "@rimlike/world";
@@ -35,7 +35,7 @@ import { AidPanel } from "./AidPanel";
 import { AidUnconfirmed, IN_ROW } from "./AidUnconfirmed";
 import { StoryPage } from "./StoryPage";
 import { awaiting, CHOICE, choiceLeft, choiceWaits, contractDue, ENDED, frontSheet, heldSheet, newsOf, openLeft, rankOf, sentLine, storyRank, type AidAim, type SentChoice, type Sheet, type SheetId } from "./encounters";
-import { clearBand, dropPointerFocus, dropPressedFocus, guideRects, hudRects, keyboardButton, lentRects, revealCell, useCompact, useCrowded, useLow, useRaidTitle, useTouch } from "./ui/compact";
+import { clearBand, dropPointerFocus, dropPressedFocus, guideRects, hudRects, keyboardButton, lentRects, revealCell, useCompact, useCrowded, useLow, useRaidTitle, useTall, useTouch } from "./ui/compact";
 import { StatusBar } from "./ui/StatusBar";
 import { contractChanged, contractClock, realTime } from "./contractClock";
 import { TravelerPage } from "./TravelerPage";
@@ -776,7 +776,7 @@ export function App() {
   const returning = !inContracts && !!deferred.length && returnId === deferred[0];
   const returningRef = useRef(false);
   returningRef.current = returning;
-  const compact = useCompact(), low = useLow();
+  const compact = useCompact(), low = useLow(), tall = useTall();
   const touch = useTouch();
   const [guideFolded, foldGuide] = useState(false);
   /** Feuillet demandé par le joueur, ou la carte seule après « Voir » sur petit écran. */
@@ -1573,8 +1573,8 @@ export function App() {
      * la première image). `seen` : l'interface déjà évitée. Un geste du joueur ou un chargement y met fin.
      */
     let opening: { readonly group: Group; until: number; seen: string } | null = null;
-    /** Geste commencé avant la première image : `opening` n'existait pas encore, il ne doit plus naître. */
-    let touchedEarly = false;
+    /** Doigts encore posés. À la première image, `opening` ne naît pas sous l'un d'eux ; un appui déjà fini n'y change rien. */
+    const pressed = new Set<number>();
     let shelter: boolean | undefined;
     let firstStepsOverlays: { zones: Uint8Array; designations: Uint8Array } | null = null;
     firstStepsCompletedRef.current = [];
@@ -2004,7 +2004,7 @@ export function App() {
             renderer.frameOn(center.x, center.z, START_ZOOM);
             framedOnColony = true;
             // Une copie de secours s'ouvre ensuite à sa place, et une partie reprise a déjà couru.
-            if (!resuming && !touchedEarly && f.tick < 60) opening = { group: colonyGroup(f.pawns, f.animals), until: 0, seen: "" };
+            if (!resuming && !pressed.size && f.tick < 60) opening = { group: colonyGroup(f.pawns, f.animals), until: 0, seen: "" };
           }
         }
         refreshFirstSteps();
@@ -2220,14 +2220,19 @@ export function App() {
      * la première image fait mesurer (`fitHud`). Le joueur qui reprend la main entre-temps garde sa vue.
      */
     let watched: { readonly id: number; frames: number } | null = null;
-    const unwatch = () => {
-      watched = opening = null;
-      // Carte d'attente du multijoueur encore affichée : l'appui sur « Démarrer » n'est pas un geste sur la partie.
-      if (!framedOnColony && !document.querySelector(".overlay")) touchedEarly = true;
-    };
+    const unwatch = () => { watched = opening = null; };
     for (const type of ["pointerdown", "wheel", "keydown"] as const) {
       window.addEventListener(type, unwatch, true);
       cleanups.push(() => window.removeEventListener(type, unwatch, true));
+    }
+    const press = (e: PointerEvent) => {
+      // Un doigt posé sur la salle d'attente du multijoueur ne tient pas la carte.
+      if (!document.querySelector(".overlay")) pressed.add(e.pointerId);
+    };
+    const lift = (e: PointerEvent) => { pressed.delete(e.pointerId); };
+    for (const [type, fn] of [["pointerdown", press], ["pointerup", lift], ["pointercancel", lift]] as const) {
+      window.addEventListener(type, fn, true);
+      cleanups.push(() => window.removeEventListener(type, fn, true));
     }
 
     // --- Boucle de rendu : plus un seul tick ici, uniquement du rendu ---
@@ -4035,10 +4040,10 @@ export function App() {
   /** Petit écran : une page ouverte peut cacher la rangée, le raid se lit alors dans l'en-tête (`.page-raid`, montré par `fieldbook.css`). L'observer range la page. */
   const raidInHeader = compact && !panelOpen && raidTag("panel-raid page-raid", () => { openBook(false); ask("map"); });
   const selectionClose = <>{raidInTitle}<button className="panel-close" aria-label="Fermer la sélection" onClick={() => actionsRef.current?.clearSelection()}><Icon name="close" size={18} /></button></>;
-  const alerts = <>
-    {!raidInTitle && raidTag("raid-status danger row-raid")}
-    {stats.fireCount > 0 && <span className="danger">Incendie · {stats.fireCount} cases</span>}
-  </>;
+  const alerts = Children.toArray([
+    !raidInTitle && raidTag("raid-status danger row-raid"),
+    stats.fireCount > 0 && <span className="danger">Incendie · {stats.fireCount} cases</span>,
+  ]);
   const hunger = hungry && <button className="raid-status danger food-shortage" onClick={() => {
     setReliefOpen(false);
     const target = hasGame ? gameId : hungry.id;
@@ -4130,6 +4135,12 @@ export function App() {
   const pinned = heldTag || ((!alarm || !pageVisible || !sheetOpen) && ownTag);
   // Même règle pour l'ordre non confirmé : la rangée a pu défiler, ou passer derrière un panneau.
   const pinnedLost = compact && (!alarm || !pageVisible || !sheetOpen) && lostTag;
+  /** Petit écran : ce qui passe avant les rencontres dans la rangée, la plus grave d'abord. */
+  const ahead = compact ? Children.toArray([!pinnedLost && lostTag, alerts, pinned !== ownTag && ownTag, heldTag !== contractTag && contractTag, hunger, pavingTag]) : [];
+  // Un choix pressé reste au bord de la rangée : une seule étiquette tient à côté. Écran haut, les autres ont leur ligne
+  // au-dessus, et une alerte qui arrive ne déplace que celles-là. Sinon elles suivent le choix, coupées au bord et jamais couvertes.
+  const lifted = pressing.length > 0 && tall && !panelOpen ? ahead.slice(0, -1) : [];
+  const inRow = ahead.slice(lifted.length), beforeChoice = !pressing.length ? inRow.length : siteNotice ? 0 : 1;
   /** Colon que ce chantier enfermerait. Petit écran : une ligne à lui, son nom entier d'emblée, le reste à la demande. */
   const riskCards = Array.from({ length: (risks.length - 1) / 5 }, (_, n) => {
     const [, planId, x, y, id, size] = risks.subarray(5 * n);
@@ -4309,15 +4320,12 @@ export function App() {
             <button className="all-stock" aria-label="Toutes les réserves" aria-expanded={activePanel === "stock"} onClick={() => setPanel("stock", (v) => !v)}><Icon name="box" size={16} /><span>{compact ? "Réserves" : "Toutes les réserves"}</span></button>
           </div>
           <StatusBar alarm={compact && alarm} held={compact && (pinnedLost || pinned) && <>{pinnedLost}{pinned}</>}
+            lifted={lifted.length > 0 && lifted}
             risks={compact && riskCards.length > 0 && riskCards} onGuide={foldGuide}>
             {compact && siteTag}
-            {compact && !pinnedLost && lostTag}
-            {compact && alerts}
-            {compact && pinned !== ownTag && ownTag}
-            {compact && heldTag !== contractTag && contractTag}
-            {compact && hunger}
-            {compact && pavingTag}
+            {inRow.slice(0, beforeChoice)}
             {pressing.map((t) => t.tag)}
+            {inRow.slice(beforeChoice)}
             {!compact && riskCards.length > 0 && <div className="site-risks danger">{riskCards}</div>}
             {!compact && siteTag}
             {risks[0] === 1 && <span>Autres issues · examen incomplet</span>}

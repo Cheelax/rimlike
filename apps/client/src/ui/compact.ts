@@ -23,6 +23,10 @@ export const useCompact = () => useMedia(COMPACT);
 /** Vrai quand une page repliée n'a plus de place à elle : son étiquette dans la rangée la rouvre. */
 export const useLow = () => useMedia(LOW);
 
+/** Petit écran debout où une ligne d'étiquettes de plus laisse sa place à la page ouverte, urgence et chantier compris (`leafUnder`). */
+export const TALL = "(max-width: 760px) and (min-height: 600px)";
+export const useTall = () => useMedia(TALL);
+
 /** Vrai quand le pointeur principal est un doigt : ni clic droit, ni clavier. */
 export const useTouch = () => useMedia("(pointer: coarse)");
 

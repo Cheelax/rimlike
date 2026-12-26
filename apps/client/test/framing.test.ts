@@ -82,30 +82,42 @@ describe("partie neuve sur petit écran", () => {
 
   it("seulement au départ d'une partie, et plus après un geste ou un chargement", () => {
     const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
-    expect(app).toContain("if (!resuming && !touchedEarly && f.tick < 60) opening = {");
+    expect(app).toContain("if (!resuming && !pressed.size && f.tick < 60) opening = {");
     expect(app.match(/opening = \{/g)).toHaveLength(1);
-    expect(app).toMatch(/const unwatch = \(\) => \{\n      watched = opening = null;/);
+    expect(app).toContain("const unwatch = () => { watched = opening = null; };");
     expect(app).toMatch(/freshSim = true;\n        opening = null;/);
     expect(app).toContain("if (now >= opening.until) opening = null;");
   });
 
-  it("jamais si le geste a commencé avant la première image, sauf dans la salle d'attente", () => {
+  it("pas sous un doigt encore posé à la première image, mais après un geste déjà fini", () => {
     const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
-    // Le corps de l'écouteur et la condition de départ, exécutés tels qu'ils sont écrits.
-    const [, body] = /const unwatch = \(\) => \{([^]*?)\n    \};/.exec(app)!, [, starts] = /if \((!resuming[^{]*)\) opening = \{/.exec(app)!;
-    const opens = (gesture: "none" | "map" | "lobby", { resuming = false, tick = 0 } = {}) => {
-      const state = { watched: null, opening: null, framedOnColony: false, touchedEarly: false, resuming, f: { tick },
-        document: { querySelector: (s: string) => s === ".overlay" && gesture === "lobby" ? {} : null } };
-      if (gesture !== "none") new Function("state", `with (state) {${body}\n}`)(state);
+    expect(app).toContain('[["pointerdown", press], ["pointerup", lift], ["pointercancel", lift]] as const');
+    // Les deux écouteurs et la condition de départ, exécutés tels qu'ils sont écrits.
+    const run = {
+      down: /const press = \(e: PointerEvent\) => \{([^]*?)\n    \};/.exec(app)![1],
+      up: /const lift = \(e: PointerEvent\) => \{ (.*) \};/.exec(app)![1],
+    }, [, starts] = /if \((!resuming[^{]*)\) opening = \{/.exec(app)!;
+    const opens = (events: readonly (readonly [keyof typeof run, number])[], { lobby = false, resuming = false, tick = 0 } = {}) => {
+      const state = { pressed: new Set<number>(), resuming, f: { tick }, document: { querySelector: (s: string) => s === ".overlay" && lobby ? {} : null } };
+      for (const [type, pointerId] of events) new Function("state", "e", `with (state) {${run[type]}\n}`)(state, { pointerId });
       return new Function("state", `with (state) { return ${starts}; }`)(state) as boolean;
     };
-    expect(opens("none")).toBe(true);
-    expect(opens("map")).toBe(false);
-    // « Démarrer », ou un réglage de la salle : la partie qui suit montre ses colons.
-    expect(opens("lobby")).toBe(true);
+    expect(opens([])).toBe(true);
+    // Doigt gardé posé : la vue ne saute ni pendant ni après son glisser.
+    expect(opens([["down", 5]])).toBe(false);
+    // Appui bref, puis seconde et troisième touches de « Partie solo » : les colons sont montrés.
+    expect(opens([["down", 5], ["up", 5]])).toBe(true);
+    expect(opens([["down", 5], ["up", 5], ["down", 6], ["up", 6]])).toBe(true);
+    // Deux doigts, un seul levé ou repris par le système : l'autre tient encore la carte.
+    expect(opens([["down", 5], ["down", 6], ["up", 5]])).toBe(false);
+    expect(opens([["down", 5], ["down", 6], ["up", 5], ["up", 6]])).toBe(true);
+    // Le doigt qui a pressé « Partie solo » se lève sans avoir été vu posé.
+    expect(opens([["up", 4]])).toBe(true);
+    // Salle d'attente : « Démarrer », ou un doigt resté posé sur elle, ne tient pas la carte.
+    expect(opens([["down", 5]], { lobby: true })).toBe(true);
     // Reprise et partie déjà lancée : comme avant.
-    expect(opens("none", { resuming: true })).toBe(false);
-    expect(opens("none", { tick: 60 })).toBe(false);
+    expect(opens([], { resuming: true })).toBe(false);
+    expect(opens([], { tick: 60 })).toBe(false);
   });
 });
 

@@ -397,8 +397,13 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
   .colony-status > .pressing:not(.row-tab, .pressing:not(.row-tab) ~ .pressing),
   :root[data-leaf="under"] .colony-status > .pressing:not(.pressing ~ .pressing) { position: sticky; left: 0; right: 0; z-index: 1; }
   :root[data-leaf="under"] .colony-status > .pressing ~ .pressing { position: static; }
-  /* L'alerte, la faim ou le contrat devant lui passent à la ligne plutôt que dessous : 120 px et 5 px d'écart. */
+  /* La seule étiquette devant lui (`beforeChoice`, `App.tsx`) passe à la ligne plutôt que dessous : 120 px et 5 px d'écart. */
   .colony-status:has(> .pressing) > :is(.raid-status, .contract-clock, [data-result]) { max-width: calc(100% - 125px); white-space: normal; }
+  /* Les autres, au-dessus de la rangée : deux par ligne. Trois lignes au plus sans défiler, sur l'écran le plus haut.
+     Tiroir ouvert, elles se cachent avec la rangée. */
+  .colony-status.status-lifted { flex-wrap: wrap; white-space: normal; max-height: max(64px, 100dvh - 684px); overflow-y: auto; }
+  .colony-status.status-lifted > * { flex: 1 1 130px; min-height: 44px; }
+  body:has(.command-dock > .command-drawer) .status-lifted { display: none; }
   /* Feuillet ouvert : l'outil et sa sortie sur une ligne, sous lui. */
   body:has(:is(.traveler, .beacon-page)[data-open="true"], .aid-panel) .tool-how { display: none; }
   /* Consigne de l'outil : au-dessus des étiquettes, sous les messages. `ui/compact.ts::fitHud` mesure sa hauteur. */

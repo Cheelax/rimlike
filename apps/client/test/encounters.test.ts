@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { BeaconPage } from "../src/BeaconPage";
 import { MissedMeal } from "../src/MissedMeal";
 import { awaiting, CHOICE, choiceLeft, choiceWaits, contractDue, ENDED, frontSheet, heldSheet, newsOf, openLeft, rankOf, RUNNING, sentLine, storyRank, type Sheet, type SheetId } from "../src/encounters";
+import { leafUnder, TALL } from "../src/ui/compact";
 
 const sheet = (id: SheetId, rank: number, open = true): Sheet => ({ id, rank, open });
 /** Tampon de `n` zéros avec quelques valeurs posées. */
@@ -285,6 +286,38 @@ describe("choix passé derrière un autre", () => {
     // Ce qui est devant s'arrête avant lui, 5 px d'écart compris, et passe à la ligne : 390 × 844, rangée de 286 px.
     const [, kept] = /:is\(\.raid-status, \.contract-clock, \[data-result\]\) \{ max-width: calc\(100% - (\d+)px\); white-space: normal; \}/.exec(css)!;
     expect(286 - Number(kept) + 5 + width).toBe(286);
+  });
+
+  it("ne couvre jamais une alerte : une seule à côté de lui, les autres au-dessus ou à sa suite", () => {
+    // Le partage même de l'application, joué sur des noms.
+    const lines = /const lifted = [^\n]*\n  const inRow = [^\n]*/.exec(app)![0];
+    const share = new Function("ahead", "pressing", "tall", "panelOpen", "siteNotice",
+      lines + "\nreturn { lifted, row: [...inRow.slice(0, beforeChoice), ...pressing, ...inRow.slice(beforeChoice)] };") as
+      (ahead: string[], pressing: string[], tall: boolean, panel: boolean, site: boolean) => { lifted: string[]; row: string[] };
+    const [raid, contract, hunger, lise] = ["raid", "contrat", "faim", "Lise"];
+    // 390 × 844 : le raid a sa ligne, la faim entière à côté du délai. Son arrivée ne les déplace pas.
+    expect(share([hunger], [lise], true, false, false)).toEqual({ lifted: [], row: [hunger, lise] });
+    expect(share([raid, hunger], [lise], true, false, false)).toEqual({ lifted: [raid], row: [hunger, lise] });
+    expect(share([raid, contract, hunger], [lise], true, false, false)).toEqual({ lifted: [raid, contract], row: [hunger, lise] });
+    // Écran bas ou panneau ouvert : pas de ligne en plus, la suite se lit en défilant.
+    for (const [tall, panel] of [[false, false], [true, true]] as const)
+      expect(share([raid, hunger], [lise], tall, panel, false)).toEqual({ lifted: [], row: [raid, lise, hunger] });
+    // Le retour d'un chantier prend la première place de la rangée : la faim attend derrière le délai.
+    expect(share([raid, hunger], [lise], true, false, true)).toEqual({ lifted: [raid], row: [lise, hunger] });
+    // Sans choix pressé, rien ne change.
+    expect(share([raid, contract, hunger], [], true, false, false)).toEqual({ lifted: [], row: [raid, contract, hunger] });
+    expect(app).toMatch(/\{compact && siteTag\}\n\s*\{inRow\.slice\(0, beforeChoice\)\}\n\s*\{pressing\.map\(\(t\) => t\.tag\)\}\n\s*\{inRow\.slice\(beforeChoice\)\}/);
+  });
+
+  it("n'ajoute cette ligne que si la page ouverte garde sa place", () => {
+    const css = readFileSync(new URL("../src/ui/fieldbook.css", import.meta.url), "utf8");
+    const least = Number(/min-height: (\d+)px/.exec(TALL)![1]);
+    const [, floor, taken] = /\.status-lifted \{[^}]*max-height: max\((\d+)px, 100dvh - (\d+)px\); overflow-y: auto; \}/.exec(css)!.map(Number);
+    // Rangée de trois lignes de texte, 62 px : la page n'est pas chassée de sa place habituelle.
+    for (const width of [360, 390, 560, 561, 760]) for (let height = least; height <= 1000; height += 4)
+      expect(leafUnder(width, height, Math.max(floor, height - taken) + 5 + 62, "leaf"), `${width} × ${height}`).toBe(false);
+    // Tiroir de commandes : la rangée se cache, cette ligne aussi, au lieu de passer sur l'en-tête.
+    expect(css).toContain("body:has(.command-dock > .command-drawer) .status-lifted { display: none; }");
   });
 });
 

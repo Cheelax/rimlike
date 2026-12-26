@@ -283,7 +283,7 @@ describe("partage de la hauteur sur petit écran", () => {
     const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
     expect(app).toContain("const sheetOpen = leaf !== undefined || aidOpen || reliefOpen || butcherOpen;");
     expect(app).toContain("const pinned = heldTag || ((!alarm || !pageVisible || !sheetOpen) && ownTag);");
-    expect(app).toContain("{compact && pinned !== ownTag && ownTag}");
+    expect(app).toContain("Children.toArray([!pinnedLost && lostTag, alerts, pinned !== ownTag && ownTag, ");
     expect(app).toContain("{!compact && ownTag}");
   });
 
@@ -528,7 +528,7 @@ describe("partage de la hauteur sur petit écran", () => {
     const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
     expect(app).toContain('const widePanel = activePanel === "work" || activePanel === "trade" || activePanel === "help";');
     expect(app).toContain("titled = useRaidTitle(widePanel);");
-    expect(app).toContain('{!raidInTitle && raidTag("raid-status danger row-raid")}');
+    expect(app).toContain('!raidInTitle && raidTag("raid-status danger row-raid"),');
     expect(app).not.toMatch(/dataset\.row|data-row/);
     expect(colony + css).not.toMatch(/panel-raid \{[^}]*display/);
     // Panneau étroit : la rangée reste à sa gauche dès 561 px, et garde le raid. Large : il la prend sur tout petit écran.
@@ -872,7 +872,7 @@ describe("partage de la hauteur sur petit écran", () => {
     // Chaque croix de panneau ne ferme que lui.
     for (const name of ["le travail", "les options"]) expect(app).toContain(`aria-label="Fermer ${name}" onClick={closePanel}`);
     // Rangée, à côté d'un panneau de tablette : rien ne se ferme.
-    expect(app).toContain('{!raidInTitle && raidTag("raid-status danger row-raid")}');
+    expect(app).toContain('!raidInTitle && raidTag("raid-status danger row-raid"),');
   });
 
   it("« Travail » au clavier : chaque case est entière à droite des noms, dans les deux sens", () => {
@@ -987,7 +987,7 @@ describe("partage de la hauteur sur petit écran", () => {
     const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
     expect(app.match(/\borders\}/g)).toEqual(["orders}"]);
     expect(app).toContain("{!compact && orders}");
-    const alerts = app.slice(app.indexOf("const alerts = <>"), app.indexOf("const hunger ="));
+    const alerts = app.slice(app.indexOf("const alerts = Children.toArray(["), app.indexOf("const hunger ="));
     expect(alerts).not.toMatch(/encode|sendSupport/);
     // La fiche dit la conséquence juste avant le bouton de remplacement.
     const warning = app.indexOf("aidPhrase.dropped(stats.names[helpers[0].id])} Gain incertain"), order = app.lastIndexOf("replaceButton(aid,");

@@ -670,6 +670,14 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-26 — **Un appui fini n'est plus un geste en cours, et un délai ne
+  couvre plus une alerte.** Tout appui pendant le chargement supprimait le
+  cadrage de départ : un joueur pressé retrouvait ses colons sous « Premiers
+  pas ». Seul un doigt encore posé à la première image le retient. Avec un raid,
+  la faim et un choix pressé, l'étiquette tenue au bord couvrait la faim. Sur un
+  écran debout d'au moins 600 px de haut, les alertes en trop ont maintenant
+  leur ligne. Plus bas, elles suivent le choix. Cela remplace le refus d'une
+  ligne à part noté ci-dessous : elle ne sert qu'à partir de deux alertes.
 - 2026-12-26 — **Un délai qui court reste lisible, et un doigt déjà posé garde
   sa vue.** Sur petit écran, l'alerte de faim suffisait à couper l'étiquette
   d'un choix rangé avant son délai. La plus pressée reste maintenant au bord de
