@@ -1574,8 +1574,10 @@ export function App() {
     let lastFrame: FrameMessage | null = null;
     /** Vrai dès que la caméra a été cadrée sur les colons, une fois par partie ouverte. */
     let framedOnColony = false;
-    /** Copie de secours sans vue à reprendre : ses colons, dispersés, se cadrent sur tous les écrans. */
+    /** Partie chargée, ou copie de secours sans vue : ses colons, dispersés, se cadrent sur tous les écrans. */
     let scattered = false;
+    /** Partie chargée sur la carte déjà affichée : la vue du joueur y a encore un sens. */
+    let sameMap = false;
     /** Colons à garder à l'écran le temps que l'interface se pose. Déplacer la vue ou charger une partie y met fin, pas un appui. */
     const opening = new Opening(renderer);
     let shelter: boolean | undefined;
@@ -2009,11 +2011,14 @@ export function App() {
             renderer.setView(resuming.view);
             framedOnColony = true;
           } else if (center) {
-            renderer.frameOn(center.x, center.z, START_ZOOM);
+            const groups = colonyGroups(f.pawns, f.animals);
+            if (!sameMap || !opening.keeps(groups, guideRects)) {
+              renderer.frameOn(center.x, center.z, START_ZOOM);
+              // Une copie de secours s'ouvre ensuite à sa place, et une partie déjà en cours a déjà couru.
+              if (!resuming && (scattered || f.tick < 60)) opening.start(groups[0], scattered);
+            }
             framedOnColony = true;
-            // Une copie de secours s'ouvre ensuite à sa place, et une partie déjà en cours a déjà couru.
-            if (!resuming && (scattered || f.tick < 60)) opening.start(colonyGroups(f.pawns, f.animals)[0], scattered);
-          }
+          } else if (scattered) framedOnColony = true; // sans survivant, un arrivant ne déplacera pas la vue plus tard
         }
         refreshFirstSteps();
         if (f.hash !== null) lastHash = f.hash;
@@ -2162,6 +2167,7 @@ export function App() {
         loadedId = loadingAlbum?.id;
         localPins.current = loadingAlbum?.pins ?? [];
         warnAlbum(loadingAlbum?.warning ?? "");
+        sameMap = !rescued && loadingSeed !== null && loadingSeed === currentSeed;
         currentSeed = loadingSeed;
         showSeed(currentSeed);
         loadingSeed = null;
@@ -2176,11 +2182,12 @@ export function App() {
         savedTick = rescued ? 0 : null;
         rescueTick = -1;
         if (!rescued) rescueData = "";
-        else if (!rescued.view) {
+        // Les coordonnées de la partie d'avant ne valent rien sur une autre carte. Une vue gardée est déjà revenue.
+        if (!rescued?.view) {
           framedOnColony = false;
           scattered = true;
         }
-        applySelection([]);
+        actions.clearSelection(); // la fiche de l'autre partie prendrait la place des colons à cadrer
         setToasts([]);
         flash(loadingAlbum?.warning || (rescued ? "Partie interrompue reprise" : "Partie chargée"));
       },

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
-import { CAMERA_ELEVATION, colonyGroups, overlaps, type Rect, START_ZOOM } from "../src/framing";
+import { CAMERA_ELEVATION, colonyCenter, colonyGroups, overlaps, type Rect, START_ZOOM, type View } from "../src/framing";
 import { Opening } from "../src/opening";
 import { PAWN_STRIDE, Renderer } from "../src/render/Renderer";
 import { COMPACT, guideRects, hudRects } from "../src/ui/compact";
@@ -33,14 +33,18 @@ function game(width = 390, height = 844, tiles: Tiles = START, back = false) {
     camera, viewportWidth: width, viewportHeight: height, targetAzimuth: 0, controls: { target, minZoom: 0.4, maxZoom: 8 }, clearBand: () => null, applyCameraOrbit: () => { moves++; },
   }) as Renderer;
   let now = 1000, at = tiles;
-  const groups = () => colonyGroups(Int32Array.from(at.flatMap(([x, z], id) => {
+  const pawns = () => Int32Array.from(at.flatMap(([x, z], id) => {
     const row = Array<number>(PAWN_STRIDE).fill(0);
     [row[0], row[1], row[2]] = [id, x * 256, z * 256];
     return row;
-  })), new Int32Array());
+  }));
+  const groups = () => colonyGroups(pawns(), new Int32Array());
+  /** Les conditions de `guideRects`. */
+  const free = ({ hud, toast, panel, guide = false }: Screen) => (always = false) =>
+    always || width <= 760 && (guide || panel) ? { during: toast ? [toast, ...hud] : hud, after: hud } : null;
   const opening = new Opening(view), finger = (id: number, x: number, y: number) => ({ pointerId: id, pointerType: "touch", clientX: x, clientY: y });
   return {
-    opening, camera, target, view,
+    opening, camera, target, view, pawns, free,
     moves: () => moves,
     walk: (to: Tiles) => { at = to; },
     down: (id = 1, x = 200, y = 560) => opening.press(finger(id, x, y)),
@@ -53,11 +57,9 @@ function game(width = 390, height = 844, tiles: Tiles = START, back = false) {
       moves = 0;
       opening.start(groups()[0], back);
     },
-    /** Lectures du HUD, une toutes les 100 ms, dans les conditions de `guideRects`. */
-    wait(ms: number, { hud, toast, panel, guide = false }: Screen) {
-      const small = width <= 760;
-      for (const end = now + ms; now < end; now += 100)
-        opening.tick(now, panel ?? null, (always) => always || small && (guide || panel) ? { during: toast ? [toast, ...hud] : hud, after: hud } : null, groups);
+    /** Lectures du HUD, une toutes les 100 ms. */
+    wait(ms: number, screen: Screen) {
+      for (const end = now + ms; now < end; now += 100) opening.tick(now, screen.panel ?? null, free(screen), groups);
     },
     /** Une lecture du HUD par `App.tsx`, sur la page elle-même. */
     read(panel: "reading" | "open" | null, rects: typeof guideRects = guideRects) { opening.tick(now += 100, panel, rects, groups); },
@@ -371,7 +373,6 @@ describe("partie interrompue reprise", () => {
     const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
     // Rien ne la recadre une fois la copie lue ; sans elle, la colonie est cadrée.
     expect(app).toMatch(/if \(resuming\?\.view\) \{\n[^\n]*\n            renderer\.setView\(resuming\.view\);\n            framedOnColony = true;/);
-    expect(app).toMatch(/else if \(!rescued\.view\) \{\n          framedOnColony = false;\n          scattered = true;/);
     expect(app).toContain("if (!resuming && (scattered || f.tick < 60)) opening.start(");
   });
 
@@ -380,7 +381,131 @@ describe("partie interrompue reprise", () => {
     expect(app).toContain("view: renderer.view(),");
     expect(app).toContain("const hidden = () => { if (document.hidden) keepLeaving(); };");
     expect(app).toMatch(/if \(!unsaved\(\)\) return;\n        keepLeaving\(\);\n        e\.preventDefault\(\);/);
-    // Une autre partie chargée ne laisse pas sa vue dans la copie de la précédente.
-    expect(app).toContain('if (!rescued) rescueData = "";');
+  });
+});
+
+describe("partie chargée par le menu", () => {
+  const source = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
+  const between = (from: string, to: string) => {
+    const start = source.indexOf(from), end = source.indexOf(to, start);
+    expect(source.split(from), from).toHaveLength(2);
+    return source.slice(start, end);
+  };
+  /** Le code même d'`App.tsx` : la fin du chargement, puis la première image de la partie chargée. */
+  const LOADED = between("        sameMap = ", "        showSeed(currentSeed);\n        loadingSeed = null;") + between('        if (!rescued) rescueData = "";', "        actions.clearSelection();");
+  const FRAME = between("        if (!framedOnColony) {\n          const center", "        refreshFirstSteps();");
+  const FAR: Tiles = [[100, 31], [99, 30], [101, 30]];
+
+  /** Partie de graine 1 affichée. `load` : graine de la sauvegarde, null pour une scène de test. */
+  function app(g: ReturnType<typeof game>, screen: Screen, currentSeed: number | null = 1) {
+    const state = { framedOnColony: true, scattered: false, sameMap: false, rescueData: "copie", currentSeed, loadingSeed: null as number | null, resuming: undefined,
+      renderer: g.view, opening: g.opening, guideRects: g.free(screen), START_ZOOM, colonyCenter, colonyGroups };
+    const run = (code: string, more: object) => { new Function("state", "more", `with (state) with (more) {${code}\n}`)(state, more); };
+    const frame = () => run(FRAME, { f: { pawns: g.pawns(), animals: new Int32Array(), tick: 5000 } });
+    return { state, frame, load(seed: number | null, tiles: Tiles, rescued?: { view?: View }) {
+      state.loadingSeed = seed;
+      g.opening.end();
+      run(LOADED, { rescued });
+      g.walk(tiles);
+      frame();
+    } };
+  }
+  const place = ({ target, camera }: ReturnType<typeof game>) => [target.x, target.z, camera.zoom];
+
+  it("une autre partie : ses colons à l'écran, hors de l'interface, à 390 et au bureau, à chaque chargement", () => {
+    for (const [width, height, screen] of [[390, 844, GUIDE], [1440, 900, DESK]] as const) {
+      const g = game(width, height), { load, state } = app(g, screen);
+      g.first(); g.wait(1600, screen);
+      g.walk(FAR);
+      expect(g.seen(screen), `${width}, témoin : la vue de l'ancienne partie`).toBe(0);
+      for (const [seed, tiles] of [[2, FAR], [1, START], [3, [[55, 58], [66, 63], [61, 70]]], [2, FAR]] as [number, Tiles][]) {
+        load(seed, tiles);
+        g.wait(1600, screen);
+        expect(g.seen(screen), `${width}, graine ${seed}`).toBe(3);
+        expect([state.currentSeed, state.rescueData]).toEqual([seed, ""]); // la copie de la partie précédente ne reçoit plus la vue
+      }
+      // Ensuite la vue est au joueur.
+      const moves = g.moves();
+      g.wait(2000, { hud: [box(0, 0, width, height)], guide: true });
+      expect(g.moves()).toBe(moves);
+    }
+  });
+
+  it("scène de test, sans graine connue : toujours cadrée, comme une autre partie", () => {
+    const g = game(), { load } = app(g, GUIDE, null);
+    g.first(); g.wait(1600, GUIDE);
+    for (const tiles of [FAR, FAR]) {
+      g.target.x += 1;
+      const moves = g.moves();
+      load(null, tiles); g.wait(1600, GUIDE);
+      expect(g.moves()).toBeGreaterThan(moves);
+      expect(g.seen(GUIDE)).toBe(3);
+    }
+    expect(source).toMatch(/loadSnapshot: \(bytes: Uint8Array\) => \{\n[^\n]*\n          loadingSeed = null;/);
+  });
+
+  it("la même carte : la vue reste si la colonie s'y voit, à tout zoom lisible, même en partie", () => {
+    for (const [width, height, screen] of [[390, 844, GUIDE], [1440, 900, DESK]] as const) for (const zoom of [START_ZOOM, 2, 1.2]) {
+      const g = game(width, height), { load } = app(g, screen);
+      g.first(); g.wait(1600, screen);
+      g.camera.zoom = zoom;
+      g.target.x += 0.6;
+      expect(g.seen(screen), `${width}, zoom ${zoom}`).toBeGreaterThan(0);
+      const at = place(g), moves = g.moves();
+      load(1, [...START, [110, 110]]); // un colon parti au loin n'y change rien
+      g.wait(1600, screen);
+      expect([place(g), g.moves()], `${width}, zoom ${zoom}`).toEqual([at, moves]);
+    }
+  });
+
+  it("la même carte, colonie hors de vue, sous l'interface ou minuscule : elle est cadrée", () => {
+    const away: Record<string, (g: ReturnType<typeof game>) => void> = {
+      "hors de vue": (g) => { g.target.x += 40; },
+      "sous Premiers pas": (g) => { g.target.set(20, 0, 20.5); },
+      minuscule: (g) => { g.camera.zoom = 0.4; },
+    };
+    for (const [name, move] of Object.entries(away)) {
+      const g = game(), { load } = app(g, GUIDE);
+      g.first(); g.wait(1600, GUIDE);
+      move(g);
+      load(1, START); g.wait(1600, GUIDE);
+      expect(g.seen(GUIDE), name).toBe(3);
+      expect(g.camera.zoom, name).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+  it("un geste garde la main pendant et après le chargement", () => {
+    const g = game(), { load } = app(g, GUIDE);
+    g.first(); g.wait(1600, GUIDE);
+    g.down(); g.slide(1, 300, 300); g.target.x += 40;
+    const at = place(g);
+    load(1, START); g.wait(300, GUIDE); g.up(); g.wait(1600, GUIDE);
+    expect(place(g)).toEqual(at); // même carte, doigt posé
+    load(2, FAR); g.down(); g.slide(1, 300, 300); g.target.x += 5; g.up();
+    const chosen = place(g);
+    g.wait(1600, GUIDE);
+    expect(place(g)).toEqual(chosen);
+  });
+
+  it("copie de secours : sa vue revient telle quelle, même éloignée et tournée ; sans elle, la colonie est cadrée", () => {
+    const kept = { x: 67.25, z: 90.5, zoom: 0.7, turns: -1 };
+    for (const view of [kept, undefined]) {
+      const g = game(), { load, state } = app(g, GUIDE);
+      if (view) g.view.setView(view); else g.target.x = 90;
+      load(1, START, { view }); g.wait(1600, GUIDE);
+      if (view) expect(g.view.view()).toEqual(kept);
+      else expect(g.seen(GUIDE)).toBe(3);
+      expect(state.rescueData).toBe("copie"); // elle reçoit encore la vue du joueur à son départ
+    }
+  });
+
+  it("sans survivant : la vue ne bouge pas, ni à l'arrivée d'un colon", () => {
+    const g = game(), { load, frame } = app(g, GUIDE);
+    g.first(); g.wait(1600, GUIDE);
+    const at = place(g);
+    load(2, []); g.wait(1600, GUIDE);
+    g.walk([[100, 100]]);
+    frame(); g.wait(1600, GUIDE);
+    expect(place(g)).toEqual(at);
   });
 });

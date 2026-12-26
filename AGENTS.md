@@ -256,7 +256,10 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   compte qu'au premier cadrage, et la place qu'il prête à côté d'une fiche n'est jamais libre (`lentRects`). Sous une fiche, tous les colons ou aucun mouvement avant sa fermeture.
 - Partie interrompue reprise : la copie de secours porte la vue du joueur (`Rescue.view`), réécrite au moment où il part (`saveRescueView`), donc sans le
   Worker et jamais sur la copie d'un autre onglet. Elle revient dès la première image. Absente ou hors de la carte (`validView`), `opening.ts` cadre toute
-  la colonie sur tous les écrans, en reculant jusqu'au zoom 1, sinon son groupe le plus serré (`colonyGroups`). Une sauvegarde du joueur ne porte pas de vue.
+  la colonie sur tous les écrans, en reculant jusqu'au zoom 1, sinon son groupe le plus serré (`colonyGroups`). Une sauvegarde du joueur ne porte pas de vue :
+  « Charger » cadre la colonie de la même façon. Même carte (`sameMap`, graine connue et identique) : la vue reste si un groupe s'y voit hors de l'interface,
+  à un zoom d'au moins 1, ou sous un doigt posé (`Opening.keeps`). `loadSnapshot` ne donne pas de graine, donc cadre toujours : pour comparer deux versions sur
+  une scène, imposer la même vue (`renderer.setView`) après la première image.
 - « Petit écran » veut dire `ui/compact.ts::COMPACT` : 760 px de large au plus, ou 500 px de
   haut au plus (téléphone couché, feuillets et panneaux à droite, carte à gauche). Les feuilles
   de style reprennent ce texte tel quel, un test le vérifie.

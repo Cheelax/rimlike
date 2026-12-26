@@ -670,6 +670,12 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-26 — **« Charger » montre la colonie.** La vue restait aux
+  coordonnées de la partie d'avant : sur une autre carte, le joueur ne voyait
+  que de l'eau en plein raid. Une partie chargée se cadre comme une partie
+  reprise sans vue. Sur la même carte, une vue qui montre déjà des colons ne
+  bouge pas. Écarté : enregistrer la vue dans la sauvegarde, qui changerait de
+  format sans aider les parties déjà sauvegardées.
 - 2026-12-26 — **Une partie chargée ne montre plus les personnages de la
   précédente.** Le rendu gardait une vue par numéro, et deux parties donnent
   les mêmes numéros à des êtres différents : un pillard était dessiné en cerf,

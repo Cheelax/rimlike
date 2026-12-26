@@ -1234,10 +1234,14 @@ export class Renderer {
     }
   }
 
-  /** Vrai si le groupe est déjà entier à l'écran, au zoom de départ et hors de l'interface : rien à recadrer. */
-  shows(group: Group, hud: readonly Rect[]): boolean {
-    if (this.camera.zoom !== START_ZOOM) return false;
-    const pxPerTile = START_ZOOM * this.viewportHeight / VIEW_HEIGHT;
+  /**
+   * Vrai si le groupe est déjà entier à l'écran, au zoom de départ et hors de l'interface : rien à recadrer.
+   * `zoomed` : le zoom du joueur convient aussi, tant que `frameGroup` ne reculerait pas moins.
+   */
+  shows(group: Group, hud: readonly Rect[], zoomed = false): boolean {
+    const { zoom } = this.camera;
+    if (zoomed ? zoom < 1 : zoom !== START_ZOOM) return false;
+    const pxPerTile = zoom * this.viewportHeight / VIEW_HEIGHT;
     // L'inverse de `focusOn`.
     const sin = Math.sin(this.targetAzimuth), cos = Math.cos(this.targetAzimuth);
     const dx = group.x - this.controls.target.x, dz = group.z - this.controls.target.z;
