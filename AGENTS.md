@@ -259,7 +259,9 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   La fenêtre et le panneau seuls en décident (`useRaidTitle`), jamais `data-row` : mesuré sur la hauteur du panneau, il ne change que
   `visibility`, sinon le titre défait la mesure et l'écran clignote. Jusqu'à 560 × 500 px, un panneau va de l'en-tête aux commandes, ou couvre l'en-tête avec l'urgence ou un chantier. Sans panneau, l'en-tête y tient alors sur une ligne et la pile s'arrête dessous : seuls les chantiers cèdent, en défilant.
   Page de rencontre ou carnet ouvert, même taille (`LOW`) : posé comme un panneau sous l'urgence et les chantiers (`--leaf`), il s'arrête au-dessus des commandes. Une page repliée n'y a pas de languette, son étiquette
-  dans la rangée la rouvre (`useLow`). « Carte − » y reste en bas, à la place de « Carte + », et `--map` borne la carte à la hauteur libre.
+  dans la rangée la rouvre (`useLow`). Page ouverte, l'en-tête reste, avec la pause et les vitesses, et porte le raid (`.page-raid`) à la place du titre ou du jour :
+  l'observer range la page. Avec urgence et chantier jusqu'à 400 px de haut, il se réduit à ses boutons. Il ne s'efface que si un choix annoncé s'y ajoute, sous 361 px.
+  « Carte − » y reste en bas, à la place de « Carte + », et `--map` borne la carte à la hauteur libre.
   L'observer ferme le panneau et la fiche dessous, sinon elle reviendrait sur le pillard ; la croix rend cette fiche. Un nom long passe à la ligne ; dès 1164 px, l'urgence s'aligne sur eux et laisse les ressources libres. Le bouton quitté au clavier
   pour un panneau reprend le focus à sa fermeture (`keyboardButton`), jamais après un clic ou un doigt : pressé ainsi, tout
   bouton rend le clavier (`dropPressedFocus`, sur la fenêtre ; `dropPointerFocus` avant l'ouverture d'un panneau), sinon Espace le rejouerait

@@ -1136,7 +1136,7 @@ export function App() {
   /** Petit écran, outil de pose en main : la carte sert à poser, rien ne s'y ouvre sans demande. */
   const placing = compact && tool !== "select";
   const shownLeaf = useRef<SheetId>(undefined);
-  const leaf = heldSheet(nextLeaf, shownLeaf.current, order, (compact && tracing) || (placing && wanted !== nextLeaf));
+  const leaf = heldSheet(nextLeaf, shownLeaf.current, order, (compact && tracing) || (placing && wanted !== "map" && wanted !== nextLeaf));
   shownLeaf.current = leaf;
   /** Choix retenu, annoncé en bas avec son délai jusqu'à ce que le joueur l'ouvre ou quitte l'outil. */
   const held = compact && leaf !== nextLeaf && order.some((s) => s.id === nextLeaf && s.rank === CHOICE) ? nextLeaf : undefined;
@@ -3998,9 +3998,11 @@ export function App() {
   const panelOpen = running && (activePanel !== null || !!stats.selected || !!stats.inspect || multiSelection);
   /** Petit écran : une fiche ou un panneau peut cacher la rangée, le raid se lit dans son titre. L'observer ferme le panneau et la fiche dessous. */
   const raidInTitle = panelOpen && titled && raidTag("panel-raid", () => { closePanel(); actionsRef.current?.clearSelection(); });
+  /** Fenêtre très basse : une page ouverte cache la rangée, le raid se lit dans l'en-tête (`.page-raid`). L'observer range la page, son étiquette la rouvre. */
+  const raidInHeader = low && !panelOpen && raidTag("panel-raid page-raid", () => { openBook(false); ask("map"); });
   const selectionClose = <>{raidInTitle}<button className="panel-close" aria-label="Fermer la sélection" onClick={() => actionsRef.current?.clearSelection()}><Icon name="close" size={18} /></button></>;
   const alerts = <>
-    {!raidInTitle && raidTag("raid-status danger")}
+    {!raidInTitle && raidTag("raid-status danger row-raid")}
     {stats.fireCount > 0 && <span className="danger">Incendie · {stats.fireCount} cases</span>}
   </>;
   const hunger = hungry && <button className="raid-status danger food-shortage" onClick={() => {
@@ -4229,6 +4231,7 @@ export function App() {
           </div>
           <header className="colony-header">
             <div className="colony-heading"><span className="colony-emblem"><Icon name="colony" size={26} /></span><div><span className="eyebrow">{multi ? `Salle ${net?.room ?? ""}` : shownSeed !== null ? `Graine ${shownSeed}` : "Partie solo"}</span><h1>La colonie</h1></div></div>
+            {raidInHeader}
             {/* Le biome vient du sim courant, y compris après « Charger ». */}
             <div className="colony-calendar"><strong>Jour {stats.day}<span>{stats.hour}</span></strong><span>{SEASON_LABELS[stats.season] ?? "?"} · {dayInSeason}/{seasonDays} · <span title="Température extérieure selon la saison, l’heure, la météo et les épisodes de froid ou de chaleur">{stats.temperature === null ? "…" : formatTemperature(stats.temperature)}</span> · {WEATHER_LABELS[stats.weather] ?? "?"} · {BIOME_NAMES[stats.biome as keyof typeof BIOME_NAMES] ?? "?"}</span>{stats.temperatureNotice && <small className="temperature-notice" role="status">{stats.temperatureNotice}</small>}</div>
             <div className="time-controls" aria-label="Vitesse de la partie">

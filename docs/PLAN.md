@@ -684,6 +684,8 @@ est un joueur de plus, présent partout.
   attend dans la rangée : sa languette n'avait plus de place à elle.
   À 390 × 380, les messages d'un raid montaient sur la pause : ils cèdent
   devant l'en-tête sur tout petit écran, l'étiquette du raid et le Journal restent.
+  Une page ouverte cachait cette étiquette, et la pause avec une urgence et un
+  chantier : l'en-tête reste au-dessus d'elle et porte le raid, le jour attend.
 - 2026-12-25 — **Le raid reste écrit sous toute fiche et tout panneau, et un
   appui n'agit que là où il a été posé.** Debout, une fiche cachait la rangée
   et rien ne disait plus le raid, à plusieurs sans pause automatique : son

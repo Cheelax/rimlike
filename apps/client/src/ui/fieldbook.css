@@ -360,6 +360,7 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
   :root[data-row="under"] body:not(:has(.command-drawer)) .prairie { visibility: visible; }
   /* Le raid en cours est dans le titre du panneau qui prend la largeur (`useRaidTitle`). Même hauteur que la croix.
      Il garde sa largeur : c'est un nom long qui passe à la ligne, entier. */
+  .colony-header > button.panel-raid,
   .panel-title > button.panel-raid { flex: 1 0 clamp(90px, 32vw, 120px); min-width: 0; height: 44px; padding: 1px 8px; overflow: hidden; background: #542c28; color: #ffb09b; border: 1px solid #b86447; border-radius: 6px; font-family: "Segoe UI", system-ui, sans-serif; font-size: 11px; line-height: 1.2; text-align: left; }
   .panel-raid strong { display: block; overflow: hidden; color: #ffe4d9; text-overflow: ellipsis; white-space: nowrap; }
   .panel-raid span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
@@ -513,14 +514,20 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
   body:not(:has(.has-panel, .command-drawer, :is(.traveler, .beacon-page)[data-open="true"], .aid-panel)) .status-alerts:has(+ .status-risks) > .status-alarm:has(+ .status-held) { max-width: 84%; }
   /* Page de rencontre ou carnet ouvert : à 155 px du haut, il finissait derrière les commandes. Comme un panneau, il part
      de l'en-tête, sous l'urgence et les chantiers, et s'arrête au-dessus d'elles. Les ressources lui laissent leur place. */
-  body { --leaf-top: 107px; }
+  body { --leaf-top: 107px; --leaf-end: 74px; }
   body:has(.status-alarm, .status-risks) { --leaf-top: 68px; }
-  body .first-steps:is(.traveler, .beacon-page)[data-open="true"], body .first-steps.aid-panel { --leaf: calc(var(--leaf-top) + var(--alert-height, 0px) + var(--risks-height, 0px)); top: var(--leaf); max-height: min(100dvh - var(--leaf) - 74px, max(160px, 45dvh)); }
+  body .first-steps:is(.traveler, .beacon-page)[data-open="true"], body .first-steps.aid-panel { --leaf: calc(var(--leaf-top) + var(--alert-height, 0px) + var(--risks-height, 0px)); top: var(--leaf); max-height: min(100dvh - var(--leaf) - var(--leaf-end), max(160px, 45dvh)); }
   body:not(:has(.has-panel)):has(:is(.traveler, .beacon-page)[data-open="true"], .aid-panel) :is(.resource-strip, .minimap, .tool-hint) { visibility: hidden; }
   body:not(:has(.has-panel)):has(:is(.traveler, .beacon-page)[data-open="true"], .aid-panel) .status-stack { z-index: 11; }
   body:not(:has(.has-panel)):has(:is(.traveler, .beacon-page)[data-open="true"], .aid-panel) .status-alerts { position: fixed; top: var(--leaf-top); left: 8px; right: 8px; display: flex; flex-direction: column; gap: 5px; }
   body:not(:has(.has-panel)):has(:is(.traveler, .beacon-page)[data-open="true"], .aid-panel) .status-risks { position: fixed; top: calc(var(--leaf-top) + var(--alert-height, 0px)); left: 8px; right: 8px; bottom: auto; max-height: clamp(52px, 100dvh - 267px, 96px); }
   body:not(:has(.has-panel)):has(:is(.traveler, .beacon-page)[data-open="true"], .aid-panel) .colony-status > [data-result] { position: fixed; inset: auto 8px 8px; max-width: none; max-height: 60px; padding: 6px 9px; overflow-y: auto; }
+  /* La page cache la rangée : le raid en cours se lit dans l'en-tête, à la place du titre, ou du jour et de la météo
+     quand il n'a qu'une ligne. Sa hauteur ne change pas : rien ne bouge quand le raid arrive. */
+  .page-raid { display: none; grid-area: 1 / 1; }
+  body:not(:has(.has-panel)):has(:is(.traveler, .beacon-page)[data-open="true"], .aid-panel) .page-raid { display: block; }
+  body:not(:has(.has-panel)):has(:is(.traveler, .beacon-page)[data-open="true"], .aid-panel) :is(.row-raid, .colony-header:has(> .page-raid) .colony-heading) { display: none; }
+  body:not(:has(.has-panel)):has(:is(.traveler, .beacon-page)[data-open="true"], .aid-panel):has(.status-alarm, .status-risks) .colony-header:has(> .page-raid) .colony-calendar { display: none; }
   /* Sous une urgence, le titre collant prendrait la place d'une réponse entière : il défile avec elle. */
   body:has(.status-alarm, .status-risks) .first-steps:is(.traveler, .beacon-page) .first-steps-heading { position: static; }
   /* « Carte − » reste où était « Carte + », en bas : en haut, l'en-tête ou les ressources le couvraient. La carte prend
@@ -535,11 +542,17 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
   body { --map: clamp(48px, 100dvh - 96px - var(--shelf), 68px); }
   .minimap { flex-direction: row-reverse; align-items: flex-end; }
 }
-/* Page ouverte, encore plus bas : son titre défile toujours, et avec une urgence et un chantier elle prend l'en-tête, comme un panneau. */
+/* Page ouverte, encore plus bas : son titre défile toujours. Avec une urgence et un chantier, l'en-tête se réduit à la hauteur
+   de ses boutons : la pause, les vitesses et le raid restent sous le doigt, rien n'est posé sur eux. */
 @media (max-width: 560px) and (max-height: 400px) {
   body .first-steps:is(.traveler, .beacon-page) .first-steps-heading { position: static; }
-  body:not(:has(.has-panel)):has(:is(.traveler, .beacon-page)[data-open="true"], .aid-panel):has(.status-alarm):has(.status-risks) { --leaf-top: 8px; }
-  body:not(:has(.has-panel)):has(:is(.traveler, .beacon-page)[data-open="true"], .aid-panel):has(.status-alarm):has(.status-risks) .colony-header { visibility: hidden; }
+  body:not(:has(.has-panel)):has(:is(.traveler, .beacon-page)[data-open="true"], .aid-panel):has(.status-alarm):has(.status-risks) { --leaf-top: 54px; --leaf-end: 70px; }
+  body:not(:has(.has-panel)):has(:is(.traveler, .beacon-page)[data-open="true"], .aid-panel):has(.status-alarm):has(.status-risks) .colony-header { top: 4px; height: 46px; padding: 0 10px; }
+}
+/* Un choix annoncé en plus, sur moins de 361 px : il ne resterait pas une réponse entière. L'en-tête attend. */
+@media (max-width: 560px) and (max-height: 360px) {
+  body:not(:has(.has-panel)):has(:is(.traveler, .beacon-page)[data-open="true"], .aid-panel):has(.status-alarm + .status-held):has(.status-risks) { --leaf-top: 8px; }
+  body:not(:has(.has-panel)):has(:is(.traveler, .beacon-page)[data-open="true"], .aid-panel):has(.status-alarm + .status-held):has(.status-risks) .colony-header { visibility: hidden; }
 }
 /* Téléphone couché : la colonne de droite porte le feuillet ou le panneau, sur toute
    la hauteur libre. La carte, les étiquettes et les messages gardent la gauche. */
