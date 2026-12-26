@@ -244,10 +244,14 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   serait couverte. Écran debout d'au moins 600 px de haut sans panneau (`TALL`), les autres alertes montent sur leur ligne (`lifted`), et celle qui
   arrive ne déplace ni la faim ni le délai. Ailleurs, elles suivent le choix et se lisent en défilant. Une alerte ou un rappel
   qui passe avant les rencontres s'ajoute à `ahead`, jamais directement à la rangée. Une nouvelle page s'ajoute à `encounterTags`.
-- Partie neuve, petit écran debout : `Renderer.frameGroup` place les colons de départ hors de « Premiers pas » (`guideRects`) pendant
-  1,5 s, le temps que le HUD se pose. Un geste ou un chargement y met fin (`opening`) ; une reprise n'y passe jamais.
-  Un doigt encore posé à la première image l'empêche (`pressed`), sauf s'il l'était sur la salle d'attente du multijoueur. Un appui, une flèche
-  ou la molette déjà finis n'y changent rien : la première image recentre la vue de toute façon.
+- Partie neuve, petit écran debout : `opening.ts` garde les colons de départ visibles, hors de « Premiers pas » ou d'une fiche (`guideRects`), pendant
+  1,5 s, le temps que le HUD se pose. S'ils le sont déjà, la vue ne bouge pas (`Renderer.shows`). Jamais de saut sous un doigt posé. Un appui n'y met pas fin,
+  même à cheval sur la première image : la fiche qu'il ouvre arrête l'horloge, et sa fermeture donne lieu à une dernière lecture. Y mettent fin : glisser,
+  pincer, la molette, les flèches, un chargement, et toute commande qui déplace la vue, reconnue à la vue elle-même (`sameView`), donc sans rien à y ajouter.
+  Un doigt posé sur la salle d'attente du multijoueur ne compte pas.
+- Partie interrompue reprise : la copie de secours porte la vue du joueur (`Rescue.view`), réécrite au moment où il part (`saveRescueView`), donc sans le
+  Worker et jamais sur la copie d'un autre onglet. Elle revient dès la première image. Absente ou hors de la carte (`validView`), `opening.ts` cadre toute
+  la colonie sur tous les écrans, en reculant jusqu'au zoom 1, sinon son groupe le plus serré (`colonyGroups`). Une sauvegarde du joueur ne porte pas de vue.
 - « Petit écran » veut dire `ui/compact.ts::COMPACT` : 760 px de large au plus, ou 500 px de
   haut au plus (téléphone couché, feuillets et panneaux à droite, carte à gauche). Les feuilles
   de style reprennent ce texte tel quel, un test le vérifie.

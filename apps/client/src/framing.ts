@@ -10,9 +10,27 @@ const FX_ONE = 256;
  * 16 px de haut en 1440×900 et son nom est affiché (seuil de `Renderer.ts` à 1,6).
  */
 export const START_ZOOM = 3;
+/** Bornes du zoom de la caméra. */
+export const MIN_ZOOM = 0.4, MAX_ZOOM = 8;
 
 /** Élévation de la caméra au-dessus du sol, en radians. */
 export const CAMERA_ELEVATION = (55 * Math.PI) / 180;
+
+/** Vue du joueur : point visé, en cases, zoom, et quarts de tour de la boussole. */
+export interface View { readonly x: number; readonly z: number; readonly zoom: number; readonly turns: number }
+
+/** Une vue relue d'un stockage, si la caméra peut la reprendre sur une carte de `size` cases de côté. */
+export function validView(value: unknown, size: number): View | undefined {
+  const { x, z, zoom, turns } = (value ?? {}) as View;
+  const within = (n: unknown, min: number, max: number) => typeof n === "number" && n >= min && n <= max;
+  return within(x, 0, size) && within(z, 0, size) && within(zoom, MIN_ZOOM, MAX_ZOOM) && Number.isSafeInteger(turns)
+    ? { x, z, zoom, turns } : undefined;
+}
+
+/** La même vue, au tremblement d'un appui près : le doigt qui se pose traîne la carte de quelques pixels. */
+export function sameView(a: View, b: View): boolean {
+  return a.zoom === b.zoom && a.turns === b.turns && Math.hypot(a.x - b.x, a.z - b.z) < 0.5;
+}
 
 /** Haut et bas, en pixels CSS, de la bande de carte qu'aucun feuillet ne couvre, et sa limite droite si le feuillet est à côté. */
 export type ClearBand = readonly [top: number, bottom: number, right?: number];
@@ -66,6 +84,18 @@ export function freeSpot(x: number, y: number, half: number, width: number, heig
  */
 const DRAWN = { side: 0.39, top: 0.38, bottom: 0.48 };
 
+/** Tient dans le cadre de la carte, sans toucher `blocked`. */
+export function standsClear(box: Rect, width: number, height: number, blocked: readonly Rect[]): boolean {
+  return box.x >= FRAME && box.y >= FRAME && box.x + box.width <= width - FRAME && box.y + box.height <= height - FRAME
+    && !blocked.some((b) => overlaps(b, box));
+}
+
+/** Personnage dessiné, le milieu du corps en `x`, `y`, avec `spread` px de plus autour de lui. */
+export function drawnBox(x: number, y: number, pxPerTile: number, spread: readonly [x: number, y: number]): Rect {
+  const side = DRAWN.side * pxPerTile + spread[0], top = DRAWN.top * pxPerTile + spread[1];
+  return { x: x - side, y: y - top, width: 2 * side, height: top + DRAWN.bottom * pxPerTile + spread[1] };
+}
+
 /** Part de `box` hors de l'interface, sur une grille de 8 × 8 points. */
 function shown(box: Rect, blocked: readonly Rect[]): number {
   const over = blocked.filter((b) => overlaps(b, box));
@@ -96,8 +126,8 @@ export function sharedSpot(x: number, y: number, half: number, pxPerTile: number
   for (let v = 0; v <= height; v += 4) vs.push(v);
   let best: readonly [number, number] | null = null, seen = -1, most = 0, near = 0;
   for (const v of vs) for (const u of us) {
-    const box = { x: u - side, y: v - top, width: 2 * side, height: top + bottom };
-    if (box.x < FRAME || box.y < FRAME || u + side > width - FRAME || v + bottom > height - FRAME || after.some((b) => overlaps(b, box))) continue;
+    const box = drawnBox(u, v, pxPerTile, spread);
+    if (!standsClear(box, width, height, after)) continue;
     const part = shown(box, during);
     if (part < seen) continue;
     const room = Math.min(half, roomAt(u, v, width, height, during)), far = Math.hypot(u - x, v - y);
@@ -150,9 +180,16 @@ export function colonyCenter(pawns: Int32Array, animals: Int32Array): { x: numbe
 /** Un groupe à cadrer entier : son milieu et ses demi-étendues, en cases. */
 export interface Group { readonly x: number; readonly z: number; readonly halfX: number; readonly halfZ: number }
 
-/** Les colons d'une colonie qui en a. */
-export function colonyGroup(pawns: Int32Array, animals: Int32Array): Group {
-  const { xs, zs } = colonists(pawns, animals);
-  const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
-  return { x: (x0 + x1) / 2, z: (z0 + z1) / 2, halfX: (x1 - x0) / 2, halfZ: (z1 - z0) / 2 };
+/** Tous les colons, puis sans le plus éloigné des autres, jusqu'au dernier : ce qu'il faut essayer de montrer, dans l'ordre. */
+export function colonyGroups(pawns: Int32Array, animals: Int32Array): Group[] {
+  const { xs, zs } = colonists(pawns, animals), groups: Group[] = [];
+  while (xs.length) {
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+    groups.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, halfX: (x1 - x0) / 2, halfZ: (z1 - z0) / 2 });
+    const x = xs.reduce((sum, v) => sum + v, 0) / xs.length, z = zs.reduce((sum, v) => sum + v, 0) / zs.length;
+    const far = xs.map((v, i) => Math.hypot(v - x, zs[i] - z)), last = far.indexOf(Math.max(...far));
+    xs.splice(last, 1);
+    zs.splice(last, 1);
+  }
+  return groups;
 }

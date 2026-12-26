@@ -1,4 +1,5 @@
 import { restoreFact, type Keepsake } from "./album";
+import { validView, type View } from "./framing";
 
 export const LIMIT = 24;
 const PREFIX = "rimlike.album.v1.";
@@ -75,11 +76,19 @@ export interface Rescue {
   readonly pins: Keepsake[];
   readonly seed: number | null;
   readonly day: number;
+  /** Vue du joueur sur cette partie. Absente des copies d'avant, ou si elle n'est pas lisible. */
+  readonly view?: View;
 }
 
 /** Copie automatique d'une partie solo jamais enregistrée : sa clé est à elle, la sauvegarde du joueur n'est pas touchée. */
-export function saveRescue(store: Storage, { data, pins, seed, day }: Rescue) {
-  store.setItem(RESCUE, JSON.stringify({ data, pins: encode(pins), seed, day }));
+export function saveRescue(store: Storage, { data, pins, seed, day, view }: Rescue) {
+  store.setItem(RESCUE, JSON.stringify({ data, pins: encode(pins), seed, day, view }));
+}
+
+/** Départ du joueur : sa dernière vue sur la copie `data`, sans attendre le Worker. Celle d'un autre onglet n'est pas touchée. */
+export function saveRescueView(store: Storage, data: string, view: View, size: number) {
+  const copy = readRescue(store, size);
+  if (copy?.data === data) saveRescue(store, { ...copy, view });
 }
 
 export function dropRescue(store: Storage) {
@@ -122,12 +131,12 @@ export function storageAdvice(error: unknown) {
   return keep + "Réessayez par Menu, puis Sauvegarder.";
 }
 
-/** null sans copie, ou si elle est illisible. */
-export function readRescue(store: Storage): Rescue | null {
+/** null sans copie, ou si elle est illisible. `size` : côté de la carte, dont une vue ne sort pas. */
+export function readRescue(store: Storage, size: number): Rescue | null {
   try {
-    const { data, pins, seed, day } = JSON.parse(store.getItem(RESCUE) ?? "null");
+    const { data, pins, seed, day, view } = JSON.parse(store.getItem(RESCUE) ?? "null");
     if (typeof data !== "string" || !Number.isSafeInteger(day)) return null;
-    return { data, pins: decodePins(pins), seed: Number.isSafeInteger(seed) ? seed : null, day };
+    return { data, pins: decodePins(pins), seed: Number.isSafeInteger(seed) ? seed : null, day, view: validView(view, size) };
   } catch {
     return null;
   }

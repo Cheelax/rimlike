@@ -378,10 +378,11 @@ const fixedRects = () => rects(".first-steps, .relief-panel, .command-dock, .min
 
 /**
  * Petit écran debout, partie neuve : ce que les colons de départ évitent, messages compris (`during`), puis sans eux
- * (`after`). Null si « Premiers pas » n'y est pas, ou téléphone couché, où il tient la droite : le centre est libre.
+ * (`after`). Null sans « Premiers pas » ni fiche ouverte, ou téléphone couché, où ils tiennent la droite : le centre est
+ * libre. `always` : partie reprise, dont les colons dispersés se cadrent sur tous les écrans.
  */
-export function guideRects(): { readonly during: Rect[]; readonly after: Rect[] } | null {
-  if (!query().matches || window.matchMedia(SIDEWAYS).matches || !document.querySelector(GUIDE)) return null;
+export function guideRects(always = false): { readonly during: Rect[]; readonly after: Rect[] } | null {
+  if (!always && (!query().matches || window.matchMedia(SIDEWAYS).matches || !document.querySelector(GUIDE + ", .has-panel"))) return null;
   const after = fixedRects();
   return { during: [...rects(".toast, .notice"), ...after], after };
 }

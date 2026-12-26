@@ -670,6 +670,15 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-26 — **Un appui n'est pas un déplacement, et une partie reprise rend
+  sa vue.** Le cadrage de départ s'arrêtait au premier doigt posé : un appui
+  entre la première image et le cadrage laissait les colons sous « Premiers
+  pas », ou sous la fiche qu'il ouvrait. Il ne s'arrête plus que si la vue est
+  déplacée. Écarté : ne protéger que cet intervalle, la fiche aurait encore
+  couvert les colons. La copie de secours garde la vue du joueur, dans
+  l'enveloppe locale et non dans le snapshot. Sans elle, la caméra visait le
+  milieu de colons dispersés, donc souvent personne. Écarté : la vue dans les
+  sauvegardes du joueur, que rien ne réclame.
 - 2026-12-26 — **Un appui fini n'est plus un geste en cours, et un délai ne
   couvre plus une alerte.** Tout appui pendant le chargement supprimait le
   cadrage de départ : un joueur pressé retrouvait ses colons sous « Premiers

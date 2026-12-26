@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { bandShift, CAMERA_ELEVATION, type ClearBand, colonyCenter, colonyGroup, freeSpot, keepInside, noteTop, overlaps, type Rect, sideShift, START_ZOOM, zoomAround } from "../src/framing";
+import { bandShift, CAMERA_ELEVATION, type ClearBand, colonyCenter, colonyGroups, freeSpot, keepInside, noteTop, overlaps, type Rect, sideShift, START_ZOOM, zoomAround } from "../src/framing";
 import { FACTION } from "../src/render/terrain";
 import { PAWN_STRIDE, Renderer } from "../src/render/Renderer";
 
@@ -23,6 +23,14 @@ describe("cadrage de départ", () => {
     ]);
     const animals = Int32Array.from([5, 0, 0, 6, 0, 0]);
     expect(colonyCenter(pawns, animals)).toEqual({ x: 62, z: 42 });
+  });
+
+  it("essaie toute la colonie, puis sans le plus éloigné, jusqu'au dernier", () => {
+    const pawns = Int32Array.from([...pawn(1, 10, 10), ...pawn(2, 40, 12), ...pawn(3, 12, 10), ...pawn(4, 0, 0, FACTION.Raider)]);
+    expect(colonyGroups(pawns, new Int32Array())).toEqual([
+      { x: 25, z: 11, halfX: 15, halfZ: 1 }, { x: 11, z: 10, halfX: 1, halfZ: 0 }, expect.objectContaining({ z: 10, halfX: 0, halfZ: 0 }),
+    ]);
+    expect(colonyGroups(Int32Array.from(pawn(4, 3, 3, FACTION.Raider)), new Int32Array())).toEqual([]);
   });
 
   it("ne cadre rien sans colon", () => {
@@ -51,7 +59,7 @@ describe("partie neuve sur petit écran", () => {
     const view = Object.assign(Object.create(Renderer.prototype), {
       camera, viewportWidth: width, viewportHeight: height, targetAzimuth: 0, controls: { target, minZoom: 0.4, maxZoom: 8 }, clearBand: () => null, applyCameraOrbit: () => {},
     }) as Renderer;
-    view.frameGroup(colonyGroup(Int32Array.from(tiles.flatMap(([x, z], id) => pawn(id, x, z))), new Int32Array()), during, after);
+    view.frameGroup(colonyGroups(Int32Array.from(tiles.flatMap(([x, z], id) => pawn(id, x, z))), new Int32Array()), during, after);
     const px = camera.zoom * height / 48;
     return { zoom: camera.zoom, drawn: tiles.map(([x, z]) => {
       const feet = height / 2 + (z - target.z) * px * Math.sin(CAMERA_ELEVATION);
@@ -78,46 +86,6 @@ describe("partie neuve sur petit écran", () => {
     expect(drawn.some((colonist) => strip.some((b) => overlaps(b, colonist)))).toBe(false);
     const all = [box(0, 0, 390, 844)];
     expect(opened(390, 844, tiles, all, all).zoom).toBe(0);
-  });
-
-  it("seulement au départ d'une partie, et plus après un geste ou un chargement", () => {
-    const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
-    expect(app).toContain("if (!resuming && !pressed.size && f.tick < 60) opening = {");
-    expect(app.match(/opening = \{/g)).toHaveLength(1);
-    expect(app).toContain("const unwatch = () => { watched = opening = null; };");
-    expect(app).toMatch(/freshSim = true;\n        opening = null;/);
-    expect(app).toContain("if (now >= opening.until) opening = null;");
-  });
-
-  it("pas sous un doigt encore posé à la première image, mais après un geste déjà fini", () => {
-    const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
-    expect(app).toContain('[["pointerdown", press], ["pointerup", lift], ["pointercancel", lift]] as const');
-    // Les deux écouteurs et la condition de départ, exécutés tels qu'ils sont écrits.
-    const run = {
-      down: /const press = \(e: PointerEvent\) => \{([^]*?)\n    \};/.exec(app)![1],
-      up: /const lift = \(e: PointerEvent\) => \{ (.*) \};/.exec(app)![1],
-    }, [, starts] = /if \((!resuming[^{]*)\) opening = \{/.exec(app)!;
-    const opens = (events: readonly (readonly [keyof typeof run, number])[], { lobby = false, resuming = false, tick = 0 } = {}) => {
-      const state = { pressed: new Set<number>(), resuming, f: { tick }, document: { querySelector: (s: string) => s === ".overlay" && lobby ? {} : null } };
-      for (const [type, pointerId] of events) new Function("state", "e", `with (state) {${run[type]}\n}`)(state, { pointerId });
-      return new Function("state", `with (state) { return ${starts}; }`)(state) as boolean;
-    };
-    expect(opens([])).toBe(true);
-    // Doigt gardé posé : la vue ne saute ni pendant ni après son glisser.
-    expect(opens([["down", 5]])).toBe(false);
-    // Appui bref, puis seconde et troisième touches de « Partie solo » : les colons sont montrés.
-    expect(opens([["down", 5], ["up", 5]])).toBe(true);
-    expect(opens([["down", 5], ["up", 5], ["down", 6], ["up", 6]])).toBe(true);
-    // Deux doigts, un seul levé ou repris par le système : l'autre tient encore la carte.
-    expect(opens([["down", 5], ["down", 6], ["up", 5]])).toBe(false);
-    expect(opens([["down", 5], ["down", 6], ["up", 5], ["up", 6]])).toBe(true);
-    // Le doigt qui a pressé « Partie solo » se lève sans avoir été vu posé.
-    expect(opens([["up", 4]])).toBe(true);
-    // Salle d'attente : « Démarrer », ou un doigt resté posé sur elle, ne tient pas la carte.
-    expect(opens([["down", 5]], { lobby: true })).toBe(true);
-    // Reprise et partie déjà lancée : comme avant.
-    expect(opens([], { resuming: true })).toBe(false);
-    expect(opens([], { tick: 60 })).toBe(false);
   });
 });
 

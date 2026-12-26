@@ -42,12 +42,13 @@ import { TravelerPage } from "./TravelerPage";
 import { aidClock, aidComparison, aidLapsed, aidPage, aidPhrase, aidTime, aidRows, medicReasons, recordSent } from "./aidTiming";
 import { raidNotice } from "./raidStatus";
 import { idleContext } from "./idleContext";
-import { colonyCenter, colonyGroup, keepInside, noteTop, START_ZOOM, type Group, type Rect } from "./framing";
+import { colonyCenter, colonyGroups, keepInside, noteTop, START_ZOOM, type Rect } from "./framing";
+import { Opening } from "./opening";
 import { addToast, pruneToasts, toastLabel, visibleToasts, withoutPage, type QueuedToast } from "./toastQueue";
 import { colonyLost, craftingPlan, emptyFoodStocks, hasShelter, hasShelterPlans, FIRST_STEPS, loadFirstSteps, nextStep, saveFirstSteps, type FirstStepId } from "./firstSteps";
 import { AlbumPage } from "./AlbumPage";
 import { keepsakes, type Keepsake } from "./album";
-import { loadLocal, readRescue, savePlayer, saveRescue, storageAdvice, type Rescue } from "./pins";
+import { loadLocal, readRescue, savePlayer, saveRescue, saveRescueView, storageAdvice, type Rescue } from "./pins";
 import { JournalPanel, type JournalEntry, type JournalFilter } from "./JournalPanel";
 import { Minimap, type MinimapHandle } from "./Minimap";
 import { decodeResearch, researchPercent, TECH_METALLURGY, TECHS } from "./research";
@@ -199,8 +200,6 @@ const WAY_BACK = "Pour entrer dans le monde : « Monde », puis « Retour au mon
 const RESCUE_FAILED = "Copie de secours impossible";
 /** Durée du rappel « Appuyez sur ? pour l'aide » (première partie solo, `shortcuts.ts`). */
 const HELP_HINT_MS = 4000;
-/** Partie neuve : l'interface est en place après deux lectures du HUD, une toutes les 500 ms. */
-const OPENING_MS = 1500;
 /** Contrat avec `pawn::Job::code()` : la crise de moral. */
 const JOB_BREAK = 14;
 /** Le Journal ne garde que les événements les plus récents (mission §3). */
@@ -1377,7 +1376,7 @@ export function App() {
   const homeVisible = session === null && worldSession === null;
   /** Partie solo interrompue sans sauvegarde, proposée à l'accueil. */
   const interrupted = useMemo(() => {
-    try { return homeVisible ? readRescue(localStorage) : null; }
+    try { return homeVisible ? readRescue(localStorage, MAP_SIZE) : null; }
     catch { return null; } // stockage refusé par le navigateur
   }, [homeVisible]);
 
@@ -1492,6 +1491,8 @@ export function App() {
     /** Tick du départ ou de la dernière sauvegarde du joueur ; null : au prochain `frame`. */
     let savedTick: number | null = null;
     let rescueTick = -1;
+    /** Copie de secours de la partie affichée : seule celle-là reçoit la vue du joueur à son départ. */
+    let rescueData = resuming?.data ?? "";
     let rescueFailed = false;
     showSeed(currentSeed);
     let disposed = false;
@@ -1568,13 +1569,10 @@ export function App() {
     let lastFrame: FrameMessage | null = null;
     /** Vrai dès que la caméra a été cadrée sur les colons, une fois par partie ouverte. */
     let framedOnColony = false;
-    /**
-     * Partie neuve : colons de départ à garder hors de « Premiers pas » le temps que l'interface se pose (`until`, fixé à
-     * la première image). `seen` : l'interface déjà évitée. Un geste du joueur ou un chargement y met fin.
-     */
-    let opening: { readonly group: Group; until: number; seen: string } | null = null;
-    /** Doigts encore posés. À la première image, `opening` ne naît pas sous l'un d'eux ; un appui déjà fini n'y change rien. */
-    const pressed = new Set<number>();
+    /** Copie de secours sans vue à reprendre : ses colons, dispersés, se cadrent sur tous les écrans. */
+    let scattered = false;
+    /** Colons à garder à l'écran le temps que l'interface se pose. Déplacer la vue ou charger une partie y met fin, pas un appui. */
+    const opening = new Opening(renderer);
     let shelter: boolean | undefined;
     let firstStepsOverlays: { zones: Uint8Array; designations: Uint8Array } | null = null;
     firstStepsCompletedRef.current = [];
@@ -1995,16 +1993,21 @@ export function App() {
             loading = true;
           } catch {
             resuming = undefined;
+            rescueData = "";
             flash("Copie de secours illisible");
           }
         }
         if (!framedOnColony) {
           const center = colonyCenter(f.pawns, f.animals);
-          if (center) {
+          if (resuming?.view) {
+            // Dès maintenant, pas une fois la copie lue : un geste fait entre-temps reste au joueur.
+            renderer.setView(resuming.view);
+            framedOnColony = true;
+          } else if (center) {
             renderer.frameOn(center.x, center.z, START_ZOOM);
             framedOnColony = true;
-            // Une copie de secours s'ouvre ensuite à sa place, et une partie reprise a déjà couru.
-            if (!resuming && !pressed.size && f.tick < 60) opening = { group: colonyGroup(f.pawns, f.animals), until: 0, seen: "" };
+            // Une copie de secours s'ouvre ensuite à sa place, et une partie déjà en cours a déjà couru.
+            if (!resuming && (scattered || f.tick < 60)) opening.start(colonyGroups(f.pawns, f.animals)[0], scattered);
           }
         }
         refreshFirstSteps();
@@ -2134,9 +2137,14 @@ export function App() {
       },
       onLoaded: (failure) => {
         loading = false;
-        const rescued = resuming !== undefined;
+        const rescued = resuming;
         resuming = undefined;
         if (failure !== undefined) {
+          // La partie neuve reste à l'écran : ses colons, et rien d'elle dans la copie.
+          if (rescued) {
+            framedOnColony = false;
+            rescueData = "";
+          }
           flash(`Chargement impossible : ${failure}`);
           return;
         }
@@ -2157,11 +2165,15 @@ export function App() {
         ask(undefined);
         showSent(sentRef.current = {});
         freshSim = true;
-        opening = null;
+        opening.end();
         // Une partie interrompue n'est toujours pas sauvegardée par le joueur.
         savedTick = rescued ? 0 : null;
         rescueTick = -1;
-        if (rescued) framedOnColony = false;
+        if (!rescued) rescueData = "";
+        else if (!rescued.view) {
+          framedOnColony = false;
+          scattered = true;
+        }
         applySelection([]);
         setToasts([]);
         flash(loadingAlbum?.warning || (rescued ? "Partie interrompue reprise" : "Partie chargée"));
@@ -2220,17 +2232,22 @@ export function App() {
      * la première image fait mesurer (`fitHud`). Le joueur qui reprend la main entre-temps garde sa vue.
      */
     let watched: { readonly id: number; frames: number } | null = null;
-    const unwatch = () => { watched = opening = null; };
+    const unwatch = (e: PointerEvent | WheelEvent | KeyboardEvent) => {
+      watched = null;
+      // Un appui ou une touche de commande ne déplacent pas la vue.
+      if (e.type === "wheel" || "key" in e && e.key.startsWith("Arrow")) opening.end();
+    };
     for (const type of ["pointerdown", "wheel", "keydown"] as const) {
       window.addEventListener(type, unwatch, true);
       cleanups.push(() => window.removeEventListener(type, unwatch, true));
     }
     const press = (e: PointerEvent) => {
       // Un doigt posé sur la salle d'attente du multijoueur ne tient pas la carte.
-      if (!document.querySelector(".overlay")) pressed.add(e.pointerId);
+      if (!document.querySelector(".overlay")) opening.press(e);
     };
-    const lift = (e: PointerEvent) => { pressed.delete(e.pointerId); };
-    for (const [type, fn] of [["pointerdown", press], ["pointerup", lift], ["pointercancel", lift]] as const) {
+    const slide = (e: PointerEvent) => opening.slide(e);
+    const lift = (e: PointerEvent) => opening.lift(e);
+    for (const [type, fn] of [["pointerdown", press], ["pointermove", slide], ["pointerup", lift], ["pointercancel", lift]] as const) {
       window.addEventListener(type, fn, true);
       cleanups.push(() => window.removeEventListener(type, fn, true));
     }
@@ -2250,15 +2267,8 @@ export function App() {
       if (now - hudAt > 100) {
         hudAt = now;
         hud = hudRects();
-        if (opening) {
-          opening.until ||= now + OPENING_MS;
-          const free = now < opening.until ? guideRects() : null, seen = JSON.stringify(free);
-          if (now >= opening.until) opening = null;
-          else if (free && seen !== opening.seen) {
-            opening.seen = seen;
-            renderer.frameGroup(opening.group, free.during, free.after);
-          }
-        }
+        const { animals } = lastFrame;
+        opening.tick(now, document.querySelector(".has-panel") !== null, guideRects, () => colonyGroups(curPawns, animals));
       }
       if (watched && --watched.frames === 0) {
         const raider = buildEventFocusCtx().pawnById(watched.id);
@@ -2454,7 +2464,8 @@ export function App() {
         if (disposed || !unsaved()) return;
         const offset = (f.timeOfDay - f.tick % f.ticksPerDay + f.ticksPerDay) % f.ticksPerDay;
         saveRescue(localStorage, {
-          data: bytesToBase64(bytes), pins: localPins.current, seed: currentSeed, day: gameDay(f.tick, f.ticksPerDay, offset),
+          data: rescueData = bytesToBase64(bytes), pins: localPins.current, seed: currentSeed, day: gameDay(f.tick, f.ticksPerDay, offset),
+          view: renderer.view(),
         });
         rescueTick = f.tick;
         rescueFailed = false;
@@ -2465,13 +2476,20 @@ export function App() {
         setStorageFailure({ title: RESCUE_FAILED, text: storageAdvice(e) });
       }
     };
+    /** Au départ du joueur : la copie suit le Worker et peut ne pas aboutir, la vue s'écrit tout de suite. */
+    const keepLeaving = () => {
+      if (!unsaved()) return;
+      try { saveRescueView(localStorage, rescueData, renderer.view(), MAP_SIZE); }
+      catch { /* la copie déjà écrite reste entière, avec sa vue */ }
+      void keepRescue();
+    };
     if (!isMulti) {
       const timer = window.setInterval(() => void keepRescue(), RESCUE_EVERY_MS);
-      const hidden = () => { if (document.hidden) void keepRescue(); };
+      const hidden = () => { if (document.hidden) keepLeaving(); };
       // Rechargement, retour arrière ou fermeture : le navigateur demande confirmation, rien n'est retenu de force.
       const leaving = (e: BeforeUnloadEvent) => {
         if (!unsaved()) return;
-        void keepRescue();
+        keepLeaving();
         e.preventDefault();
         e.returnValue = true; // anciens Chromium
       };

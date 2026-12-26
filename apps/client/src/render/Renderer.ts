@@ -5,7 +5,7 @@ import { stackPlates } from "./stacks";
 import groveUrl from "./grove.webp";
 import soilUrl from "./soil.webp";
 import { Portraits, portraitIndex, Structures } from "./illustrations";
-import { bandShift, CAMERA_ELEVATION, freeSpot, sharedSpot, sideShift, START_ZOOM, zoomAround, type ClearBand, type Group, type Rect } from "../framing";
+import { bandShift, CAMERA_ELEVATION, drawnBox, freeSpot, MAX_ZOOM, MIN_ZOOM, sharedSpot, sideShift, standsClear, START_ZOOM, zoomAround, type ClearBand, type Group, type Rect, type View } from "../framing";
 import { hatch, NOTE_HEIGHT, NOTE_WIDTH, paintNote, placeNote, type Side } from "./annotations";
 import { Ground } from "./ground";
 import * as THREE from "three";
@@ -64,6 +64,9 @@ export { PAWN_FLAGS };
 const NAME_LABEL_MIN_ZOOM = 1;
 /** Cases visibles verticalement au zoom 1 (`resize`). */
 const VIEW_HEIGHT = 48;
+/** Place d'un groupe autour de son milieu, en px, avec une marge. */
+const spreadOf = (group: Group, pxPerTile: number) =>
+  [(group.halfX + 0.15) * pxPerTile, (group.halfZ * Math.sin(CAMERA_ELEVATION) + 0.15) * pxPerTile] as const;
 /**
  * Repère au sol sous chaque pawn, coloré par faction : lecture tactique d'un
  * raid même dézoomé. Le colon sélectionné garde en plus son anneau jaune.
@@ -424,8 +427,8 @@ export class Renderer {
     this.controls = new MapControls(this.camera, host);
     this.controls.enableRotate = false;
     this.controls.screenSpacePanning = false;
-    this.controls.minZoom = 0.4;
-    this.controls.maxZoom = 8;
+    this.controls.minZoom = MIN_ZOOM;
+    this.controls.maxZoom = MAX_ZOOM;
     this.controls.zoomToCursor = true;
     this.controls.listenToKeyEvents(window); // flèches : déplacement
     this.controls.keyPanSpeed = 24;
@@ -1216,18 +1219,46 @@ export class Renderer {
   }
 
   /**
-   * Partie neuve : le groupe entier hors de l'interface, au plus près du milieu de l'écran. `during` et `after` : comme
-   * `sharedSpot`. Il recule un peu si la place manque. Sans place, la vue ne bouge pas.
+   * Le premier de `groups` qui tient entier hors de l'interface, au plus près du milieu de l'écran. `during` et `after` :
+   * comme `sharedSpot`. La vue recule si la place manque, jusqu'à `least`. Sans place, elle ne bouge pas.
    */
-  frameGroup(group: Group, during: readonly Rect[], after: readonly Rect[]): void {
-    for (const zoom of [START_ZOOM, 2.4, 1.95, 1.6]) {
-      const pxPerTile = zoom * this.viewportHeight / VIEW_HEIGHT, body = 0.4 * pxPerTile, gap = 0.15 * pxPerTile;
+  frameGroup(groups: readonly Group[], during: readonly Rect[], after: readonly Rect[], least = 1.6): void {
+    for (const group of groups) for (const zoom of [START_ZOOM, 2.4, 1.95, 1.6, 1.2, 1]) {
+      if (zoom < least) break;
+      const pxPerTile = zoom * this.viewportHeight / VIEW_HEIGHT, body = 0.4 * pxPerTile;
       const spot = sharedSpot(this.viewportWidth / 2, this.viewportHeight / 2 - body, 0, pxPerTile, this.viewportWidth, this.viewportHeight, during, after,
-        [group.halfX * pxPerTile + gap, group.halfZ * pxPerTile * Math.sin(CAMERA_ELEVATION) + gap]);
+        spreadOf(group, pxPerTile));
       if (!spot) continue;
       this.frameOn(group.x, group.z, zoom, [spot[1] + body, spot[1] + body, 2 * spot[0]]);
       return;
     }
+  }
+
+  /** Vrai si le groupe est déjà entier à l'écran, au zoom de départ et hors de l'interface : rien à recadrer. */
+  shows(group: Group, hud: readonly Rect[]): boolean {
+    if (this.camera.zoom !== START_ZOOM) return false;
+    const pxPerTile = START_ZOOM * this.viewportHeight / VIEW_HEIGHT;
+    // L'inverse de `focusOn`.
+    const sin = Math.sin(this.targetAzimuth), cos = Math.cos(this.targetAzimuth);
+    const dx = group.x - this.controls.target.x, dz = group.z - this.controls.target.z;
+    const u = this.viewportWidth / 2 + (cos * dx - sin * dz) * pxPerTile;
+    const v = this.viewportHeight / 2 + (sin * dx + cos * dz) * pxPerTile * Math.sin(CAMERA_ELEVATION);
+    return standsClear(drawnBox(u, v - 0.4 * pxPerTile, pxPerTile, spreadOf(group, pxPerTile)), this.viewportWidth, this.viewportHeight, hud);
+  }
+
+  /** La vue du joueur, à garder avec sa partie. */
+  view(): View {
+    const { x, z } = this.controls.target;
+    return { x, z, zoom: this.camera.zoom, turns: Math.round(this.targetAzimuth / (Math.PI / 2)) };
+  }
+
+  /** Reprend une vue telle quelle, sans tenir compte de l'interface ni tourner à l'écran. */
+  setView({ x, z, zoom, turns }: View): void {
+    this.azimuth = this.targetAzimuth = turns * Math.PI / 2;
+    this.camera.zoom = zoom;
+    this.camera.updateProjectionMatrix();
+    this.controls.target.set(x, 0, z);
+    this.applyCameraOrbit();
   }
 
   /** Bande de carte libre, fournie par l'interface ; null : tout l'écran. */

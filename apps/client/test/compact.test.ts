@@ -107,21 +107,25 @@ describe("interface évitée par les étiquettes de la carte", () => {
   });
 });
 
-it("partie neuve : ce que les colons évitent, seulement debout et avec « Premiers pas »", () => {
+it("partie neuve : ce que les colons évitent, seulement debout et avec « Premiers pas » ou une fiche", () => {
   const at = (y: number) => ({ style: {}, getBoundingClientRect: () => ({ x: 8, y, width: 299, height: 40 }) });
-  const read = (compact: boolean, sideways: boolean, guide: boolean) => {
+  const read = (compact: boolean, sideways: boolean, guide: boolean, always = false, fiche = false) => {
     vi.stubGlobal("window", { matchMedia: (text: string) => ({ matches: text === COMPACT ? compact : sideways }) });
     vi.stubGlobal("getComputedStyle", () => ({ visibility: "" }));
     vi.stubGlobal("document", {
-      querySelector: (s: string) => s.startsWith(".first-steps:not(") && guide ? {} : null,
+      querySelector: (s: string) => s.startsWith(".first-steps:not(") && guide || s.endsWith(", .has-panel") && fiche ? {} : null,
       querySelectorAll: (s: string) => s === ".toast, .notice" ? [at(552)] : [at(221)],
     });
-    const free = guideRects();
+    const free = guideRects(always);
     return free && [free.during, free.after].map((part) => part.map((r) => r.y));
   };
   expect(read(true, false, true)).toEqual([[552, 221], [221]]);
   // Bureau, téléphone couché, guide masqué : la vue de départ ne change pas.
   expect([read(false, false, true), read(true, true, true), read(true, false, false)]).toEqual([null, null, null]);
+  // À deux, sans « Premiers pas » : la fiche ouverte par un appui couvre le centre à son tour.
+  expect(read(true, false, false, false, true)).toEqual([[552, 221], [221]]);
+  // Copie de secours sans vue : l'interface est évitée partout.
+  for (const [compact, sideways] of [[false, false], [true, true], [true, false]]) expect(read(compact, sideways, false, true)![1]).toEqual([221]);
 });
 
 describe("place prêtée par un message, panneau ouvert", () => {
