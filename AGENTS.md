@@ -339,7 +339,8 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   `fitHud` a replié le HUD, au point libre le plus proche de sa place habituelle (`freeSpot`, d'après `hudRects`). Un appui, la molette ou une
   touche entre-temps annule. Panneau ouvert, la place prêtée par un message est comptée comme prise (`lentRects`) : sa zone absorbe les appuis,
   puis les portraits y reviennent. Parmi les points où le personnage dessiné (`DRAWN`, en cases) sera entier après le message, `sharedSpot` prend
-  celui où il se voit le plus pendant. S'il n'y en a aucun, seule compte l'interface d'après. Le cadre de la carte compte comme un bord (`FRAME`). Les rencontres gardent `clearBand` ; un cadrage lancé avec `closePanel` mesure, lui, l'écran d'avant.
+  celui où il se voit le plus pendant. S'il n'y en a aucun, seule compte l'interface d'après. Le cadre de la carte compte comme un bord (`FRAME`). Les noms des autres évitent aussi son corps
+  (`Renderer.observed`, jusqu'au pillard suivant ou au chargement) : ils changent de côté, ou s'effacent, sans déplacer la vue. Les rencontres gardent `clearBand` ; un cadrage lancé avec `closePanel` mesure, lui, l'écran d'avant.
 - Tiroir de commandes ouvert : l'urgence (`.vital`) passe sur l'en-tête, que le tiroir n'atteint
   jamais, sur tous les écrans. `leavesDrawer` attend le clic pour le fermer quand l'appui la vise.
 - Choix d'une page de rencontre : toujours par `decide` (`App.tsx`), jamais par `issue` directement. Un
@@ -396,7 +397,8 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   appuis répétés, souris et clavier passent. Chromium donne un appui au doigt au bouton distant de 10 à 16 px : si le point
   réel (`elementFromPoint`) est sur un personnage de la carte, l'appui lui revient (`Presses.release`), outil Sélection
   seulement. Sur la carte vide, le bouton voisin le garde. Un portrait pressé peut se replier au battement suivant :
-  la carte lui laisse l'appui gauche au même endroit pendant 1,2 s (`Presses.portrait`), sinon il viderait la sélection. Un libellé qui cite le clavier ou le clic droit a sa version `useTouch`.
+  la carte lui laisse l'appui gauche au même endroit pendant 1,2 s (`Presses.portrait`), sinon il viderait la sélection. Un libellé qui cite le clavier ou le clic droit a sa version `useTouch`,
+  qui n'indique que ce qui se fait au doigt, ou rien. Fiches de personnage : `shortcuts.ts::selectionHelp`.
 - Partie solo non sauvegardée : `pins.ts::saveRescue` écrit une copie sous sa propre clé, jamais
   sous `SAVE_KEY`, et `beforeunload` demande confirmation. Aucune entrée d'historique ajoutée.
   `savePlayer` n'efface la copie qu'après une sauvegarde réussie, ou la remet si la place manque.

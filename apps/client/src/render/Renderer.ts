@@ -1265,6 +1265,17 @@ export class Renderer {
   clearBand: () => ClearBand | null = () => null;
   /** Rectangles de l'interface que les noms des colons évitent. */
   blocked: readonly Rect[] = [];
+  /** Pillard observé, dont les noms des autres évitent aussi le corps. */
+  observed: number | null = null;
+
+  /** Personnage observé tel que dessiné à l'écran, ou null s'il n'est plus là. */
+  private observedBox(cur: Int32Array, prev: Int32Array | null, alpha: number, pxPerTile: number): Rect | null {
+    const at = this.observed === null ? null : this.prevOf(cur, this.observed);
+    if (!at) return null;
+    const p = this.prevOf(prev, this.observed!) ?? at;
+    const feet = this.notePoint.set(p.x + (at.x - p.x) * alpha, 0, p.z + (at.z - p.z) * alpha).project(this.camera);
+    return drawnBox((feet.x + 1) * this.viewportWidth / 2, (1 - feet.y) * this.viewportHeight / 2 - 0.4 * pxPerTile, pxPerTile, [0, 0]);
+  }
 
   /** Part de la hauteur d'écran offerte à un tracé par la bande libre. */
   private bandSpace(): number | null {
@@ -1309,6 +1320,8 @@ export class Renderer {
     // Pixels par case à l'écran : le repère grossit en dézoomant pour rester visible.
     const pxPerTile = (this.camera.zoom * this.viewportHeight) / VIEW_HEIGHT;
     const markerScale = Math.max(1, MARKER_MIN_PX / (MARKER_RADIUS * pxPerTile));
+    const body = showNames ? this.observedBox(cur, prev, alpha, pxPerTile) : null;
+    const besideObserved = body ? [...this.blocked, body] : this.blocked;
     // Anneaux de sélection : un par id de `selectedIds` encore vivant, repris
     // du pool dans l'ordre où on les croise ; le reste du pool est caché à la
     // fin, sans jamais désallouer (voir `ringAt`).
@@ -1443,7 +1456,7 @@ export class Renderer {
         const point = this.notePoint.set(x, lyingDown ? 0.35 : 0.6, z).project(this.camera);
         const gap = Math.min(0.21 * pxPerTile, 26);
         const side = placeNote((point.x + 1) * this.viewportWidth / 2,
-          (1 - point.y) * this.viewportHeight / 2, this.viewportWidth, this.viewportHeight, used, gap, this.blocked);
+          (1 - point.y) * this.viewportHeight / 2, this.viewportWidth, this.viewportHeight, used, gap, id === this.observed ? this.blocked : besideObserved);
         if (side) {
           const caption = seeking ? ["", "Suit la piste", "Fouille la terre", fragment ? "Rapporte le minerai" : "Rentre à vide"][leg]
             : watching ? (watch === 1 ? "Vers le point de vue" : id === first ? "Scrute le ciel" : "Compte les étoiles") : inLesson && phase > 0

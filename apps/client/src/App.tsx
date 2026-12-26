@@ -172,7 +172,7 @@ import {
 import { initSim, SimHandle } from "./sim/SimHandle";
 import { selectInRect, spreadTargets, toggle, type RectPawn } from "./selection";
 import { describeTarget, nextTarget, targetKey, targetsAt, type InspectExtras, type InspectTarget, type InspectView } from "./inspect";
-import { hasSeenHelp, KEY, markHelpSeen } from "./shortcuts";
+import { hasSeenHelp, KEY, markHelpSeen, type Selected, selectionHelp } from "./shortcuts";
 import { tradeOffers } from "./trade";
 import { TOOLS, type Tool } from "./tools";
 import { SimBridge } from "./worker/SimBridge";
@@ -2171,6 +2171,7 @@ export function App() {
         showSent(sentRef.current = {});
         freshSim = true;
         opening.end();
+        renderer.observed = null; // un autre personnage peut y porter ce numéro
         // Une partie interrompue n'est toujours pas sauvegardée par le joueur.
         savedTick = rescued ? 0 : null;
         rescueTick = -1;
@@ -2445,7 +2446,7 @@ export function App() {
           }
         }
       },
-      watchRaider(id) { watched = { id, frames: 2 }; },
+      watchRaider(id) { watched = { id, frames: 2 }; renderer.observed = id; },
       resolveEventTarget(kind, arg) {
         return eventTarget(kind, arg, buildEventFocusCtx());
       },
@@ -4070,6 +4071,10 @@ export function App() {
   const lostTag = patient === undefined && aidLost.length > 0 && [...aidLost].reverse().map(({ choice, aid }) => <div key={aid?.order} role="status" className="raid-status danger">
     <strong>Ordre non confirmé</strong><span>Votre ordre · {choice}</span>
   </div>);
+  const selectionHelpLine = (who: Selected) => {
+    const text = selectionHelp(who, touch);
+    return text && <div className="help">{text}</div>;
+  };
   const raidTag = (className: string, leave?: () => void) => raid && <button className={className} title={raid.detail}
     aria-label={`Observer le raid : ${raid.label}. ${raid.posture}`}
     onClick={() => {
@@ -4606,6 +4611,7 @@ export function App() {
             onFocus={(id) => actionsRef.current?.focusPawn(id)}
             onPriorities={() => setShowWork((v) => !v)}
             prioritiesOpen={showWork}
+            touch={touch}
           />
 
           <Minimap ref={minimapRef} onFocus={(x, y) => rendererRef.current?.focusOn(x, y)} />
@@ -4639,7 +4645,7 @@ export function App() {
                   <li key={id}>{stats.names[id] || `Colon ${id}`}</li>
                 ))}
               </ul>
-              <div className="help">clic droit : y aller tous, ou attaquer un ennemi ou un animal</div>
+              {selectionHelpLine("group")}
             </div>
           )}
           {activePanel === null && !multiSelection && sel && sel.animal && (
@@ -4670,7 +4676,7 @@ export function App() {
               {(sel.hunted || sel.tameMarked) && (
                 <div className="panel-marked">{sel.hunted ? "marqué : chasse" : "marqué : apprivoisement"}</div>
               )}
-              <div className="help">touche H : bascule la chasse · clic droit avec un colon sélectionné : attaquer</div>
+              {selectionHelpLine("animal")}
             </div>
           )}
           {activePanel === null && !multiSelection && sel && sel.livestock && (
@@ -4901,7 +4907,7 @@ export function App() {
                 </>
               )}
 
-              <div className="help">clic droit : y aller, ou attaquer un ennemi ou un animal</div>
+              {selectionHelpLine(sel.hostile || sel.trader ? "stranger" : "colonist")}
               {lostLevel < IN_ROW && lostNotice}
             </div>
           )}

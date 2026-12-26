@@ -272,7 +272,7 @@ describe("pillard observé sur petit écran", () => {
     // Rangée et titre passent par le même chemin ; les autres cadrages ne changent pas.
     expect(app.match(/watchRaider\(raid\.target\)/g)).toHaveLength(1);
     // Sur tous les écrans : au bureau aussi, une carte de chantier peut tenir le centre.
-    expect(app).toContain("watchRaider(id) { watched = { id, frames: 2 }; },");
+    expect(app).toContain("watchRaider(id) { watched = { id, frames: 2 }; renderer.observed = id; },");
     expect(app).toMatch(/for \(const type of \["pointerdown", "wheel", "keydown"\] as const\) \{\n      window\.addEventListener\(type, unwatch, true\);/);
     // La fiche quitte l'écran dans le même rendu : relue 500 ms plus tard, elle comptait encore comme une gêne.
     expect(app).toMatch(/clearSelection\(\) \{\n        applySelection\(\[\]\);\n[^\n]*\n        setStats\(\(prev\) => \(\{ \.\.\.prev, selected: null, selection: \[\], inspect: null \}\)\);/);

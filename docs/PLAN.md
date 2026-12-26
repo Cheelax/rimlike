@@ -670,6 +670,14 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-26 — **Le nom d'un voisin ne cache plus le pillard observé, et une
+  fiche ne conseille au doigt que ce qui s'y fait.** Les noms évitaient
+  l'interface et les autres noms, pas les personnages : à 390 px, celui d'un
+  pillard resté sous « Premiers pas » recouvrait le pillard cadré. Écarté :
+  effacer tout nom dont le porteur est sous l'interface, un voisin visible
+  aurait encore pu gêner ; éviter tous les corps, trop de noms perdus dans une
+  foule. Au doigt, les fiches citaient la touche H et le clic droit. Déplacer
+  et attaquer sur ordre demandent toujours une souris.
 - 2026-12-26 — **Une place prêtée par un message n'est pas libre au départ non
   plus.** À 540 × 501, une dispute annoncée pendant l'ouverture cachait les
   ressources à côté de la fiche : la vue y portait les colons, puis les

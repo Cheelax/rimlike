@@ -69,6 +69,17 @@ export const SHORTCUTS: ShortcutEntry[] = [
   { keys: "1 à 5", action: "Vitesse de jeu ×1 / ×2 / ×3 / ×5 / ×10 (solo uniquement)", group: "partie" },
 ];
 
+export type Selected = "animal" | "colonist" | "group" | "stranger";
+
+/** Dernière ligne d'une fiche de personnage. Au doigt, ni clavier ni clic droit : ce qui s'y fait vraiment, ou rien. */
+export function selectionHelp(who: Selected, touch: boolean): string | null {
+  if (touch) return who === "colonist" ? "Colonie, puis Travail : régler ses priorités"
+    : who === "group" ? "Colonie, puis Travail : régler leurs priorités" : null;
+  return who === "animal" ? "touche H : bascule la chasse · clic droit avec un colon sélectionné : attaquer"
+    : who === "group" ? "clic droit : y aller tous, ou attaquer un ennemi ou un animal"
+    : "clic droit : y aller, ou attaquer un ennemi ou un animal";
+}
+
 /** Clé `localStorage` du rappel de première partie (voir `App.tsx`). */
 const SEEN_KEY = "rimlike.help.seen.v1";
 
