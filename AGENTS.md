@@ -236,6 +236,8 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   `StatusBar`), avec son délai (`choiceLeft`), et s'ouvre à la demande ou en quittant l'outil.
   Celui qui vient de s'ouvrir absorbe les appuis 350 ms, sans les rendre à la carte
   (`sheet-lands`, `fieldbook.css`).
+  Petit écran : toute page s'efface sous la fiche d'un colon et revient à sa fermeture. Grand écran, repas manqué,
+  gelée et balise restent à côté (`free`). La page est démontée : un repli à garder vit dans `App.tsx` (`foldedBeacon`).
 - « Petit écran » veut dire `ui/compact.ts::COMPACT` : 760 px de large au plus, ou 500 px de
   haut au plus (téléphone couché, feuillets et panneaux à droite, carte à gauche). Les feuilles
   de style reprennent ce texte tel quel, un test le vérifie.

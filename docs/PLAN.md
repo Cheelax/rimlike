@@ -679,6 +679,9 @@ est un joueur de plus, présent partout.
   annoncé auraient encore dépassé ; mesurer la page, que son déplacement change.
   Déplier un chantier relance ce calcul avant l'image. Écarté : le remettre à
   l'image suivante, qui aurait montré l'urgence couverte un instant.
+  Repas manqué, gelée et balise s'effacent aussi sous la fiche d'un colon, comme
+  les autres rencontres, sur petit écran seulement. Écarté : remonter l'urgence
+  au-dessus d'elles, la page aurait encore couvert les boutons de secours.
 - 2026-12-25 — **La place du raid ne dépend plus d'une mesure.** Le rappel du
   raid dans un titre raccourcissait le panneau de 4 px : il ne touchait plus la
   rangée, qui revenait, ôtait le rappel, et tout recommençait dix fois par

@@ -1,4 +1,8 @@
+import { readFileSync } from "node:fs";
+import { createElement, type ComponentProps } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { BeaconPage } from "../src/BeaconPage";
 import { awaiting, CHOICE, choiceLeft, choiceWaits, contractDue, ENDED, frontSheet, heldSheet, newsOf, rankOf, RUNNING, sentLine, storyRank, type Sheet, type SheetId } from "../src/encounters";
 
 const sheet = (id: SheetId, rank: number, open = true): Sheet => ({ id, rank, open });
@@ -193,6 +197,58 @@ describe("choix parti, en attente du moteur", () => {
     expect(sentLine(false)).toBe("Choix envoyé · en attente de confirmation");
     // Connexion tombée : ni envoyé, ni retenu.
     expect(sentLine(false, "Rosa remplace Luc", true)).toBe("Connexion coupée · Rosa remplace Luc · à vérifier au retour");
+  });
+});
+
+describe("fiche d’un colon ouverte sur une page", () => {
+  const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
+  const formula = (pattern: RegExp) => {
+    const found = pattern.exec(app)?.[1];
+    if (!found) throw new Error("formule introuvable : " + pattern.source);
+    return found;
+  };
+  const visible = formula(/const pageVisible = (.+);/), clear = formula(/const clear = (.+);/), free = formula(/const free = (.+);/);
+  const flags: Record<string, string> = { meal: "mealOpen", frost: "nightOpen", beacon: "stats.beacon.length > 0 && showBeacon" };
+  /** Feuillet choisi par les vraies formules d'App, la page étant dépliée ou non. */
+  const leaf = (id: SheetId, compact: boolean, selection: number[], { unfolded = true, asked = undefined as "map" | undefined, busy = false } = {}) => {
+    const open = formula(new RegExp(`id: "${id}", .*open: (.+) \\},`));
+    expect(open).toBe(flags[id] + " && free");
+    const shown = new Function("compact", "activePanel", "stats", "aidOpen", "mealOpen", "nightOpen", "showBeacon",
+      `const pageVisible = ${visible}; const clear = ${clear}; const free = ${free}; return ${open};`,
+    )(compact, null, { inspect: null, selection, beacon: [0] }, false, unfolded, unfolded, unfolded) as boolean;
+    const list = [sheet(id, CHOICE, shown)];
+    return heldSheet(frontSheet(list, asked, compact), undefined, list, busy);
+  };
+
+  it("petit écran : repas, gelée et balise la laissent seule, puis reviennent", () => {
+    for (const id of ["meal", "frost", "beacon"] as const) {
+      expect([[], [4], [4, 7], []].map((selection) => leaf(id, true, selection)), id).toEqual([id, undefined, undefined, id]);
+      // Repliée avant la fiche, la page le reste après.
+      expect([[4], []].map((selection) => leaf(id, true, selection, { unfolded: false })), id).toEqual([undefined, undefined]);
+      expect([[4], []].map((selection) => leaf(id, true, selection, { asked: "map" })), id).toEqual([undefined, undefined]);
+      // Outil de pose en main : au retour elle s'annonce en bas, sans s'ouvrir.
+      expect(leaf(id, true, [], { busy: true }), id).toBeUndefined();
+    }
+  });
+
+  it("grand écran : elles restent à côté de la fiche", () => {
+    for (const id of ["meal", "frost", "beacon"] as const) {
+      expect([[], [4], []].map((selection) => leaf(id, false, selection)), id).toEqual([id, id, id]);
+    }
+  });
+
+  it("la languette de la balise survit à la fiche et se déplie à la demande", () => {
+    const none = () => {};
+    const view = (shut: boolean, stage: number) => renderToStaticMarkup(createElement(BeaconPage, {
+      data: row(15, { 0: 4, 6: stage, 9: 4200 }), weather: 1, names: {}, shut, fold: none, read: async () => [], overview: none, focus: none, close: none,
+      route: async () => new Uint32Array(), draw: none, order: none,
+    } satisfies ComponentProps<typeof BeaconPage>));
+    for (const stage of [0, 1]) {
+      expect(view(true, stage)).toContain('data-open="false"');
+      expect(view(false, stage)).toContain('data-open="true"');
+    }
+    expect(app).toContain('shut={foldedBeacon === beaconKey} fold={shut => foldBeacon(shut ? beaconKey : "")}');
+    expect(app).toContain('if (id === "beacon") foldBeacon("");');
   });
 });
 

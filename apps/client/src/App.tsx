@@ -1056,6 +1056,9 @@ export function App() {
   const [beaconClosed, closeBeacon] = useState(false);
   const [crossingClosed, closeCrossing] = useState(false);
   const passage = stats.beacon[6];
+  /** Languette repliée par le joueur, gardée ici : une fiche ou un panneau démonte la page. */
+  const beaconKey = passage ? "lise" : "balise", [foldedBeacon, foldBeacon] = useState("");
+  useEffect(() => { if (!stats.beacon.length) foldBeacon(""); }, [stats.beacon.length]);
   const showBeacon = passage ? passage < 6 || !crossingClosed : stats.beacon[0] < 4 || !beaconClosed;
   const multi = session?.mode === "multi";
   /** Case du globe jouée en ce moment, `null` en solo ou en salle nommée. */
@@ -1108,8 +1111,9 @@ export function App() {
   const reunion = stats.reunion;
   const reunionKey = reunion[0] < 3 ? 0 : reunion[0];
   useEffect(() => { if (!reunion.length) foldReunion(-1); }, [reunion.length]);
-  const free = activePanel === null && !stats.inspect && !aidOpen;
   const clear = pageVisible && !aidOpen;
+  /** Grand écran : ces trois pages tiennent à côté de la fiche d'un colon. Petit écran : elles passeraient sur elle et sur l'urgence. */
+  const free = compact ? clear : activePanel === null && !stats.inspect && !aidOpen;
   const sheets: Sheet[] = [
     { id: "reunion", rank: rankOf("reunion", reunion), open: reunion.length > 0 && foldedReunion !== reunionKey && clear },
     { id: "stars", rank: rankOf("stars", stars), open: stars.length > 0 && foldedStars !== starKey && clear },
@@ -1167,6 +1171,7 @@ export function App() {
   /** Rouvre un feuillet depuis les étiquettes du bas. */
   const bring = (id: SheetId) => {
     ask(id);
+    if (id === "beacon") foldBeacon("");
     closePanel();
     actionsRef.current?.clearSelection();
     openBook(false);
@@ -4282,7 +4287,7 @@ export function App() {
               <button onClick={() => { foldMeal(-1); bring("meal"); }}>{labels.meal}</button>}
             {stats.frost.length > 0 && shelved("frost") && (waiting("frost") || (compact && !stats.frost[14])) &&
               <button onClick={() => { hideNight(""); bring("frost"); }}>{labels.frost}</button>}
-            {waiting("beacon") && shelved("beacon") && <button onClick={() => bring("beacon")}>{labels.beacon}</button>}
+            {shelved("beacon") && (waiting("beacon") || (compact && stats.beacon.length > 0 && showBeacon)) && <button onClick={() => bring("beacon")}>{labels.beacon}</button>}
             {ownCamp && <button aria-expanded={bookOpen && !aidHidden} onClick={() => openBook(!bookOpen || aidHidden)}>
               <strong>Entraide{requests ? " · " + requests + (requests === 1 ? " demande" : " demandes") : ""}</strong>
             </button>}
@@ -4445,7 +4450,7 @@ export function App() {
           {!compact && (!leaf || leaf === "beacon") && free && stats.frost.length > 0 && !nightOpen && !stats.frost[14] &&
             <aside className="first-steps beacon-page frost-return"><button onClick={() => hideNight("")}>La première gelée</button></aside>}
           {leaf === "beacon" &&
-            <BeaconPage key={passage ? "lise" : "balise"} data={stats.beacon} weather={stats.weather} names={stats.names}
+            <BeaconPage key={beaconKey} shut={foldedBeacon === beaconKey} fold={shut => foldBeacon(shut ? beaconKey : "")} data={stats.beacon} weather={stats.weather} names={stats.names}
               overview={() => rendererRef.current?.frameBeaconRoute()}
               close={() => { if (passage) closeCrossing(true); else closeBeacon(true); rest(); }}
               away={low ? () => ask("map") : undefined}

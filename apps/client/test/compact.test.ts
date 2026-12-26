@@ -754,7 +754,7 @@ describe("partage de la hauteur sur petit écran", () => {
     expect(app).toContain("const storyTucked = compact && leaf !== storySheet.id && (low || ");
     expect(app).toContain('away={low ? () => ask("map") : undefined}');
     expect(beacon.match(/<button onClick=\{away \?\? /g)).toHaveLength(2);
-    expect(app).toContain('{waiting("beacon") && shelved("beacon") && <button');
+    expect(app).toContain('{shelved("beacon") && (waiting("beacon") || (compact && ');
     const run = (page: readonly [y: number, height: number] | undefined) => {
       const dataset: Record<string, string> = {}, at = (y: number, height: number) => ({ getBoundingClientRect: () => ({ x: 8, y, width: 524, height, top: y, bottom: y + height }) });
       const row = { ...at(190, 48), scrollHeight: 48, offsetHeight: 48, clientHeight: 48, childElementCount: 3, querySelector: () => null };

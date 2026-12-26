@@ -37,7 +37,7 @@ it("une seule page à la fois : carnet, feu de prairie et pages de gauche s'effa
   expect(app).toContain("const [aidLeaf, setAidLeaf] = useState<string>();");
   expect(app).toContain('const bookOpen = aidLeaf === "book", fireOpen = !!ownCamp && !!front && aidLeaf === fireKey, aidOpen = bookOpen || fireOpen;');
   // La feuille de style cache tout feuillet sous une page de gauche : aucune ne reste ouverte avec le feu de prairie.
-  expect(app).toContain("const free = activePanel === null && !stats.inspect && !aidOpen;");
+  expect(app).toContain("const free = compact ? clear : activePanel === null && !stats.inspect && !aidOpen;");
   expect(app).toContain("const clear = pageVisible && !aidOpen;");
   // Couverts par un panneau, leur étiquette les ramène devant au lieu de les fermer sans rien montrer.
   expect(app).toContain("const aidHidden = !pageVisible && crowded;");
