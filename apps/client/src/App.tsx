@@ -1573,6 +1573,8 @@ export function App() {
      * la première image). `seen` : l'interface déjà évitée. Un geste du joueur ou un chargement y met fin.
      */
     let opening: { readonly group: Group; until: number; seen: string } | null = null;
+    /** Geste commencé avant la première image : `opening` n'existait pas encore, il ne doit plus naître. */
+    let touchedEarly = false;
     let shelter: boolean | undefined;
     let firstStepsOverlays: { zones: Uint8Array; designations: Uint8Array } | null = null;
     firstStepsCompletedRef.current = [];
@@ -2002,7 +2004,7 @@ export function App() {
             renderer.frameOn(center.x, center.z, START_ZOOM);
             framedOnColony = true;
             // Une copie de secours s'ouvre ensuite à sa place, et une partie reprise a déjà couru.
-            if (!resuming && f.tick < 60) opening = { group: colonyGroup(f.pawns, f.animals), until: 0, seen: "" };
+            if (!resuming && !touchedEarly && f.tick < 60) opening = { group: colonyGroup(f.pawns, f.animals), until: 0, seen: "" };
           }
         }
         refreshFirstSteps();
@@ -2218,7 +2220,11 @@ export function App() {
      * la première image fait mesurer (`fitHud`). Le joueur qui reprend la main entre-temps garde sa vue.
      */
     let watched: { readonly id: number; frames: number } | null = null;
-    const unwatch = () => { watched = opening = null; };
+    const unwatch = () => {
+      watched = opening = null;
+      // Carte d'attente du multijoueur encore affichée : l'appui sur « Démarrer » n'est pas un geste sur la partie.
+      if (!framedOnColony && !document.querySelector(".overlay")) touchedEarly = true;
+    };
     for (const type of ["pointerdown", "wheel", "keydown"] as const) {
       window.addEventListener(type, unwatch, true);
       cleanups.push(() => window.removeEventListener(type, unwatch, true));
@@ -4081,8 +4087,10 @@ export function App() {
     const add = (id: SheetId, show: boolean, open: () => void, className?: string) => {
       if (!show) return;
       const left = id !== "story" ? openLeft(id, rows[id]) : storyRank(stats.story) === CHOICE ? Number(stats.story[5]) : undefined;
-      tags.push({ id, left, tag: <button key={id} className={className} onClick={open}>
-        {id === "story" ? stats.story[1] : labels[id]}{left !== undefined && <span className="tag-left"> · {realTime(left, stats.speed)} à ×{stats.speed}</span>}
+      // Petit écran : le délai a sa ligne sous le titre (`fieldbook.css`), sans point entre les deux.
+      const urgent = compact && left !== undefined;
+      tags.push({ id, left, tag: <button key={id} className={urgent ? className ? "pressing " + className : "pressing" : className} onClick={open}>
+        {id === "story" ? stats.story[1] : labels[id]}{left !== undefined && <span className="tag-left">{!urgent && " · "}{realTime(left, stats.speed)} à ×{stats.speed}</span>}
       </button> });
     };
     add("reunion", reunion.length > 0 && shelved("reunion"), () => { foldReunion(-1); bring("reunion"); });
@@ -4099,7 +4107,7 @@ export function App() {
       () => bringStory("traveler"), page.length > 0 || storyAway ? undefined : "row-tab");
     return tags;
   })();
-  /** Petit écran : la rangée défile et couperait un délai qui court. Ces étiquettes passent devant, la plus pressée d'abord. */
+  /** Petit écran : la rangée défile et couperait un délai qui court. Ces étiquettes passent devant, la plus pressée d'abord, qui reste au bord. */
   const pressing = compact ? encounterTags.filter((t) => t.left !== undefined).sort((a, b) => a.left! - b.left!) : [];
   /** Les autres, à leur place : les pages de gauche, puis le carnet (`diary`). */
   const shelfTags = (diary: boolean) => encounterTags.filter((t) => !pressing.includes(t) && (t.id === "story" || t.id === "traveler") === diary).map((t) => t.tag);

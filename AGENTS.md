@@ -239,9 +239,12 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   Petit écran : toute page s'efface sous la fiche d'un colon et revient à sa fermeture. Grand écran, repas manqué,
   gelée et balise restent à côté (`free`). La page est démontée : un repli à garder vit dans `App.tsx` (`foldedBeacon`).
   L'étiquette d'un choix encore jouable porte son délai (`openLeft`, temps réel à la vitesse du jeu). Petit écran, ces étiquettes
-  passent devant les autres rencontres (`pressing`). Une nouvelle page s'ajoute à `encounterTags`.
+  passent devant les autres rencontres (`pressing`) et ont une largeur fixe, délai sous le titre. La première reste au bord de la
+  rangée (`sticky`), toujours lisible. L'alerte, la faim ou le contrat devant elle passent à la ligne au lieu d'être couverts : une nouvelle
+  étiquette placée avant elle suit la même règle. Une nouvelle page s'ajoute à `encounterTags`.
 - Partie neuve, petit écran debout : `Renderer.frameGroup` place les colons de départ hors de « Premiers pas » (`guideRects`) pendant
   1,5 s, le temps que le HUD se pose. Un geste ou un chargement y met fin (`opening`) ; une reprise n'y passe jamais.
+  Un geste commencé avant la première image l'empêche (`touchedEarly`), sauf devant la salle d'attente du multijoueur.
 - « Petit écran » veut dire `ui/compact.ts::COMPACT` : 760 px de large au plus, ou 500 px de
   haut au plus (téléphone couché, feuillets et panneaux à droite, carte à gauche). Les feuilles
   de style reprennent ce texte tel quel, un test le vérifie.

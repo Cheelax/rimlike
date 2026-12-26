@@ -82,11 +82,30 @@ describe("partie neuve sur petit écran", () => {
 
   it("seulement au départ d'une partie, et plus après un geste ou un chargement", () => {
     const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
-    expect(app).toContain("if (!resuming && f.tick < 60) opening = {");
+    expect(app).toContain("if (!resuming && !touchedEarly && f.tick < 60) opening = {");
     expect(app.match(/opening = \{/g)).toHaveLength(1);
-    expect(app).toContain("const unwatch = () => { watched = opening = null; };");
+    expect(app).toMatch(/const unwatch = \(\) => \{\n      watched = opening = null;/);
     expect(app).toMatch(/freshSim = true;\n        opening = null;/);
     expect(app).toContain("if (now >= opening.until) opening = null;");
+  });
+
+  it("jamais si le geste a commencé avant la première image, sauf dans la salle d'attente", () => {
+    const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
+    // Le corps de l'écouteur et la condition de départ, exécutés tels qu'ils sont écrits.
+    const [, body] = /const unwatch = \(\) => \{([^]*?)\n    \};/.exec(app)!, [, starts] = /if \((!resuming[^{]*)\) opening = \{/.exec(app)!;
+    const opens = (gesture: "none" | "map" | "lobby", { resuming = false, tick = 0 } = {}) => {
+      const state = { watched: null, opening: null, framedOnColony: false, touchedEarly: false, resuming, f: { tick },
+        document: { querySelector: (s: string) => s === ".overlay" && gesture === "lobby" ? {} : null } };
+      if (gesture !== "none") new Function("state", `with (state) {${body}\n}`)(state);
+      return new Function("state", `with (state) { return ${starts}; }`)(state) as boolean;
+    };
+    expect(opens("none")).toBe(true);
+    expect(opens("map")).toBe(false);
+    // « Démarrer », ou un réglage de la salle : la partie qui suit montre ses colons.
+    expect(opens("lobby")).toBe(true);
+    // Reprise et partie déjà lancée : comme avant.
+    expect(opens("none", { resuming: true })).toBe(false);
+    expect(opens("none", { tick: 60 })).toBe(false);
   });
 });
 

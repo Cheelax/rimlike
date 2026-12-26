@@ -670,6 +670,13 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-26 — **Un délai qui court reste lisible, et un doigt déjà posé garde
+  sa vue.** Sur petit écran, l'alerte de faim suffisait à couper l'étiquette
+  d'un choix rangé avant son délai. La plus pressée reste maintenant au bord de
+  la rangée, à largeur fixe, et les alertes devant elle passent à la ligne.
+  Écarté : une ligne à part, qui prendrait 50 px de carte, et la placer avant la
+  faim. Un geste commencé pendant le chargement empêche aussi le cadrage de
+  départ.
 - 2026-12-26 — **Une partie neuve montre ses colons, un choix rangé garde son
   délai.** Sur téléphone debout, la caméra visait le centre de l'écran, sous
   « Premiers pas ». Elle place maintenant le groupe dans la carte libre, une

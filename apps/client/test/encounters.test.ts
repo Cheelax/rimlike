@@ -270,6 +270,22 @@ describe("choix passé derrière un autre", () => {
     expect(app.match(/pressing\.map/g)).toHaveLength(1);
     expect(app.match(/\{shelfTags\((true|false)\)\}/g)).toEqual(["{shelfTags(false)}", "{shelfTags(true)}"]);
   });
+
+  it("reste entier au bord de la rangée derrière la faim, sans bouger quand le délai change", () => {
+    const css = readFileSync(new URL("../src/ui/fieldbook.css", import.meta.url), "utf8");
+    const start = css.indexOf(".colony-status > .pressing"), media = css.lastIndexOf("\n@media", start);
+    // Petit écran seulement : le bureau garde ses étiquettes sur une ligne.
+    expect(css.slice(media).split("{")[0].trim()).toBe("@media (max-width: 760px), (max-height: 500px)");
+    expect(css.slice(0, media)).not.toContain(".pressing");
+    expect(app).toContain("const urgent = compact && left !== undefined;");
+    // Une largeur fixe et une ligne à lui : « 1 min 0 s », « 59 s » et « 9 s » tiennent la même place.
+    const width = Number(/\.colony-status > \.pressing \{ width: (\d+)px;/.exec(css)![1]);
+    expect(css).toContain(".pressing > .tag-left { display: block; }");
+    expect(css).toMatch(/\.pressing:not\(\.row-tab, \.pressing:not\(\.row-tab\) ~ \.pressing\),\n[^{]*\{ position: sticky; left: 0; right: 0; z-index: 1; \}/);
+    // Ce qui est devant s'arrête avant lui, 5 px d'écart compris, et passe à la ligne : 390 × 844, rangée de 286 px.
+    const [, kept] = /:is\(\.raid-status, \.contract-clock, \[data-result\]\) \{ max-width: calc\(100% - (\d+)px\); white-space: normal; \}/.exec(css)!;
+    expect(286 - Number(kept) + 5 + width).toBe(286);
+  });
 });
 
 describe("rangement du fourrage sur place", () => {
