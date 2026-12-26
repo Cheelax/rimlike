@@ -40,6 +40,14 @@ export function pruneToasts<T>(list: readonly QueuedToast<T>[], now: number): re
   return list.some((t) => t.expires <= now) ? list.filter((t) => t.expires > now) : list;
 }
 
+/** Sans les messages de la page `title`, quand elle les affiche déjà. */
+export function withoutPage<T>(list: readonly QueuedToast<T>[], title?: string): readonly QueuedToast<T>[] {
+  if (!title) return list;
+  // Le dallage reporté change de titre, pas ses messages.
+  const subject = title === "Reprendre le seuil" ? "Les pieds au sec" : title;
+  return list.filter((t) => !t.text.startsWith(subject));
+}
+
 /** Les plus récentes d'abord, au plus `max`, et le nombre de plus anciennes repliées. */
 export function visibleToasts<T>(
   list: readonly QueuedToast<T>[],

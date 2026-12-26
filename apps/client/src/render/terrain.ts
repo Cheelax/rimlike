@@ -467,8 +467,9 @@ export function eventLabel(
     case 1:
       return `Raid ! ${arg} pillard(s) approchent`;
     case 2:
-      if (who === "Camille") return `${who} a perdu la vie`;
-      return `${who} est ${FEMININE_NAMES.has(who) ? "morte" : "mort"}`;
+      const first = who.replace(/ n°\d+$/, ""); // numéro d'un homonyme, voir `SimRunner.namesFor`
+      if (first === "Camille") return `${who} a perdu la vie`;
+      return `${who} est ${FEMININE_NAMES.has(first) ? "morte" : "mort"}`;
     case 3:
       return "Un pillard est mort";
     case 4:

@@ -54,7 +54,7 @@ export function ColonistBar({ colonists, selection, onSelect, onFocus, onPriorit
       {colonists.map((c) => (
         <button
           key={c.id}
-          className={`colonist-badge${selection.includes(c.id) ? " selected" : ""}`}
+          className={`colonist-badge${selection.includes(c.id) ? " selected" : ""}${c.name.includes(" n°") ? " twin" : ""}`}
           aria-pressed={selection.includes(c.id)}
           onClick={(e) => onSelect(c.id, e.shiftKey)}
           onDoubleClick={() => onFocus(c.id)}

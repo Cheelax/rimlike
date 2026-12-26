@@ -4,7 +4,8 @@
 .star-page button[aria-pressed] { text-align: left; padding: 9px; }
 .first-steps.star-page button[aria-pressed="true"], .first-steps.star-page button.beacon-go { background: #24395a; color: #fff3cd; }
 .star-page progress { margin: 12px 0; width: 100%; accent-color: #25486d; }
-.star-marker { position: absolute; top: 0; left: 0; z-index: 3; pointer-events: auto; border-radius: 12px; background: #152546; color: #ffebaf; border: 1px solid #e8c67e; padding: 5px 10px; box-shadow: 0 0 18px #f4be6580; }
+/* Au-dessus de la carte, sous toute l'interface : une étiquette ou l'urgence garde son texte et son appui. */
+.star-marker { position: absolute; top: 0; left: 0; z-index: 0; pointer-events: auto; border-radius: 12px; background: #152546; color: #ffebaf; border: 1px solid #e8c67e; padding: 5px 10px; box-shadow: 0 0 18px #f4be6580; }
 .star-marker::after { content: ""; display: block; position: absolute; bottom: -7px; left: 50%; width: 10px; height: 10px; background: #ffe5a0; transform: translateX(-50%) rotate(45deg); }
 .star-marker[aria-pressed="true"] { background: #ffe5a0; color: #182948; }
 .meteor-sky { pointer-events: none; position: absolute; inset: 0 0 55%; background: linear-gradient(#071534e8, #12285388 55%, transparent); }

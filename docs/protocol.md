@@ -418,14 +418,16 @@ pendant que celle-ci dormait.
 `biome` accompagne les réouvertures de colonie pour une raison plus modeste :
 **l'affichage seul**. Le sim que `data` restaure porte déjà sa carte, donc
 aucun client n'a rien à en faire — mais le HUD peut nommer le biome sans
-attendre la première frame. `dayScale` l'accompagne pour exactement la même
-raison, et avec la même règle d'omission à 1 : le sim restauré porte déjà son
-échelle (elle est dans le snapshot, `docs/time.md`). Ce sont les deux seuls
-champs de `snapshot` qui ne déclenchent aucune commande.
+attendre la première frame. `dayScale` l'accompagne pour la même raison, avec
+la même règle d'omission à 1 : le sim restauré porte déjà son échelle (elle est
+dans le snapshot, `docs/time.md`). Ce sont les deux seuls champs de `snapshot`
+qui ne déclenchent aucune commande. `dayScale` a tout de même un effet à la
+lecture : il borne `frozenTicks` à `maxFrozenTicks(dayScale)`, soit 864 000
+sans lui et 25 920 000 à l'échelle 30. Au-delà, la trame est refusée.
 
 Un `snapshot` **relayé par l'hôte** à un rejoignant en cours de partie (§8) ne
-porte ni l'un ni l'autre : le client garde alors ce que son `start` lui avait
-dit.
+porte ni l'un ni l'autre : le client lit alors l'échelle dans la carte restaurée,
+comme le biome dans la première frame.
 
 ```json
 { "type": "snapshot", "tick": 1806, "data": "8QIAAAcAAAA=" }
@@ -937,7 +939,10 @@ GET /world
 - La salle d'une case s'appelle **`tile-<id>`**, avec l'identifiant écrit sans
   zéro devant (`tile-0`, `tile-2561`). Ce préfixe est **réservé** : un `join`
   sur `tile-<id>` d'une case non colonisée est refusé par
-  `error not_settled`, on ne squatte pas le nom d'une future colonie.
+  `error not_settled`, on ne squatte pas le nom d'une future colonie. Le client
+  tient toute `error` reçue avant `welcome` pour un refus : il ferme la connexion
+  et affiche la raison, sauf `room_full` au retour d'une coupure : notre ancienne
+  place peut l'occuper jusqu'à 20 s, il réessaie donc trente fois au plus.
 - La **graine de carte d'une case est imposée par le serveur** :
   `mix(WORLD_SEED, tileId)` sur 32 bits, déterministe. Deux visites de la même
   case donnent la même carte, et le serveur n'a rien à stocker pour la
@@ -1178,7 +1183,7 @@ temps.
    (la salle se vide)                                   (quelqu'un revient)
         │                                                       │
    savedAtHours = worldHours()          frozenTicks = round(
-        │                                 (worldHours() − savedAtHours) × 600)
+        │                                 (worldHours() − savedAtHours) × 600 × K)
         ▼                                                       ▼
    snapshot conservé  ────────── heures de jeu du monde ────▶ snapshot { tick, data, frozenTicks }
                                                                 │
@@ -1188,11 +1193,13 @@ temps.
 
 - Chaque snapshot de conservation est daté **en heures de jeu du monde**
   (`savedAtHours`, l'horloge de §12.1), en plus de sa date réelle `savedAt`.
-- `frozenTicks` = `round((worldHours() − savedAtHours) × TICKS_PER_HOUR)`, avec
-  `TICKS_PER_HOUR = 600` (`TICKS_PER_DAY = 14 400` ticks pour un jour de carte,
-  divisés par 24 heures de monde). Le champ est **borné à 60 jours**
-  (`MAX_FROZEN_TICKS`, la même borne que `sim::MAX_FAST_FORWARD`) et **omis
-  quand il vaut 0**.
+- `frozenTicks` = `round((worldHours() − savedAtHours) × ticksPerHour(K))`, K
+  étant l'échelle du jour du monde et `ticksPerHour(1) = 600` (`TICKS_PER_DAY =
+  14 400` ticks pour un jour de carte, divisés par 24 heures de monde). Le champ
+  est **borné à 60 jours à cette échelle** (`maxFrozenTicks(K)`, la même borne
+  que `sim::MAX_FAST_FORWARD` mise à l'échelle) et **omis quand il vaut 0**. Le
+  client valide avec la même borne, lue dans `snapshot.dayScale` : à l'échelle
+  30, cinq heures réelles d'absence font déjà 1 080 000 ticks.
 - Un snapshot **sans `savedAtHours`** — relu d'un fichier écrit avant cette
   tranche — ne donne aucune avance rapide : mieux vaut une colonie qui reprend
   où elle en était qu'un rattrapage inventé.
@@ -2355,8 +2362,11 @@ socket.send(encodeMessage({ type: "goodwill_report", values: [g0, g1, g2] }));
 Rien à attendre en retour : pas d'accusé, et un rapport ignoré pour cause de
 limite ne produit aucune erreur. Un `error { code: "not_host" }` ou un
 `world_error { code: "not_in_world" }` en réponse signale un bug de câblage
-côté client — un rapport envoyé par un invité, ou depuis la connexion monde —
-et se traite comme tel, pas comme un message à afficher au joueur.
+côté client — un rapport envoyé par un invité, ou depuis la connexion monde.
+Seule exception : une salle `tile-<id>` ouverte par son adresse, sans passer
+par le globe. Le rapport peut y être refusé pareillement. Le client prévient le
+joueur dès l'ouverture, sans attendre ce premier rapport, et lui dit comment
+entrer dans le monde (« Retour au monde »).
 
 ## Lieu de rassemblement (version 11)
 
@@ -2628,7 +2638,11 @@ dans le carnet. Un reçu signifie que le lot a été traité, même si le sim
 a refusé l’action. En reprise automatique, le client compare les envois
 sans réponse à ces identifiants. Une absence reste incertaine. Aucun rejeu
 automatique, y compris hors fenêtre. Un nouvel onglet ne connaît pas les
-envois du précédent. Ces ajouts facultatifs ne changent ni les octets du sim
+envois du précédent. Un reçu relayé dans un lot après le retour prouve aussi
+le traitement (`provenReceipts`), même sous l’ancien identifiant du joueur.
+Le compte des ordres sans réponse reste affiché chez leur auteur jusqu’à
+cette preuve ou son accord, y compris après l’abandon et « Réessayer ». Une
+salle nommée ne joint pas de reçu : seul l’accord du joueur l’efface. Ces ajouts facultatifs ne changent ni les octets du sim
 ni la lecture des anciennes sauvegardes.
 
 ### Le col

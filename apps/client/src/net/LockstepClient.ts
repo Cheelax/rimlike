@@ -26,8 +26,9 @@ import {
   type ServerMessage,
   type StartClimate, NO_PLAYER } from "@rimlike/protocol";
 
+import type { OrderDoubt } from "./orderDoubt";
 import type { CreateSim, RestoreSim, SimLike, SiteEffect } from "./SimLike";
-import { recoverSite } from "./recoverSite";
+import { equal, recoverSite } from "./recoverSite";
 import type { Transport } from "./Transport";
 
 /**
@@ -37,6 +38,14 @@ import type { Transport } from "./Transport";
  * `closed` : la connexion est tombée.
  */
 export type LockstepPhase = "connecting" | "lobby" | "running" | "closed";
+
+/**
+ * Refus `room_full` acceptés au retour d'une coupure : une seconde d'attente et une
+ * connexion chacun, soit 40 à 48 s mesurées, durée annoncée par `Lobby`. Notre
+ * ancienne connexion peut encore tenir la place : le serveur la ferme en 20 s au plus
+ * (`HEARTBEAT_TIMEOUT_MS` + `HEARTBEAT_MS`). Au-delà, quelqu'un d'autre l'occupe.
+ */
+export const MAX_ROOM_FULL = 30;
 
 export interface DesyncInfo {
   readonly tick: number;
@@ -119,9 +128,9 @@ export interface LockstepState {
   readonly biome: number | null;
   /**
    * Échelle du jour imposée par le serveur à la salle, reçue par
-   * `start.dayScale` ou `snapshot.dayScale` (`docs/protocol.md` §3.2).
-   * `DEFAULT_DAY_SCALE` (1) tant qu'aucun `start` n'a été reçu, et pour un
-   * serveur qui ne connaît pas le champ.
+   * `start.dayScale` ou `snapshot.dayScale` (`docs/protocol.md` §3.2), puis
+   * relue sur le sim dès son adoption : le `snapshot` relayé par l'hôte à un
+   * rejoignant ne la porte pas. `DEFAULT_DAY_SCALE` (1) avant tout sim.
    *
    * Comme `biome`, elle **ne se consomme pas** : ce n'est pas une consigne à
    * émettre mais une valeur déjà appliquée — passée au constructeur du sim
@@ -224,6 +233,10 @@ export interface LockstepState {
   /** Envoyées avant la coupure mais sans retour dans un bundle. */
   readonly lastReconnectUnconfirmed?: number;
   readonly missingReceipts?: readonly string[];
+  /** Reçus de `missingReceipts` retrouvés depuis : le serveur a traité ces ordres. */
+  readonly provenReceipts?: readonly string[];
+  /** Pendant une coupure ou après l'abandon : ce qu'elle laisserait sans réponse si le joueur quittait la salle. */
+  readonly atRisk?: OrderDoubt;
 }
 
 export interface LockstepOptions {
@@ -333,6 +346,10 @@ export class LockstepClient {
   private lastResyncTick: number | null = null;
   /** Voir `LockstepState.reconnecting`. */
   private reconnectingFlag = false;
+  /** Connexion tombée, `reconnect()` pas encore rappelé : rien ne part déjà plus. */
+  private cut = false;
+  /** Refus `room_full` depuis le début de la coupure en cours ; voir `MAX_ROOM_FULL`. */
+  private roomFullCount = 0;
   /** Voir `LockstepState.attempts`. */
   private attemptsValue = 0;
   /** Commandes refusées par `issue` depuis le début de la coupure en cours. */
@@ -381,6 +398,7 @@ export class LockstepClient {
   }
   private outstanding = new Set<string>();
   private missingReceipts: string[] = [];
+  private provenReceipts: readonly string[] = [];
   private lastReconnectUnconfirmed = 0;
 
   constructor(options: LockstepOptions) {
@@ -400,6 +418,8 @@ export class LockstepClient {
     // revient ici qu'à l'abandon définitif (§8, doc de `ReconnectingTransport`).
     this.transport.onInterrupted?.(() => {
       this.siteReady = false;
+      this.cut = true;
+      this.emit();
     });
     this.transport.onClose(() => {
       this.forgetSite();
@@ -459,6 +479,7 @@ export class LockstepClient {
     if (this.roomName === "" || this.playerName === "") return;
     this.phase = "connecting";
     this.siteReady = false;
+    this.watched = []; // le snapshot de la reprise ne dit pas quel ordre a joué
     const order = this.site;
     if (order && this.simInstance && !this.state.roomDesynced && !order.checkpoint) {
       try {
@@ -494,28 +515,36 @@ export class LockstepClient {
    * Envoie une commande encodée. Rien n'est appliqué localement : elle
    * reviendra dans un bundle, au tick choisi par le serveur.
    *
-   * Pendant une coupure (`reconnecting`), il n'y a personne pour la recevoir :
+   * Pendant une coupure, dès la fermeture de la connexion, il n'y a personne pour la recevoir :
    * cette connexion n'existe plus pour le serveur, donc pas de file d'attente
    * pour un envoi différé (ce serait rejouer une commande en dehors du tick
    * que `docs/protocol.md` §5 lui aurait donné). Elle est comptée comme
    * perdue à la place, et signalée en une fois à la reconnexion (voir
    * `LockstepState.lastReconnectLostCommands`).
    */
-  issue(bytes: Uint8Array): void {
+  issue(bytes: Uint8Array, effective?: () => void): void {
+    if (effective) this.watched.push({ bytes, effective });
     this.sendCommand(bytes);
   }
 
+  /**
+   * Ordres dont le joueur attend l'effet, reconnus dans un bundle par son numéro de joueur et leurs octets.
+   * `effective` n'est appelé que si cet ordre-là a changé l'état, à son rang exact. Rien n'est renvoyé.
+   */
+  private watched: { readonly bytes: Uint8Array; readonly effective: () => void }[] = [];
+
   private sendCommand(bytes: Uint8Array, tracked?: string, siteKey?: string): void {
-    if (this.reconnectingFlag) {
+    if (this.cut || this.reconnectingFlag) {
       this.lostCommandsValue += 1;
+      this.emit();
       return;
     }
     this.unconfirmed++;
-    if (!this.roomName.startsWith("tile-")) {
-      this.send({ type: "command", payload: bytes, siteKey, ...(tracked && { receipt: tracked }) });
+    const receipt = tracked ?? (this.roomName.startsWith("tile-") ? this.newReceipt() : undefined);
+    if (receipt === undefined) {
+      this.send({ type: "command", payload: bytes });
       return;
     }
-    const receipt = tracked ?? this.newReceipt();
     this.outstanding.add(receipt);
     if (this.outstanding.size > 64) this.outstanding.delete(this.outstanding.values().next().value!);
     this.send({ type: "command", payload: bytes, receipt, siteKey });
@@ -687,6 +716,9 @@ export class LockstepClient {
             const own = pending && command.player === pending.player && command.receipt === pending.receipt &&
               command.payload.length === pending.bytes.length && command.payload.every((b, i) => b === pending.bytes[i]);
             const index = own ? sim.pendingLen?.() : undefined;
+            const at = command.player === this.playerId ? this.watched.findIndex((w) => equal(w.bytes, command.payload)) : -1;
+            const watch = at < 0 ? undefined : this.watched.splice(at, 1)[0];
+            if (watch && sim.changes?.(command.payload) && !this.state.roomDesynced) watch.effective();
             sim.applyEncoded(command.payload);
             if (own) {
               ambiguous = rank !== undefined;
@@ -741,6 +773,10 @@ export class LockstepClient {
         this.seed = message.seed ?? null;
         this.width = message.width ?? null;
         this.height = message.height ?? null;
+        // Un refus d'avant l'entrée ne concerne plus une salle ouverte.
+        this.lastError = null;
+        this.cut = false;
+        this.roomFullCount = 0;
         // Reconnexion confirmée : le réseau est de retour, que la salle soit
         // `lobby` ou `running` (la resynchronisation du sim, elle, suit le
         // chemin habituel d'un rejoignant et se lit dans `phase`/`ready`, pas
@@ -832,8 +868,8 @@ export class LockstepClient {
         this.biomeValue = message.biome ?? null;
         // Échelle du jour, informative comme le biome sur ce chemin : le sim
         // restauré la porte déjà (elle est dans le snapshot, `docs/time.md`).
-        // Un `snapshot` relayé par l'hôte à un rejoignant n'en porte pas : on
-        // garde alors la valeur reçue au `start`, qui n'a pas changé.
+        // Un `snapshot` relayé par l'hôte à un rejoignant n'en porte pas :
+        // `adopt` la relit sur le sim.
         if (message.dayScale !== undefined) this.dayScaleValue = message.dayScale;
         this.adopt(this.restoreSim(message.data));
         this.emit();
@@ -894,6 +930,16 @@ export class LockstepClient {
         this.fail(message.code, message.message);
         return;
       case "error":
+        // Avant `welcome`, le serveur refuse le `join` : rien d'autre ne viendra
+        // sur cette connexion. Une salle pleine au retour d'une coupure peut se
+        // libérer (notre ancienne place), le transport réessaie, mais pas sans fin.
+        if (this.phase === "connecting" &&
+            !(this.reconnectingFlag && message.code === "room_full" && ++this.roomFullCount < MAX_ROOM_FULL)) {
+          this.forgetSite();
+          this.phase = "closed";
+          this.reconnectingFlag = false;
+          this.transport.close();
+        }
         this.fail(message.code, message.message);
         return;
       case "ping":
@@ -927,6 +973,8 @@ export class LockstepClient {
       );
     }
     for (const row of bundle.ticks) {
+      // Même déjà compris dans le snapshot, un reçu relayé prouve que l'ordre d'avant la coupure est arrivé.
+      for (const { receipt } of row.commands) if (receipt) this.prove(receipt);
       if (row.tick <= this.lastReceivedTick) continue;
       for (const command of row.commands) {
         if (command.player === this.playerId && this.unconfirmed > 0) {
@@ -940,6 +988,12 @@ export class LockstepClient {
     this.lastReceivedTick = Math.max(this.lastReceivedTick, bundle.to);
   }
 
+  private prove(receipt: string): void {
+    if (!this.missingReceipts.includes(receipt) || this.provenReceipts.includes(receipt)) return;
+    this.provenReceipts = [...this.provenReceipts, receipt];
+    this.emit();
+  }
+
   private resumeSite(history: Bundle | undefined, data: Uint8Array): void {
     const order = this.site;
     if (!order?.checkpoint || !history || this.state.roomDesynced) {
@@ -947,6 +1001,7 @@ export class LockstepClient {
       return;
     }
     void recoverSite(this.restoreSim, order.checkpoint, order, history, data).then(({ result, tick }) => {
+      if (result !== "unknown") this.prove(order.receipt);
       if (this.site !== order) return;
       this.site = undefined;
       order.done(result, tick);
@@ -977,6 +1032,7 @@ export class LockstepClient {
           return;
         }
         this.simInstance = sim;
+        this.dayScaleValue = sim.dayScale?.() ?? this.dayScaleValue;
         this.siteReady = true;
         this.onSim?.(sim);
         for (const player of this.snapshotRequests.splice(0)) {
@@ -1058,6 +1114,10 @@ export class LockstepClient {
       lastReconnectLostCommands: this.lastReconnectLostCommandsValue,
       lastReconnectUnconfirmed: this.lastReconnectUnconfirmed,
       missingReceipts: this.missingReceipts,
+      provenReceipts: this.provenReceipts,
+      atRisk: this.cut || this.reconnectingFlag || this.phase === "closed"
+        ? { unsent: this.lostCommandsValue, unanswered: this.unconfirmed, receipts: [...this.outstanding] }
+        : undefined,
     });
   }
 }

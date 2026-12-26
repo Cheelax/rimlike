@@ -225,6 +225,152 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
 ## Conventions côté client
 
 - `Renderer.ts` ne connaît que des tampons plats et ne décide rien.
+- `encounters.ts` choisit seul le feuillet de rencontre à déplier : une page terminée ne
+  masque jamais un choix ouvert, un seul feuillet ouvert sous 760 px, où elle s'efface aussi
+  devant une rencontre en cours. Une nouvelle page s'ajoute à sa liste et à `sheets` dans
+  `App.tsx`, sans condition d'affichage à part. Le voyageur reparti ne s'y rouvre que sur
+  demande, par son étiquette du bas, même pendant un récit. Le contrat dont le marchand attend
+  la réponse (`contractDue`) s'ouvre seul et passe en tête, son étiquette aussi. Sur petit
+  écran, aucun nouveau feuillet ne s'ouvre sous un doigt posé sur la carte ni tant qu'un outil
+  de pose est actif (`heldSheet`) : son choix est annoncé sous l'urgence (`held` de
+  `StatusBar`), avec son délai (`choiceLeft`), et s'ouvre à la demande ou en quittant l'outil.
+  Celui qui vient de s'ouvrir absorbe les appuis 350 ms, sans les rendre à la carte
+  (`sheet-lands`, `fieldbook.css`).
+  Petit écran : toute page s'efface sous la fiche d'un colon et revient à sa fermeture. Grand écran, repas manqué,
+  gelée et balise restent à côté (`free`). La page est démontée : un repli à garder vit dans `App.tsx` (`foldedBeacon`).
+  L'étiquette d'un choix encore jouable porte son délai (`openLeft`, temps réel à la vitesse du jeu). Petit écran, ces étiquettes
+  passent devant les autres rencontres (`pressing`) et ont une largeur fixe, délai sous le titre. La première reste au bord de la
+  rangée (`sticky`), toujours lisible. Une seule étiquette tient à côté d'elle (`beforeChoice`), sur plusieurs lignes au besoin : une seconde
+  serait couverte. Écran debout d'au moins 600 px de haut sans panneau (`TALL`), les autres alertes montent sur leur ligne (`lifted`), et celle qui
+  arrive ne déplace ni la faim ni le délai. Ailleurs, elles suivent le choix et se lisent en défilant. Une alerte ou un rappel
+  qui passe avant les rencontres s'ajoute à `ahead`, jamais directement à la rangée. Une nouvelle page s'ajoute à `encounterTags`.
+- Partie neuve, petit écran debout : `opening.ts` garde les colons de départ visibles, hors de « Premiers pas » ou d'une fiche (`guideRects`), pendant
+  1,5 s, le temps que le HUD se pose. S'ils le sont déjà, la vue ne bouge pas (`Renderer.shows`). Jamais de saut sous un doigt posé. Un appui n'y met pas fin,
+  même à cheval sur la première image : la fiche qu'il ouvre arrête l'horloge, et sa fermeture donne lieu à une dernière lecture. Y mettent fin : glisser,
+  pincer, la molette, les flèches, un chargement, et toute commande qui déplace la vue, reconnue à la vue elle-même (`sameView`), donc sans rien à y ajouter.
+  Un doigt posé sur la salle d'attente du multijoueur ne compte pas.
+  Une seule place par état de l'interface : une fiche d'inspection dont des lectures manquent porte `aria-busy`, et la vue l'attend. Ses premières lectures
+  s'affichent dès qu'elles ont toutes répondu (`readInspect`), sans attendre la passe du HUD ; une lecture ajoutée à la fiche passe par `reads`. Un message ne
+  compte qu'au premier cadrage. Sous une fiche, tous les colons ou aucun mouvement avant sa fermeture.
+- Partie interrompue reprise : la copie de secours porte la vue du joueur (`Rescue.view`), réécrite au moment où il part (`saveRescueView`), donc sans le
+  Worker et jamais sur la copie d'un autre onglet. Elle revient dès la première image. Absente ou hors de la carte (`validView`), `opening.ts` cadre toute
+  la colonie sur tous les écrans, en reculant jusqu'au zoom 1, sinon son groupe le plus serré (`colonyGroups`). Une sauvegarde du joueur ne porte pas de vue.
+- « Petit écran » veut dire `ui/compact.ts::COMPACT` : 760 px de large au plus, ou 500 px de
+  haut au plus (téléphone couché, feuillets et panneaux à droite, carte à gauche). Les feuilles
+  de style reprennent ce texte tel quel, un test le vérifie.
+- `ui/compact.ts::hudRects` liste ce que les noms des colons et l'étiquette verte de la carte
+  évitent, sur tous les écrans : feuillets, panneaux, messages, commandes et tout le HUD, élément par
+  élément au bureau. Un élément fixe ajouté au HUD s'y ajoute.
+- `ui/StatusBar.tsx` porte les étiquettes du bas. Sous 760 px la rangée défile : l'urgence
+  vitale passe par `alarm`, sa propre ligne, et les autres alertes par `alerts`, en tête.
+  Téléphone couché, `alarm` et `held` (`.status-alerts`) passent en haut à droite, au-dessus de
+  « Premiers pas », sauf si un feuillet ou un panneau y est. `--roof` borne la pile de gauche. Un panneau masque « Premiers pas ».
+  Panneau ouvert, elles passent au-dessus de lui (`--panel-alerts`), sauf couché à côté d'un
+  panneau étroit. Petit écran, `risks` donne à chaque colon qu'un chantier enfermerait sa ligne au-dessus de la
+  rangée : le nom entier d'emblée, les boutons à l'ouverture. Ne pas la remettre dans la rangée, qui la coupe.
+  Le retour d'un ordre de chantier (`[data-result]`) est la première étiquette de la rangée, jamais dans cette zone, où il couvrait les boutons.
+  Écran debout, panneau ouvert : ces lignes passent sous l'urgence et au-dessus de lui (`--risks-height`), sans changer d'élément, donc avec leur dépli.
+  Un panneau qui touche la rangée la cache en entier, clavier compris (`data-row="under"`, mesuré par `fitHud`) : le retour prend alors
+  la place des portraits, comme un message. Tablette, elle s'arrête avant un panneau de côté.
+  Un chantier ouvert y montre son titre et un bouton entiers (`--site-least`) si la fiche garde 160 px.
+  Téléphone couché, Travail et Troc cachent aussi portraits, boussole et, s'ils les touchent, ressources. Le titre d'une fiche ou d'un panneau qui prend la largeur porte le raid à la place de la rangée
+  (`.panel-raid`), à côté de la croix : une fiche l'a par `selectionClose`, un panneau par sa propriété `alert`, un nouveau aussi.
+  La fenêtre et le panneau seuls en décident (`useRaidTitle`), jamais `data-row` : mesuré sur la hauteur du panneau, il ne change que
+  `visibility`, sinon le titre défait la mesure et l'écran clignote. Jusqu'à 560 × 500 px, un panneau va de l'en-tête aux commandes, ou couvre l'en-tête avec l'urgence ou un chantier. Sans panneau, l'en-tête y tient alors sur une ligne et la pile s'arrête dessous : seuls les chantiers cèdent, en défilant.
+  Page de rencontre ou carnet ouvert, même taille (`LOW`) : posé comme un panneau sous l'urgence et les chantiers (`--leaf`), il s'arrête au-dessus des commandes. Une page repliée n'y a pas de languette, son étiquette
+  dans la rangée la rouvre (`useLow`). Page ouverte, l'en-tête reste, avec la pause et les vitesses, et porte le raid (`.page-raid`) à la place du titre ou du jour :
+  l'observer range la page. Avec urgence et chantier jusqu'à 400 px de haut, il se réduit à ses boutons. Il ne s'efface que si un choix annoncé s'y ajoute, sous 361 px.
+  « Carte − » y reste en bas, à la place de « Carte + », et `--map` borne la carte à la hauteur libre.
+  Dès 501 px de haut, `leafUnder` (`compact.ts`) décide du même rangement (`data-leaf="under"`) quand la page à son plancher couvrirait
+  l'urgence, l'annonce ou un chantier. Il recopie les hauts et planchers de `fieldbook.css`, un test les compare : la page n'est jamais mesurée.
+  Urgence et chantiers gardent la même largeur (`--beside-map`) aux deux places, sinon leurs lignes, donc la décision, oscilleraient.
+  La languette d'un récit y cède sa place à une étiquette (`.row-tab`). Un dépli natif (`details`) relance `fitHud` par un `MutationObserver`
+  (`StatusBar`), avant l'image : décidé dans `ResizeObserver`, il changeait la pile pendant sa mesure.
+  L'observer ferme le panneau et la fiche dessous, sinon elle reviendrait sur le pillard ; la croix rend cette fiche. Un nom long passe à la ligne ; dès 1164 px, l'urgence s'aligne sur eux et laisse les ressources libres. Le bouton quitté au clavier
+  pour un panneau reprend le focus à sa fermeture (`keyboardButton`), jamais après un clic ou un doigt : pressé ainsi, tout
+  bouton rend le clavier (`dropPressedFocus`, sur la fenêtre ; `dropPointerFocus` avant l'ouverture d'un panneau), sinon Espace le rejouerait
+  au lieu de mettre en pause. Exception : une boîte de dialogue, qui retient les raccourcis par son focus. Le titre d'un panneau est collant :
+  `scroll-padding-top` arrête dessous un champ atteint au clavier, à garder au moins aussi haut que lui.
+  Une case de Travail passe par `revealCell` : Chromium ne défile pas pour une case en partie visible. Clavier seulement, pas de marge fixe en CSS.
+  `.colony-status` a un `bottom` : une de ces lignes posée en `fixed` avec un `top` prend `bottom: auto`, sinon elle s'étire et fausse sa mesure. Un test le vérifie.
+- Ordre de chantier (`BuildPost`) : le verrou est dans `SimBridge.issue`, par plan, pour tous les boutons. Le moteur ne garde que le
+  premier ordre d'un plan entre deux pas. Il tombe quand un pas joué après la réponse montre encore ce plan à risque, ou au chargement,
+  jamais avec le reçu ni après un délai. Rien n'est renvoyé. Tant qu'il tient, la raison se pose sur les boutons
+  (`.site-acts`), cachés mais en place : la carte garde sa hauteur, et aucun bouton n'est gris sans explication. Au clavier elle prend le focus
+  puis le rend (`handFocus`), jamais si le joueur est ailleurs, ni après un clic ou un doigt : Espace doit rester la pause. À deux, la réponse attendue d'un chantier retient les autres, qui le disent.
+- `ui/compact.ts::foldsFor` partage la hauteur d'un petit écran, `fitHud` la mesure à chaque
+  rendu. Si elle manque, il replie dans l'ordre portraits, consigne de l'outil, ressources
+  (`data-fold` sur `:root`), et « Premiers pas » se réduit à son titre, entier ou caché
+  (`tab`). Debout, ce titre monte à la place de ce qui s'est replié. Tout revient avec la place. Ne pas ajouter de seuil de hauteur dans les feuilles de style pour cela.
+- Grand écran : `--status-height` porte la hauteur de la rangée du bas, sur une ou plusieurs
+  lignes. Ce qui partage sa largeur s'arrête au-dessus, et `deskFoldsFor` replie portraits puis
+  ressources si un feuillet ou un panneau manque de place. Si la rangée monte jusqu'à lui, `deskGuide` réduit
+  « Premiers pas » à une ligne, à sa place ou à celle des ressources (`strip`). Si elle monte jusqu'aux portraits ou aux ressources,
+  ils se cachent (`bar`, `strip`) sans déplacer page ni fiche : sa première ligne est celle d'un chantier.
+  Les chantiers à risque y sont dans une seule zone qui défile (`.site-risks`), bornée par `siteRoom` sous l'en-tête, « Premiers pas », une page
+  ou un panneau large, à qui elle laisse `PANEL_ROOM`. Elle occupe la place du retour d'un ordre (`RECEIPT`) et la rend quand il arrive, sans changer de haut.
+  Il ne replie donc jamais rien au-dessus (`last.bare`) ; pour une fiche ou un récit de côté, sa place est comptée d'avance (`ahead`). Le nom du colon et la raison d'une attente y restent visibles en défilant (`sticky`). Fenêtre de 760 px de haut au plus et page à gauche : la zone passe à sa droite
+  (`data-sites="aside"`) si la colonne est libre. Si elle atteint la minicarte, dont la taille suit celle de la carte, la minicarte s'efface (`data-map="under"`). Ne pas la remettre dans le flux de la rangée sans borne. Un nouveau feuillet suit la même règle
+  (bloc « Grand écran » de `fieldbook.css`). `data-story="low"` descend le carnet de droite sous
+  les portraits quand il les couperait. Sous 1200 px de large, les messages ont une place à eux :
+  entre les feuillets, ou à droite de la rangée. S'ils débordent, `hudRects` les cache et l'alerte
+  de raid reste dans la rangée.
+- Carnet d'entraide et feu de prairie : un seul état, `aidLeaf` (`App.tsx`), donc un seul ouvert. Les pages de gauche se ferment
+  le temps de les lire, et le récit aussi quand ils ont sa colonne (moins de 840 px, téléphone couché). Un panneau qui les toucherait
+  (`useCrowded`) les masque sans perdre leur saisie. Leur étiquette les ramène là où elle se voit. Petit écran, le panneau la cache le plus
+  souvent : le geste normal est de le fermer, et le carnet revient avec sa saisie. Ne pas leur rendre un état d'ouverture à eux.
+  De 761 à 839 px, ils sont à droite de la rangée : les chantiers et le retour d'un ordre y ont leur ligne à eux, sans étiquette à leur suite.
+- Un avertissement propre au joueur ne passe jamais par un message qui expire : ordres sans réponse
+  après une coupure (`net/orderDoubt.ts`, par serveur, salle et nom, dans l'onglet seulement) et
+  stockage refusé. `ownTag` (`App.tsx`) le garde en étiquette, le détail et « C'est noté » sont en tête
+  du Journal (`own`), hors des événements de la partie. Il s'efface sur preuve (`provenReceipts`,
+  reçus du carnet d'entraide, écriture réussie) ou accord. Il ne dit jamais qu'un ordre a échoué et ne
+  renvoie rien. Petit écran : sa ligne à part, ou la rangée quand l'urgence y est avec un feuillet ouvert.
+  Les cartes de connexion (`Lobby`) ajoutent le compte gardé (`kept`) à celui de la connexion en cours.
+- Consigne de l'outil (`toolHint`) : ligne à part sur petit écran, étiquette de la rangée sur grand
+  écran, donc comptée dans `--status-height`. Petit écran, feuillet ouvert : une ligne sous lui, sa hauteur
+  (`--hint`) retirée de la sienne, ou repliée s'il est à son plancher (`SHEET_LEAST`). Elle seule nomme l'outil. `.notice` reste réservé aux
+  confirmations brèves et s'affiche au-dessus des étiquettes.
+- Petit écran, panneau ouvert : un message remplace portraits et boussole le temps de sa lecture, au-dessus du
+  panneau, et absorbe les appuis. Les ressources aussi si la fenêtre fait 580 px de haut ou moins. Il est entier ou absent :
+  `hudRects` cache celui que sa zone rognerait ou qui couvrirait un chantier. Sur tout petit écran, avec ou sans panneau, un message cède
+  aussi devant l'en-tête, qui porte la pause, et au bord haut de l'écran. Couché, la zone s'arrête au-dessus de la pile (`--toast-room`).
+- Observer le raid (`watchRaider`, rangée ou titre, tous les écrans) : `clearSelection` retire la fiche dans le même rendu, sans attendre la lecture du HUD (500 ms), et le pillard est cadré deux images après l'appui, quand la page revient et que
+  `fitHud` a replié le HUD, au point libre le plus proche de sa place habituelle (`freeSpot`, d'après `hudRects`). Un appui, la molette ou une
+  touche entre-temps annule. Panneau ouvert, la place prêtée par un message est comptée comme prise (`lentRects`) : sa zone absorbe les appuis,
+  puis les portraits y reviennent. Parmi les points où le personnage dessiné (`DRAWN`, en cases) sera entier après le message, `sharedSpot` prend
+  celui où il se voit le plus pendant. S'il n'y en a aucun, seule compte l'interface d'après. Le cadre de la carte compte comme un bord (`FRAME`). Les rencontres gardent `clearBand` ; un cadrage lancé avec `closePanel` mesure, lui, l'écran d'avant.
+- Tiroir de commandes ouvert : l'urgence (`.vital`) passe sur l'en-tête, que le tiroir n'atteint
+  jamais, sur tous les écrans. `leavesDrawer` attend le clic pour le fermer quand l'appui la vise.
+- Choix d'une page de rencontre : toujours par `decide` (`App.tsx`), jamais par `issue` directement. Un
+  seul part par page et par phase, car le moteur garde le premier, en pause comme en marche. La page reçoit
+  `sent` : le carnet laisse ce seul choix enfoncé, les autres pages remplacent leurs réponses par la ligne
+  de `sentLine`, qui ne le dit jamais appliqué. Sans effet au bout de 120 ticks, la page redonne la main.
+  Une reconnexion la redonne aussi : le compte de l'ordre passe à l'avertissement. Les ordres de secours
+  suivent la même règle par `aidButton` (page `aidTiming.ts::aidPage` : le numéro de secours, que chaque ordre appliqué change),
+  sur la fiche comme sur l'étiquette de grand écran. Annuler ne change pas ce numéro mais le porte : l'annulation
+  attend l'ordre déjà parti (`after`), alors qu'un envoi peut suivre une annulation dans la même pause.
+  Tout ordre de secours passe à `decide` les identités visées. Le Worker joue le pas sur deux copies, sans puis avec
+  l'ordre à son rang (`SimHandle.changes`) : un ordre refusé ne change rien. `effective` ne revient que pour lui.
+  `aidLapsed` signale celui qui n'a pas cette preuve, dix secondes réelles hors pause depuis sa
+  première apparition (`aidClock`, jamais d'après le tick ou la vitesse ; toute pause passe par `setPause`, qui lui en donne l'instant), sans rien renvoyer : fiche ouverte, `AidUnconfirmed`
+  le colle au bas de la fiche, visible sans défiler, à côté du secours en cours lu par identité (`firstAid`). Il mesure
+  la place sous le titre : trop basse, le conseil, le secours en cours puis les ordres précédents passent sous « Détails », et sur grand
+  écran il va dans la rangée plutôt que de couvrir le dernier bouton. Le dernier ordre refusé reste toujours écrit, avec
+  le nombre des autres. Déplié, l'avis laisse encore un bouton au-dessus de lui. Sans fiche, il
+  prend une ligne fixe sur petit écran, la rangée sur grand écran. Un avis n'est vu que s'il est à l'écran, pas s'il est dans la page.
+  Ne jamais prouver un effet par un texte du Journal ou un prénom : deux colons peuvent porter le même.
+- Homonymes : `SimRunner.namesFor` ajoute leur numéro (« Marie n°3 ») dans `frame.names`, donc partout. Ne pas ajouter
+  l'identifiant à côté d'un nom. Les textes écrits par le moteur gardent le prénom seul.
+- Repère d'une rencontre (`.star-marker`) : niveau 0, au-dessus de la carte et sous toute l'interface. Un élément
+  du HUD a donc un `z-index` d'au moins 1, et le fond d'une alerte est opaque.
+  Le fond de survol des feuillets reste sous `@media (hover: hover)` : au doigt, il colle après l'appui.
+- Phrases de secours : `aidTiming.ts::aidPhrase`. Un prénom n'y suit jamais « de » ni « que »
+  (« l'ordre donné à Antoine »), faute d'élision dans le client. En solo sans survivant (`colonyLost`,
+  jamais avant la première image lue), « Premiers pas » s'efface sans rien enregistrer et revient à la partie suivante.
+- Unités d'un texte figé par le moteur (`storyNotes`) : `travelerJournal.ts::plainUnits`, à l'affichage.
+- Petit écran : aucun bouton qui donne un ordre de secours dans la rangée du bas. L'urgence
+  ouvre la fiche du blessé, qui écrit la conséquence juste avant le bouton.
 - `App.tsx` possède la boucle à pas fixe (60 ticks/s, rattrapage borné), les entrées et
   le HUD. L'état de jeu affiché est relu depuis les tampons, pas dupliqué en React.
 - Toute action du joueur devient des octets postcard via `apps/client/src/sim/commands.ts`
@@ -242,6 +388,20 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
 - Souris : glisser gauche trace un rectangle quand un outil est actif, sinon déplace la
   caméra ; glisser droit et flèches déplacent toujours ; clic droit = ordre en sélection,
   retour à la sélection en mode outil.
+- Doigt (`touch.ts`) : un seul suit la règle du glisser gauche, deux zooment et déplacent sans
+  rien tracer ni choisir, même posé sur un bouton, qui ne s'active pas. La carte refuse tout doigt qui n'est pas `isPrimary` :
+  elle ne voit pas celui qui est sur l'interface. Un doigt posé sur la carte lui reste (`Presses.onMap`) : ni le focus, ni le clic natif,
+  ni une double touche ne vont au bouton venu dessous. La seconde touche au même
+  endroit est retenue si le bouton pressé n'y est plus (`Presses`, en capture sur la fenêtre) ;
+  appuis répétés, souris et clavier passent. Chromium donne un appui au doigt au bouton distant de 10 à 16 px : si le point
+  réel (`elementFromPoint`) est sur un personnage de la carte, l'appui lui revient (`Presses.release`), outil Sélection
+  seulement. Sur la carte vide, le bouton voisin le garde. Un portrait pressé peut se replier au battement suivant :
+  la carte lui laisse l'appui gauche au même endroit pendant 1,2 s (`Presses.portrait`), sinon il viderait la sélection. Un libellé qui cite le clavier ou le clic droit a sa version `useTouch`.
+- Partie solo non sauvegardée : `pins.ts::saveRescue` écrit une copie sous sa propre clé, jamais
+  sous `SAVE_KEY`, et `beforeunload` demande confirmation. Aucune entrée d'historique ajoutée.
+  `savePlayer` n'efface la copie qu'après une sauvegarde réussie, ou la remet si la place manque.
+  Le message d'échec vient de `storageAdvice` et ne renvoie jamais vers une écriture vouée à échouer.
+- Téléphone couché, globe : `.world-side` range panneau et aide à droite, `div.globe` prend le reste.
 - L'init wasm-bindgen est mémoïsée dans `SimHandle.ts` : React StrictMode monte deux fois
   et deux inits concurrentes corrompent la mémoire. Ne pas contourner.
 

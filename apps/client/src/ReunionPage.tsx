@@ -2,7 +2,9 @@ import type { RefObject } from "react";
 import type { Renderer } from "./render/Renderer";
 import { Marker } from "./StarPage";
 
-export function ReunionPage({ data, notes, renderer, order, fold, album }: {
+export function ReunionPage({ data, notes, renderer, sent, order, fold, album }: {
+  /** Choix déjà parti, en attente du moteur (`encounters.ts::sentLine`). */
+  sent?: string;
   data: number[]; notes: Record<string, string[]>; renderer: RefObject<Renderer | null>;
   order: (choice: number) => void; fold: () => void; album: () => void;
 }) {
@@ -18,12 +20,14 @@ export function ReunionPage({ data, notes, renderer, order, fold, album }: {
     <aside className="first-steps beacon-page basket-page star-page" data-open="true" aria-label="Après le combat">
       <div className="first-steps-heading"><strong>Après le combat</strong>
         <button onClick={fold}>{phase < 3 ? "Replier" : "Fermer"}</button></div>
-      {phase < 3 && <p>La plaie de {patient} a guéri. C’est {medic} qui a arrêté le saignement.</p>}
+      {phase < 3 && <p>{patient} a guéri de sa plaie. C’est {medic} qui a arrêté le saignement.</p>}
       {phase < 3 && data.length === 9 && <button onClick={() => renderer.current?.frameAidRoute(new Uint32Array([x, y, mx, my]))}>Voir le duo · {medic} en {mx}, {my} ↗</button>}
       {phase === 0 ? <>
         <p>{patient} voudrait dire merci. Il faut le temps du trajet, puis quatre secondes à deux pour gagner 8 points d’opinion mutuelle. Un refus ou une urgence peut les séparer.</p>
-        <button className="beacon-go" onClick={() => order(1)}>Se retrouver</button>
-        <button onClick={() => order(0)}>Laisser {medic} souffler</button>
+        {sent ? <p className="sent-choice" role="status">{sent}</p> : <>
+          <button className="beacon-go" onClick={() => order(1)}>Se retrouver</button>
+          <button onClick={() => order(0)}>Laisser {medic} souffler</button>
+        </>}
         <small>Sans réponse dans {Math.ceil(left / 60)} s à ×1, chacun poursuit sa journée.</small>
       </> : phase < 3 ? <>
         <strong>{phase === 1 ? patient + " en chemin" : "Un moment côte à côte"}</strong>

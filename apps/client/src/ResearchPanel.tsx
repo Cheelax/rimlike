@@ -13,6 +13,7 @@ import { Icon } from "./ui/Icon";
  * `CraftingPanel` le fait pour le poste de fabrication.
  */
 
+import type { ReactNode } from "react";
 import { researchPercent, TECHS } from "./research";
 import type { ResearchState } from "./research";
 
@@ -25,13 +26,15 @@ export interface ResearchPanelProps {
   readonly onSelect: (tech: number) => void;
   /** Bouton « Arrêter » : équivaut à `onSelect(255)`, mais nommé pour se lire au clic. */
   readonly onStop: () => void;
+  /** Alerte à garder lisible quand le panneau cache la rangée du bas. */
+  readonly alert?: ReactNode;
   readonly onClose: () => void;
 }
 
-export function ResearchPanel({ state, hasResearchBench, onSelect, onStop, onClose }: ResearchPanelProps) {
+export function ResearchPanel({ state, hasResearchBench, onSelect, onStop, alert, onClose }: ResearchPanelProps) {
   return (
     <div className="research-panel" onContextMenu={(e) => e.preventDefault()}>
-      <div className="panel-title">Recherche<button className="panel-close" aria-label="Fermer : Recherche" onClick={onClose}><Icon name="close" size={18} /></button></div>
+      <div className="panel-title">Recherche{alert}<button className="panel-close" aria-label="Fermer : Recherche" onClick={onClose}><Icon name="close" size={18} /></button></div>
       <div className="help">
         Il faut un établi de recherche et un colon dont la priorité Rechercher est active.
       </div>

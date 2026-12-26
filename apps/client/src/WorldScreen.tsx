@@ -24,9 +24,8 @@ import type { IdentitySummary, WorldClientState } from "./net/WorldClient";
 import { GlobeRenderer } from "./render/GlobeRenderer";
 import { acquireGl } from "./render/gl";
 import { ITEM_NAMES } from "./render/terrain";
-
-/** Déplacement au-delà duquel un relâchement n'est plus un clic. */
-const CLICK_TOLERANCE_PX = 5;
+import { tapSlop } from "./touch";
+import { useCompact, useTouch } from "./ui/compact";
 
 /** Liste vide stable : une nouvelle à chaque rendu rebâtirait le calque des colonies. */
 const NO_SETTLEMENTS: readonly Settlement[] = Object.freeze([]);
@@ -192,12 +191,17 @@ export function WorldScreen({
   const hostRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<GlobeRenderer | null>(null);
   const tooltipRef = useRef<HTMLDivElement>(null);
-  const [selected, setSelected] = useState<number | null>(initialTile);
+  const compact = useCompact();
+  const touch = useTouch();
+  const [unfolded, setUnfolded] = useState(false);
+  // Le numéro peut venir d'une adresse saisie à la main : case inconnue, aucune sélection.
+  const firstTile = initialTile !== null && world.tiles[initialTile] ? initialTile : null;
+  const [selected, setSelected] = useState<number | null>(firstTile);
   const [hovered, setHovered] = useState<number | null>(null);
   const [hoveredCaravan, setHoveredCaravan] = useState<string | null>(null);
   const [hoveredMerchant, setHoveredMerchant] = useState<string | null>(null);
   /** Miroir synchrone de la sélection : le crochet de dev le lit sans passer par React. */
-  const selectedRef = useRef<number | null>(initialTile);
+  const selectedRef = useRef<number | null>(firstTile);
   /**
    * Le mode sélection lu par les écouteurs souris, montés une fois pour
    * toutes : un `useEffect` par changement de mode recréerait le globe.
@@ -247,6 +251,10 @@ export function WorldScreen({
 
     let down: { x: number; y: number; tile: number | null } | null = null;
     const onPointerDown = (e: PointerEvent) => {
+      if (!e.isPrimary) {
+        down = null; // un doigt de plus, le premier fût-il sur le panneau : zoom, aucune case choisie
+        return;
+      }
       down = { x: e.clientX, y: e.clientY, tile: renderer.pickAt(e.clientX, e.clientY) };
     };
     const onPointerMove = (e: PointerEvent) => {
@@ -259,12 +267,13 @@ export function WorldScreen({
         tooltip.style.top = `${e.clientY + 16}px`;
       }
     };
+    const onPointerCancel = () => { down = null; };
     const onPointerUp = (e: PointerEvent) => {
       const start = down;
       down = null;
       if (start === null) return;
       // Un glissé fait tourner le globe : ce n'est pas une sélection.
-      if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > CLICK_TOLERANCE_PX) return;
+      if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > tapSlop(e.pointerType)) return;
       const tile = renderer.pickAt(e.clientX, e.clientY) ?? start.tile;
       const pick = pickRef.current;
       if (pick.from !== null) {
@@ -284,11 +293,13 @@ export function WorldScreen({
     host.addEventListener("pointerdown", onPointerDown);
     host.addEventListener("pointermove", onPointerMove);
     host.addEventListener("pointerup", onPointerUp);
+    host.addEventListener("pointercancel", onPointerCancel);
     host.addEventListener("pointerleave", onPointerLeave);
     return () => {
       host.removeEventListener("pointerdown", onPointerDown);
       host.removeEventListener("pointermove", onPointerMove);
       host.removeEventListener("pointerup", onPointerUp);
+      host.removeEventListener("pointercancel", onPointerCancel);
       host.removeEventListener("pointerleave", onPointerLeave);
       // Rend les ressources de cet écran, jamais le contexte partagé.
       renderer.dispose();
@@ -531,6 +542,50 @@ export function WorldScreen({
   const hoveredConvoy = hoveredCaravan === null ? undefined : caravans.find((c) => c.id === hoveredCaravan);
   const hoveredTrader = hoveredMerchant === null ? undefined : merchants.find((m) => m.id === hoveredMerchant);
   const picking = pickingFrom !== null;
+  /** Petit écran : le panneau replié ne garde que la case choisie et son bouton, le globe reste au doigt. */
+  const listed = !compact || unfolded;
+  const chosen = (
+    <>
+      <div className="world-section">Case sélectionnée</div>
+      {selectedTile === null || selected === null ? (
+        <div className="help">{touch ? "Touchez" : "Cliquez"} une case du globe pour la choisir.</div>
+      ) : (
+        <>
+          <div className="world-tile">
+            <div>
+              <b>{BIOME_NAMES[selectedTile.biome]}</b> · case {selected}
+            </div>
+            {listed && <>
+              <div className="help">{coordinates(selectedTile)}</div>
+              <div className="help">
+                {selectedTile.temperature.toFixed(1)} °C · humidité{" "}
+                {Math.round(selectedTile.moisture * 100)} % · élévation {selectedTile.elevation.toFixed(2)}
+              </div>
+            </>}
+            <div className="help">Climat de la colonie : {formatClimate(climateForTile(selectedTile))}</div>
+            {selectedSettlement && (
+              <div className="help">
+                colonie de <b>{selectedSettlement.ownerName}</b> · salle {selectedSettlement.room}
+              </div>
+            )}
+          </div>
+          {selectedSettlement ? (
+            <button className="wide primary" onClick={() => onVisit(selected)}>
+              {selectedSettlement.owner === myKey ? "Reprendre ma colonie" : "Visiter"}
+            </button>
+          ) : isLand(selectedTile) ? (
+            <button className="wide primary" onClick={() => onSettle(selected)}>
+              S'installer ici
+            </button>
+          ) : (
+            <button className="wide" disabled>
+              Océan : impossible
+            </button>
+          )}
+        </>
+      )}
+    </>
+  );
 
   return (
     <>
@@ -544,11 +599,11 @@ export function WorldScreen({
       </div>}
       {visible && picking && (
         <div className="pick-banner">
-          Choisissez la case d'arrivée · <b>Échap</b> pour annuler
+          Choisissez la case d'arrivée{!touch && <> · <b>Échap</b> pour annuler</>}
           <div className="help">
             départ de la case {pickingFrom} ·{" "}
             {hoveredTile === null
-              ? "survolez une case terrestre"
+              ? (touch ? "touchez une case terrestre" : "survolez une case terrestre")
               : hoveredRoute === null
                 ? `${BIOME_NAMES[hoveredTile.biome]} · pas de route terrestre`
                 : `${BIOME_NAMES[hoveredTile.biome]} · ${hoveredRoute.tiles.length} case(s) · ${formatHours(hoveredRoute.hours)}`}
@@ -592,7 +647,8 @@ export function WorldScreen({
       )}
 
       {visible && !picking && !comparison && (
-        <>
+        // Sans effet hors du téléphone couché, où il range les deux dans la colonne de droite.
+        <div className="world-side">
           <div className="hud">
             <div>
               monde · graine <b>{world.seed}</b> · <b>{world.tiles.length}</b> cases · subdivision{" "}
@@ -618,121 +674,95 @@ export function WorldScreen({
                     ? `reconnexion… (tentative ${net.attempts})`
                     : "connexion…"}
             </div>
-            <div className="help">glisser : tourner · molette : zoom · clic : choisir une case</div>
+            <div className="help">{touch
+              ? "un doigt : tourner · deux doigts : zoom · toucher : choisir une case"
+              : "glisser : tourner · molette : zoom · clic : choisir une case"}</div>
           </div>
 
           <div className="world-panel">
-            <div className="panel-title">Monde partagé</div>
+            <div className="panel-title">
+              Monde partagé
+              {compact && <button aria-expanded={listed} onClick={() => setUnfolded(!unfolded)}>{listed ? "Replier" : "Colonies et joueurs"}</button>}
+            </div>
 
-            <div className="world-section">Joueurs ({players.length})</div>
-            <ul className="lobby">
-              {players.map((player) => (
-                <li key={player.key} className={player.online ? "" : "offline"}>
-                  {player.name}
-                  {player.key === myKey ? " · vous" : ""}
-                  {!player.online ? " · hors ligne" : ""}
-                </li>
-              ))}
-              {players.length === 0 && <li className="empty">personne pour l'instant</li>}
-            </ul>
-
-            <div className="world-section">Colonies ({settlements.length})</div>
-            <ul className="lobby">
-              {settlements.map((settlement) => {
-                const tile = world.tiles[settlement.tile];
-                return (
-                  <li key={settlement.tile} className={settlement.owner === myKey ? "mine" : ""}>
-                    <button className="link" onClick={() => select(settlement.tile)}>
-                      case {settlement.tile}
-                    </button>{" "}
-                    · {settlement.ownerName} · {tile === undefined ? "?" : BIOME_NAMES[tile.biome]}
-                    <button className="small" onClick={() => onVisit(settlement.tile)}>
-                      Visiter
-                    </button>
+            {compact && chosen}
+            {listed && <>
+              <div className="world-section">Joueurs ({players.length})</div>
+              <ul className="lobby">
+                {players.map((player) => (
+                  <li key={player.key} className={player.online ? "" : "offline"}>
+                    {player.name}
+                    {player.key === myKey ? " · vous" : ""}
+                    {!player.online ? " · hors ligne" : ""}
                   </li>
-                );
-              })}
-              {settlements.length === 0 && <li className="empty">aucune colonie sur ce globe</li>}
-            </ul>
+                ))}
+                {players.length === 0 && <li className="empty">personne pour l'instant</li>}
+              </ul>
 
-            <div className="world-section">Caravanes ({caravans.length})</div>
-            <ul className="lobby">
-              {caravans.map((caravan) => {
-                const mine = caravan.owner === myKey;
-                // Le serveur refuse l'annulation au-delà de la moitié : on
-                // grise plutôt que d'encaisser un `caravan_too_late` (§12.7).
-                const cancellable = mine && caravan.status === "travelling" && caravan.progress < CANCEL_LIMIT;
-                return (
-                  <li key={caravan.id} className={mine ? "mine" : ""}>
-                    <button className="link" onClick={() => select(caravan.currentTile)}>
-                      {caravan.fromTile} → {caravan.toTile}
-                    </button>{" "}
-                    · {caravan.ownerName} · {Math.round(caravan.progress * 100)} %
-                    {mine && (
-                      <button
-                        className="small"
-                        disabled={!cancellable}
-                        title={cancellable ? "Faire demi-tour" : "Trop tard : plus de la moitié du trajet"}
-                        onClick={() => onCancelCaravan?.(caravan.id)}
-                      >
-                        Annuler
+              <div className="world-section">Colonies ({settlements.length})</div>
+              <ul className="lobby">
+                {settlements.map((settlement) => {
+                  const tile = world.tiles[settlement.tile];
+                  return (
+                    <li key={settlement.tile} className={settlement.owner === myKey ? "mine" : ""}>
+                      <button className="link" onClick={() => select(settlement.tile)}>
+                        case {settlement.tile}
+                      </button>{" "}
+                      · {settlement.ownerName} · {tile === undefined ? "?" : BIOME_NAMES[tile.biome]}
+                      <button className="small" onClick={() => onVisit(settlement.tile)}>
+                        Visiter
                       </button>
-                    )}
-                    <div className="help">
-                      {describeCargo(caravan)} · {caravanStatusLabel(caravan)}
-                      {caravan.status === "travelling" || caravan.status === "returning"
-                        ? ` · dans ${formatHours(remainingHours(caravan))}`
-                        : ""}
-                    </div>
-                  </li>
-                );
-              })}
-              {caravans.length === 0 && <li className="empty">aucune caravane en vol</li>}
-            </ul>
+                    </li>
+                  );
+                })}
+                {settlements.length === 0 && <li className="empty">aucune colonie sur ce globe</li>}
+              </ul>
 
-            <div className="world-section">Case sélectionnée</div>
-            {selectedTile === null || selected === null ? (
-              <div className="help">Cliquez une case du globe pour la choisir.</div>
-            ) : (
-              <>
-                <div className="world-tile">
-                  <div>
-                    <b>{BIOME_NAMES[selectedTile.biome]}</b> · case {selected}
-                  </div>
-                  <div className="help">{coordinates(selectedTile)}</div>
-                  <div className="help">
-                    {selectedTile.temperature.toFixed(1)} °C · humidité{" "}
-                    {Math.round(selectedTile.moisture * 100)} % · élévation {selectedTile.elevation.toFixed(2)}
-                  </div>
-                  <div className="help">Climat de la colonie : {formatClimate(climateForTile(selectedTile))}</div>
-                  {selectedSettlement && (
-                    <div className="help">
-                      colonie de <b>{selectedSettlement.ownerName}</b> · salle {selectedSettlement.room}
-                    </div>
-                  )}
-                </div>
-                {selectedSettlement ? (
-                  <button className="wide primary" onClick={() => onVisit(selected)}>
-                    {selectedSettlement.owner === myKey ? "Reprendre ma colonie" : "Visiter"}
-                  </button>
-                ) : isLand(selectedTile) ? (
-                  <button className="wide primary" onClick={() => onSettle(selected)}>
-                    S'installer ici
-                  </button>
-                ) : (
-                  <button className="wide" disabled>
-                    Océan : impossible
-                  </button>
-                )}
-              </>
-            )}
+              <div className="world-section">Caravanes ({caravans.length})</div>
+              <ul className="lobby">
+                {caravans.map((caravan) => {
+                  const mine = caravan.owner === myKey;
+                  // Le serveur refuse l'annulation au-delà de la moitié : on
+                  // grise plutôt que d'encaisser un `caravan_too_late` (§12.7).
+                  const cancellable = mine && caravan.status === "travelling" && caravan.progress < CANCEL_LIMIT;
+                  return (
+                    <li key={caravan.id} className={mine ? "mine" : ""}>
+                      <button className="link" onClick={() => select(caravan.currentTile)}>
+                        {caravan.fromTile} → {caravan.toTile}
+                      </button>{" "}
+                      · {caravan.ownerName} · {Math.round(caravan.progress * 100)} %
+                      {mine && (
+                        <button
+                          className="small"
+                          disabled={!cancellable}
+                          title={cancellable ? "Faire demi-tour" : "Trop tard : plus de la moitié du trajet"}
+                          onClick={() => onCancelCaravan?.(caravan.id)}
+                        >
+                          Annuler
+                        </button>
+                      )}
+                      <div className="help">
+                        {describeCargo(caravan)} · {caravanStatusLabel(caravan)}
+                        {caravan.status === "travelling" || caravan.status === "returning"
+                          ? ` · dans ${formatHours(remainingHours(caravan))}`
+                          : ""}
+                      </div>
+                    </li>
+                  );
+                })}
+                {caravans.length === 0 && <li className="empty">aucune caravane en vol</li>}
+              </ul>
+            </>}
+            {!compact && chosen}
 
-            <div className="world-spacer" />
-            <button className="wide" onClick={onQuit}>
-              Quitter le monde
-            </button>
+            {listed && <>
+              <div className="world-spacer" />
+              <button className="wide" onClick={onQuit}>
+                Quitter le monde
+              </button>
+            </>}
           </div>
-        </>
+        </div>
       )}
     </>
   );

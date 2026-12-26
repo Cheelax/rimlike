@@ -670,6 +670,401 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-26 — **La vue ne se place qu'une fois sous une fiche.** À l'ouverture
+  d'une partie, un appui faisait partir la vue puis la ramenait. Deux causes : la
+  fiche s'affichait d'abord sans « Lieu de rassemblement », dont la réponse
+  attendait la passe suivante du HUD, et la place retenue pouvait frôler un
+  message que la lecture suivante jugeait gênant. La fiche dit maintenant si des
+  lectures lui manquent, se complète dès qu'elles ont répondu, et un message ne
+  compte qu'au premier cadrage. Écarté : attendre deux mesures identiques ou un
+  délai, que la hauteur provisoire peut dépasser ; cacher la fiche jusqu'aux
+  réponses, elle aurait clignoté à chaque nouvelle case.
+- 2026-12-26 — **Un appui n'est pas un déplacement, et une partie reprise rend
+  sa vue.** Le cadrage de départ s'arrêtait au premier doigt posé : un appui
+  entre la première image et le cadrage laissait les colons sous « Premiers
+  pas », ou sous la fiche qu'il ouvrait. Il ne s'arrête plus que si la vue est
+  déplacée. Écarté : ne protéger que cet intervalle, la fiche aurait encore
+  couvert les colons. La copie de secours garde la vue du joueur, dans
+  l'enveloppe locale et non dans le snapshot. Sans elle, la caméra visait le
+  milieu de colons dispersés, donc souvent personne. Écarté : la vue dans les
+  sauvegardes du joueur, que rien ne réclame.
+- 2026-12-26 — **Un appui fini n'est plus un geste en cours, et un délai ne
+  couvre plus une alerte.** Tout appui pendant le chargement supprimait le
+  cadrage de départ : un joueur pressé retrouvait ses colons sous « Premiers
+  pas ». Seul un doigt encore posé à la première image le retient. Avec un raid,
+  la faim et un choix pressé, l'étiquette tenue au bord couvrait la faim. Sur un
+  écran debout d'au moins 600 px de haut, les alertes en trop ont maintenant
+  leur ligne. Plus bas, elles suivent le choix. Cela remplace le refus d'une
+  ligne à part noté ci-dessous : elle ne sert qu'à partir de deux alertes.
+- 2026-12-26 — **Un délai qui court reste lisible, et un doigt déjà posé garde
+  sa vue.** Sur petit écran, l'alerte de faim suffisait à couper l'étiquette
+  d'un choix rangé avant son délai. La plus pressée reste maintenant au bord de
+  la rangée, à largeur fixe, et les alertes devant elle passent à la ligne.
+  Écarté : une ligne à part, qui prendrait 50 px de carte, et la placer avant la
+  faim. Un geste commencé pendant le chargement empêche aussi le cadrage de
+  départ.
+- 2026-12-26 — **Une partie neuve montre ses colons, un choix rangé garde son
+  délai.** Sur téléphone debout, la caméra visait le centre de l'écran, sous
+  « Premiers pas ». Elle place maintenant le groupe dans la carte libre, une
+  fois l'interface en place, et s'arrête au premier geste. Écarté : raccourcir
+  « Premiers pas », qui couperait ses boutons. Une rencontre passée derrière une
+  autre affiche son délai dans son étiquette. Écarté : ouvrir d'office la plus
+  pressée, qui fermerait une page en cours de lecture.
+- 2026-12-26 — **Une page ouverte ne passe plus sur l'urgence, à aucune
+  hauteur.** Dès 501 px de haut, elle gardait 160 px à sa place habituelle et
+  couvrait l'urgence dès qu'un chantier à risque s'y ajoutait. Le HUD calcule
+  maintenant si la page tient au-dessus de la pile du bas. Sinon l'urgence,
+  l'annonce et les chantiers passent au-dessus d'elle, comme sous 501 px.
+  Écarté : un seuil de hauteur de plus, que trois lignes d'urgence ou un choix
+  annoncé auraient encore dépassé ; mesurer la page, que son déplacement change.
+  Déplier un chantier relance ce calcul avant l'image. Écarté : le remettre à
+  l'image suivante, qui aurait montré l'urgence couverte un instant.
+  Repas manqué, gelée et balise s'effacent aussi sous la fiche d'un colon, comme
+  les autres rencontres, sur petit écran seulement. Écarté : remonter l'urgence
+  au-dessus d'elles, la page aurait encore couvert les boutons de secours.
+- 2026-12-25 — **La place du raid ne dépend plus d'une mesure.** Le rappel du
+  raid dans un titre raccourcissait le panneau de 4 px : il ne touchait plus la
+  rangée, qui revenait, ôtait le rappel, et tout recommençait dix fois par
+  seconde. La fenêtre et le panneau ouvert décident désormais seuls, et le raid
+  n'est écrit qu'à un endroit. Écarté : une marge ou un délai, qui déplacent la
+  boucle au lieu de la supprimer. Une fiche fermée quitte aussitôt l'écran :
+  le pillard observé était cadré comme si elle y était encore. Observer depuis
+  un panneau ferme aussi la fiche dessous, que la croix, elle, rend. À 540 × 320, un
+  panneau ouvert prend la place de l'en-tête quand une urgence est au-dessus.
+  Sans panneau, l'en-tête y tient alors sur une ligne : il couvrait l'urgence.
+  Une page de rencontre s'y arrête au-dessus des commandes, et repliée, elle
+  attend dans la rangée : sa languette n'avait plus de place à elle.
+  À 390 × 380, les messages d'un raid montaient sur la pause : ils cèdent
+  devant l'en-tête sur tout petit écran, l'étiquette du raid et le Journal restent.
+  Une page ouverte cachait cette étiquette, et la pause avec une urgence et un
+  chantier : l'en-tête reste au-dessus d'elle et porte le raid, le jour attend.
+- 2026-12-25 — **Le raid reste écrit sous toute fiche et tout panneau, et un
+  appui n'agit que là où il a été posé.** Debout, une fiche cachait la rangée
+  et rien ne disait plus le raid, à plusieurs sans pause automatique : son
+  rappel suit la croix de chaque titre. Un doigt posé sur la carte ne déplie
+  plus le chantier venu dessous. Un second doigt ne choisit ni ne trace, même
+  si le premier est sur l'interface : le navigateur le sait, notre compte des
+  doigts ne le voyait pas, il disparaît. Tout bouton pressé à la souris ou au
+  doigt rend Espace à la pause, sauf dans l'album, qui retient les raccourcis.
+  Un message est entier ou absent, le Journal garde tout. Écarté : raccourcir
+  les messages par des points de suspension, qui cachent la fin du texte.
+  Observer le raid suit le même cadrage sur grand écran.
+- 2026-12-25 — **Petit écran, le pillard observé n'est plus cadré sous
+  l'interface.** Depuis le titre d'un panneau, la place libre était mesurée
+  avant le retour de la page. Sans page, ou téléphone couché, rien n'était
+  mesuré et le centre de l'écran pouvait être sous « Premiers pas » ou sous
+  l'urgence. Elle l'est maintenant deux images après l'appui, sur toute
+  l'interface. Écarté : changer `clearBand`, qui cadre aussi les rencontres.
+  Panneau ouvert, la place des portraits masqués par un message n'est plus
+  prise pour libre. Écarté : recadrer à la fin du message, un saut tardif.
+  Téléphone couché et bas, aucune place ne va pendant et après le message : le
+  point le plus dégagé était une lisière de 8 px, au bord de l'écran. Le
+  pillard va alors là où il sera entier une fois le message parti et, parmi
+  ces points, là où il se voit le plus pendant. La place se juge sur le
+  personnage dessiné, pas sur une marge fixe qui en refusait de suffisantes.
+  Au doigt, un appui sur ce pillard partait à l'alerte 9 px dessous :
+  Chromium donne l'appui au bouton le plus proche. L'événement garde son
+  point réel : s'il est sur un personnage, l'appui lui revient. Écarté :
+  éloigner le pillard des alertes, qui le recachait pendant le message.
+- 2026-12-25 — **« Travail » au clavier montre chaque case entière, et le raid
+  reste annoncé debout.** La marge fixe de la colonne des noms laissait
+  jusqu'à 7 px visibles sur 50 à 375 px : le navigateur ne défile pas pour une
+  case en partie visible. La case est amenée entière, la colonne des noms
+  mesurée, au clavier seulement. Le raid passe dans le titre de Travail, Troc
+  et Réserves dès que la rangée est cachée. Un second appui sur un portrait
+  replié ne vide plus la sélection pendant 1,2 s. Écarté : retarder le repli,
+  qui aurait fait monter la fiche sous l'appui.
+- 2026-12-24 — **Le retour d'un ordre ne fait plus monter une fiche, et le
+  raid reste lisible sous Travail couché.** La place du retour est comptée
+  dès l'ouverture : entre 667 et 708 px de haut environ, avec un chantier et
+  une urgence, les portraits se replient alors, et non à l'ordre. Écarté :
+  garder les portraits et réduire la fiche, qui tombait sous 100 px.
+  Téléphone couché, le raid passe dans le titre de Travail et de Troc, sans
+  hauteur prise aux commandes ; une ligne de plus en aurait ôté le tiers à
+  568 × 320. Un chantier ouvert au-dessus d'une fiche montre un bouton
+  entier : agrandir la zone avait été écarté, mais elle ne grandit que vers
+  le bas, à l'ouverture, sous la ligne touchée. La boussole sous une fiche
+  couchée reste : c'est un dessin, sans action ni focus.
+- 2026-12-24 — **Un chantier à risque ne prend que sa hauteur, et passe avant
+  la minicarte.** Écran debout, sa ligne s'étirait jusqu'à son plafond au-dessus
+  d'une fiche et l'écrasait. À côté d'une page, il pouvait passer sous la
+  minicarte, qui s'efface alors. Écarté : le raccourcir jusqu'à elle, car sur une
+  carte de 128 cases il ne resterait que 76 px à 761 × 501. Téléphone couché,
+  Travail et Troc cachent portraits et ressources au lieu de les couper, et le
+  bouton quitté au clavier reprend le focus à la fermeture.
+- 2026-12-24 — **Une étiquette du bas est entière ou absente.** Sur petit
+  écran, un panneau couvrait la rangée du bas, encore atteinte au clavier.
+  Il la cache maintenant dès qu'il la touche ; le fermer la rend, et le
+  carnet d'entraide revient avec sa saisie. Entre 761 et 839 px, « Feu de
+  prairie » passe sous les chantiers au lieu de les suivre derrière le
+  carnet. La carte d'un chantier est resserrée de 6 px pour montrer ensemble
+  le nom, « Voir la dernière issue » et la raison de l'attente. Écarté :
+  une rangée arrêtée au bord du carnet, deux lignes de plus prises aux chantiers.
+- 2026-12-24 — **Un panneau large passe avant la hauteur des chantiers.** Sur
+  une fenêtre basse, la place gardée pour le retour d'un ordre était prise à
+  « Travail », où il ne restait qu'une commande sur 22. La zone des chantiers
+  occupe maintenant cette place et la rend quand le retour arrive. Le nom du
+  colon et la raison de l'attente restent visibles quand elle défile. Le
+  retour ne fait plus monter une page. Carnet d'entraide, feu de prairie et
+  pages de gauche s'effacent l'un pour l'autre au lieu de se couvrir. Écarté :
+  faire défiler la carte jusqu'au nom après l'ordre, ce qui cachait la raison.
+- 2026-12-24 — **Les chantiers à risque ont leur zone sur grand écran.** Une
+  page ouverte sur une fenêtre basse couvrait leur titre, et un second
+  chantier poussait le premier sous l'en-tête. Page ouverte, la zone passe
+  à sa droite et les deux gardent la même hauteur. Sinon elle défile dans la
+  rangée, bornée par ce qui est au-dessus. La place du retour d'un ordre est
+  comptée d'avance. Écarté : borner seulement la zone sous la page, où il
+  ne restait que 72 px à 761 × 501.
+- 2026-12-24 — **Un chantier à risque garde sa place, portraits compris.** Sur
+  une fenêtre de 501 à 580 px de haut, portraits et ressources couvraient le
+  titre et « Voir la dernière issue ». Ils se cachent quand la rangée les
+  atteint et reviennent dès qu'elle redescend. La raison d'une attente se
+  pose maintenant sur les boutons cachés : la carte ne rétrécit plus et
+  l'urgence ne bouge plus. Au clavier, le focus passe à la raison puis
+  revient au bouton. Écarté : faire défiler la rangée, dont le bas porte
+  l'urgence.
+- 2026-12-24 — **La raison d'une attente se lit à la place du bouton.** Dans
+  la zone de 52 px d'un chantier, « Déjà demandé » était hors de vue et le
+  reçu couvrait les commandes sans fiche ouverte. La raison remplace
+  maintenant les deux boutons là où le joueur vient d'appuyer, tant que
+  l'ordre attend, et le reçu passe dans la rangée du bas. À deux, un autre
+  chantier retenu par une réponse attendue le dit aussi. Écarté : agrandir
+  la zone, qui pousserait l'urgence ou la fiche sous le doigt.
+- 2026-12-24 — **Un chantier n'attend qu'un ordre à la fois.** En pause,
+  « Finir depuis » restait actif après son envoi et partait deux fois. Le
+  moteur ne garde que le premier ordre d'un plan, même suivi d'une
+  annulation : le client bloque donc les deux boutons de ce chantier et
+  dit « Déjà demandé ». Le verrou tombe quand un pas de jeu montre que le
+  risque reste, jamais avec le reçu. Écarté : un délai, que la pause rend
+  faux. Le reçu quitte aussi la zone basse du chantier, dont il couvrait
+  les boutons, pour la place des portraits.
+- 2026-12-24 — **« Premiers pas » et la fiche cèdent à ce qui répond au
+  joueur.** À 761 × 501, l'avis déplié faisait monter la rangée sous le
+  guide, qui couvrait l'urgence et le dernier ordre refusé. Le guide se
+  réduit maintenant à une ligne selon la hauteur libre, au besoin à la
+  place des ressources, et revient avec la place. Écran debout, la fiche
+  cachait le retour d'un ordre de chantier et le chantier lui-même. Ils
+  passent au-dessus d'elle, sous l'urgence, et défilent chez eux. Écarté :
+  garder le guide entier en le faisant passer sous la rangée, il
+  deviendrait illisible sans le dire.
+- 2026-12-24 — **Plusieurs refus partagent la place d'un seul avis.** Trois
+  ordres refusés en dix secondes couvraient tous les boutons de la fiche à
+  568 × 320. Dans une fiche basse, seul le dernier reste écrit, avec le
+  nombre des autres, à lire sous « Détails ». Déplié, l'avis défile et
+  laisse un bouton de secours. Chacun garde ses dix secondes. Écarté :
+  effacer le plus ancien, qui redeviendrait muet. L'horloge des avis note
+  aussi l'instant de chaque pause : elle ignorait jusqu'à une seconde de
+  jeu par pause.
+- 2026-12-24 — **Un avis se compte en temps réel.** « Ordre non confirmé »
+  calculait ses dix secondes en ticks à la vitesse du moment. Ralentir
+  l'effaçait aussitôt, accélérer rappelait un vieux refus. Chaque avis a
+  maintenant son compteur de temps réel hors pause, lancé à sa première
+  apparition et jamais relancé. Un ordre donné ensuite depuis la même page
+  ne l'efface plus, sauf s'il vise les mêmes colons. Écarté : retenir la
+  vitesse de l'envoi, car l'avis d'un refus à ×10 suivi d'un retour à ×1
+  durerait plus d'une minute. Le délai du moteur ne change pas.
+- 2026-12-24 — **Un avis se mesure à la place qu'il prend.** À 568 × 320
+  « Ordre non confirmé » couvrait toute la fiche, à 761 × 501 sa première
+  ligne passait sous le titre. Il mesure maintenant la place libre et se
+  resserre par paliers pour laisser un bouton, sans jamais cacher quel
+  ordre est refusé. Sur grand écran, il rejoint la rangée si la fiche est
+  trop basse. Écarté : un seuil de hauteur de fenêtre, car l'urgence et la
+  rangée changent aussi la fiche. Le retour d'un ordre de chantier reste en
+  haut de sa ligne défilée, en pause comme en marche.
+- 2026-12-24 — **Un refus se voit sans défiler, une dernière issue nomme son
+  colon.** « Ordre non confirmé » était bien écrit, mais en haut d'une
+  fiche déjà défilée jusqu'au bouton : le joueur refusé ne lisait que le
+  secours obtenu par l'autre. L'avis se colle au bas de la fiche et ne
+  décale rien. Il sépare l'ordre du joueur du secours que le moteur donne
+  au blessé, par identité. Sur petit écran, la carte « risque de rester
+  enfermé » quitte la rangée qui défile pour une ligne à elle, repliée sur
+  son titre. Écarté : faire défiler la fiche vers l'avis, qui ferait
+  perdre sa position. Moteur, protocole et sauvegardes inchangés.
+- 2026-12-24 — **La preuve d'un ordre de secours suit le colon, plus son
+  prénom.** À deux joueurs et avec deux « Marie », l'ordre refusé restait
+  muet : la ligne « Marie → Maxime · ordre reçu » venait de l'autre joueur.
+  Aucun texte ne prouve plus rien. Le client joue le pas sur deux copies,
+  sans puis avec l'ordre, à son rang exact : un ordre refusé laisse la même
+  empreinte. C'est le moteur qui juge, sans le modifier ni étendre le
+  protocole. Coût : deux copies de la partie par ordre de secours du joueur.
+  Si l'autre joueur obtient le même secours, la fiche dit qu'il est en cours
+  sans l'attribuer. Les homonymes portent leur numéro partout où leur nom
+  s'affiche, un prénom unique ne change pas. Remplace la preuve par le
+  Journal de l'entrée suivante. Moteur, protocole et sauvegardes inchangés.
+- 2026-12-24 — **Une annulation refusée ne se tait plus, et l'urgence passe
+  devant les repères.** Dans une même pause, envoyer un secouriste à un
+  blessé puis annuler l'ordre d'un autre promettait « s'applique à la
+  reprise », alors que le premier ordre périmait l'annulation. Elle attend
+  maintenant qu'il soit appliqué ; annuler puis envoyer passe toujours. Le
+  refus se lit à l'absence de la ligne que le moteur écrit au Journal, et non
+  plus au numéro de secours, qu'un autre joueur peut changer. Rien n'est
+  renvoyé. Le repère « ✦ » d'une rencontre couvrait les étiquettes et prenait
+  leur appui : il passe sous l'interface plutôt que de disparaître à son
+  approche, et reste entier ailleurs. Moteur, protocole et sauvegardes
+  inchangés.
+- 2026-12-24 — **Les fiches de secours se lisent sans faute ni contradiction.**
+  « L'ordre de Antoine » : les phrases de secours ne placent plus de prénom
+  après « de », plutôt que d'ajouter une règle d'élision au client. En pause,
+  un soutien retenu n'annonce plus en même temps une confirmation en attente,
+  et une coupure l'oublie comme les autres choix. Le titre d'un panneau couvre
+  la marge au-dessus de lui, où le texte défilait, et le panneau descend
+  jusqu'au bas de la rangée à toutes les tailles (il manquait 6 px à
+  360 × 568, 4 px entre 561 et 760 px de large). En solo, sans survivant,
+  « Premiers pas » s'efface et la rangée dit « Aucun survivant » ; le Journal
+  et le carnet restent accessibles. Un chargement n'est pas une fin : le compte
+  n'est cru qu'après la première image lue. Moteur, protocole et sauvegardes
+  inchangés.
+- 2026-12-24 — **Un ordre de secours se donne une fois, et se voit.** En
+  pause, « Remplacer » ne montrait rien : trois appuis envoyaient trois
+  ordres, dont le moteur refusait les deux derniers. Remplacement, soutien et
+  premier secours passent par la garde des pages du carnet, un seul à la fois,
+  tous blessés confondus : chaque ordre appliqué change le numéro de secours
+  et périme les autres. L'ordre appliqué ouvre la suite, un refus redonne la
+  main après 120 ticks et le dit. Une reconnexion redonne la main partout, car un choix peut n'être
+  jamais parti ; son compte reste dans l'avertissement. Celui-ci s'affiche
+  aussi sur les cartes de connexion après « Réessayer », lu dans le compte
+  gardé par l'onglet. L'attente devant une salle pleine est annoncée à
+  45 secondes environ (40 à 48 mesurées), sans changer les trente essais.
+  Moteur, protocole et sauvegardes inchangés.
+- 2026-12-24 — **Une salle pleine au retour d'une coupure se quitte, et un
+  choix parti se voit.** Le serveur répond `room_full` puis ferme : chaque
+  réponse remettait à zéro le compte des essais, qui ne finissaient jamais,
+  sans bouton pour sortir. Le client cesse au trentième refus, plus que les
+  20 s au bout desquelles le serveur libère l'ancienne place, et la carte de
+  connexion propose toujours de partir. Un ordre donné entre la fermeture et
+  le premier essai compte comme non envoyé, et rien n'affirme plus qu'un ordre
+  sans réponse était parti. En pause, le moteur garde le premier choix reçu
+  alors que le survol du doigt surlignait le dernier touché : chaque page
+  n'envoie plus qu'un choix, le montre et le dit en attente. Les durées et les
+  pour mille des dénouements restent figés dans la partie et sont convertis à
+  l'affichage : les corriger dans le moteur changerait son état haché.
+- 2026-12-23 — **Un ordre sans réponse ne s'annonce plus par un message.** Au
+  retour d'une coupure, « 1 ordre sans réponse » passait dans la file des
+  messages : caché par un autre pendant un raid, il expirait sans trace. Il
+  devient une étiquette, détaillée en tête du Journal, qui dure jusqu'à la
+  preuve du traitement ou « C'est noté ». Le compte se cumule d'une coupure à
+  l'autre et survit à l'abandon suivi de « Réessayer ». Il est attaché au
+  serveur, à la salle et au nom, dans l'onglet : rien n'en part vers la salle
+  ni vers les souvenirs. Il ne conclut pas à un échec et ne renvoie rien. Une
+  salle nommée ne joint pas de reçu à ses commandes, seul l'accord du joueur
+  l'y efface. Le stockage refusé suit la même règle : son message couvrait
+  l'hémorragie pendant douze secondes. Sur grand écran, la consigne de
+  l'outil entre dans la rangée du bas et remplace l'étiquette « Lit ».
+  Protocole et sauvegardes inchangés.
+
+- 2026-12-23 — **Un mort ne parle plus dans le carnet.** Une page ouverte
+  avant le dernier décès restait affichée jusqu'à son délai, citation et
+  choix compris. `story()` et `contract()` sont désormais vides sans colon
+  vivant : la page expire seule et la dette de Basile court toujours. S'il
+  reste du monde, un colon présent « reprend la page de » l'absent. Lecture
+  seule : le journal, les souvenirs, le hash, les sauvegardes et le
+  protocole ne changent pas. Un choix déjà parti au moment du dernier décès
+  reste accepté par le moteur, le refuser demanderait un nouveau protocole.
+
+- 2026-12-23 — **Un refus d'entrée se voit.** Une erreur reçue avant
+  `welcome` ferme la connexion et montre la raison du serveur, avec « Retour
+  au monde » pour une case : l'écran « Connexion à la salle… » n'attend plus
+  sans fin. Seule une salle pleine au retour d'une coupure est réessayée, trente fois au plus depuis le 2026-12-24. Une
+  case libre ne s'ouvre toujours pas par son adresse. Le rejoignant lit
+  l'échelle du jour dans la carte reçue, plus dans le seul message.
+
+- 2026-12-23 — **Le temps gelé se valide à l'échelle de la salle.** Le serveur
+  le calcule à l'échelle 30, le codec le bornait encore aux 60 jours de
+  l'échelle 1 (864 000 ticks) : au bout de quatre heures réelles d'absence, le
+  client refusait le snapshot et la colonie ne rouvrait plus. La borne est
+  désormais `maxFrozenTicks(snapshot.dayScale)`. Au-delà, la trame reste
+  refusée. Aucune donnée n'était abîmée : l'état conservé ne change qu'au
+  prochain snapshot de l'hôte, et le temps gelé est recalculé à chaque
+  réouverture. Protocole et format de sauvegarde inchangés.
+
+- 2026-12-23 — **Un seul feuillet ouvert sur petit écran.** À 390 px, une page
+  terminée réduisait le carnet à 60 px et cachait un choix dont le délai
+  courait. Une page terminée attend désormais la fin des choix ouverts, sur
+  tous les écrans. Sous 760 px, un seul feuillet se déplie, les autres
+  restent dans la languette du carnet ou les étiquettes du bas. « Voir »
+  replie le carnet et cadre la cible avec son trajet dans la carte libre.
+  Aucune règle, commande ni sauvegarde ne change.
+  Sous 760 px, une rencontre en cours passe aussi devant une page terminée,
+  et l’hémorragie fatale a sa ligne au-dessus des étiquettes qui défilent,
+  les autres alertes en tête de rangée. Un récit sans choix attend dans une
+  étiquette du bas : sa languette ne couvre plus les ressources.
+  Replier rend la carte, sauf si un autre choix ouvert attend. Sous 560 px,
+  les réserves tiennent sur une ligne de 44 px, nom compris, et la barre des
+  colons s’efface sous un feuillet ouvert.
+  Les noms des colons évitent l’étiquette verte sur tous les écrans. Les deux
+  évitent aussi les feuillets, les messages et les commandes, et sous 760 px
+  tout le HUD. L’étiquette n’y double plus le carnet ouvert. Les messages passent à côté de la minicarte et sous les
+  feuillets. Faute de place, ils attendent cachés et restent au Journal.
+  « Le foulard rouge » terminé ne se rouvre que sur demande. Un nouveau choix
+  passe devant lui, son étiquette du bas reste disponible.
+  Sur grand écran, le carnet affiché à côté des retrouvailles ou des étoiles
+  monte sous la boussole et laisse la minicarte en place. Entre 561 et
+  760 px, les feuillets commencent sous la barre des colons.
+  Un téléphone couché (500 px de haut au plus) suit les mêmes règles, avec
+  les feuillets et panneaux dans la colonne de droite et la carte à gauche.
+  Le retour de Basile s’ouvre seul et passe devant les autres choix, qui
+  gardent leur étiquette. Au doigt, un outil trace avec un doigt, deux
+  doigts zooment et déplacent. Le panneau du globe se replie en bas sur la
+  case choisie et son bouton.
+  Une seconde touche n’active plus ce qu’un bouton refermé découvre, ni un
+  second doigt le bouton touché pendant un tracé. Téléphone couché, la
+  minicarte s’arrête sous la barre des colons et le globe se cadre entier à
+  gauche de son panneau.
+  Un nouveau feuillet attend que le doigt posé sur la carte se lève, et
+  absorbe les appuis pendant 350 ms, sans les rendre à la carte. Tant qu'un
+  outil de pose est actif, un nouveau choix ne s'ouvre pas : une ligne sous
+  l'urgence l'annonce avec son délai et l'ouvre à la demande, Basile en tête.
+  Quitter l'outil l'ouvre. Poser des lits à la suite ne répond plus à la
+  place du joueur, quel que soit le rythme.
+  Téléphone couché, l'urgence et l'annonce empilées à gauche remontaient sous
+  les portraits. Elles passent en haut à droite et « Premiers pas » descend
+  d'autant. Un feuillet ouvert garde la droite : elles restent alors à gauche.
+  La rangée, la consigne de l'outil et les messages s'arrêtent sous les
+  portraits.
+  À 320 px de haut, des hauteurs fixes poussaient encore le délai de Basile
+  sous la barre et coupaient l'ordre de remplacement du secouriste. La place
+  est maintenant mesurée. L'urgence, l'annonce et la rangée passent d'abord,
+  puis les portraits, la consigne et les ressources se replient dans cet
+  ordre. « Premiers pas » se réduit à son titre et s'ouvre à la demande.
+  Sur petit écran, l'ordre de secours se donne depuis la fiche du blessé,
+  après sa conséquence, plus depuis une étiquette qui défile. Un panneau
+  ouvert ne couvre plus l'urgence.
+  Téléphone debout, « Premiers pas » suit les mêmes replis : son titre prend
+  la place des portraits au lieu d'être écrasé à 360 × 568. Les tiroirs de
+  commandes s'arrêtent sous l'en-tête, où l'urgence s'affiche tant qu'ils
+  sont ouverts : le temps continue, surtout en coopération, et rien ne se
+  déplace sous le doigt quand elle arrive. Aucune pause ni aucun ordre ne
+  sont ajoutés.
+  Sur grand écran, la rangée du bas passait sur deux lignes avec l'urgence et
+  la page de gauche en couvrait le délai. Les feuillets s'arrêtent maintenant
+  au-dessus de sa hauteur mesurée. Sur une fenêtre basse, les portraits puis
+  les ressources cèdent leur place à la page, dont les choix restent
+  atteignables. La hauteur réservée ne redescend pas pendant l'urgence, dont
+  le texte change chaque seconde.
+  Les panneaux suivent la même règle, urgence ou non. Le carnet de droite
+  descend sous les portraits quand il couperait « Priorités » ou la boussole.
+  Fenêtre de moins de 1200 px de large, les messages quittent le haut de
+  l'écran pour une place libre entre les feuillets ou à droite des étiquettes.
+  Un message qui déborderait sur un feuillet attend caché : l'étiquette de raid
+  reste visible et le Journal garde tout.
+
+- 2026-12-23 — **Case ouverte par son adresse.** Une salle `tile-N` reste
+  accessible sans passer par le globe, mais sans identité de monde la
+  réputation n’y est pas enregistrée. Le message le dit en clair et « Retour
+  au monde » y est proposé : il ouvre le globe sous le même nom, puis la case
+  se rouvre par les règles ordinaires.
+
+- 2026-12-23 — **Copie de secours du solo.** Recharger ou revenir en
+  arrière perdait la partie sans avertissement. Le navigateur demande
+  confirmation, et le client écrit toutes les 30 s et au passage en
+  arrière-plan une copie sous une clé séparée, proposée à l’accueil. La
+  sauvegarde du joueur n’est jamais remplacée, l’historique du navigateur
+  jamais détourné. Safari iOS et d’autres mobiles n’affichent pas toujours
+  la demande : la copie couvre ce cas. Une seule copie par navigateur.
+  Stockage plein : la copie cède sa place à une sauvegarde demandée, et la
+  retrouve si cela ne suffit pas. Le message dit alors quoi faire, sans
+  promettre que la sauvegarde passera.
+
 - 2026-12-23 — **Décaler le départ vers l’ombre.** En désert, le premier
   arrivé peut patienter dans une pièce plus chaude que dehors. Sur la case
   de départ plus fraîche, attendre l’écart estimé réduit cette exposition

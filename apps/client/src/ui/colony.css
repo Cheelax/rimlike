@@ -44,25 +44,36 @@ button { -webkit-tap-highlight-color: transparent; }
 .resource-strip b { color: var(--ui-text); font-variant-numeric: tabular-nums; min-width: 15px; text-align: right; }
 .resource-dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; box-shadow: inset 0 0 0 1px #ffffff30; flex: none; }
 .resource-strip .all-stock { color: var(--ui-accent); text-transform: none; }
-.colony-status { position: fixed; bottom: 96px; left: 20px; display: flex; flex-wrap: wrap; gap: 5px; z-index: 1; max-width: min(560px, calc(100% - 220px)); font-size: 11px; }
+.colony-status { position: fixed; bottom: 96px; left: 20px; display: flex; flex-wrap: wrap; gap: 5px; z-index: 1; max-width: min(560px, calc(100% - 248px)); font-size: 11px; }
+.status-stack, .status-alerts { display: contents; }
 .colony-status > * { padding: 6px 9px; background: #202721e8; border: 1px solid #6e775644; border-radius: 5px; color: var(--ui-muted); }
 .colony-status button { color: var(--ui-accent); }
-.colony-status .danger { background: #542c28ef; color: #ffb09b; border-color: #b8644755; }
+.colony-status .danger { background: #542c28; color: #ffb09b; border-color: #b8644755; }
 .colony-status .passage-risk { display: flex; flex-wrap: wrap; gap: 5px; max-width: 310px; padding: 9px; background: #422923f5; border: 1px solid #ff8863; border-radius: 9px; white-space: normal; }
 .passage-risk small { width: 100%; color: #fff1d2; line-height: 1.4; }
+/* Boutons d'un chantier et raison de l'attente, dans la même case : elle les cache sans changer la hauteur de la carte. */
+.site-acts { display: grid; width: 100%; }
+.site-acts > * { grid-area: 1 / 1; }
+.site-acts > div { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 5px; }
+.site-acts[data-waiting] > div { visibility: hidden; }
+.passage-risk .site-wait { align-self: center; color: #ffe4a8; font-size: 12px; line-height: 1.35; }
 .passage-risk strong { width: 100%; color: #ffe4d9; font-size: 13px; }
 .colony-status .passage-risk button { font-size: 12px; padding: 6px; background: #fff1d2; color: #522814; border: 1px solid #ffbb8b; border-radius: 4px; }
 .colony-status .passage-risk button:hover { background: #ffd498; }
-.colony-status .passage-risk button:disabled { opacity: .65; cursor: wait; }
 .colony-status .passage-risk[data-result="pending"],
-.colony-status .passage-risk[data-result="unknown"] { background: #39311af5; border-color: #e4bc70; }
-.colony-status .passage-risk:is([data-result="moved"], [data-result="cancelled"]) { background: #203d32f5; border-color: #79ca95; }
+.colony-status .passage-risk[data-result="unknown"] { background: #39311a; border-color: #e4bc70; }
+.colony-status .passage-risk:is([data-result="moved"], [data-result="cancelled"]) { background: #203d32; border-color: #79ca95; }
 .passage-risk[data-result] strong { color: #fff6e3; }
+/* Le retour d'un ordre est une étiquette de la rangée, à la hauteur des autres. */
+.colony-status > [data-result] { padding: 6px 9px; }
+.colony-status > [data-result] strong { font-size: 12px; line-height: 1.35; }
 .colony-status .raid-status { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; white-space: normal; }
 .colony-status .raid-status strong { color: #ffe4d9; font-size: 12px; }
-.colony-status .raid-status:hover { border-color: #ffb09b; background: #66342eef; }
+.colony-status .raid-status:hover { border-color: #ffb09b; background: #66342e; }
 .colonist-bar { top: 135px; left: 16px; right: 200px; max-width: none; flex-wrap: nowrap; gap: 7px; padding: 3px 1px 6px; overflow-x: auto; z-index: 2; scrollbar-width: thin; }
 .colonist-badge { display: grid; grid-template-columns: 30px minmax(40px, 1fr); grid-template-rows: 24px 7px; align-items: center; column-gap: 8px; row-gap: 2px; width: 116px; min-width: 116px; padding: 8px; border: 1px solid #6b7351aa; border-radius: 8px; color: var(--ui-text); background: #202721ef; text-align: left; }
+/* Homonyme : la carte prend la largeur du nom et la garde, la barre défile. L'humeur reste à droite du numéro. */
+.colonist-badge.twin { flex: none; width: max-content; padding-right: 14px; }
 .colonist-badge:hover { background: var(--ui-raised); }
 .colonist-badge.selected { border-color: var(--ui-accent); background: #4b4930; box-shadow: 0 0 0 1px #ddbb7544; }
 .colonist-priorities { flex: none; align-self: stretch; display: flex; align-items: center; gap: 6px; padding: 0 12px; color: var(--ui-text); font-size: 13px; cursor: pointer; }
@@ -78,10 +89,7 @@ button { -webkit-tap-highlight-color: transparent; }
 .dock-bar button.open { color: #24291e; background: var(--ui-accent); }
 .dock-bar button.active, .dock-bar button.tool-active:not(.open) { border-color: #ddbb7544; color: var(--ui-accent); background: #ddbb7512; }
 .dock-bar .dock-select { border-right: 1px solid #6e775644; }
-.active-tool-label { position: absolute; left: 12px; bottom: calc(100% + 7px); display: flex; gap: 12px; align-items: center; padding: 7px 11px; color: var(--ui-accent); border: 1px solid #ddbb7544; border-radius: 6px; background: var(--ui-panel); font-size: 12px; pointer-events: none; }
-.active-tool-label span { color: var(--ui-muted); font-size: 10px; }
 .command-drawer { position: absolute; bottom: calc(100% + 10px); left: 0; right: 0; max-height: min(58dvh, 490px); padding: 18px; display: flex; flex-direction: column; gap: 14px; border: 1px solid #717a60; border-radius: 12px; background: var(--ui-panel); box-shadow: var(--ui-shadow); }
-.command-drawer ~ .active-tool-label { display: none; }
 .command-heading { display: flex; justify-content: space-between; align-items: center; flex: none; }
 .command-heading h2 { margin: 4px 0 0; font-size: 20px; letter-spacing: -.025em; font-weight: 550; }
 .command-search { display: flex; align-items: center; gap: 9px; color: var(--ui-muted); background: #11180f66; border: 1px solid #747b5844; border-radius: 7px; padding: 8px 11px; flex: none; }
@@ -102,14 +110,18 @@ kbd { padding: 2px 5px; border: 1px solid #8e94714d; border-radius: 4px; color: 
 .material-choice button { color: var(--ui-muted); padding: 6px 14px; border: 1px solid var(--ui-line); background: transparent; border-radius: 5px; }
 .material-choice button[aria-pressed="true"] { color: var(--ui-accent); border-color: var(--ui-accent); background: #ddbb7515; }
 .command-empty { grid-column: 1 / -1; color: var(--ui-muted); font-size: 12px; }
-/* Les panneaux occupent le même emplacement : la navigation n'en ouvre qu'un. */
+/* Les panneaux occupent le même emplacement : la navigation n'en ouvre qu'un.
+   `--panel-alerts` : petit écran, urgence et annonce posées au-dessus du panneau. */
+body { --panel-top: 205px; }
 .panel, .work-panel, .craft-panel, .research-panel, .factions-panel, .journal-panel, .trade-panel, .options-panel, .help-panel, .caravan-panel, .stock-panel {
-  position: fixed; z-index: 5; top: 205px; right: 16px; bottom: 100px; left: auto; transform: none;
-  width: min(380px, calc(100% - 32px)); max-height: none; height: fit-content; max-height: calc(100dvh - 305px);
+  position: fixed; z-index: 5; top: calc(var(--panel-top) + var(--panel-alerts, 0px)); right: 16px; bottom: 100px; left: auto; transform: none;
+  width: min(380px, calc(100% - 32px)); max-height: none; height: fit-content; max-height: calc(100dvh - 305px - var(--panel-alerts, 0px));
   display: flex; flex-direction: column; gap: 8px; padding: 16px; overflow: auto;
   background: var(--ui-panel); color: var(--ui-text); border: 1px solid var(--ui-line); border-radius: 11px;
   font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; box-shadow: var(--ui-shadow);
   pointer-events: auto; scrollbar-width: thin; overscroll-behavior: contain;
+  /* Le titre est collant : un champ atteint au clavier s'arrête dessous, pas derrière. */
+  scroll-padding-top: 74px;
 }
 .work-panel { width: min(680px, calc(100% - 32px)); }
 .trade-panel, .help-panel { width: min(580px, calc(100% - 32px)); }
@@ -120,7 +132,7 @@ kbd { padding: 2px 5px; border: 1px solid #8e94714d; border-radius: 4px; color: 
 .help { color: var(--ui-muted); opacity: 1; font-size: 12px; }
 .panel button:not(.panel-close), .work-panel button:not(.panel-close), .craft-panel button:not(.panel-close), .research-panel button:not(.panel-close), .factions-panel button:not(.panel-close), .journal-panel button:not(.panel-close), .trade-panel button:not(.panel-close), .options-panel button:not(.panel-close), .help-panel button:not(.panel-close), .caravan-panel button:not(.panel-close) { border-color: #69715899; border-radius: 6px; min-height: 32px; color: var(--ui-text); font-family: inherit; font-size: 12px; }
 .panel button:hover:not(:disabled), .research-panel button:hover:not(:disabled) { border-color: var(--ui-accent); }
-.work-panel .work-cell { width: 50px; height: 42px; }
+.work-panel .work-cell { width: 50px; height: 42px; scroll-margin: 4px; }
 .work-cell small { display: block; font-size: 10px; color: var(--ui-muted); }
 .work-cell.p1 small { color: inherit; }
 .work-table th { font-size: 11px; color: var(--ui-muted); opacity: 1; white-space: normal; }
@@ -128,6 +140,10 @@ kbd { padding: 2px 5px; border: 1px solid #8e94714d; border-radius: 4px; color: 
 .work-panel .help { min-width: 270px; }
 .work-panel .work-cell.p1 { background: #74905e; }
 .work-panel .work-cell.p2 { background: #40553c; }
+.journal-own { flex: none; padding: 8px 12px; border-left: 3px solid #b86447; background: #542c2855; }
+.journal-own small { display: block; color: var(--ui-muted); }
+.journal-own p { margin: 6px 0; }
+.journal-panel .journal-own button { min-height: 44px; padding: 6px 12px; background: #ffffff0f; border: 1px solid var(--ui-line); }
 .craft-list, .research-list, .faction-list, .caravan-list, .journal-list { margin-top: 4px; }
 .craft-row, .research-row, .faction-row { background: #ffffff05; border: 1px solid #6e775633; border-radius: 7px; padding: 10px; }
 .craft-name { font-size: 14px; }
@@ -149,14 +165,32 @@ kbd { padding: 2px 5px; border: 1px solid #8e94714d; border-radius: 4px; color: 
 .options-row button.active, .journal-filters button.active { background: var(--ui-accent); color: #25291e !important; border-color: var(--ui-accent); }
 .stock-list { list-style: none; margin: 0; padding: 0; }
 .stock-list li { display: flex; gap: 10px; align-items: center; padding: 9px 4px; border-bottom: 1px solid #69715844; }
-.stock-name { text-transform: capitalize; flex: 1; }
-.stock-name small { display: block; text-transform: none; font-size: 10px; color: var(--ui-muted); }
+.stock-name { flex: 1; }
+.stock-name small { display: block; font-size: 10px; color: var(--ui-muted); }
 .stock-list strong { color: var(--ui-accent); font-variant-numeric: tabular-nums; }
 .diagnostics { padding: 10px; background: #0002; border-radius: 7px; color: var(--ui-muted); font-size: 11px; overflow-wrap: anywhere; }
 .diagnostics summary { cursor: pointer; font-size: 12px; }
 .faction-relation.hostile, .faction-relation.wary, .faction-relation.ally { background: transparent; }
-.tool-hint { bottom: 125px; max-width: min(600px, calc(100% - 36px)); color: var(--ui-muted); background: #202721f0; border: 1px solid #64705255; padding: 8px 12px; text-align: center; line-height: 1.5; }
-body:has(.command-drawer) .tool-hint, body:has(.has-panel) .tool-hint { display: none; }
+.tool-hint { z-index: 1; bottom: 125px; max-width: min(600px, calc(100% - 36px)); color: var(--ui-muted); background: #202721f0; border: 1px solid #64705255; padding: 8px 12px; text-align: center; line-height: 1.5; }
+/* Grand écran, tiroir ouvert : l'urgence passe sur le titre de la colonie, que le tiroir n'atteint jamais. */
+@media (min-width: 761px) and (min-height: 501px) {
+  body:has(.command-drawer) .colony-status:has(> .vital) { z-index: 4; }
+  body:has(.command-drawer) .colony-status > .vital { position: fixed; top: 12px; left: 16px; }
+}
+/* Posée sur l'en-tête, elle n'en laisse rien transparaître. */
+body:has(.command-drawer) .colony-status > .vital { background: #542c28; }
+body:has(.command-drawer) .colony-status > .vital:hover { background: #66342e; }
+/* Grand écran : la consigne de l'outil est une étiquette de la rangée. Tout ce qui s'arrête au-dessus de l'urgence
+   s'arrête donc aussi au-dessus d'elle. Elle garde le nom de l'outil et la sortie quand la hauteur sert ailleurs. */
+@media (min-width: 761px) and (min-height: 501px) {
+  .colony-status { pointer-events: none; }
+  .colony-status > :not(.tool-hint) { pointer-events: auto; }
+  .colony-status > .tool-hint { position: static; transform: none; max-width: 100%; padding: 6px 9px; font: inherit; line-height: 1.4; text-align: left; }
+  body:has(.has-panel) .tool-how { display: none; }
+}
+@media (min-width: 761px) and (min-height: 501px) and (max-height: 700px) {
+  .colony-status:has(> .danger) .tool-how { display: none; }
+}
 .heat-legend { bottom: 100px; max-width: calc(100% - 36px); background: var(--ui-panel); border: 1px solid var(--ui-line); z-index: 2; }
 .minimap { right: 16px; bottom: 96px; z-index: 1; padding: 6px; background: #202721bb; border: 1px solid #71795a55; border-radius: 9px; }
 body:has(.has-panel) .minimap { visibility: hidden; }
@@ -168,8 +202,9 @@ body:has(.has-panel) .minimap { visibility: hidden; }
 .toast { max-width: 100%; background: #4c302bef; border-color: #bb765944; line-height: 1.5; text-align: right; }
 .toast-folded { padding: 3px 10px; background: #202721cc; border-color: #64705255; color: var(--ui-muted); font-size: 11px; }
 .banner { bottom: 88px; z-index: 12; }
-/* Sous le centre : la caméra s'ouvre centrée sur les colons, le rappel ne doit pas les couvrir. */
-.notice { top: 68%; z-index: 14; max-width: calc(100% - 32px); background: var(--ui-panel); color: var(--ui-accent); }
+/* Sous le centre : la caméra s'ouvre centrée sur les colons, le rappel ne doit pas les couvrir. Jamais sur les
+   étiquettes ni l'urgence, dont `fitHud` mesure la hauteur. */
+.notice { top: auto; bottom: max(32% - 20px, 104px + var(--status-height, 47px) + var(--hint, 0px)); transform: translateX(-50%); z-index: 14; width: max-content; max-width: min(460px, calc(100% - 32px)); line-height: 1.4; background: var(--ui-panel); color: var(--ui-accent); }
 /* Accueil et monde : même famille visuelle, formulaires toujours défilables. */
 .overlay { overflow-y: auto; padding: 24px 16px; background: radial-gradient(ellipse at 30% 20%, #3e4a31, #17231f 55%, #111a19); }
 .card { width: min(440px, 100%); margin: auto; padding: 26px; gap: 12px; background: #202a22f5; border: 1px solid var(--ui-line); border-radius: 16px; box-shadow: var(--ui-shadow); }
@@ -180,39 +215,76 @@ body:has(.has-panel) .minimap { visibility: hidden; }
 .card-subtitle { color: var(--ui-muted); }
 .world-panel { top: 16px; bottom: 16px; right: 16px; width: min(360px, calc(100% - 32px)); background: var(--ui-panel); color: var(--ui-text); border-color: var(--ui-line); padding: 20px; }
 body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-height: calc(100dvh - 32px); z-index: 20; }
-@media (max-width: 760px) {
+/* Téléphone debout, tablette étroite ou téléphone couché : mêmes seuils que `ui/compact.ts`. */
+@media (max-width: 760px), (max-height: 500px) {
   .colony-header { gap: 12px; padding: 10px; }
   .colony-emblem { display: none; }
   .colony-heading { min-width: 110px; }
   .colony-calendar { font-size: 10px; }
-  .time-controls { padding-left: 8px; }
-  .time-controls button { min-width: 27px; }
-  .header-menu { width: 27px; }
+  .time-controls { padding-left: 8px; gap: 0; }
+  .time-controls button { min-width: 30px; height: 44px; }
+  .header-menu { width: 36px; height: 44px; }
   .dock-bar button { flex-direction: column; gap: 3px; font-size: 11px; min-height: 51px; }
   .command-grid { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
   .colonist-bar { right: 16px; }
-  .colony-status { left: 10px; max-width: calc(100% - 172px); flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; }
+  /* La rangée défile à côté de la minicarte ; l'alerte vitale reste au-dessus. */
+  body { --beside-map: calc(100% - 172px); }
+  body:not(:has(.minimap-canvas)) { --beside-map: calc(100% - 104px); }
+  body:has(.traveler[data-open="true"], .has-panel) { --beside-map: calc(100% - 20px); }
+  .status-stack { position: fixed; left: 10px; bottom: 96px; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; max-width: var(--beside-map); pointer-events: none; }
+  .colony-status { position: static; max-width: 100%; flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; pointer-events: auto; }
   .colony-status > * { flex: none; }
+  .status-alarm > * { flex: 1; }
+  /* Une alerte à boutons se lit en entier, sans défiler de côté. */
+  .colony-status :is(.passage-risk, .prairie) { max-width: 100%; }
+  /* Dernière issue : le titre, donc le nom et son numéro, tient d'emblée. Les boutons s'ouvrent dessous. */
+  .status-risks { flex-direction: column; max-height: 40dvh; overflow: hidden auto; }
+  .colony-status details.passage-risk { display: block; padding: 0; }
+  .passage-risk summary { min-height: 44px; padding: 7px 9px; cursor: pointer; line-height: 1.35; }
+  .passage-risk > div { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 9px 9px; }
+  .passage-risk > div button { min-height: 44px; }
+  /* Un panneau ne couvre ni l'urgence ni l'annonce : elles passent au-dessus, il commence dessous. */
+  body:has(.has-panel) { --panel-alerts: var(--alert-height, 0px); }
+  body:has(.has-panel) .status-stack { z-index: 3; }
+  body:has(.has-panel) .status-alerts { position: fixed; top: var(--panel-top); left: 8px; right: 8px; display: flex; flex-direction: column; gap: 5px; }
+  /* Jusqu'au bas de la rangée (96 px) : elle ne dépasse pas sous le panneau. */
+  .panel, .work-panel, .craft-panel, .research-panel, .factions-panel, .journal-panel, .trade-panel, .options-panel, .help-panel, .caravan-panel, .stock-panel { max-height: calc(100dvh - 301px - var(--panel-alerts, 0px)); }
   .minimap { right: 8px; }
   .minimap-canvas { width: 136px; height: 136px; }
+  .minimap .minimap-toggle, .first-steps-heading button { min-height: 44px; }
+  .panel-close { width: 44px; height: 44px; }
   .command-drawer { padding: 13px; gap: 10px; }
+  body:has(.command-drawer) .tool-hint, body:has(.has-panel) .tool-hint { display: none; }
+  /* Globe : le panneau reste en bas, replié sur la case choisie et son bouton. */
+  .world-panel { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 46dvh; padding: 6px 12px 12px; }
+  .world-panel button, .pick-banner button { min-height: 44px; }
+  body:has(.world-panel) .hud { max-width: calc(100% - 48px); }
+}
+@media (pointer: coarse) { .first-steps-actions kbd { display: none; } }
+/* Réserves au doigt, sur une seule ligne : icône et quantité, le nom dessous. */
+@media (max-width: 560px), (max-height: 500px) {
+  .resource-strip { max-width: none; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+  .resource-strip button { display: grid; grid-template-columns: auto 1fr; align-content: center; min-width: 0; height: 44px; font-size: 10px; }
+  .resource-strip b { grid-area: 1 / 2; margin-left: auto; }
+  .resource-strip button > span:not(.resource-art) { grid-area: 2 / 1 / auto / -1; margin: 0 -3px; text-align: center; white-space: nowrap; }
+  .resource-strip .all-stock svg { grid-area: 1 / 1 / auto / -1; justify-self: center; }
 }
 @media (max-width: 560px) {
-  .colony-header { left: 8px; right: 8px; top: 8px; height: 95px; display: grid; grid-template-columns: 1fr auto auto; gap: 7px; }
-  .colony-heading { grid-column: 1; grid-row: 1; }
-  .colony-heading h1 { font-size: 16px; }
+  .colony-header { left: 8px; right: 8px; top: 8px; height: 95px; padding: 5px 10px; display: grid; grid-template-columns: minmax(84px, 1fr) minmax(0, auto) auto; gap: 5px 7px; }
+  .colony-heading { grid-column: 1; grid-row: 1; min-width: 0; }
+  .colony-heading > :last-child { min-width: 0; }
+  .colony-heading .eyebrow { letter-spacing: .05em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Écran étroit : les vitesses cèdent la largeur, le menu et la météo restent entiers. */
+  .time-controls button { flex: 1 1 30px; min-width: 0; }
   .colony-calendar { grid-column: 1 / 4; grid-row: 2; margin: 0; align-items: center; flex-direction: row; justify-content: space-between; gap: 5px; }
   .colony-calendar strong { font-size: 12px; white-space: nowrap; }
   .colony-calendar strong span { padding-left: 8px; }
   .colony-calendar > span { text-align: right; }
   .time-controls { grid-column: 2; grid-row: 1; padding-left: 6px; }
   .header-menu { grid-column: 3; grid-row: 1; }
-  .resource-strip { top: 110px; left: 8px; right: 8px; max-width: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
-  .resource-strip button { min-width: 0; padding: 6px; min-height: 29px; font-size: 10px; gap: 5px; }
-  .resource-strip b { margin-left: auto; }
-  .resource-strip .all-stock { justify-content: center; }
-  .resource-strip .all-stock svg { display: none; }
-  .colonist-bar { top: 180px; left: 8px; right: 8px; }
+  .resource-strip { top: 107px; left: 8px; right: 8px; }
+  .status-stack, .minimap { bottom: 82px; }
+  .colonist-bar { left: 8px; }
   .colonist-badge { width: 105px; min-width: 105px; padding: 6px; }
   .command-dock { width: calc(100% - 16px); bottom: 8px; }
   .dock-bar { padding: 4px; gap: 1px; grid-template-columns: repeat(6, minmax(0, 1fr)); }
@@ -225,18 +297,19 @@ body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-hei
   .command-card { min-height: 86px; padding: 9px; }
   .command-card-title { font-size: 12px; }
   .command-card-title kbd { font-size: 9px; }
-  .panel, .work-panel, .craft-panel, .research-panel, .factions-panel, .journal-panel, .trade-panel, .options-panel, .help-panel, .caravan-panel, .stock-panel { top: 243px; right: 8px; bottom: 82px; width: calc(100% - 16px); max-height: calc(100dvh - 325px); padding: 13px; }
+  body { --panel-top: 221px; }
+  .panel, .work-panel, .craft-panel, .research-panel, .factions-panel, .journal-panel, .trade-panel, .options-panel, .help-panel, .caravan-panel, .stock-panel { right: 8px; bottom: 82px; width: calc(100% - 16px); max-height: calc(100dvh - 303px - var(--panel-alerts, 0px)); padding: 13px; }
   .panel-title { font-size: 18px; }
   .trade-columns { flex-direction: column; }
-  .toasts { top: 242px; }
-  .tool-hint { bottom: 105px; font-size: 10px; }
+  .toasts { top: 220px; }
 }
 @media (max-height: 580px) {
   .colonist-bar { top: 126px; }
   .colonist-badge { padding: 4px 6px; grid-template-rows: 18px 4px; }
   .colonist-initial { height: 25px; }
-  .panel, .work-panel, .craft-panel, .research-panel, .factions-panel, .journal-panel, .trade-panel, .options-panel, .help-panel, .caravan-panel, .stock-panel { top: 170px; max-height: calc(100dvh - 258px); }
-  .command-drawer { max-height: calc(100dvh - 98px); }
+  body { --panel-top: 170px; }
+  .panel, .work-panel, .craft-panel, .research-panel, .factions-panel, .journal-panel, .trade-panel, .options-panel, .help-panel, .caravan-panel, .stock-panel { max-height: calc(100dvh - 258px - var(--panel-alerts, 0px)); }
+  .command-drawer { max-height: calc(100dvh - 190px); }
   .toasts { top: 130px; }
 }
 @media (prefers-reduced-motion: reduce) { .bar-fill { transition: none; } }
@@ -249,7 +322,9 @@ body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-hei
 .command-grid::-webkit-scrollbar-thumb, .stock-panel::-webkit-scrollbar-thumb, .research-panel::-webkit-scrollbar-thumb, .craft-panel::-webkit-scrollbar-thumb, .panel::-webkit-scrollbar-thumb, .options-panel::-webkit-scrollbar-thumb, .help-panel::-webkit-scrollbar-thumb, .journal-panel::-webkit-scrollbar-thumb, .factions-panel::-webkit-scrollbar-thumb, .trade-panel::-webkit-scrollbar-thumb, .caravan-panel::-webkit-scrollbar-thumb, .work-table-scroll::-webkit-scrollbar-thumb { background: #798267; border-radius: 5px; }
 /* Sur Chromium avec SwiftShader, un titre opaque masque aussi son reflet
    vertical dans le canevas WebGL. Garder un peu de transparence ici et dans le carnet. */
-.panel-title { position: sticky; top: -1px; z-index: 2; background: #1e261ffc; padding-top: 4px; }
+/* Chromium l'arrête sous la marge intérieure du panneau : l'ombre couvre la bande où le texte défilerait au-dessus. */
+.panel-title { --title: #1e261ffc; position: sticky; top: -1px; z-index: 2; background: var(--title); box-shadow: 0 -20px 0 var(--title); padding-top: 4px; }
+/* De côté, `ui/compact.ts::revealCell` amène la case entière à droite des noms. */
 .work-table-scroll { flex: none; max-width: 100%; overflow-x: auto; padding-bottom: 6px; overscroll-behavior: contain; }
 .work-table { width: 100%; min-width: 600px; }
 .work-table th:first-child { position: sticky; left: 0; background: #1e261f; z-index: 1; }
@@ -260,7 +335,6 @@ body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-hei
 .first-steps h2 { margin: 10px 0 4px; font-size: 15px; font-weight: 550; }
 .first-steps p { margin: 6px 0; }
 .first-steps button { padding: 5px 7px; border: 1px solid var(--ui-line); border-radius: 5px; background: var(--ui-raised); color: var(--ui-text); }
-.first-steps button:hover { border-color: var(--ui-accent); }
 .first-steps-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .first-steps kbd { color: var(--ui-accent); margin-left: 4px; }
 .first-steps-success { color: var(--ui-accent); }
@@ -271,7 +345,7 @@ body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-hei
 .first-steps summary { cursor: pointer; }
 .first-steps ul { list-style: none; padding: 0; margin: 6px 0 0; }
 @media (max-width: 560px) {
-  .first-steps { top: 243px; left: 8px; width: min(300px, calc(100% - 16px)); max-height: calc(100dvh - 365px); }
+  .first-steps { top: 221px; left: 8px; width: min(300px, calc(100% - 16px)); max-height: calc(100dvh - 365px); }
 }
 @media (max-height: 580px) and (min-width: 561px) {
   .first-steps { top: 170px; max-height: calc(100dvh - 290px); }
@@ -308,6 +382,23 @@ body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-hei
 .panel .portion button:hover { background: #e6cc92; color: #24291e; }
 .first-aid .aid-buttons { display: flex; gap: 6px; }
 .panel .first-aid button { padding: 6px 3px; cursor: pointer; border-radius: 5px; }
+.aid-buttons button:disabled { opacity: .55; cursor: default; }
+/* L'ordre parti reste net à la place de son bouton. */
+.aid-buttons button:disabled:has(.aid-sent) { opacity: 1; background: #ffe4a8; color: #5b2e13; }
+.colony-status .raid-status:disabled { cursor: default; }
+.colony-status .raid-status:disabled:not(:has(.aid-sent)) { filter: brightness(.7); }
+.aid-sent { font-weight: 600; }
+/* Collé au bas de la fiche, et rouge comme une alerte. Le secours réellement en cours a sa ligne verte. */
+.aid-unconfirmed { position: sticky; bottom: -1px; z-index: 1; flex: none; max-height: var(--free); overflow-y: auto; font-size: 12px; line-height: 1.35; color: #ffe4d9; background: #542c28; box-shadow: 0 20px 0 #542c28; }
+/* « Détails » ouvert : il laisse encore un bouton de secours entier au-dessus de lui (`LEAST`). */
+.aid-unconfirmed:has(details[open]) { max-height: max(min(44px, var(--free)), var(--free) - 48px); }
+.aid-unconfirmed span { display: block; padding: 4px 9px; }
+.aid-unconfirmed summary { list-style: none; cursor: pointer; }
+.aid-unconfirmed summary::-webkit-details-marker { display: none; }
+.panel .aid-unconfirmed summary { min-height: 44px; }
+/* Fiche trop basse, grand écran : deux lignes au plus à côté du raid, la rangée ne grandit pas. */
+.colony-status > .aid-unconfirmed { position: static; max-width: min(360px, 100%); padding: 0; color: #ffe4d9; box-shadow: none; }
+.aid-unconfirmed .aid-running { color: #e4f5e6; background: #203d32; }
 .first-aid .aid-warning { color: var(--ui-accent); font-weight: bold; }
 
 .first-steps.aid-panel { left: auto; right: 16px; top: 180px; max-height: calc(100dvh - 290px); z-index: 6; width: min(335px, calc(100% - 32px)); background: var(--ui-panel); font-size: 13px; }
@@ -321,7 +412,7 @@ body:not(:has(.ui-layout-marker)) .help-panel { top: 16px; bottom: 16px; max-hei
 .aid-panel button:disabled { opacity: .55; }
 .aid-panel section > strong { display: block; }
 @media (min-width: 840px) {
-  .first-steps.aid-panel { left: 16px; right: auto; top: 202px; max-height: calc(100dvh - 370px); }
+  .first-steps.aid-panel { left: 16px; right: auto; }
 }
 @media (max-width: 839px) {
   .first-steps.aid-panel { z-index: 9; }

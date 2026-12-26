@@ -47,6 +47,11 @@ export function hasShelterPlans(plans: Int32Array): boolean {
   return false;
 }
 
+/** Solo : plus aucun colon dans une partie déjà lue. Avant la première image, le compte vaut 0 au tick 0. */
+export function colonyLost(tick: number, colonists: number): boolean {
+  return tick > 0 && colonists === 0;
+}
+
 /** ItemKind : baies, légumes, repas et viande. Les dépouilles restent à dépecer. */
 export function emptyFoodStocks(stored: ArrayLike<number>): boolean {
   return ![2, 3, 4, 12].some((kind) => stored[kind] > 0);
@@ -109,7 +114,7 @@ export const FIRST_STEPS: readonly FirstStep[] = [
   },
   {
     id: "bow", title: "Préparer un arc",
-    instruction: "Construisez un poste de fabrication, puis réglez l’objectif d’arcs à au moins un pour préparer la défense.",
+    instruction: "Construisez un poste de fabrication, puis réglez l’objectif d’arcs à un ou plus.",
     tools: ["craftingSpot"], craft: true,
     isComplete: (frame, layers) => layers.features.includes(FEATURE.CraftingSpot) && frame.craftTargets[BOW] > 0,
   },

@@ -9,11 +9,15 @@ export type SiteEffect = "moved" | "cancelled" | "refused" | "unknown" | "receiv
 export interface SimLike {
   /** Nombre de ticks déjà appliqués, donc prochain tick à exécuter. */
   tick(): number;
+  /** Échelle du jour portée par la carte, celle qui fait foi. */
+  dayScale?(): number;
   /** Avance de `n` ticks. En lockstep, toujours `step(1)` par tick. */
   step(n: number): void;
   dispose?(): void;
   pendingLen?(): number;
   stepWithSite?(rank: number, plan: number): SiteEffect;
+  /** Cet ordre, mis en file maintenant, changera-t-il l'état au prochain pas ? Faux s'il sera refusé ou sans preuve. */
+  changes?(bytes: Uint8Array): boolean;
   /** Met en attente une commande encodée ; appliquée au prochain `step`. */
   applyEncoded(bytes: Uint8Array): void;
   /** Hash d'état, comparé par le serveur pour détecter une désync. */

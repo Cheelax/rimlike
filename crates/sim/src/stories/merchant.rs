@@ -64,7 +64,12 @@ impl Sim {
         self.tail.contract.as_ref().map(|c| c.serial)
     }
 
+    /// Dette ou retour de Basile, vide sans colon vivant pour lui répondre. La
+    /// dette, elle, court toujours.
     pub fn contract(&self) -> Vec<String> {
+        if !self.has_reader() {
+            return vec![];
+        }
         if let Some(c) = &self.tail.contract {
             return self.merchant_page(c.serial, c.due, &c.scene);
         }
@@ -300,7 +305,6 @@ impl Sim {
         let ticks = due.saturating_sub(self.tick);
         let seconds = ticks.div_ceil(60);
         let stock = self.vegetables_available();
-        let name = &s.witness;
         let mut p = vec![
             serial.to_string(),
             TITLE.into(),
@@ -319,6 +323,7 @@ impl Sim {
             String::new(),
         ];
         if s.page == OFFER {
+            let name = self.page_voice(&s.witness);
             p[2] = format!(
                 "{name} — « Basile nous laisse deux repas aujourd’hui. Il demande six légumes sur la prochaine récolte et repassera dans deux jours. Si on récolte moins de douze légumes, il veut bien en discuter. »"
             );
@@ -329,7 +334,8 @@ impl Sim {
             p[14] = format!("Sans réponse dans {seconds} s à ×1, Basile repart sans engagement.");
         } else {
             p[2] = format!(
-                "Avec {name}, nous avons promis six légumes à Basile contre deux repas reçus. {}\nStock hors réservations · {stock} légumes.",
+                "Avec {}, nous avons promis six légumes à Basile contre deux repas reçus. {}\nStock hors réservations · {stock} légumes.",
+                s.witness,
                 yield_text(s.page)
             );
             if s.page < RETURN {
@@ -495,6 +501,34 @@ mod tests {
         a.mutual_aid([5; 8], 2, 2, 2);
         assert_eq!(a.vegetables_available(), 6);
         assert_eq!(&a.tail.receipt.unwrap()[10..], &[0; 4]);
+    }
+
+    #[test]
+    fn basile_waits_for_the_living() {
+        let mut s = offer();
+        let witness = s.tail.stories.as_ref().unwrap().scene.as_ref().unwrap();
+        let witness = witness.witness.clone();
+        assert!(s.story()[2].starts_with(&format!("{witness} — «")));
+        let fall = |s: &mut Sim, all: bool| {
+            for p in &mut s.pawns {
+                if p.is_colonist() && (all || p.name == witness) {
+                    p.hp = 0;
+                }
+            }
+            s.remove_dead();
+        };
+        fall(&mut s, false);
+        assert!(s.story()[2].contains(&format!("reprend la page de {witness} — «")));
+        s.choose_story(1, 0);
+        assert!(s.contract()[2].contains(&format!("Avec {witness}")));
+        fall(&mut s, true);
+        deadline(&mut s);
+        let mut s = resume(&s);
+        assert!(s.contract().is_empty());
+        assert_eq!(s.contract_serial(), Some(2));
+        deadline(&mut s);
+        assert_eq!(s.contract_serial(), None);
+        assert!(s.story_notes().join(" ").contains("promesse rompue"));
     }
 
     #[test]

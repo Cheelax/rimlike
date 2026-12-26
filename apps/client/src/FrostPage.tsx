@@ -9,9 +9,11 @@ interface Props {
   order(action: number, pawn: number, job: number): void;
   supply(id: number, job: number, item: number, count: number): void;
   close(): void;
+  /** Choix déjà parti, en attente du moteur (`encounters.ts::sentLine`). */
+  sent?: string;
 }
 
-export function FrostPage({ data, names, read, focus, order, supply, close }: Props) {
+export function FrostPage({ data, names, read, focus, order, supply, close, sent }: Props) {
   const [choice, pawn, x, y, left, dawn, low, plants, herd, cut, lost, inside, work, busy, done] = data;
   const [hungry, losses, stores, eaten, pasture, transport, carrier, units, phase, stock, loose] = data.slice(16);
   const [trips, setTrips] = useState<number[][]>([]);
@@ -45,7 +47,7 @@ export function FrostPage({ data, names, read, focus, order, supply, close }: Pr
   }, [choice, busy, phase]);
   const name = names[pawn] ?? "Le colon";
   const seconds = (ticks: number) => Math.ceil(ticks / 60) + " s";
-  return <aside className="first-steps beacon-page frost-page" aria-label="La première gelée">
+  return <aside className="first-steps beacon-page frost-page" data-open="true" aria-label="La première gelée">
     <div className="first-steps-heading"><strong>La première gelée</strong>
       <button onClick={close}>{done ? "Fermer" : "Replier"}</button></div>
     <h2>{done ? "Au petit matin" : choice ? seconds(dawn) + " à ×1 avant l’aube" : seconds(left) + " à ×1 avant minuit"}</h2>
@@ -62,6 +64,7 @@ export function FrostPage({ data, names, read, focus, order, supply, close }: Pr
     </>}
     {!choice ? <>
       <p>Couper tôt rapporte moins. La garde dure jusqu’à l’aube, sauf urgence. Un second colon peut ensuite apporter une ration.</p>
+      {sent ? <p className="sent-choice" role="status">{sent}</p> : <>
       {[1, 2].map(action => {
         const options = plans.filter(p => p[0] === action && p[3] < left);
         if (!options.length) return (action === 1 ? plants : herd) ?
@@ -81,14 +84,16 @@ export function FrostPage({ data, names, read, focus, order, supply, close }: Pr
       })}
       {!plans.length && <p>Aucun trajet disponible pour le moment.</p>}
       <button onClick={() => order(3, 0, 0)}>Laisser la soirée libre</button>
+      </>}
     </> : choice <= 2 ? <>
       <p>{name} {choice === 1 ? "a pris la faucille" : "a pris la garde"} · {seconds(work)} de travail à ×1.</p>
       {choice === 2 && phase > 0 && <p>{names[carrier] ?? "Renfort"} · {seconds(transport)} · {units} unités · {["", "en route vers la pile", "en chemin vers l’abri", "déposées, en attente du repas", "mangées à l’abri", "transport interrompu", "dépôt indisponible", "non mangées, libérées"][phase]}</p>}
       {choice === 2 && !!busy && !phase && <section>
         <strong>Apporter une ration</strong>
         <p>Une bête dans cette pièce pourra la manger si elle a faim et ne peut pas paître.</p>
-        {!trips.length && <p>Aucun porteur avec un trajet possible avant l’aube.</p>}
-        {trips.map(trip => {
+        {sent && <p className="sent-choice" role="status">{sent}</p>}
+        {!sent && !trips.length && <p>Aucun porteur avec un trajet possible avant l’aube.</p>}
+        {!sent && trips.map(trip => {
           const [id, job, item, count, kind, sx, sy, ticks, stored, length] = trip;
           const key = ["ration", id, job, item, count].join("-");
           return <div key={id}>

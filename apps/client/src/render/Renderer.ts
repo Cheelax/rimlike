@@ -5,6 +5,7 @@ import { stackPlates } from "./stacks";
 import groveUrl from "./grove.webp";
 import soilUrl from "./soil.webp";
 import { Portraits, portraitIndex, Structures } from "./illustrations";
+import { bandShift, CAMERA_ELEVATION, drawnBox, freeSpot, MAX_ZOOM, MIN_ZOOM, sharedSpot, sideShift, standsClear, START_ZOOM, zoomAround, type ClearBand, type Group, type Rect, type View } from "../framing";
 import { hatch, NOTE_HEIGHT, NOTE_WIDTH, paintNote, placeNote, type Side } from "./annotations";
 import { Ground } from "./ground";
 import * as THREE from "three";
@@ -63,6 +64,9 @@ export { PAWN_FLAGS };
 const NAME_LABEL_MIN_ZOOM = 1;
 /** Cases visibles verticalement au zoom 1 (`resize`). */
 const VIEW_HEIGHT = 48;
+/** Place d'un groupe autour de son milieu, en px, avec une marge. */
+const spreadOf = (group: Group, pxPerTile: number) =>
+  [(group.halfX + 0.15) * pxPerTile, (group.halfZ * Math.sin(CAMERA_ELEVATION) + 0.15) * pxPerTile] as const;
 /**
  * Repère au sol sous chaque pawn, coloré par faction : lecture tactique d'un
  * raid même dézoomé. Le colon sélectionné garde en plus son anneau jaune.
@@ -423,8 +427,8 @@ export class Renderer {
     this.controls = new MapControls(this.camera, host);
     this.controls.enableRotate = false;
     this.controls.screenSpacePanning = false;
-    this.controls.minZoom = 0.4;
-    this.controls.maxZoom = 8;
+    this.controls.minZoom = MIN_ZOOM;
+    this.controls.maxZoom = MAX_ZOOM;
     this.controls.zoomToCursor = true;
     this.controls.listenToKeyEvents(window); // flèches : déplacement
     this.controls.keyPanSpeed = 24;
@@ -906,7 +910,7 @@ export class Renderer {
     }
     const center = bounds.getCenter(new THREE.Vector3());
     // Garder les deux feuillets latéraux et les barres hors du tracé.
-    const space = Math.max(0.35, Math.min(0.65, (this.viewportWidth - 690) / this.viewportHeight));
+    const space = this.bandSpace() ?? Math.max(0.35, Math.min(0.65, (this.viewportWidth - 690) / this.viewportHeight));
     const diameter = bounds.getSize(new THREE.Vector3()).length() + 3;
     this.frameOn(center.x, center.z, Math.min(3, VIEW_HEIGHT * space / diameter));
   }
@@ -1140,7 +1144,7 @@ export class Renderer {
   }
 
   private applyCameraOrbit(): void {
-    const elevation = THREE.MathUtils.degToRad(55);
+    const elevation = CAMERA_ELEVATION;
     const dist = 400;
     const t = this.controls.target;
     this.camera.position.set(
@@ -1155,6 +1159,7 @@ export class Renderer {
   /**
    * Glisser gauche : déplacement de la caméra en mode sélection, tracé de
    * rectangle quand un outil est actif. Le glisser droit déplace toujours.
+   * Au doigt, un seul suit la même règle, deux zooment et déplacent.
    */
   setLeftDragPans(pans: boolean): void {
     this.placementActive = !pans;
@@ -1164,6 +1169,7 @@ export class Renderer {
       MIDDLE: THREE.MOUSE.DOLLY,
       RIGHT: THREE.MOUSE.PAN,
     };
+    this.controls.touches = { ONE: pans ? THREE.TOUCH.PAN : null, TWO: THREE.TOUCH.DOLLY_PAN };
   }
 
   /**
@@ -1186,18 +1192,97 @@ export class Renderer {
    * Centre la caméra sur une position du monde (en cases), sans changer le
    * zoom : seul `controls.target` bouge, `applyCameraOrbit` replace la caméra
    * à la même distance et la même orbite. Sert la barre des colons (double
-   * clic sur une pastille, `App.tsx`).
+   * clic sur une pastille, `App.tsx`). Sous ou à côté d'un feuillet de petit
+   * écran, la position tombe au milieu de la carte restée libre.
    */
-  focusOn(x: number, z: number): void {
+  focusOn(x: number, z: number, band = this.clearBand()): void {
+    const pxPerTile = (this.camera.zoom * this.viewportHeight) / VIEW_HEIGHT;
+    const up = bandShift(band, this.viewportHeight, pxPerTile), side = sideShift(band, this.viewportWidth, pxPerTile);
+    const sin = Math.sin(this.targetAzimuth), cos = Math.cos(this.targetAzimuth);
+    this.controls.target.set(x - sin * up + cos * side, 0, z - cos * up - sin * side);
+    this.applyCameraOrbit();
+  }
+
+  /**
+   * Comme `focusOn`, pour un personnage que l'interface (`hud`) ne doit pas couvrir : à sa place habituelle si
+   * elle est libre, sinon à la plus proche. Le milieu du corps est à 0,4 case au-dessus des pieds, tête comprise.
+   * `lasting` : l'interface une fois le message parti. Il y sera entier si possible, et le plus visible d'ici là.
+   */
+  focusClear(x: number, z: number, hud: readonly Rect[], lasting?: readonly Rect[]): void {
+    const pxPerTile = (this.camera.zoom * this.viewportHeight) / VIEW_HEIGHT, body = 0.4 * pxPerTile;
+    const band = this.clearBand();
+    const middle = (band?.[2] ?? this.viewportWidth) / 2, line = (band ? band[0] + band[1] : this.viewportHeight) / 2 - body, half = 0.6 * pxPerTile;
+    const [u, v] = (lasting && sharedSpot(middle, line, half, pxPerTile, this.viewportWidth, this.viewportHeight, hud, lasting))
+      ?? freeSpot(middle, line, half, this.viewportWidth, this.viewportHeight, lasting ?? hud);
+    // Une bande sans hauteur, dont le milieu est ce point.
+    this.focusOn(x, z, [v + body, v + body, 2 * u]);
+  }
+
+  /**
+   * Le premier de `groups` qui tient entier hors de l'interface, au plus près du milieu de l'écran. `during` et `after` :
+   * comme `sharedSpot`. La vue recule si la place manque, jusqu'à `least`. Sans place, elle ne bouge pas.
+   */
+  frameGroup(groups: readonly Group[], during: readonly Rect[], after: readonly Rect[], least = 1.6): void {
+    for (const group of groups) for (const zoom of [START_ZOOM, 2.4, 1.95, 1.6, 1.2, 1]) {
+      if (zoom < least) break;
+      const pxPerTile = zoom * this.viewportHeight / VIEW_HEIGHT, body = 0.4 * pxPerTile;
+      const spot = sharedSpot(this.viewportWidth / 2, this.viewportHeight / 2 - body, 0, pxPerTile, this.viewportWidth, this.viewportHeight, during, after,
+        spreadOf(group, pxPerTile));
+      if (!spot) continue;
+      this.frameOn(group.x, group.z, zoom, [spot[1] + body, spot[1] + body, 2 * spot[0]]);
+      return;
+    }
+  }
+
+  /** Vrai si le groupe est déjà entier à l'écran, au zoom de départ et hors de l'interface : rien à recadrer. */
+  shows(group: Group, hud: readonly Rect[]): boolean {
+    if (this.camera.zoom !== START_ZOOM) return false;
+    const pxPerTile = START_ZOOM * this.viewportHeight / VIEW_HEIGHT;
+    // L'inverse de `focusOn`.
+    const sin = Math.sin(this.targetAzimuth), cos = Math.cos(this.targetAzimuth);
+    const dx = group.x - this.controls.target.x, dz = group.z - this.controls.target.z;
+    const u = this.viewportWidth / 2 + (cos * dx - sin * dz) * pxPerTile;
+    const v = this.viewportHeight / 2 + (sin * dx + cos * dz) * pxPerTile * Math.sin(CAMERA_ELEVATION);
+    return standsClear(drawnBox(u, v - 0.4 * pxPerTile, pxPerTile, spreadOf(group, pxPerTile)), this.viewportWidth, this.viewportHeight, hud);
+  }
+
+  /** La vue du joueur, à garder avec sa partie. */
+  view(): View {
+    const { x, z } = this.controls.target;
+    return { x, z, zoom: this.camera.zoom, turns: Math.round(this.targetAzimuth / (Math.PI / 2)) };
+  }
+
+  /** Reprend une vue telle quelle, sans tenir compte de l'interface ni tourner à l'écran. */
+  setView({ x, z, zoom, turns }: View): void {
+    this.azimuth = this.targetAzimuth = turns * Math.PI / 2;
+    this.camera.zoom = zoom;
+    this.camera.updateProjectionMatrix();
     this.controls.target.set(x, 0, z);
     this.applyCameraOrbit();
   }
 
+  /** Bande de carte libre, fournie par l'interface ; null : tout l'écran. */
+  clearBand: () => ClearBand | null = () => null;
+  /** Rectangles de l'interface que les noms des colons évitent. */
+  blocked: readonly Rect[] = [];
+
+  /** Part de la hauteur d'écran offerte à un tracé par la bande libre. */
+  private bandSpace(): number | null {
+    const band = this.clearBand();
+    return band && Math.min(band[1] - band[0], band[2] ?? this.viewportWidth) / this.viewportHeight;
+  }
+
+  /** Comme `frameOn`, en reculant si le trajet vers la cible ne tient pas dans la vue. */
+  frameSite(x: number, z: number, zoom: number, points: ArrayLike<number>): void {
+    const space = this.bandSpace() ?? Math.min(1, this.viewportWidth / this.viewportHeight);
+    this.frameOn(x, z, zoomAround(x, z, points, space * VIEW_HEIGHT, zoom));
+  }
+
   /** Comme `focusOn`, en imposant le zoom : cadrage à l'ouverture d'une partie. */
-  frameOn(x: number, z: number, zoom: number): void {
+  frameOn(x: number, z: number, zoom: number, band?: ClearBand): void {
     this.camera.zoom = THREE.MathUtils.clamp(zoom, this.controls.minZoom, this.controls.maxZoom);
     this.camera.updateProjectionMatrix();
-    this.focusOn(x, z);
+    this.focusOn(x, z, band);
   }
 
   /**
@@ -1358,7 +1443,7 @@ export class Renderer {
         const point = this.notePoint.set(x, lyingDown ? 0.35 : 0.6, z).project(this.camera);
         const gap = Math.min(0.21 * pxPerTile, 26);
         const side = placeNote((point.x + 1) * this.viewportWidth / 2,
-          (1 - point.y) * this.viewportHeight / 2, this.viewportWidth, this.viewportHeight, used, gap);
+          (1 - point.y) * this.viewportHeight / 2, this.viewportWidth, this.viewportHeight, used, gap, this.blocked);
         if (side) {
           const caption = seeking ? ["", "Suit la piste", "Fouille la terre", fragment ? "Rapporte le minerai" : "Rentre à vide"][leg]
             : watching ? (watch === 1 ? "Vers le point de vue" : id === first ? "Scrute le ciel" : "Compte les étoiles") : inLesson && phase > 0
@@ -1508,7 +1593,8 @@ export class Renderer {
     const nameMat = new THREE.SpriteMaterial({ transparent: true, depthWrite: false });
     const nameSprite = new THREE.Sprite(nameMat);
     nameMat.depthTest = false;
-    nameSprite.renderOrder = 3;
+    // Au-dessus des trajets et de leurs repères (20 et 21).
+    nameSprite.renderOrder = 22;
     nameSprite.scale.set(1.4, 0.35, 1);
     nameSprite.position.set(0, 1.24, 0);
     nameSprite.visible = false;
@@ -1797,7 +1883,8 @@ export class Renderer {
     const box = new THREE.Box3().setFromObject(this.beaconRoute);
     const centre = box.getCenter(new THREE.Vector3());
     const size = box.getSize(new THREE.Vector3()).length();
-    this.frameOn(centre.x, centre.z, VIEW_HEIGHT / (size + 16));
+    const space = this.bandSpace();
+    this.frameOn(centre.x, centre.z, space ? VIEW_HEIGHT * space / (size + 3) : VIEW_HEIGHT / (size + 16));
   }
 
   setBeaconRoute(points: Uint32Array): void {

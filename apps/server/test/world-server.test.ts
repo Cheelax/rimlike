@@ -18,6 +18,7 @@ import {
   PROTOCOL_VERSION,
   WORLD_DAY_SCALE,
   WORLD_HOUR_MS,
+  maxFrozenTicks,
   ticksPerHour,
   type Caravan,
   type CaravanSummary,
@@ -1078,6 +1079,24 @@ describe("conservation du snapshot d'une colonie", () => {
       expect(snapshot.data).toEqual(bytes(1, 2, 3, 4));
       expect(snapshot.frozenTicks).toBe(90_000);
       expect(snapshot.dayScale).toBe(WORLD_DAY_SCALE);
+
+      // Le joueur repart sans avoir rien rattrapé, puis revient plus tard : le
+      // temps gelé est recalculé depuis le même état conservé. Soixante heures
+      // de jeu (cinq heures réelles), puis bien plus que le plafond.
+      let back = bob;
+      for (const [hours, expected] of [
+        [60, 1_080_000],
+        [24 * 365, maxFrozenTicks(WORLD_DAY_SCALE)],
+      ] as const) {
+        back.close();
+        await until("salle refermée", () => fast.roomCount === 0);
+        worldNow = 1_757_000_000_000 + hours * WORLD_HOUR_MS;
+        back = await connect(fast);
+        back.send({ type: "join", room: settled.room, name: "bob" });
+        const again = await back.nth("snapshot");
+        expect(again.tick).toBe(tick);
+        expect(again.frozenTicks).toBe(expected);
+      }
     } finally {
       await fast.close();
     }
