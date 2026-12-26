@@ -492,7 +492,8 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
   :root[data-leaf="under"] .first-steps:is(.traveler, .beacon-page)[data-open="true"], :root[data-leaf="under"] .first-steps.aid-panel { top: var(--leaf); max-height: min(100dvh - var(--leaf) - var(--leaf-end), max(160px, 100dvh - var(--leaf) - var(--leaf-end) - 16px - var(--status-height, 47px))); }
   :root[data-leaf="under"] .first-steps:is(.traveler, .beacon-page) .first-steps-heading { position: static; }
   :root[data-leaf="under"] body:not(:has(.command-drawer)) .status-alerts { position: fixed; top: var(--leaf-top); left: 10px; max-width: var(--beside-map); display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
-  :root[data-leaf="under"] .status-risks { position: fixed; top: calc(var(--leaf-top) + var(--alert-height, 0px)); left: 10px; max-width: var(--beside-map); }
+  /* `bottom: auto` : étirée jusqu'à celui de `.colony-status`, leur zone se mesurerait trop haute et la page ne reviendrait jamais. */
+  :root[data-leaf="under"] .status-risks { position: fixed; top: calc(var(--leaf-top) + var(--alert-height, 0px)); bottom: auto; left: 10px; max-width: var(--beside-map); }
   /* La languette d'un récit en attente laisse sa place : son étiquette la remplace dans la rangée. */
   :root[data-leaf="under"] :is(.resource-strip, .colonist-bar, .field-compass, .minimap, .tool-hint, .first-steps[data-open="false"]) { visibility: hidden; }
   /* Le retour d'un ordre de chantier se lit sur les commandes, le raid dans l'en-tête à la place du titre : la page peut couvrir la rangée. */

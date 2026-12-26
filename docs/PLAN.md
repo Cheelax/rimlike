@@ -677,6 +677,8 @@ est un joueur de plus, présent partout.
   l'annonce et les chantiers passent au-dessus d'elle, comme sous 501 px.
   Écarté : un seuil de hauteur de plus, que trois lignes d'urgence ou un choix
   annoncé auraient encore dépassé ; mesurer la page, que son déplacement change.
+  Déplier un chantier relance ce calcul avant l'image. Écarté : le remettre à
+  l'image suivante, qui aurait montré l'urgence couverte un instant.
 - 2026-12-25 — **La place du raid ne dépend plus d'une mesure.** Le rappel du
   raid dans un titre raccourcissait le panneau de 4 px : il ne touchait plus la
   rangée, qui revenait, ôtait le rappel, et tout recommençait dix fois par

@@ -22,9 +22,14 @@ export function StatusBar({ alarm, held, risks, onGuide, children }: {
     const fit = () => { onGuide?.(fitHud()); };
     const watch = new ResizeObserver(fit);
     for (const box of [stack.current, alerts.current, site.current, row.current]) if (box) watch.observe(box);
+    // Un chantier déplié change la pile sans rendu de React : la place de la page se décide aussitôt. Attendre `watch`
+    // déplacerait la pile pendant qu'il la mesure, ce que le navigateur signale comme une boucle.
+    const unfold = new MutationObserver(fit);
+    if (stack.current) unfold.observe(stack.current, { subtree: true, attributeFilter: ["open"] });
     window.addEventListener("resize", fit);
     return () => {
       watch.disconnect();
+      unfold.disconnect();
       window.removeEventListener("resize", fit);
     };
   }, [onGuide, atRisk]);

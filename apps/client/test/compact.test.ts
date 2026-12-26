@@ -693,7 +693,7 @@ describe("partage de la hauteur sur petit écran", () => {
     // Une largeur de plus ou de moins changerait le nombre de lignes, donc la mesure qui a déplacé la page.
     expect(colony).toMatch(/\.status-stack \{ position: fixed; left: 10px;[^}]*max-width: var\(--beside-map\);/);
     expect(moved).toMatch(/\.status-alerts \{ position: fixed; top: var\(--leaf-top\); left: 10px; max-width: var\(--beside-map\);[^}]*align-items: flex-start; gap: 5px; \}/);
-    expect(moved).toContain(on + " .status-risks { position: fixed; top: calc(var(--leaf-top) + var(--alert-height, 0px)); left: 10px; max-width: var(--beside-map); }");
+    expect(moved).toContain(on + " .status-risks { position: fixed; top: calc(var(--leaf-top) + var(--alert-height, 0px)); bottom: auto; left: 10px; max-width: var(--beside-map); }");
     // La largeur elle-même ne dépend jamais de la place de la page.
     expect(css + colony).not.toMatch(/data-leaf[^{]*\{[^}]*--beside-map:/);
     expect(moved).toContain(on + " .page-raid { display: block; grid-area: 1 / 1; }");
@@ -1578,6 +1578,44 @@ describe("mesure du HUD", () => {
     expect(place({ alerts: 53 })).toBe("");
     expect(place({ risks: 46, leaf: false })).toBe("");
     expect(place({ leaf: true, height: 844, width: 390 })).toBe("");
+  });
+
+  it("petit écran : agrandie, la fenêtre rend à la page la place d'un chargement neuf, chantier compris", () => {
+    const [css, colony] = ["fieldbook", "colony"].map((name) => readFileSync(new URL(`../src/ui/${name}.css`, import.meta.url), "utf8")) as [string, string];
+    // Le piège : ces lignes héritent d'un `bottom`. Fixées par le haut sans l'annuler, elles s'étirent, et leur mesure avec.
+    const inherited = Number(/^\.colony-status \{ position: fixed; bottom: (\d+)px;/m.exec(colony)![1]);
+    const pinned = (colony + css).split("\n").filter((line) => /(\.status-(risks|alarm|held)|\.colony-status) \{ position: fixed;/.test(line) && /[ ;]top: /.test(line));
+    expect(pinned.length).toBeGreaterThanOrEqual(3);
+    for (const line of pinned) expect(line).toMatch(/ bottom: auto;/);
+    const zone = pinned.find((line) => line.startsWith('  :root[data-leaf="under"]'))!;
+    for (const width of [540, 561, 600, 760]) {
+      const at = { compact: true, width, height: 501, alerts: 53, risks: 46, row: 48, leaf: true };
+      const heights = [501, 590, 640, 885, 1000, 1200, 885, 590, 501];
+      const fresh = heights.map((height) => screen({ ...at, height })()[3]);
+      const fit = screen(at);
+      let place = "";
+      const live = heights.map((height) => {
+        const stretched = Math.min(Math.max(52, height - 570), height - inherited - (width <= 560 ? 107 : 88) - 53);
+        return place = fit({ height, risks: place && !zone.includes(" bottom: auto;") ? stretched : 46 })[3]!;
+      });
+      expect(live, String(width)).toEqual(fresh);
+      expect([live[0], live[3], live[5]], String(width)).toEqual(["under", "", ""]);
+    }
+  });
+
+  it("540 × 549 : déplier un chantier déplace la page d'un coup, avant l'image, et une seconde mesure ne change rien", () => {
+    const fit = screen({ compact: true, width: 540, height: 549, alerts: 53, risks: 46, row: 48, leaf: true });
+    expect(fit()[3]).toBe("");
+    const opened = fit({ risks: 52 });
+    expect(opened[3]).toBe("under");
+    expect([fit(), fit()]).toEqual([opened, opened]);
+    // Replié, il manque encore la ligne de marge ; 20 px plus haut, la page revient.
+    expect(fit({ risks: 46 })[3]).toBe("under");
+    expect(fit({ height: 569 })[3]).toBe("");
+    // Le dépli natif ne passe pas par React : décidé dans `ResizeObserver`, il changeait la pile déjà mesurée.
+    const bar = readFileSync(new URL("../src/ui/StatusBar.tsx", import.meta.url), "utf8");
+    expect(bar).toContain('new MutationObserver(fit);\n    if (stack.current) unfold.observe(stack.current, { subtree: true, attributeFilter: ["open"] });');
+    expect(bar).toContain("unfold.disconnect();");
   });
 
   it("grand écran : la place suit la rangée sans suivre un texte qui change chaque seconde", () => {

@@ -265,14 +265,15 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   Dès 501 px de haut, `leafUnder` (`compact.ts`) décide du même rangement (`data-leaf="under"`) quand la page à son plancher couvrirait
   l'urgence, l'annonce ou un chantier. Il recopie les hauts et planchers de `fieldbook.css`, un test les compare : la page n'est jamais mesurée.
   Urgence et chantiers gardent la même largeur (`--beside-map`) aux deux places, sinon leurs lignes, donc la décision, oscilleraient.
-  La languette d'un récit y cède sa place à une étiquette (`.row-tab`).
+  La languette d'un récit y cède sa place à une étiquette (`.row-tab`). Un dépli natif (`details`) relance `fitHud` par un `MutationObserver`
+  (`StatusBar`), avant l'image : décidé dans `ResizeObserver`, il changeait la pile pendant sa mesure.
   L'observer ferme le panneau et la fiche dessous, sinon elle reviendrait sur le pillard ; la croix rend cette fiche. Un nom long passe à la ligne ; dès 1164 px, l'urgence s'aligne sur eux et laisse les ressources libres. Le bouton quitté au clavier
   pour un panneau reprend le focus à sa fermeture (`keyboardButton`), jamais après un clic ou un doigt : pressé ainsi, tout
   bouton rend le clavier (`dropPressedFocus`, sur la fenêtre ; `dropPointerFocus` avant l'ouverture d'un panneau), sinon Espace le rejouerait
   au lieu de mettre en pause. Exception : une boîte de dialogue, qui retient les raccourcis par son focus. Le titre d'un panneau est collant :
   `scroll-padding-top` arrête dessous un champ atteint au clavier, à garder au moins aussi haut que lui.
   Une case de Travail passe par `revealCell` : Chromium ne défile pas pour une case en partie visible. Clavier seulement, pas de marge fixe en CSS.
-  `.colony-status` a un `bottom` : une de ces lignes posée en `fixed` avec un `top` prend `bottom: auto`, sinon elle s'étire.
+  `.colony-status` a un `bottom` : une de ces lignes posée en `fixed` avec un `top` prend `bottom: auto`, sinon elle s'étire et fausse sa mesure. Un test le vérifie.
 - Ordre de chantier (`BuildPost`) : le verrou est dans `SimBridge.issue`, par plan, pour tous les boutons. Le moteur ne garde que le
   premier ordre d'un plan entre deux pas. Il tombe quand un pas joué après la réponse montre encore ce plan à risque, ou au chargement,
   jamais avec le reçu ni après un délai. Rien n'est renvoyé. Tant qu'il tient, la raison se pose sur les boutons
