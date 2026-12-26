@@ -670,6 +670,12 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-26 — **Une partie chargée ne montre plus les personnages de la
+  précédente.** Le rendu gardait une vue par numéro, et deux parties donnent
+  les mêmes numéros à des êtres différents : un pillard était dessiné en cerf,
+  sans nom. La vue est refaite quand son illustration ne convient plus. Écarté :
+  tout vider au chargement, une nouvelle partie reçue du serveur après une
+  coupure ne passe pas par là.
 - 2026-12-26 — **Le nom d'un voisin ne cache plus le pillard observé, et une
   fiche ne conseille au doigt que ce qui s'y fait.** Les noms évitaient
   l'interface et les autres noms, pas les personnages : à 390 px, celui d'un

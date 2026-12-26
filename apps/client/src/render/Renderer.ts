@@ -1340,6 +1340,12 @@ export class Renderer {
         z = p.z + (z - p.z) * alpha;
       }
       let view = this.pawns.get(id);
+      // Une autre partie peut donner ce numéro à un autre personnage : l'illustration dit si la silhouette convient encore.
+      if (view && view.portraitIndex !== portraitIndex(id, faction === FACTION.Raider, faction === FACTION.Trader,
+        this.animalByPawn.get(id)?.species ?? (faction === FACTION.Animal ? 0 : undefined))) {
+        this.dropPawn(id, view);
+        view = undefined;
+      }
       if (!view) {
         view = this.createPawn(id, faction);
         this.pawns.set(id, view);
@@ -1504,20 +1510,25 @@ export class Renderer {
     // jamais désalloué (voir `ringAt`).
     for (let i = ringsUsed; i < this.selectionRings.length; i++) this.selectionRings[i].visible = false;
     for (const [id, view] of this.pawns) {
-      if (!seen.has(id)) {
-        this.pawnRoot.remove(view.group);
-        // Géométrie et matériaux du repère sont partagés : retiré, jamais libéré ici.
-        const marker = this.markers.get(id);
-        if (marker) this.pawnRoot.remove(marker);
-        this.markers.delete(id);
-        // Chaque colon a ses propres géométries et matériaux (seules les
-        // textures d'étiquette sont mutualisées, et `disposeTree` n'y touche
-        // pas) : sans ce rendu, les compteurs de `renderer.info.memory`
-        // montent à chaque mort.
-        disposeTree(view.group);
-        this.pawns.delete(id);
-      }
+      if (!seen.has(id)) this.dropPawn(id, view);
     }
+  }
+
+  /** Retire un personnage de la scène et rend ce qui n'est qu'à lui. */
+  private dropPawn(id: number, view: PawnView): void {
+    this.pawnRoot.remove(view.group);
+    // Géométrie et matériaux du repère sont partagés : retiré, jamais libéré ici.
+    const marker = this.markers.get(id);
+    if (marker) this.pawnRoot.remove(marker);
+    this.markers.delete(id);
+    // La charge portée est dessinée avec le catalogue commun, que les autres utilisent encore.
+    view.carry.removeFromParent();
+    // Chaque colon a ses propres géométries et matériaux (seules les
+    // textures d'étiquette sont mutualisées, et `disposeTree` n'y touche
+    // pas) : sans ce rendu, les compteurs de `renderer.info.memory`
+    // montent à chaque mort.
+    disposeTree(view.group);
+    this.pawns.delete(id);
   }
 
   /** Anneau n°`index` du pool de sélection, créé à la demande et ajouté à la scène. */

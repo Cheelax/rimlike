@@ -224,7 +224,9 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
 
 ## Conventions côté client
 
-- `Renderer.ts` ne connaît que des tampons plats et ne décide rien.
+- `Renderer.ts` ne connaît que des tampons plats et ne décide rien. Il garde une vue par numéro de personnage, qu'une autre partie
+  chargée donne à un autre : `syncPawns` la refait quand son illustration (`portraitIndex`) ne convient plus. Un aspect figé à la
+  création doit donc dépendre d'elle, sinon il se recalcule à chaque image, comme le collier.
 - `encounters.ts` choisit seul le feuillet de rencontre à déplier : une page terminée ne
   masque jamais un choix ouvert, un seul feuillet ouvert sous 760 px, où elle s'efface aussi
   devant une rencontre en cours. Une nouvelle page s'ajoute à sa liste et à `sheets` dans
