@@ -5,7 +5,7 @@ import { stackPlates } from "./stacks";
 import groveUrl from "./grove.webp";
 import soilUrl from "./soil.webp";
 import { Portraits, portraitIndex, Structures } from "./illustrations";
-import { bandShift, CAMERA_ELEVATION, freeSpot, sharedSpot, sideShift, zoomAround, type ClearBand, type Rect } from "../framing";
+import { bandShift, CAMERA_ELEVATION, freeSpot, sharedSpot, sideShift, START_ZOOM, zoomAround, type ClearBand, type Group, type Rect } from "../framing";
 import { hatch, NOTE_HEIGHT, NOTE_WIDTH, paintNote, placeNote, type Side } from "./annotations";
 import { Ground } from "./ground";
 import * as THREE from "three";
@@ -1215,6 +1215,21 @@ export class Renderer {
     this.focusOn(x, z, [v + body, v + body, 2 * u]);
   }
 
+  /**
+   * Partie neuve : le groupe entier hors de l'interface, au plus près du milieu de l'écran. `during` et `after` : comme
+   * `sharedSpot`. Il recule un peu si la place manque. Sans place, la vue ne bouge pas.
+   */
+  frameGroup(group: Group, during: readonly Rect[], after: readonly Rect[]): void {
+    for (const zoom of [START_ZOOM, 2.4, 1.95, 1.6]) {
+      const pxPerTile = zoom * this.viewportHeight / VIEW_HEIGHT, body = 0.4 * pxPerTile, gap = 0.15 * pxPerTile;
+      const spot = sharedSpot(this.viewportWidth / 2, this.viewportHeight / 2 - body, 0, pxPerTile, this.viewportWidth, this.viewportHeight, during, after,
+        [group.halfX * pxPerTile + gap, group.halfZ * pxPerTile * Math.sin(CAMERA_ELEVATION) + gap]);
+      if (!spot) continue;
+      this.frameOn(group.x, group.z, zoom, [spot[1] + body, spot[1] + body, 2 * spot[0]]);
+      return;
+    }
+  }
+
   /** Bande de carte libre, fournie par l'interface ; null : tout l'écran. */
   clearBand: () => ClearBand | null = () => null;
   /** Rectangles de l'interface que les noms des colons évitent. */
@@ -1233,10 +1248,10 @@ export class Renderer {
   }
 
   /** Comme `focusOn`, en imposant le zoom : cadrage à l'ouverture d'une partie. */
-  frameOn(x: number, z: number, zoom: number): void {
+  frameOn(x: number, z: number, zoom: number, band?: ClearBand): void {
     this.camera.zoom = THREE.MathUtils.clamp(zoom, this.controls.minZoom, this.controls.maxZoom);
     this.camera.updateProjectionMatrix();
-    this.focusOn(x, z);
+    this.focusOn(x, z, band);
   }
 
   /**

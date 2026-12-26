@@ -7,7 +7,7 @@ import { CHOICE, ENDED, frontSheet, heldSheet, type SheetId } from "../src/encou
 import { TradePanel } from "../src/TradePanel";
 import { StockPanel } from "../src/ui/StockPanel";
 import { nextPanel, type PanelId } from "../src/ui/navigation";
-import { clearBand, COMPACT, DESK_TAB, deskFoldsFor, deskGuide, dropPointerFocus, dropPressedFocus, fitHud, foldsFor, GUIDE_ROOM, GUIDE_TAB, hudRects, keyboardButton, leafUnder, lentRects, LOW, PANEL_ROOM, RECEIPT, revealCell, SHEET_LEAST, SITE_LEAST, siteRoom, titleMedia } from "../src/ui/compact";
+import { clearBand, COMPACT, DESK_TAB, deskFoldsFor, deskGuide, dropPointerFocus, dropPressedFocus, fitHud, foldsFor, GUIDE_ROOM, GUIDE_TAB, guideRects, hudRects, keyboardButton, leafUnder, lentRects, LOW, PANEL_ROOM, RECEIPT, revealCell, SHEET_LEAST, SITE_LEAST, siteRoom, titleMedia } from "../src/ui/compact";
 
 /** Faux HUD : une classe et un rectangle par élément. */
 function hud(compact: boolean, items: Record<string, readonly [number, number, number, number]>, panel = false, sideways = false) {
@@ -105,6 +105,23 @@ describe("interface évitée par les étiquettes de la carte", () => {
       expect(toast.style.visibility).toBe(expected);
     }
   });
+});
+
+it("partie neuve : ce que les colons évitent, seulement debout et avec « Premiers pas »", () => {
+  const at = (y: number) => ({ style: {}, getBoundingClientRect: () => ({ x: 8, y, width: 299, height: 40 }) });
+  const read = (compact: boolean, sideways: boolean, guide: boolean) => {
+    vi.stubGlobal("window", { matchMedia: (text: string) => ({ matches: text === COMPACT ? compact : sideways }) });
+    vi.stubGlobal("getComputedStyle", () => ({ visibility: "" }));
+    vi.stubGlobal("document", {
+      querySelector: (s: string) => s.startsWith(".first-steps:not(") && guide ? {} : null,
+      querySelectorAll: (s: string) => s === ".toast, .notice" ? [at(552)] : [at(221)],
+    });
+    const free = guideRects();
+    return free && [free.during, free.after].map((part) => part.map((r) => r.y));
+  };
+  expect(read(true, false, true)).toEqual([[552, 221], [221]]);
+  // Bureau, téléphone couché, guide masqué : la vue de départ ne change pas.
+  expect([read(false, false, true), read(true, true, true), read(true, false, false)]).toEqual([null, null, null]);
 });
 
 describe("place prêtée par un message, panneau ouvert", () => {
@@ -702,7 +719,7 @@ describe("partage de la hauteur sur petit écran", () => {
     expect(moved).toContain('.first-steps[data-open="false"]) { visibility: hidden; }');
     expect(css).toContain('  .page-raid, :root:not([data-leaf="under"]) .row-tab { display: none; }');
     expect(app).toContain("const storyTab = compact && leaf !== undefined && leaf !== storySheet.id;");
-    expect(app.match(/ : "row-tab"\} onClick=\{\(\) => bringStory\("(story|traveler)"\)\}/g)).toHaveLength(2);
+    expect(app.match(/ => bringStory\("(story|traveler)"\), .* \? undefined : "row-tab"\);/g)).toHaveLength(2);
   });
 
   it("fenêtre très basse, page ouverte : la pause, les vitesses et le raid restent dans l'en-tête, sans rien dessus", () => {
@@ -754,7 +771,7 @@ describe("partage de la hauteur sur petit écran", () => {
     expect(app).toContain("const storyTucked = compact && leaf !== storySheet.id && (low || ");
     expect(app).toContain('away={low ? () => ask("map") : undefined}');
     expect(beacon.match(/<button onClick=\{away \?\? /g)).toHaveLength(2);
-    expect(app).toContain('{shelved("beacon") && (waiting("beacon") || (compact && ');
+    expect(app).toContain('add("beacon", shelved("beacon") && (waiting("beacon") || (compact && ');
     const run = (page: readonly [y: number, height: number] | undefined) => {
       const dataset: Record<string, string> = {}, at = (y: number, height: number) => ({ getBoundingClientRect: () => ({ x: 8, y, width: 524, height, top: y, bottom: y + height }) });
       const row = { ...at(190, 48), scrollHeight: 48, offsetHeight: 48, clientHeight: 48, childElementCount: 3, querySelector: () => null };

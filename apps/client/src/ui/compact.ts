@@ -123,6 +123,9 @@ export function leafUnder(width: number, height: number, pile: number, page: "le
   return top + least + (before ? 20 : 0) > height - (narrow ? 82 : 96) - pile;
 }
 
+/** « Premiers pas », entier ou réduit à son titre. */
+const GUIDE = ".first-steps:not(.traveler, .beacon-page, .aid-panel)";
+
 /** Panneaux de droite, un seul à la fois. */
 const PANELS = ".panel, .work-panel, .craft-panel, .research-panel, .factions-panel, .journal-panel, .trade-panel, .options-panel, .help-panel, .caravan-panel, .stock-panel";
 
@@ -212,7 +215,7 @@ export function fitHud(): boolean {
   const riskLines = document.querySelector<HTMLElement>(".status-risks"), risks = natural(riskLines);
   const heights = {
     window: window.innerHeight,
-    guide: document.querySelector(".first-steps:not(.traveler, .beacon-page, .aid-panel)") ? GUIDE_TAB : 0,
+    guide: document.querySelector(GUIDE) ? GUIDE_TAB : 0,
     sheet: document.querySelector(OPEN_SHEET)?.getBoundingClientRect().top ?? 0,
     alerts: tall(".status-alarm"),
     // Grand écran, la consigne est une étiquette de la rangée : sa hauteur y est déjà comptée.
@@ -368,6 +371,16 @@ const rects = (selector: string) => [...document.querySelectorAll<HTMLElement>(s
 /** L'interface sans ses messages. Petit écran, ces rangées prennent la largeur ; au bureau, la carte se voit entre leurs éléments. */
 const fixedRects = () => rects(".first-steps, .relief-panel, .command-dock, .minimap, .colony-header, .field-compass, " + PANELS + ", "
   + (query().matches ? ".colony-status, .colony-status > [data-result], .tool-hint, .colonist-bar, .resource-strip" : ".colony-status > *, .colonist-bar > *, .resource-strip > *"));
+
+/**
+ * Petit écran debout, partie neuve : ce que les colons de départ évitent, messages compris (`during`), puis sans eux
+ * (`after`). Null si « Premiers pas » n'y est pas, ou téléphone couché, où il tient la droite : le centre est libre.
+ */
+export function guideRects(): { readonly during: Rect[]; readonly after: Rect[] } | null {
+  if (!query().matches || window.matchMedia(SIDEWAYS).matches || !document.querySelector(GUIDE)) return null;
+  const after = fixedRects();
+  return { during: [...rects(".toast, .notice"), ...after], after };
+}
 
 /**
  * Rectangles de l'interface que les étiquettes de la carte évitent, sur tous les écrans.

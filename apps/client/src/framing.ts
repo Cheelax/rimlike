@@ -81,11 +81,11 @@ function shown(box: Rect, blocked: readonly Rect[]): number {
 /**
  * Comme `freeSpot`, quand un message couvre une partie de l'écran : parmi les points où le personnage dessiné sera
  * entier une fois le message parti (`after`), celui où il se voit le plus pendant (`during`), puis le plus dégagé,
- * puis le plus proche. Null s'il ne tient entier nulle part, même après.
+ * puis le plus proche. Null s'il ne tient entier nulle part, même après. `spread` : place de plus autour de lui, en px.
  */
 export function sharedSpot(x: number, y: number, half: number, pxPerTile: number, width: number, height: number,
-  during: readonly Rect[], after: readonly Rect[]): readonly [x: number, y: number] | null {
-  const side = DRAWN.side * pxPerTile, top = DRAWN.top * pxPerTile, bottom = DRAWN.bottom * pxPerTile;
+  during: readonly Rect[], after: readonly Rect[], spread: readonly [x: number, y: number] = [0, 0]): readonly [x: number, y: number] | null {
+  const side = DRAWN.side * pxPerTile + spread[0], top = DRAWN.top * pxPerTile + spread[1], bottom = DRAWN.bottom * pxPerTile + spread[1];
   // Au ras de chaque élément aussi : une grille de 4 px manquerait une place juste assez grande.
   const us = [x], vs = [y];
   for (const b of during) {
@@ -128,19 +128,31 @@ export function zoomAround(x: number, z: number, points: ArrayLike<number>, view
   return Math.min(max, view / (2 * radius + 2));
 }
 
-/**
- * Centre (en cases) des colons d'une colonie, bétail exclu (`faction` 0 mais
- * présent dans `animals`) ; `null` sans colon, la caméra reste où elle est.
- */
-export function colonyCenter(pawns: Int32Array, animals: Int32Array): { x: number; z: number } | null {
+/** Places (en cases) des colons d'une colonie, bétail exclu (`faction` 0 mais présent dans `animals`). */
+function colonists(pawns: Int32Array, animals: Int32Array): { xs: number[]; zs: number[] } {
   const livestock = new Set<number>();
   for (let o = 0; o + ANIMAL_STRIDE <= animals.length; o += ANIMAL_STRIDE) livestock.add(animals[o]);
-  let x = 0, z = 0, n = 0;
+  const xs: number[] = [], zs: number[] = [];
   for (let o = 0; o + PAWN_STRIDE <= pawns.length; o += PAWN_STRIDE) {
     if (pawns[o + 10] !== FACTION.Colony || livestock.has(pawns[o])) continue;
-    x += pawns[o + 1];
-    z += pawns[o + 2];
-    n++;
+    xs.push(pawns[o + 1] / FX_ONE);
+    zs.push(pawns[o + 2] / FX_ONE);
   }
-  return n === 0 ? null : { x: x / n / FX_ONE, z: z / n / FX_ONE };
+  return { xs, zs };
+}
+
+/** Centre des colons ; `null` sans colon, la caméra reste où elle est. */
+export function colonyCenter(pawns: Int32Array, animals: Int32Array): { x: number; z: number } | null {
+  const { xs, zs } = colonists(pawns, animals), mean = (list: number[]) => list.reduce((sum, v) => sum + v, 0) / list.length;
+  return xs.length === 0 ? null : { x: mean(xs), z: mean(zs) };
+}
+
+/** Un groupe à cadrer entier : son milieu et ses demi-étendues, en cases. */
+export interface Group { readonly x: number; readonly z: number; readonly halfX: number; readonly halfZ: number }
+
+/** Les colons d'une colonie qui en a. */
+export function colonyGroup(pawns: Int32Array, animals: Int32Array): Group {
+  const { xs, zs } = colonists(pawns, animals);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+  return { x: (x0 + x1) / 2, z: (z0 + z1) / 2, halfX: (x1 - x0) / 2, halfZ: (z1 - z0) / 2 };
 }

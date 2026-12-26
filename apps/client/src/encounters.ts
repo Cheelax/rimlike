@@ -61,6 +61,11 @@ export function choiceLeft(kind: keyof typeof RANKS, data: Row): number | undefi
   return LEFT[kind]?.(data);
 }
 
+/** Délai d'un choix encore jouable, pour l'étiquette d'une page rangée ou passée derrière une autre. Rien s'il est fait ou sans échéance. */
+export function openLeft(kind: keyof typeof RANKS, data: Row): number | undefined {
+  return rankOf(kind, data) === CHOICE ? choiceLeft(kind, data) : undefined;
+}
+
 export interface AidAim { readonly patient: number; readonly medic: number; readonly cancel?: boolean }
 
 /** Choix déjà parti pour une page : le moteur garde le premier, un second ne vaudrait rien. */

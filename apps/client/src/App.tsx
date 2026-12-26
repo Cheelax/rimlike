@@ -34,15 +34,15 @@ import { Prairie } from "./Prairie";
 import { AidPanel } from "./AidPanel";
 import { AidUnconfirmed, IN_ROW } from "./AidUnconfirmed";
 import { StoryPage } from "./StoryPage";
-import { awaiting, CHOICE, choiceLeft, choiceWaits, contractDue, ENDED, frontSheet, heldSheet, newsOf, rankOf, sentLine, storyRank, type AidAim, type SentChoice, type Sheet, type SheetId } from "./encounters";
-import { clearBand, dropPointerFocus, dropPressedFocus, hudRects, keyboardButton, lentRects, revealCell, useCompact, useCrowded, useLow, useRaidTitle, useTouch } from "./ui/compact";
+import { awaiting, CHOICE, choiceLeft, choiceWaits, contractDue, ENDED, frontSheet, heldSheet, newsOf, openLeft, rankOf, sentLine, storyRank, type AidAim, type SentChoice, type Sheet, type SheetId } from "./encounters";
+import { clearBand, dropPointerFocus, dropPressedFocus, guideRects, hudRects, keyboardButton, lentRects, revealCell, useCompact, useCrowded, useLow, useRaidTitle, useTouch } from "./ui/compact";
 import { StatusBar } from "./ui/StatusBar";
-import { contractChanged, contractClock } from "./contractClock";
+import { contractChanged, contractClock, realTime } from "./contractClock";
 import { TravelerPage } from "./TravelerPage";
 import { aidClock, aidComparison, aidLapsed, aidPage, aidPhrase, aidTime, aidRows, medicReasons, recordSent } from "./aidTiming";
 import { raidNotice } from "./raidStatus";
 import { idleContext } from "./idleContext";
-import { colonyCenter, keepInside, noteTop, START_ZOOM, type Rect } from "./framing";
+import { colonyCenter, colonyGroup, keepInside, noteTop, START_ZOOM, type Group, type Rect } from "./framing";
 import { addToast, pruneToasts, toastLabel, visibleToasts, withoutPage, type QueuedToast } from "./toastQueue";
 import { colonyLost, craftingPlan, emptyFoodStocks, hasShelter, hasShelterPlans, FIRST_STEPS, loadFirstSteps, nextStep, saveFirstSteps, type FirstStepId } from "./firstSteps";
 import { AlbumPage } from "./AlbumPage";
@@ -199,6 +199,8 @@ const WAY_BACK = "Pour entrer dans le monde : « Monde », puis « Retour au mon
 const RESCUE_FAILED = "Copie de secours impossible";
 /** Durée du rappel « Appuyez sur ? pour l'aide » (première partie solo, `shortcuts.ts`). */
 const HELP_HINT_MS = 4000;
+/** Partie neuve : l'interface est en place après deux lectures du HUD, une toutes les 500 ms. */
+const OPENING_MS = 1500;
 /** Contrat avec `pawn::Job::code()` : la crise de moral. */
 const JOB_BREAK = 14;
 /** Le Journal ne garde que les événements les plus récents (mission §3). */
@@ -1566,6 +1568,11 @@ export function App() {
     let lastFrame: FrameMessage | null = null;
     /** Vrai dès que la caméra a été cadrée sur les colons, une fois par partie ouverte. */
     let framedOnColony = false;
+    /**
+     * Partie neuve : colons de départ à garder hors de « Premiers pas » le temps que l'interface se pose (`until`, fixé à
+     * la première image). `seen` : l'interface déjà évitée. Un geste du joueur ou un chargement y met fin.
+     */
+    let opening: { readonly group: Group; until: number; seen: string } | null = null;
     let shelter: boolean | undefined;
     let firstStepsOverlays: { zones: Uint8Array; designations: Uint8Array } | null = null;
     firstStepsCompletedRef.current = [];
@@ -1994,6 +2001,8 @@ export function App() {
           if (center) {
             renderer.frameOn(center.x, center.z, START_ZOOM);
             framedOnColony = true;
+            // Une copie de secours s'ouvre ensuite à sa place, et une partie reprise a déjà couru.
+            if (!resuming && f.tick < 60) opening = { group: colonyGroup(f.pawns, f.animals), until: 0, seen: "" };
           }
         }
         refreshFirstSteps();
@@ -2146,6 +2155,7 @@ export function App() {
         ask(undefined);
         showSent(sentRef.current = {});
         freshSim = true;
+        opening = null;
         // Une partie interrompue n'est toujours pas sauvegardée par le joueur.
         savedTick = rescued ? 0 : null;
         rescueTick = -1;
@@ -2208,7 +2218,7 @@ export function App() {
      * la première image fait mesurer (`fitHud`). Le joueur qui reprend la main entre-temps garde sa vue.
      */
     let watched: { readonly id: number; frames: number } | null = null;
-    const unwatch = () => { watched = null; };
+    const unwatch = () => { watched = opening = null; };
     for (const type of ["pointerdown", "wheel", "keydown"] as const) {
       window.addEventListener(type, unwatch, true);
       cleanups.push(() => window.removeEventListener(type, unwatch, true));
@@ -2229,6 +2239,15 @@ export function App() {
       if (now - hudAt > 100) {
         hudAt = now;
         hud = hudRects();
+        if (opening) {
+          opening.until ||= now + OPENING_MS;
+          const free = now < opening.until ? guideRects() : null, seen = JSON.stringify(free);
+          if (now >= opening.until) opening = null;
+          else if (free && seen !== opening.seen) {
+            opening.seen = seen;
+            renderer.frameGroup(opening.group, free.during, free.after);
+          }
+        }
       }
       if (watched && --watched.frames === 0) {
         const raider = buildEventFocusCtx().pawnById(watched.id);
@@ -3820,6 +3839,8 @@ export function App() {
   const reunionPage = "reunion " + reunion[0];
   const starsPage = ["stars", stars[0], stars[18]].join(" ");
   const lessonPage = ["lesson", lesson[0], lesson[15]].join(" ");
+  /** Une page par bête : pendant l'attente, elle bouge et la pile proposée avec elle, sans offrir un second rangement. */
+  const mealPage = "meal " + meal[0];
   const basketPage = "basket " + basket[0];
   const frostPage = ["frost", stats.frost[0], stats.frost[24]].join(" ");
   const beaconPage = ["beacon", stats.beacon[0], stats.beacon[6]].join(" ");
@@ -4054,6 +4075,34 @@ export function App() {
       <strong aria-live="polite">{labels[held]}</strong>
       <span>{heldLeft === undefined ? "À décider" : `À décider sous ${Math.ceil(heldLeft / 60)} s à ×1`} · Ouvrir →</span>
     </button>);
+  /** Étiquettes des rencontres rangées ou passées derrière une autre. Un choix encore jouable y garde son délai. */
+  const encounterTags = (() => {
+    const tags: { readonly id: SheetId; readonly left: number | undefined; readonly tag: ReactNode }[] = [];
+    const add = (id: SheetId, show: boolean, open: () => void, className?: string) => {
+      if (!show) return;
+      const left = id !== "story" ? openLeft(id, rows[id]) : storyRank(stats.story) === CHOICE ? Number(stats.story[5]) : undefined;
+      tags.push({ id, left, tag: <button key={id} className={className} onClick={open}>
+        {id === "story" ? stats.story[1] : labels[id]}{left !== undefined && <span className="tag-left"> · {realTime(left, stats.speed)} à ×{stats.speed}</span>}
+      </button> });
+    };
+    add("reunion", reunion.length > 0 && shelved("reunion"), () => { foldReunion(-1); bring("reunion"); });
+    add("stars", stars.length > 0 && shelved("stars"), () => { foldStars(-1); bring("stars"); });
+    add("lesson", lesson.length > 0 && shelved("lesson") && (lesson[0] <= 4 || waiting("lesson")), () => { foldLesson(-1); bring("lesson"); });
+    add("basket", basket.length > 0 && shelved("basket") && (basket[0] <= 3 || [7, 8].includes(basket[0]) || waiting("basket")),
+      () => { foldBasket(-1); bring("basket"); });
+    add("meal", meal.length > 0 && shelved("meal") && (waiting("meal") || (compact && !meal[7])), () => { foldMeal(-1); bring("meal"); });
+    add("frost", stats.frost.length > 0 && shelved("frost") && (waiting("frost") || (compact && !stats.frost[14])), () => { hideNight(""); bring("frost"); });
+    add("beacon", shelved("beacon") && (waiting("beacon") || (compact && stats.beacon.length > 0 && showBeacon)), () => bring("beacon"));
+    const beside = storyAway || recalled;
+    add("story", stats.story.length > 0 && (beside || storyTab) && !(held === "story" && page === stats.story), () => bringStory("story"), beside ? undefined : "row-tab");
+    add("traveler", stats.traveler.length > 0 && shelved("traveler") && (compact && page.length > 0 || (storyAway || storyTab) && !stats.story.length),
+      () => bringStory("traveler"), page.length > 0 || storyAway ? undefined : "row-tab");
+    return tags;
+  })();
+  /** Petit écran : la rangée défile et couperait un délai qui court. Ces étiquettes passent devant, la plus pressée d'abord. */
+  const pressing = compact ? encounterTags.filter((t) => t.left !== undefined).sort((a, b) => a.left! - b.left!) : [];
+  /** Les autres, à leur place : les pages de gauche, puis le carnet (`diary`). */
+  const shelfTags = (diary: boolean) => encounterTags.filter((t) => !pressing.includes(t) && (t.id === "story" || t.id === "traveler") === diary).map((t) => t.tag);
   const doubt = doubts[seat] && describeDoubt(doubts[seat]);
   /** Avertissement propre à ce joueur : ordres sans réponse en multijoueur, stockage refusé en solo. */
   const own = doubt ? { ...doubt, onSeen: () => setDoubts((prev) => ({ ...prev, [seat]: NO_DOUBT })) }
@@ -4260,6 +4309,7 @@ export function App() {
             {compact && heldTag !== contractTag && contractTag}
             {compact && hunger}
             {compact && pavingTag}
+            {pressing.map((t) => t.tag)}
             {!compact && riskCards.length > 0 && <div className="site-risks danger">{riskCards}</div>}
             {!compact && siteTag}
             {risks[0] === 1 && <span>Autres issues · examen incomplet</span>}
@@ -4277,25 +4327,13 @@ export function App() {
                 draw={points => rendererRef.current?.setAidRoute(points,points.length/2,true)}
                 send={o => worldRef.current?.orderAid(o)} focus={(x,y) => actionsRef.current?.focusTile(x,y)}
                 follow={id => actionsRef.current?.focusPawn(id)} />}
-            {reunion.length > 0 && shelved("reunion") && <button onClick={() => { foldReunion(-1); bring("reunion"); }}>{labels.reunion}</button>}
-            {stars.length > 0 && shelved("stars") && <button onClick={() => { foldStars(-1); bring("stars"); }}>{labels.stars}</button>}
-            {lesson.length > 0 && shelved("lesson") && (lesson[0] <= 4 || waiting("lesson")) &&
-              <button onClick={() => { foldLesson(-1); bring("lesson"); }}>{labels.lesson}</button>}
-            {basket.length > 0 && shelved("basket") && (basket[0] <= 3 || [7, 8].includes(basket[0]) || waiting("basket")) &&
-              <button onClick={() => { foldBasket(-1); bring("basket"); }}>{labels.basket}</button>}
-            {meal.length > 0 && shelved("meal") && (waiting("meal") || (compact && !meal[7])) &&
-              <button onClick={() => { foldMeal(-1); bring("meal"); }}>{labels.meal}</button>}
-            {stats.frost.length > 0 && shelved("frost") && (waiting("frost") || (compact && !stats.frost[14])) &&
-              <button onClick={() => { hideNight(""); bring("frost"); }}>{labels.frost}</button>}
-            {shelved("beacon") && (waiting("beacon") || (compact && stats.beacon.length > 0 && showBeacon)) && <button onClick={() => bring("beacon")}>{labels.beacon}</button>}
+            {shelfTags(false)}
             {ownCamp && <button aria-expanded={bookOpen && !aidHidden} onClick={() => openBook(!bookOpen || aidHidden)}>
               <strong>Entraide{requests ? " · " + requests + (requests === 1 ? " demande" : " demandes") : ""}</strong>
             </button>}
             {!compact && pavingTag}
             {!compact && contractTag}
-            {stats.story.length > 0 && (storyAway || recalled || storyTab) && !(held === "story" && page === stats.story) && <button className={storyAway || recalled ? undefined : "row-tab"} onClick={() => bringStory("story")}>{stats.story[1]}</button>}
-            {stats.traveler.length > 0 && shelved("traveler") && (compact && page.length > 0 || (storyAway || storyTab) && !stats.story.length) &&
-              <button className={page.length > 0 || storyAway ? undefined : "row-tab"} onClick={() => bringStory("traveler")}>{labels.traveler}</button>}
+            {shelfTags(true)}
             <span>{lost ? "Aucun survivant" : <>{stats.colonists} {stats.colonists === 1 ? "colon" : "colons"}</>}{stats.livestockCount === 1 ? " · 1 animal apprivoisé" : stats.livestockCount > 0 ? ` · ${stats.livestockCount} animaux apprivoisés` : ""}</span>
             {stats.blueprints > 0 && <span>{stats.blueprints} {stats.blueprints === 1 ? "chantier" : "chantiers"}</span>}
             {!compact && toolHint}
@@ -4437,7 +4475,8 @@ export function App() {
           {leaf === "meal" && <MissedMeal data={meal} close={() => { foldMeal(meal[7]); rest(); }}
               focus={(x,y) => rendererRef.current?.frameOn(x + .5, y + .5, 1.6)}
               tool={name => { foldMeal(0); rest(); setTool(name); }}
-              store={(x,y) => bridgeRef.current?.issue(encodeSetZone(ZONE.Stockpile,x,y,x,y))} />}
+              sent={sentOn(mealPage)}
+              store={(x,y) => decide(mealPage, `stocker en ${x}, ${y}`, () => encodeSetZone(ZONE.Stockpile,x,y,x,y))} />}
           {!compact && (!leaf || leaf === "frost" || leaf === "beacon") && free && meal.length > 0 && !mealOpen && !meal[7] &&
             <button className="meal-return" onClick={() => foldMeal(-1)}>Repas manqué</button>}
           {leaf === "frost" && <FrostPage data={stats.frost} names={stats.names}

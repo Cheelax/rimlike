@@ -670,6 +670,13 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-26 — **Une partie neuve montre ses colons, un choix rangé garde son
+  délai.** Sur téléphone debout, la caméra visait le centre de l'écran, sous
+  « Premiers pas ». Elle place maintenant le groupe dans la carte libre, une
+  fois l'interface en place, et s'arrête au premier geste. Écarté : raccourcir
+  « Premiers pas », qui couperait ses boutons. Une rencontre passée derrière une
+  autre affiche son délai dans son étiquette. Écarté : ouvrir d'office la plus
+  pressée, qui fermerait une page en cours de lecture.
 - 2026-12-26 — **Une page ouverte ne passe plus sur l'urgence, à aucune
   hauteur.** Dès 501 px de haut, elle gardait 160 px à sa place habituelle et
   couvrait l'urgence dès qu'un chantier à risque s'y ajoutait. Le HUD calcule

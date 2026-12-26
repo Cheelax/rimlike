@@ -172,6 +172,7 @@ body:has(.traveler[data-open="true"]) .minimap { visibility: hidden; }
 .traveler button:disabled { opacity: .65; cursor: default; }
 .traveler button[aria-pressed="true"]:disabled { opacity: 1; }
 
+.tag-left { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .colony-status button.contract-clock {
   display: grid;
   gap: 2px;

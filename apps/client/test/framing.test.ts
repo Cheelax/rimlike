@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { bandShift, CAMERA_ELEVATION, type ClearBand, colonyCenter, freeSpot, keepInside, noteTop, overlaps, type Rect, sideShift, START_ZOOM, zoomAround } from "../src/framing";
+import { bandShift, CAMERA_ELEVATION, type ClearBand, colonyCenter, colonyGroup, freeSpot, keepInside, noteTop, overlaps, type Rect, sideShift, START_ZOOM, zoomAround } from "../src/framing";
 import { FACTION } from "../src/render/terrain";
 import { PAWN_STRIDE, Renderer } from "../src/render/Renderer";
 
@@ -32,6 +32,61 @@ describe("cadrage de départ", () => {
   it("ouvre au-delà du seuil d'affichage des noms", () => {
     // `NAME_LABEL_MIN_ZOOM` de `Renderer.ts` : les noms doivent être lisibles d'emblée.
     expect(START_ZOOM).toBeGreaterThanOrEqual(1.6);
+  });
+});
+
+describe("partie neuve sur petit écran", () => {
+  const box = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height });
+  /** Relevé sur les captures : en-tête, ressources, portraits, « Premiers pas », rangée, minicarte, commandes, puis « Aide ». */
+  const screens = [
+    { width: 390, height: 844, after: [box(8, 8, 374, 94), box(8, 107, 374, 43), box(8, 160, 374, 50), box(8, 221, 299, 265), box(10, 715, 286, 47), box(304, 704, 78, 58), box(8, 778, 374, 58)],
+      help: box(107, 552, 176, 42) },
+    { width: 540, height: 501, after: [box(8, 8, 524, 94), box(8, 107, 524, 43), box(8, 160, 524, 50), box(8, 221, 299, 58), box(10, 372, 436, 47), box(454, 361, 78, 58), box(8, 435, 524, 58)],
+      help: box(182, 320, 176, 42) },
+  ];
+  /** Les trois colons des graines 622351378 et 901075331, relevés sur les mêmes captures. */
+  const starts = { 622351378: [[20, 21], [19, 20], [21, 20]], 901075331: [[20, 21], [19, 20], [20, 20]] } as const;
+  function opened(width: number, height: number, tiles: readonly (readonly [number, number])[], during: readonly Rect[], after: readonly Rect[]) {
+    const camera = { zoom: 0, updateProjectionMatrix: () => {} }, target = new THREE.Vector3();
+    const view = Object.assign(Object.create(Renderer.prototype), {
+      camera, viewportWidth: width, viewportHeight: height, targetAzimuth: 0, controls: { target, minZoom: 0.4, maxZoom: 8 }, clearBand: () => null, applyCameraOrbit: () => {},
+    }) as Renderer;
+    view.frameGroup(colonyGroup(Int32Array.from(tiles.flatMap(([x, z], id) => pawn(id, x, z))), new Int32Array()), during, after);
+    const px = camera.zoom * height / 48;
+    return { zoom: camera.zoom, drawn: tiles.map(([x, z]) => {
+      const feet = height / 2 + (z - target.z) * px * Math.sin(CAMERA_ELEVATION);
+      return box(width / 2 + (x - target.x) * px - 0.39 * px, feet - 0.78 * px, 0.78 * px, 0.86 * px);
+    }) };
+  }
+
+  it("montre les trois colons entiers, à leur taille, hors de « Premiers pas » et du rappel d'aide", () => {
+    for (const { width, height, after, help } of screens) for (const [seed, tiles] of Object.entries(starts)) {
+      const { zoom, drawn } = opened(width, height, tiles, [help, ...after], after), name = `${width} ${seed}`;
+      expect(zoom, name).toBe(START_ZOOM);
+      for (const colonist of drawn) {
+        expect([help, ...after].some((b) => overlaps(b, colonist)), name).toBe(false);
+        expect(colonist.x >= 0 && colonist.x + colonist.width <= width, name).toBe(true);
+      }
+    }
+  });
+
+  it("recule si la place manque, et ne touche pas à la vue s'il n'y en a aucune", () => {
+    const tiles = starts[622351378], strip = [box(0, 0, 390, 400), box(0, 470, 390, 374)];
+    const { zoom, drawn } = opened(390, 844, tiles, strip, strip);
+    expect(zoom).toBeLessThan(START_ZOOM);
+    expect(zoom).toBeGreaterThanOrEqual(1.6);
+    expect(drawn.some((colonist) => strip.some((b) => overlaps(b, colonist)))).toBe(false);
+    const all = [box(0, 0, 390, 844)];
+    expect(opened(390, 844, tiles, all, all).zoom).toBe(0);
+  });
+
+  it("seulement au départ d'une partie, et plus après un geste ou un chargement", () => {
+    const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
+    expect(app).toContain("if (!resuming && f.tick < 60) opening = {");
+    expect(app.match(/opening = \{/g)).toHaveLength(1);
+    expect(app).toContain("const unwatch = () => { watched = opening = null; };");
+    expect(app).toMatch(/freshSim = true;\n        opening = null;/);
+    expect(app).toContain("if (now >= opening.until) opening = null;");
   });
 });
 

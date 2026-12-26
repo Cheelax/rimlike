@@ -3,7 +3,8 @@ import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { BeaconPage } from "../src/BeaconPage";
-import { awaiting, CHOICE, choiceLeft, choiceWaits, contractDue, ENDED, frontSheet, heldSheet, newsOf, rankOf, RUNNING, sentLine, storyRank, type Sheet, type SheetId } from "../src/encounters";
+import { MissedMeal } from "../src/MissedMeal";
+import { awaiting, CHOICE, choiceLeft, choiceWaits, contractDue, ENDED, frontSheet, heldSheet, newsOf, openLeft, rankOf, RUNNING, sentLine, storyRank, type Sheet, type SheetId } from "../src/encounters";
 
 const sheet = (id: SheetId, rank: number, open = true): Sheet => ({ id, rank, open });
 /** Tampon de `n` zéros avec quelques valeurs posées. */
@@ -249,6 +250,51 @@ describe("fiche d’un colon ouverte sur une page", () => {
     }
     expect(app).toContain('shut={foldedBeacon === beaconKey} fold={shut => foldBeacon(shut ? beaconKey : "")}');
     expect(app).toContain('if (id === "beacon") foldBeacon("");');
+  });
+});
+
+describe("choix passé derrière un autre", () => {
+  const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
+
+  it("garde son délai tant qu'il est jouable, jamais ensuite", () => {
+    const lise = (stage: number) => row(15, { 0: 4, 6: stage, 9: 516 });
+    expect([1, 11, 2, 8].map((stage) => openLeft("beacon", lise(stage)))).toEqual([516, 516, undefined, undefined]);
+    expect([0, 1, 4].map((phase) => openLeft("traveler", [phase, 0, 0, 900]))).toEqual([900, undefined, undefined]);
+    // Sans échéance ou sans rencontre : l'étiquette garde son seul titre.
+    expect([openLeft("lesson", [0]), openLeft("meal", row(8, {})), openLeft("beacon", [])]).toEqual([undefined, undefined, undefined]);
+  });
+
+  it("passe devant dans la rangée d'un petit écran, le plus pressé d'abord, une seule fois", () => {
+    expect(app).toContain("const pressing = compact ? encounterTags.filter((t) => t.left !== undefined).sort((a, b) => a.left! - b.left!) : [];");
+    expect(app).toContain("encounterTags.filter((t) => !pressing.includes(t) && ");
+    expect(app.match(/pressing\.map/g)).toHaveLength(1);
+    expect(app.match(/\{shelfTags\((true|false)\)\}/g)).toEqual(["{shelfTags(false)}", "{shelfTags(true)}"]);
+  });
+});
+
+describe("rangement du fourrage sur place", () => {
+  const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8"), none = () => {};
+  const page = (data: Record<number, number>, sent?: string) => renderToStaticMarkup(createElement(MissedMeal, {
+    data: row(13, { 0: 8, 6: 93, 10: 93, 11: 0, 12: 24, ...data }).concat(18), close: none, focus: none, tool: none, store: none, sent,
+  }));
+
+  it("remplace son seul bouton par l'état de l'ordre, et le rend sans lui", () => {
+    expect(page({})).toContain("Stocker sur place · 24, 18</button>");
+    const waiting = page({}, sentLine(true, "stocker en 24, 18"));
+    expect(waiting).toContain('role="status">Choix retenu · stocker en 24, 18 · s’applique à la reprise</p>');
+    expect(waiting).not.toContain("Stocker sur place");
+    // Les autres gestes de la page restent possibles.
+    for (const label of ["Replier", "Voir le ", "Voir la pile · 24, 18"]) expect(waiting).toContain(label);
+    // Appliqué, par ce joueur ou par l'autre : la pile est en stock, plus rien à attendre.
+    const done = page({ 10: 0, 11: 93 }, "Choix envoyé");
+    expect(done).toContain("93 en stock libre");
+    expect(done).not.toContain("Choix envoyé");
+  });
+
+  it("passe par la règle d'un seul envoi, gardée hors de la page et par bête", () => {
+    expect(app).toContain('const mealPage = "meal " + meal[0];');
+    expect(app).toContain("sent={sentOn(mealPage)}");
+    expect(app).toMatch(/store=\{\(x,y\) => decide\(mealPage, .*encodeSetZone\(ZONE\.Stockpile,x,y,x,y\)\)\} \/>/);
   });
 });
 

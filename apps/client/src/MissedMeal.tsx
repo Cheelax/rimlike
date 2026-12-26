@@ -6,9 +6,11 @@ interface Props {
   focus(x: number, y: number): void;
   tool(name: "stockpile" | "harvest" | "growing"): void;
   store(x: number, y: number): void;
+  /** Rangement déjà demandé, en attente du moteur (`encounters.ts::sentLine`). */
+  sent?: string;
 }
 
-export function MissedMeal({ data, close, focus, tool, store }: Props) {
+export function MissedMeal({ data, close, focus, tool, store, sent }: Props) {
   const [id, species, x, y, frozen, held, loose, result, delay, reserved, ground, stock, sx, sy, holder] = data;
   const source = ["", "au pâturage", "grâce à la ration portée", "dans le stock"][result];
   const animal = SPECIES_LABELS[species] + " n° " + id;
@@ -28,7 +30,8 @@ export function MissedMeal({ data, close, focus, tool, store }: Props) {
               <b>Maintenant · {ground} hors stock</b><br/>
               Une case de stockage permanente rend la pile disponible à distance. Jusqu’à 5 unités par bête.
               <button onClick={() => focus(sx,sy)}>Voir la pile · {sx}, {sy}</button>
-              <button className="beacon-go" onClick={() => store(sx,sy)}>Stocker sur place · {sx}, {sy}</button>
+              {sent ? <p className="sent-choice" role="status">{sent}</p>
+                : <button className="beacon-go" onClick={() => store(sx,sy)}>Stocker sur place · {sx}, {sy}</button>}
             </> : <>
               {ground ? "Fourrage hors stock sur une case à ne pas convertir. Prévoir son transport." :
                 reserved ? reserved + " réservés. Attendre la libération ou récolter ailleurs." : "Plus de fourrage au sol. Chercher des buissons mûrs puis ranger les baies."}
