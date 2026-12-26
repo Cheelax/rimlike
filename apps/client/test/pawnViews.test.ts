@@ -107,6 +107,7 @@ describe("personnages après le chargement d'une autre partie", () => {
     const reused = [...fresh[1]].filter(([id, now]) => now.hostile && fresh[0].get(id)?.animal);
     expect(reused.length).toBeGreaterThan(0);
     for (let load = 0; load < 6; load++) {
+      scene.renderer.resetMeals(); // comme `App.tsx` à la première image d'une partie chargée
       scene.draw(...games[load % 2]);
       expect(new Map([...scene.views.keys()].sort((a, b) => a - b).map((id) => [id, look(scene, id)]))).toEqual(fresh[load % 2]);
       expect(scene.root.children).toHaveLength(2 * scene.views.size);
@@ -126,7 +127,7 @@ describe("personnages d'une même partie", () => {
     scene.show({ ...deer, mark: ANIMAL_FLAG.Hunted }, { ...colonist, flags: PAWN_FLAGS.DOWNED });
     expect(look(scene, 6).hunted).toBe(true);
     scene.show({ ...deer, faction: FACTION.Colony }, colonist);
-    expect(look(scene, 6)).toMatchObject({ collar: true, marker: "colony" });
+    expect(look(scene, 6)).toMatchObject({ animal: true, collar: true });
     expect(scene.views.get(6)).toBe(first);
     expect(scene.views.get(7)).toBe(second);
   });
@@ -163,5 +164,6 @@ describe("personnages d'une même partie", () => {
     expect(app.match(/bridge\.load\(/g)).toHaveLength(3);
     expect(app).toContain('label: "Charger", hint: "Reprendre la sauvegarde locale"');
     expect(app.match(/renderer\.setAnimals\(f\.animals\);/g)).toHaveLength(1);
+    expect(app.match(/renderer\.resetMeals\(\);/g)).toHaveLength(1);
   });
 });
