@@ -4,6 +4,8 @@ import { overlaps, type ClearBand, type Rect } from "../framing";
 /** Mêmes seuils que les feuilles de style du HUD : téléphone debout ou tablette étroite, puis téléphone couché. */
 export const COMPACT = "(max-width: 760px), (max-height: 500px)";
 const SIDEWAYS = "(max-height: 500px) and (min-width: 561px)";
+/** Fenêtre étroite et très basse : ni languette repliée, ni place perdue au-dessus d'une page (`fieldbook.css`). */
+export const LOW = "(max-width: 560px) and (max-height: 500px)";
 const query = () => window.matchMedia(COMPACT);
 
 function useMedia(text: string): boolean {
@@ -17,6 +19,9 @@ function useMedia(text: string): boolean {
 
 /** Vrai quand la place manque pour plus d'un feuillet ouvert. */
 export const useCompact = () => useMedia(COMPACT);
+
+/** Vrai quand une page repliée n'a plus de place à elle : son étiquette dans la rangée la rouvre. */
+export const useLow = () => useMedia(LOW);
 
 /** Vrai quand le pointeur principal est un doigt : ni clic droit, ni clavier. */
 export const useTouch = () => useMedia("(pointer: coarse)");
@@ -58,7 +63,9 @@ export interface Heights {
   readonly sheet?: number;
 }
 
-/** Plancher d'un feuillet ouvert, celui des feuilles de style. */
+/** Feuillet, page ou carnet ouvert. */
+const OPEN_SHEET = '.traveler[data-open="true"], .beacon-page[data-open="true"], .aid-panel';
+/** Plancher d'un feuillet ouvert, celui des feuilles de style. Fenêtre très basse (`LOW`), il cède devant les commandes. */
 export const SHEET_LEAST = 160;
 
 /**
@@ -193,7 +200,7 @@ export function fitHud(): boolean {
   const heights = {
     window: window.innerHeight,
     guide: document.querySelector(".first-steps:not(.traveler, .beacon-page, .aid-panel)") ? GUIDE_TAB : 0,
-    sheet: document.querySelector('.traveler[data-open="true"], .beacon-page[data-open="true"], .aid-panel')?.getBoundingClientRect().top ?? 0,
+    sheet: document.querySelector(OPEN_SHEET)?.getBoundingClientRect().top ?? 0,
     alerts: tall(".status-alarm"),
     // Grand écran, la consigne est une étiquette de la rangée : sa hauteur y est déjà comptée.
     hint: compact ? tall(".tool-hint") : 0,
@@ -267,8 +274,8 @@ export function fitHud(): boolean {
   set("--guide-room", Math.min(room, window.innerHeight));
   // En dernier : les replis viennent de changer la place de la pile.
   set("--status-height", compact ? document.querySelector<HTMLElement>(".status-stack")?.offsetHeight ?? 0 : last.row);
-  // Petit écran : un panneau qui touche la rangée la cache en entier, clavier compris. Le fermer la rend.
-  const over = compact && row ? document.querySelector(PANELS) : null;
+  // Petit écran : un panneau, ou une page sur une fenêtre très basse, qui touche la rangée la cache en entier, clavier compris. Le fermer la rend.
+  const over = compact && row ? document.querySelector(PANELS) ?? document.querySelector(OPEN_SHEET) : null;
   root.dataset.row = over && overlaps(over.getBoundingClientRect(), row!.getBoundingClientRect()) ? "under" : "";
   // Chantiers à côté d'une page : la zone l'emporte sur la minicarte, plus ou moins grande selon la carte.
   const map = desk?.aside && sites ? document.querySelector(".minimap") : null;

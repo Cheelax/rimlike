@@ -6,7 +6,7 @@ import { ColonistBar } from "../src/ColonistBar";
 import { TradePanel } from "../src/TradePanel";
 import { StockPanel } from "../src/ui/StockPanel";
 import { nextPanel, type PanelId } from "../src/ui/navigation";
-import { clearBand, COMPACT, DESK_TAB, deskFoldsFor, deskGuide, dropPointerFocus, dropPressedFocus, fitHud, foldsFor, GUIDE_ROOM, GUIDE_TAB, hudRects, keyboardButton, lentRects, PANEL_ROOM, RECEIPT, revealCell, SHEET_LEAST, SITE_LEAST, siteRoom, titleMedia } from "../src/ui/compact";
+import { clearBand, COMPACT, DESK_TAB, deskFoldsFor, deskGuide, dropPointerFocus, dropPressedFocus, fitHud, foldsFor, GUIDE_ROOM, GUIDE_TAB, hudRects, keyboardButton, lentRects, LOW, PANEL_ROOM, RECEIPT, revealCell, SHEET_LEAST, SITE_LEAST, siteRoom, titleMedia } from "../src/ui/compact";
 
 /** Faux HUD : une classe et un rectangle par élément. */
 function hud(compact: boolean, items: Record<string, readonly [number, number, number, number]>, panel = false, sideways = false) {
@@ -537,6 +537,92 @@ describe("partage de la hauteur sur petit écran", () => {
     expect(low).toMatch(/\.status-alerts:has\(> \.status-alarm \+ \.status-held\):has\(\+ \.status-risks\) \{ display: flex; flex: none;[^}]*overflow-x: auto;/);
     // À 390 × 844, l'en-tête garde ses deux lignes : la règle n'existe que dans ce bloc.
     expect((colony + css).split(".colony-header { height: 56px; }")).toHaveLength(2);
+  });
+
+  /** Les blocs des fenêtres très basses, et la valeur en px d'une de leurs hauteurs. */
+  const lowest = css.slice(css.indexOf(`@media ${LOW} {`), css.indexOf("/* Téléphone couché : la colonne de droite porte"));
+  const [base, beside, tight] = [LOW, "(max-width: 560px) and (max-height: 417px)", "(max-width: 560px) and (max-height: 400px)"]
+    .map((media) => lowest.slice(lowest.indexOf(`@media ${media} {`)).split("\n}\n")[0]!);
+  const px = (text: string, height: number, vars: Record<string, number>): number => {
+    const plain = text.replace(/var\((--[\w-]+)(?:, \w+)?\)/g, (_, name: string) => `(${vars[name]})`).replaceAll("calc", "")
+      .replace(/(\d+)dvh/g, (_, n: string) => String(Number(n) * height / 100)).replaceAll("px", "");
+    return new Function("min", "max", "clamp", "return " + plain)(Math.min, Math.max, (a: number, b: number, c: number) => Math.max(a, Math.min(b, c)));
+  };
+  const read = (block: string, rule: RegExp) => {
+    const found = rule.exec(block);
+    expect(found, String(rule)).not.toBeNull();
+    return found![1]!;
+  };
+
+  it("fenêtre très basse : une page ouverte s'arrête au-dessus des commandes, sa dernière réponse entière", () => {
+    const calm = read(base, /\n {2}body \{ --leaf-top: (\d+px); \}/), alert = read(base, /\n {2}body:has\(\.status-alarm, \.status-risks\) \{ --leaf-top: (\d+px); \}/);
+    const both = read(tight, /:has\(\.status-alarm\):has\(\.status-risks\) \{ --leaf-top: (\d+px); \}/);
+    const leaf = read(base, /\{ --leaf: ([^;]+); top: var\(--leaf\);/), most = read(base, /top: var\(--leaf\); max-height: ([^;]+); \}/);
+    const zone = read(base, /\.status-risks \{ position: fixed;[^}]*max-height: ([^;]+); \}/);
+    // Les pages, le carnet d'entraide et le feu de prairie : la même règle.
+    expect(base).toContain('body .first-steps:is(.traveler, .beacon-page)[data-open="true"], body .first-steps.aid-panel { --leaf:');
+    // Titre de 56 px, marge et bordure de 12 px, la réponse la plus haute relevée. Commandes à 66 px du bas.
+    const title = 56, rim = 12, answer = 90;
+    for (let height = 320; height <= 500; height++) for (const alarm of [0, 53, 68]) for (const site of [0, 46, 166]) {
+      const name = [height, alarm, site].join(" ");
+      const from = px(alarm && site && height <= 400 ? both : alarm || site ? alert : calm, height, {});
+      const risks = site && Math.min(site, alarm ? 52 : px(zone, height, {})) + 5;
+      const top = px(leaf, height, { "--leaf-top": from, "--alert-height": alarm, "--risks-height": risks }), tall = px(most, height, { "--leaf": top });
+      expect(top + tall, name).toBeLessThanOrEqual(height - 66 - 8);
+      // Sous l'en-tête, de 95 ou 56 px, sauf quand elle prend sa place. L'urgence et le chantier restent au-dessus d'elle.
+      expect(from, name).toBeGreaterThanOrEqual(alarm && site && height <= 400 ? 8 : alarm || site ? 64 : 103);
+      expect(top, name).toBe(from + alarm + risks);
+      const sticky = alarm || site || height <= 400 ? 0 : title;
+      expect(tall - rim - sticky, name).toBeGreaterThanOrEqual(answer);
+    }
+    expect(base).toContain("body:has(.status-alarm, .status-risks) .first-steps:is(.traveler, .beacon-page) .first-steps-heading { position: static; }");
+    expect(tight).toContain("body .first-steps:is(.traveler, .beacon-page) .first-steps-heading { position: static; }");
+    expect(tight).toContain(":has(.status-alarm):has(.status-risks) .colony-header { visibility: hidden; }");
+    // Nulle part ailleurs : 561 × 320, 540 × 501 et 390 × 844 gardent leurs règles.
+    expect((colony + css).replace(lowest, "")).not.toMatch(/--leaf|--shelf/);
+  });
+
+  it("fenêtre très basse : une page repliée attend dans la rangée, celle qui est ouverte cache la rangée qu'elle touche", () => {
+    const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8"), beacon = readFileSync(new URL("../src/BeaconPage.tsx", import.meta.url), "utf8");
+    expect(app).toContain("const storyTucked = compact && leaf !== storySheet.id && (low || ");
+    expect(app).toContain('away={low ? () => ask("map") : undefined}');
+    expect(beacon.match(/<button onClick=\{away \?\? /g)).toHaveLength(2);
+    expect(app).toContain('{waiting("beacon") && shelved("beacon") && <button');
+    const run = (page: readonly [y: number, height: number] | undefined) => {
+      const dataset: Record<string, string> = {}, at = (y: number, height: number) => ({ getBoundingClientRect: () => ({ x: 8, y, width: 524, height, top: y, bottom: y + height }) });
+      const row = { ...at(190, 48), scrollHeight: 48, offsetHeight: 48, clientHeight: 48, childElementCount: 3, querySelector: () => null };
+      vi.stubGlobal("window", { innerWidth: 540, innerHeight: 320, matchMedia: (text: string) => ({ matches: text === COMPACT }) });
+      vi.stubGlobal("document", {
+        documentElement: { dataset, style: { setProperty: () => {} } }, querySelectorAll: () => [],
+        querySelector: (s: string) => s === ".status-stack > .colony-status:not(.status-risks)" ? row : s.startsWith('.traveler[data-open="true"], ') && page ? at(...page) : null,
+      });
+      fitHud();
+      return dataset.row;
+    };
+    expect([run(undefined), run([107, 60]), run([107, 139])]).toEqual(["", "", "under"]);
+    // Le feu de prairie est dans la rangée : il reste visible quand elle se cache.
+    expect(css).toContain(':root[data-row="under"] body:not(:has(.command-drawer)) .prairie { visibility: visible; }');
+  });
+
+  it("fenêtre très basse : « Carte − » et la carte tiennent sous l'en-tête, les ressources et les portraits", () => {
+    const shelf = Number(read(base, /body \{ --shelf: (\d+)px;/)), folded = Number(read(base, /:root\[data-fold~="portraits"\] body \{ --shelf: (\d+)px; \}/));
+    const above = read(base, /--map: ([^;]+); \}/), left = read(beside, /--map: ([^;]+); \}/);
+    expect(base).toContain(".minimap { flex-direction: column-reverse; }");
+    expect(beside).toContain(".minimap { flex-direction: row-reverse; align-items: flex-end; }");
+    expect(base).toContain(".minimap-canvas { width: var(--map); height: var(--map); }");
+    // Marge et bordure de 7 px, bouton de 65 × 44, écart de 4, posé à 82 px du bas. Ressources jusqu'à 151 px, portraits jusqu'à 201.
+    for (let height = 320; height <= 500; height++) for (const portraits of [true, false]) {
+      // Sous 356 px, la rangée seule suffit à replier les portraits.
+      if (portraits && foldsFor({ window: height, alerts: 0, row: 48, hint: 0 }, false, false, true).folds.includes("portraits")) continue;
+      const row = height <= 417, map = px(row ? left : above, height, { "--shelf": portraits ? shelf : folded });
+      const top = height - 82 - (row ? Math.max(map, 44) : 44 + 4 + map) - 14, name = [height, portraits].join(" ");
+      expect(map, name).toBeGreaterThanOrEqual(48);
+      expect(top, name).toBeGreaterThan(portraits ? 201 : 151);
+      // À gauche du bouton, elle ne prend rien à la rangée, qui s'arrête à 172 px du bord moins sa marge de 10.
+      if (row) expect(8 + 14 + 65 + 4 + map, name).toBeLessThanOrEqual(172 - 10);
+      expect(height - 82 - 7 - 44, name).toBeGreaterThan(151);
+    }
+    expect(px(above, 500, { "--shelf": shelf })).toBe(136);
   });
 
   it("petit écran : le raid se lit dans le titre de toute fiche et de tout panneau qui cachent son étiquette", () => {

@@ -35,7 +35,7 @@ import { AidPanel } from "./AidPanel";
 import { AidUnconfirmed, IN_ROW } from "./AidUnconfirmed";
 import { StoryPage } from "./StoryPage";
 import { awaiting, CHOICE, choiceLeft, choiceWaits, contractDue, ENDED, frontSheet, heldSheet, newsOf, rankOf, sentLine, storyRank, type AidAim, type SentChoice, type Sheet, type SheetId } from "./encounters";
-import { clearBand, dropPointerFocus, dropPressedFocus, hudRects, keyboardButton, lentRects, revealCell, useCompact, useCrowded, useRaidTitle, useTouch } from "./ui/compact";
+import { clearBand, dropPointerFocus, dropPressedFocus, hudRects, keyboardButton, lentRects, revealCell, useCompact, useCrowded, useLow, useRaidTitle, useTouch } from "./ui/compact";
 import { StatusBar } from "./ui/StatusBar";
 import { contractChanged, contractClock } from "./contractClock";
 import { TravelerPage } from "./TravelerPage";
@@ -774,7 +774,7 @@ export function App() {
   const returning = !inContracts && !!deferred.length && returnId === deferred[0];
   const returningRef = useRef(false);
   returningRef.current = returning;
-  const compact = useCompact();
+  const compact = useCompact(), low = useLow();
   const touch = useTouch();
   const [guideFolded, foldGuide] = useState(false);
   /** Feuillet demandé par le joueur, ou la carte seule après « Voir » sur petit écran. */
@@ -1142,8 +1142,8 @@ export function App() {
   const held = compact && leaf !== nextLeaf && order.some((s) => s.id === nextLeaf && s.rank === CHOICE) ? nextLeaf : undefined;
   const storyFolded = foldedStory === storyKey || (compact && leaf !== storySheet.id);
   const storyBeside = compact || storySheet.rank === CHOICE;
-  /** Petit écran : sans choix à faire, le récit attend dans une étiquette du bas, pas dans une languette de plus. */
-  const storyTucked = compact && leaf !== storySheet.id && (placing || held === storySheet.id || storySheet.rank === ENDED || (leaf !== undefined && storySheet.rank !== CHOICE));
+  /** Petit écran : sans choix à faire, le récit attend dans une étiquette du bas, pas dans une languette de plus. Fenêtre très basse : toujours. */
+  const storyTucked = compact && leaf !== storySheet.id && (low || placing || held === storySheet.id || storySheet.rank === ENDED || (leaf !== undefined && storySheet.rank !== CHOICE));
   const storyAway = !pageVisible || storyTucked;
   const waiting = (id: SheetId) => leaf !== id && sheets.some((s) => s.id === id && s.open);
   /** Titres des feuillets dans les étiquettes du bas. */
@@ -4443,6 +4443,7 @@ export function App() {
             <BeaconPage key={passage ? "lise" : "balise"} data={stats.beacon} weather={stats.weather} names={stats.names}
               overview={() => rendererRef.current?.frameBeaconRoute()}
               close={() => { if (passage) closeCrossing(true); else closeBeacon(true); rest(); }}
+              away={low ? () => ask("map") : undefined}
               route={async id => await bridgeRef.current?.rpc("beaconRoute", id) as Uint32Array}
               draw={points => rendererRef.current?.setBeaconRoute(points)}
               read={async () => await bridgeRef.current?.rpc("beacon", true) as number[]}

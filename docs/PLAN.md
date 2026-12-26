@@ -680,6 +680,8 @@ est un joueur de plus, présent partout.
   un panneau ferme aussi la fiche dessous, que la croix, elle, rend. À 540 × 320, un
   panneau ouvert prend la place de l'en-tête quand une urgence est au-dessus.
   Sans panneau, l'en-tête y tient alors sur une ligne : il couvrait l'urgence.
+  Une page de rencontre s'y arrête au-dessus des commandes, et repliée, elle
+  attend dans la rangée : sa languette n'avait plus de place à elle.
 - 2026-12-25 — **Le raid reste écrit sous toute fiche et tout panneau, et un
   appui n'agit que là où il a été posé.** Debout, une fiche cachait la rangée
   et rien ne disait plus le raid, à plusieurs sans pause automatique : son

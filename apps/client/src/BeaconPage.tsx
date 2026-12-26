@@ -19,6 +19,8 @@ interface BeaconProps {
   overview(): void;
   focus(): void;
   close(): void;
+  /** Fenêtre très basse : replier range la page, son étiquette la rouvre. Ailleurs, elle garde une languette. */
+  away?: () => void;
   route(id: number): Promise<Uint32Array>;
   draw(points: Uint32Array): void;
   order(id: number, job: number, stop: boolean, phase?: number): void;
@@ -30,9 +32,9 @@ export function BeaconPage(props: BeaconProps) {
   return props.data[6] ? <CrossingPage {...props} /> : <LanternPage {...props} />;
 }
 
-function LanternPage({ data, weather, names, sent, read, focus, order, close, route, draw }: BeaconProps) {
+function LanternPage({ data, weather, names, sent, read, focus, order, close, away, route, draw }: BeaconProps) {
   const [phase, , , left, first, second] = data;
-  const [folded, fold] = useState(false);
+  const [shut, fold] = useState(false), folded = shut && !away;
   const [selected, select] = useState("");
   const [hover, preview] = useState<number>();
   const path = useRef({ route, draw });
@@ -98,7 +100,7 @@ function LanternPage({ data, weather, names, sent, read, focus, order, close, ro
   }
   return <aside className="first-steps beacon-page" data-open={!folded} aria-label="La lanterne du col">
     <div className="first-steps-heading"><strong>La lanterne du col{folded && phase < 4 ? " · " + Math.ceil(left / 60) + " s" : ""}</strong>
-      <button onClick={() => fold(!folded)}>{folded ? "Ouvrir" : "Replier"}</button></div>
+      <button onClick={away ?? (() => fold(!folded))}>{folded ? "Ouvrir" : "Replier"}</button></div>
     {!folded && <>
       <h2>{phase < 4 ? Math.ceil(left / 60) + (" s à ×1 " + (rain ? "avant le changement de temps" : "avant le gros de l’orage")) : phase === 4 ? "Un feu au col" : "La lanterne éteinte"}</h2>
       {phase < 4 && <p><b>{rain ? "Pluie · l’orage reste incertain." : "Le tonnerre gronde déjà."}</b></p>}
@@ -116,14 +118,14 @@ function LanternPage({ data, weather, names, sent, read, focus, order, close, ro
 }
 
 function CrossingPage(props: BeaconProps) {
-  const { data, names, sent, order, close, focus } = props;
+  const { data, names, sent, order, close, away, focus } = props;
   const [stage, x, y, left, storm, lead, cause, guide, failure] = data.slice(6);
   const relay = stage === 11;
   const choosing = stage === 1 || relay;
   const activeStage = stage < 6 || relay;
   const reasons = ["", "crise de nerfs", "repas urgent", "alerte au camp", "incendie",
     "chemin coupé", "nouvel ordre", "repos insuffisant", "gardien hors de combat", "délai écoulé", "changement de tâche"];
-  const [folded, fold] = useState(false);
+  const [shut, fold] = useState(false), folded = shut && !away;
   const [rows, update] = useState<number[]>([]);
   const latest = useRef(props);
   latest.current = props;
@@ -168,7 +170,7 @@ function CrossingPage(props: BeaconProps) {
     "Le miroir ne brille plus. Lise est partie sans réponse.", "Le passage s’est interrompu. Lise rebrousse chemin."][stage];
   return <aside className="first-steps beacon-page" data-open={!folded} aria-label="Le miroir de Lise">
     <div className="first-steps-heading"><strong>Le miroir de Lise{choosing && " · " + Math.ceil(left / 60) + " s à ×1"}</strong>
-      <button onClick={() => fold(!folded)}>{folded ? "Ouvrir" : "Replier"}</button></div>
+      <button onClick={away ?? (() => fold(!folded))}>{folded ? "Ouvrir" : "Replier"}</button></div>
     {!folded && <>
       {!!cause && <p className="beacon-risk">{guide === 0xffffffff ? "Passage interrompu" : (names[guide] ?? "Le guide") + " a dû renoncer"} · {reasons[cause]}
         {!!failure && <><br />Relais interrompu · {reasons[failure]}</>}</p>}
