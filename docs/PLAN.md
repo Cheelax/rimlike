@@ -682,6 +682,8 @@ est un joueur de plus, présent partout.
   Sans panneau, l'en-tête y tient alors sur une ligne : il couvrait l'urgence.
   Une page de rencontre s'y arrête au-dessus des commandes, et repliée, elle
   attend dans la rangée : sa languette n'avait plus de place à elle.
+  À 390 × 380, les messages d'un raid montaient sur la pause : ils cèdent
+  devant l'en-tête sur tout petit écran, l'étiquette du raid et le Journal restent.
 - 2026-12-25 — **Le raid reste écrit sous toute fiche et tout panneau, et un
   appui n'agit que là où il a été posé.** Debout, une fiche cachait la rangée
   et rien ne disait plus le raid, à plusieurs sans pause automatique : son

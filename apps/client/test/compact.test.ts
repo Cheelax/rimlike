@@ -65,6 +65,36 @@ describe("interface évitée par les étiquettes de la carte", () => {
     expect(shown([700, 130, 300, 60], false)).toBe(true);
   });
 
+  it("petit écran : un message ne monte ni sur l'en-tête, ni hors de l'écran, avec ou sans panneau", () => {
+    const shown = (toast: readonly [number, number, number, number], { compact = true, panel = false, zone = -4 } = {}) => {
+      const boxes = hud(compact, { "colony-header": [8, 8, 374, 56], toasts: [10, zone, 286, 114], toast }, panel);
+      Object.assign(window, { innerWidth: 1440 });
+      hudRects();
+      return boxes[2]!.style.visibility === "";
+    };
+    for (const panel of [false, true]) {
+      // 390 × 380, raid et urgence, page repliée : le plus récent tient, les deux suivants étaient sur la pause.
+      expect(shown([10, 75, 228, 35], { panel })).toBe(true);
+      expect(shown([10, 34, 243, 35], { panel })).toBe(false);
+      expect(shown([10, -4, 286, 31], { panel })).toBe(false);
+      // Au-dessus de l'en-tête sans le toucher : il n'en resterait qu'un liseré.
+      expect(shown([10, -30, 286, 35], { panel })).toBe(false);
+    }
+    // 390 × 844 : la même pile est loin de l'en-tête, rien ne cède.
+    for (const y of [460, 498, 539]) expect(shown([10, y, 286, 35], { zone: 460 })).toBe(true);
+    // Au bureau, la règle ne s'applique pas.
+    expect(shown([10, 34, 243, 35], { compact: false })).toBe(true);
+  });
+
+  it("page ouverte, fenêtre très basse : un message ne se devine plus derrière l'urgence ou un chantier", () => {
+    // 540 × 320 : urgence et chantier fixés en haut, au-dessus des messages.
+    for (const [y, expected] of [[62, "hidden"], [20, "hidden"], [150, ""]] as const) {
+      const toast = hud(true, { "status-alarm": [8, 8, 524, 48], "status-risks": [8, 61, 524, 46], toast: [10, y, 340, 34] })[2];
+      hudRects();
+      expect(toast.style.visibility, String(y)).toBe(expected);
+    }
+  });
+
   it("cache un message sous un feuillet, sauf à côté d'un panneau sur petit écran", () => {
     const over = { "first-steps": [8, 155, 374, 300], toast: [10, 430, 218, 60] } as const;
     for (const [compact, panel, expected] of [[true, false, "hidden"], [false, false, "hidden"], [true, true, ""]] as const) {

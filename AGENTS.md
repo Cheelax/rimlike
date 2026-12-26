@@ -307,7 +307,8 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   confirmations brèves et s'affiche au-dessus des étiquettes.
 - Petit écran, panneau ouvert : un message remplace portraits et boussole le temps de sa lecture, au-dessus du
   panneau, et absorbe les appuis. Les ressources aussi si la fenêtre fait 580 px de haut ou moins. Il est entier ou absent :
-  `hudRects` cache celui que sa zone rognerait ou qui couvrirait un chantier. Couché, la zone s'arrête au-dessus de la pile (`--toast-room`).
+  `hudRects` cache celui que sa zone rognerait ou qui couvrirait un chantier. Sur tout petit écran, avec ou sans panneau, un message cède
+  aussi devant l'en-tête, qui porte la pause, et au bord haut de l'écran. Couché, la zone s'arrête au-dessus de la pile (`--toast-room`).
 - Observer le raid (`watchRaider`, rangée ou titre, tous les écrans) : `clearSelection` retire la fiche dans le même rendu, sans attendre la lecture du HUD (500 ms), et le pillard est cadré deux images après l'appui, quand la page revient et que
   `fitHud` a replié le HUD, au point libre le plus proche de sa place habituelle (`freeSpot`, d'après `hudRects`). Un appui, la molette ou une
   touche entre-temps annule. Panneau ouvert, la place prêtée par un message est comptée comme prise (`lentRects`) : sa zone absorbe les appuis,

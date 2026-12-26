@@ -360,15 +360,18 @@ export function hudRects(): Rect[] {
   // Grand écran : les feuilles de style leur donnent une place libre. S'ils en débordent, ils attendent aussi,
   // l'étiquette de raid reste dans la rangée et le Journal garde tout.
   const desk = compact ? [] : [...sheets, ...rects(PANELS + ", .colony-status > *" + (window.innerWidth < 1200 ? ", .colonist-bar > *" : ""))];
-  // Téléphone couché, la hauteur manque : un message n'y monte pas non plus sur les colons, les ressources ou l'en-tête.
-  const above = window.matchMedia(SIDEWAYS).matches ? rects(".colony-header, .resource-strip, .colonist-bar") : [];
-  // À côté d'un panneau, un message cède seulement devant l'urgence, l'annonce, un chantier, son retour et le titre du panneau.
-  const covers = !compact ? desk : document.querySelector(".has-panel") ? rects(".status-alarm, .status-risks, .colony-status > [data-result], .panel-title") : [...sheets, ...above];
-  // Leur zone est bornée et rogne ce qui en dépasse : un message y tient en entier, ou attend.
+  // Téléphone couché, la hauteur manque : un message n'y monte pas non plus sur les colons ou les ressources.
+  const above = window.matchMedia(SIDEWAYS).matches ? rects(".resource-strip, .colonist-bar") : [];
+  // Petit écran : un message cède toujours devant l'en-tête, qui porte la pause, l'urgence, l'annonce, un chantier, son retour
+  // et le titre d'un panneau. À côté d'un panneau, rien d'autre ne compte.
+  const first = compact ? rects(".colony-header, .status-alarm, .status-risks, .colony-status > [data-result], .panel-title") : [];
+  const covers = !compact ? desk : document.querySelector(".has-panel") ? first : [...first, ...sheets, ...above];
+  // À côté d'un panneau, leur zone rogne ce qui dépasse en bas. Sans lui, la pile monte et peut sortir par le haut de l'écran.
+  // Un message est entier, ou attend.
   const zone = compact ? rects(".toasts")[0] : undefined;
   for (const toast of document.querySelectorAll<HTMLElement>(".toast")) {
     const box = toast.getBoundingClientRect();
-    const cut = zone !== undefined && box.y + box.height > zone.y + zone.height + 1;
+    const cut = zone !== undefined && (box.y < 0 || box.y + box.height > zone.y + zone.height + 1);
     toast.style.visibility = cut || covers.some((s) => overlaps(s, box)) ? "hidden" : "";
   }
   return [...rects(".toast"), ...fixedRects()];
