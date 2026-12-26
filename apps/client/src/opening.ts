@@ -55,24 +55,34 @@ export class Opening {
     this.pressed.delete(e.pointerId);
   }
 
-  /** À chaque lecture du HUD. `panel` : fiche ou panneau ouvert ; `rects` : `guideRects` ; `groups` : `colonyGroups` à cet instant. */
-  tick(now: number, panel: boolean, rects: (back: boolean) => Free, groups: () => readonly Group[]): void {
+  /**
+   * À chaque lecture du HUD. `panel` : fiche ou panneau ouvert, « reading » tant que sa hauteur est provisoire ;
+   * `rects` : `guideRects` ; `groups` : `colonyGroups` à cet instant.
+   */
+  tick(now: number, panel: "reading" | "open" | null, rects: (back: boolean) => Free, groups: () => readonly Group[]): void {
     const aim = this.aim;
     if (!aim || this.pressed.size) return; // jamais de saut sous un doigt
     // Portrait, minicarte, boussole, flèches : la vue a changé sans glisser, elle est au joueur.
     if (!sameView(aim.view, this.camera.view())) return this.end();
     const late = now >= aim.until;
+    // Une place prise sous une fiche provisoire serait à reprendre une fois la fiche complète.
+    if (panel === "reading") {
+      if (!late) aim.until = now + OPENING_MS;
+      return;
+    }
     // Fiche ouverte par l'appui : « Premiers pas » revient à sa fermeture, et peut couvrir les colons. Une dernière lecture alors.
     if (late && panel) return;
     const free = rects(aim.back), seen = JSON.stringify(free);
     if (free && seen !== aim.seen) {
+      // Le premier cadrage évite aussi les messages. Ensuite ils ne déplacent plus rien : la place retenue peut en frôler un.
+      const hud = aim.seen ? free.after : free.during;
       aim.seen = seen;
-      // Un message de passage ne déplace plus rien une fois l'interface posée.
-      if (!this.camera.shows(aim.group, late ? free.after : free.during)) {
+      if (!this.camera.shows(aim.group, hud)) {
         const all = groups();
         if (all.length) {
           aim.group = all[0];
-          this.camera.frameGroup(all, free.during, free.after, aim.back ? 1 : panel ? START_ZOOM : 1.6);
+          // Sous une fiche, tous ou personne : sa fermeture obligerait à recadrer les autres.
+          this.camera.frameGroup(panel && !aim.back ? all.slice(0, 1) : all, free.during, free.after, aim.back ? 1 : panel ? START_ZOOM : 1.6);
           aim.view = this.camera.view();
         }
       }

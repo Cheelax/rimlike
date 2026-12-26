@@ -670,6 +670,15 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-26 — **La vue ne se place qu'une fois sous une fiche.** À l'ouverture
+  d'une partie, un appui faisait partir la vue puis la ramenait. Deux causes : la
+  fiche s'affichait d'abord sans « Lieu de rassemblement », dont la réponse
+  attendait la passe suivante du HUD, et la place retenue pouvait frôler un
+  message que la lecture suivante jugeait gênant. La fiche dit maintenant si des
+  lectures lui manquent, se complète dès qu'elles ont répondu, et un message ne
+  compte qu'au premier cadrage. Écarté : attendre deux mesures identiques ou un
+  délai, que la hauteur provisoire peut dépasser ; cacher la fiche jusqu'aux
+  réponses, elle aurait clignoté à chaque nouvelle case.
 - 2026-12-26 — **Un appui n'est pas un déplacement, et une partie reprise rend
   sa vue.** Le cadrage de départ s'arrêtait au premier doigt posé : un appui
   entre la première image et le cadrage laissait les colons sous « Premiers

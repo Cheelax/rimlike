@@ -429,6 +429,8 @@ interface Stats {
   /** Fiche de l'élément inspecté hors pawn (objet, plante, construction, zone, sol), voir `inspect.ts`. */
   inspect: InspectView | null;
   meeting: { x: number; y: number; here: boolean; placed: boolean; present: string[] } | null;
+  /** Fiche d'inspection dont des lectures manquent encore : sa hauteur va changer. */
+  inspecting: boolean;
   /** Copie du tampon des priorités : `[id, p0..p5]` par colon. */
   priorities: number[];
   /** Nom de chaque pawn vivant, par id (voir `FrameMessage.names`). */
@@ -556,6 +558,7 @@ const INITIAL: Stats = {
   selection: [],
   inspect: null,
   meeting: null,
+  inspecting: false,
   priorities: [],
   names: {},
   colonistList: [],
@@ -1563,6 +1566,8 @@ export function App() {
     let inspected: InspectTarget | null = null;
     /** Valeurs lues par RPC pour `inspected` (fraîcheur, réservation, croissance, température). */
     let inspectExtras: { key: string; values: InspectExtras } = { key: "", values: {} };
+    /** Cible dont toutes ces lectures ont répondu. */
+    let inspectRead = "";
     /** Dernière couche « intérieur » reçue, pour la fiche d'une case. */
     let lastIndoor: Uint8Array | null = null;
     /** Dernier `frame` reçu : seule source de l'état affiché. */
@@ -2268,7 +2273,8 @@ export function App() {
         hudAt = now;
         hud = hudRects();
         const { animals } = lastFrame;
-        opening.tick(now, document.querySelector(".has-panel") !== null, guideRects, () => colonyGroups(curPawns, animals));
+        const panel = document.querySelector('.panel[aria-busy="true"]') ? "reading" : document.querySelector(".has-panel") ? "open" : null;
+        opening.tick(now, panel, guideRects, () => colonyGroups(curPawns, animals));
       }
       if (watched && --watched.frames === 0) {
         const raider = buildEventFocusCtx().pawnById(watched.id);
@@ -3007,6 +3013,34 @@ export function App() {
       hook.__rimlike = entries;
     }
 
+    /** Fiche d'inspection (`inspect.ts`) d'après les couches et les lectures déjà reçues. */
+    const readInspect = (f: FrameMessage): Pick<Stats, "inspect" | "meeting" | "inspecting"> => {
+      const target = inspected, map = lastMapRef.current;
+      if (target === null || !map) return { inspect: null, meeting: null, inspecting: false };
+      const key = targetKey(target);
+      if (inspectExtras.key !== key) {
+        inspectExtras = { key, values: {} };
+        inspectRead = "";
+      }
+      const layers = { ...map, zones: firstStepsOverlays?.zones ?? null, designations: firstStepsOverlays?.designations ?? null, indoor: lastIndoor, fire: lastFire };
+      const inspect = describeTarget(target, layers, f, inspectExtras.values);
+      // Pile emportée, arbre abattu, chantier fini : la fiche se referme.
+      if (inspect === null) {
+        inspected = null;
+        renderer.setInspected(null);
+      }
+      let meeting: Stats["meeting"] = null;
+      if (inspect !== null && "x" in target) {
+        const { x, y } = target;
+        const here = f.gathering[0] === x && f.gathering[1] === y;
+        if (here || inspectExtras.values.canGather) {
+          meeting = { x, y, here, placed: f.gathering.length > 0,
+            present: f.gathering.slice(2).map(id => f.names[id] || "Colon " + id) };
+        }
+      }
+      return { inspect, meeting, inspecting: inspect !== null && inspectRead !== key };
+    };
+
     // --- HUD ---
     interval = window.setInterval(() => {
       const now = performance.now();
@@ -3260,23 +3294,15 @@ export function App() {
         selectedRelationsId = null;
         selectedRelations = [];
       }
-      // Fiche d'inspection (`inspect.ts`) : relue à la cadence du HUD depuis
-      // les couches reçues, plus quelques accesseurs en lecture seule par RPC,
-      // affichés à la passe suivante comme ceux du colon sélectionné.
-      let meeting: Stats["meeting"] = null;
-      let inspectView: InspectView | null = null;
+      // Fiche d'inspection : relue à la cadence du HUD, plus quelques accesseurs
+      // en lecture seule par RPC, affichés à la passe suivante. Les premiers le
+      // sont dès qu'ils ont tous répondu : la fiche prend aussitôt sa hauteur.
       const map = lastMapRef.current;
-      if (inspected !== null && map) {
+      const fiche = readInspect(f);
+      if (inspected !== null && fiche.inspect !== null) {
         const target = inspected;
         const key = targetKey(target);
-        if (inspectExtras.key !== key) inspectExtras = { key, values: {} };
-        const layers = { ...map, zones: firstStepsOverlays?.zones ?? null, designations: firstStepsOverlays?.designations ?? null, indoor: lastIndoor, fire: lastFire };
-        inspectView = describeTarget(target, layers, f, inspectExtras.values);
-        // Pile emportée, arbre abattu, chantier fini : la fiche se referme.
-        if (inspectView === null) {
-          inspected = null;
-          renderer.setInspected(null);
-        }
+        const reads: Promise<void>[] = [];
         const remember = (field: keyof InspectExtras) => (raw: unknown) => {
           if (inspectExtras.key !== key) return; // cible changée entre-temps
           inspectExtras = { key, values: { ...inspectExtras.values, [field]: raw as number } };
@@ -3284,20 +3310,21 @@ export function App() {
         const ignore = () => {
           /* cible disparue entre-temps : la fiche garde sa dernière valeur */
         };
-        if (inspectView !== null && target.kind === "item") {
-          void bridge.rpc("itemFreshness", target.id).then(remember("freshness")).catch(ignore);
-          void bridge.rpc("itemReservedBy", target.id).then(remember("reservedBy")).catch(ignore);
-        } else if (inspectView !== null && "x" in target) {
-          const { x, y } = target;
-          const here = f.gathering[0] === x && f.gathering[1] === y;
-          if (here || inspectExtras.values.canGather) {
-            meeting = { x, y, here, placed: f.gathering.length > 0,
-              present: f.gathering.slice(2).map(id => f.names[id] || "Colon " + id) };
-          }
-          void bridge.rpc("canGather", x, y).then(remember("canGather")).catch(ignore);
-          void bridge.rpc("tileTemperature", target.x, target.y).then(remember("temperature")).catch(ignore);
-          if (target.kind === "feature") void bridge.rpc("cropGrowth", target.x, target.y).then(remember("growth")).catch(ignore);
+        if (target.kind === "item") {
+          reads.push(bridge.rpc("itemFreshness", target.id).then(remember("freshness")).catch(ignore));
+          reads.push(bridge.rpc("itemReservedBy", target.id).then(remember("reservedBy")).catch(ignore));
+        } else if ("x" in target) {
+          reads.push(bridge.rpc("canGather", target.x, target.y).then(remember("canGather")).catch(ignore));
+          reads.push(bridge.rpc("tileTemperature", target.x, target.y).then(remember("temperature")).catch(ignore));
+          if (target.kind === "feature") reads.push(bridge.rpc("cropGrowth", target.x, target.y).then(remember("growth")).catch(ignore));
         }
+        if (fiche.inspecting) void Promise.all(reads).then(() => {
+          // Fiche fermée, autre case, ou déjà complète : la passe suivante du HUD suffit.
+          if (disposed || lastFrame === null || inspected === null || targetKey(inspected) !== key || inspectRead === key) return;
+          inspectRead = key;
+          const complete = readInspect(lastFrame);
+          setStats((prev) => ({ ...prev, ...complete }));
+        });
       }
       // Pastille « malade » de la barre des colons : un `pawnSick` par colon
       // vivant, comme les autres accesseurs ponctuels ci-dessus (pas dans le
@@ -3358,8 +3385,7 @@ export function App() {
         beasts,
         selected: info,
         selection: selection.slice(),
-        inspect: inspectView,
-        meeting,
+        ...fiche,
         priorities: Array.from(f.priorities),
         names: f.names,
         colonistList,
@@ -4585,7 +4611,7 @@ export function App() {
           <Minimap ref={minimapRef} onFocus={(x, y) => rendererRef.current?.focusOn(x, y)} />
 
           {activePanel === null && stats.inspect && (
-            <section className="panel inspect-panel" aria-label="Inspection">
+            <section className="panel inspect-panel" aria-label="Inspection" aria-busy={stats.inspecting}>
               <div className="panel-title"><span><small className="inspect-kind">{stats.inspect.subtitle}</small>{stats.inspect.title}</span>{selectionClose}</div>
               <dl className="inspect-facts">
                 {stats.inspect.facts.map(([label, value]) => (

@@ -6,19 +6,23 @@ import { Opening } from "../src/opening";
 import { PAWN_STRIDE, Renderer } from "../src/render/Renderer";
 
 type Tiles = readonly (readonly [x: number, z: number])[];
-type Screen = { readonly hud: readonly Rect[]; readonly toast?: Rect; readonly panel?: boolean; readonly guide?: boolean };
+type Screen = { readonly hud: readonly Rect[]; readonly toast?: Rect; readonly panel?: "reading" | "open"; readonly guide?: boolean };
 const box = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height });
 const START: Tiles = [[20, 21], [19, 20], [21, 20]];
 
 /** Interfaces relevées sur les captures. Une fiche remplace « Premiers pas » et la minicarte. */
 const bars = [box(8, 8, 374, 94), box(8, 107, 374, 43), box(8, 160, 374, 50), box(10, 733, 60, 29), box(8, 778, 374, 58)];
 const GUIDE: Screen = { hud: [...bars, box(8, 221, 299, 265), box(304, 704, 78, 58)], toast: box(107, 552, 176, 42), guide: true };
-const FICHE: Screen = { hud: [...bars, box(8, 221, 374, 350)], panel: true };
+const FICHE: Screen = { hud: [...bars, box(8, 221, 374, 351)], panel: "open" };
+/** La même avant la réponse de ses lectures : plus courte, sans « Lieu de rassemblement ». Et avec le rappel d'aide d'un profil neuf. */
+const SHORT: Screen = { hud: [...bars, box(8, 221, 374, 229)], panel: "reading" };
+const AIDE = GUIDE.toast;
 /** À deux : pas de « Premiers pas », le centre est libre. */
 const COOP: Screen = { hud: [...bars, box(304, 704, 78, 58)] };
 const low = [box(8, 8, 524, 94), box(8, 107, 524, 43), box(8, 435, 524, 58)];
 const LOW_GUIDE: Screen = { hud: [...low, box(8, 160, 524, 50), box(8, 221, 299, 58), box(10, 372, 436, 47), box(454, 361, 78, 58)], guide: true };
-const LOW_FICHE: Screen = { hud: [...low, box(8, 155, 524, 264)], panel: true };
+const LOW_FICHE: Screen = { hud: [...low, box(8, 170, 524, 249)], panel: "open" };
+const LOW_SHORT: Screen = { hud: [...low, box(8, 170, 524, 229)], panel: "reading" };
 const DESK: Screen = { hud: [box(16, 12, 804, 68), box(16, 88, 663, 34), box(16, 138, 474, 51), box(16, 205, 300, 224), box(1216, 572, 208, 232), box(20, 756, 416, 48), box(285, 828, 870, 58), box(1345, 20, 72, 72)], guide: true };
 
 function game(width = 390, height = 844, tiles: Tiles = START, back = false) {
@@ -49,10 +53,10 @@ function game(width = 390, height = 844, tiles: Tiles = START, back = false) {
       opening.start(groups()[0], back);
     },
     /** Lectures du HUD, une toutes les 100 ms, dans les conditions de `guideRects`. */
-    wait(ms: number, { hud, toast, panel = false, guide = false }: Screen) {
+    wait(ms: number, { hud, toast, panel, guide = false }: Screen) {
       const small = width <= 760;
       for (const end = now + ms; now < end; now += 100)
-        opening.tick(now, panel, (always) => always || small && (guide || panel) ? { during: toast ? [toast, ...hud] : hud, after: hud } : null, groups);
+        opening.tick(now, panel ?? null, (always) => always || small && (guide || panel) ? { during: toast ? [toast, ...hud] : hud, after: hud } : null, groups);
     },
     /** Colons entiers à l'écran, hors de l'interface. */
     seen({ hud }: Screen) {
@@ -110,13 +114,70 @@ describe("appui pendant le chargement", () => {
     }
   });
 
-  it("540 × 501 : sans place sous la fiche, la vue attend qu'elle se ferme", () => {
+  it("fiche en deux hauteurs, avec ou sans le rappel d'aide : un mouvement au plus, jamais de retour", () => {
+    // Le nombre de lectures à la hauteur provisoire ne change rien : 100 ms, 450 ms, ou un Worker très lent.
+    for (const reading of [0, 100, 500, 5000]) for (const toast of [undefined, AIDE]) for (const tiles of [START, [[20, 21], [19, 20], [20, 20]], [[20, 20], [21, 20], [19, 20]]] as Tiles[]) {
+      for (const [name, screen] of [["solo", { ...GUIDE, toast }], ["invité", { ...COOP, toast }]] as const) {
+        const g = game(390, 844, tiles), label = `${name}, ${reading} ms, ${toast ? "avec" : "sans"} rappel`;
+        g.first(); g.down(); g.up();
+        g.wait(400, screen);
+        const framed = g.moves();
+        g.wait(reading, { ...SHORT, toast });
+        expect(g.moves(), label + ", hauteur provisoire").toBe(framed);
+        g.wait(1000, { ...FICHE, toast });
+        expect(g.moves() - framed, label).toBeLessThanOrEqual(1);
+        expect(g.seen(FICHE), label).toBe(3);
+        // Le rappel s'en va, un autre message passe : rien ne bouge plus.
+        const { x, z } = g.target;
+        g.wait(300, FICHE); g.wait(300, { ...FICHE, toast: box(8, 155, 374, 600) });
+        expect([g.target.x, g.target.z], label).toEqual([x, z]);
+      }
+    }
+  });
+
+  it("le rappel d'aide frôlé par le premier cadrage ne le fait pas refaire", () => {
+    const g = game();
+    g.first();
+    g.wait(300, GUIDE);
+    expect(g.moves()).toBe(1);
+    // Fiche plus courte que « Premiers pas » : les colons y sont déjà visibles.
+    g.wait(400, { ...SHORT, panel: "open", toast: AIDE }); g.wait(400, { ...FICHE, toast: AIDE });
+    expect(g.moves()).toBe(1);
+    expect(g.seen(FICHE)).toBe(3);
+  });
+
+  it("540 × 501 : sans place sous la fiche, la vue attend qu'elle se ferme, même si un seul colon y tenait", () => {
+    for (const short of [0, 500]) {
+      const g = game(540, 501);
+      g.first(); g.down(); g.up();
+      g.wait(400, LOW_GUIDE);
+      const framed = g.moves();
+      g.wait(short, LOW_SHORT); g.wait(5000, LOW_FICHE);
+      // Une fiche courte et complète n'y change rien : tous les colons, ou l'attente.
+      g.wait(500, { ...LOW_SHORT, panel: "open" });
+      expect(g.moves()).toBe(framed);
+      g.wait(200, LOW_GUIDE);
+      expect(g.seen(LOW_GUIDE)).toBe(3);
+    }
+    // Fiche venue avant tout cadrage : sa fermeture le donne.
     const g = game(540, 501);
     g.first(); g.down(); g.up();
-    g.wait(5000, LOW_FICHE);
+    g.wait(500, LOW_SHORT); g.wait(5000, LOW_FICHE);
     expect(g.moves()).toBe(0);
     g.wait(200, LOW_GUIDE);
     expect(g.seen(LOW_GUIDE)).toBe(3);
+  });
+
+  it("dans l'application : la fiche dit dans la page si ses lectures manquent, et se complète dès qu'elles ont répondu", () => {
+    const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
+    expect(app).toContain('aria-label="Inspection" aria-busy={stats.inspecting}>');
+    expect(app).toContain("const panel = document.querySelector('.panel[aria-busy=\"true\"]') ? \"reading\" : document.querySelector(\".has-panel\") ? \"open\" : null;");
+    // Aucune lecture de la fiche n'échappe à l'attente, refus compris.
+    const block = app.slice(app.indexOf("const reads: Promise<void>[] = [];"), app.indexOf("if (fiche.inspecting) void Promise.all(reads)"));
+    expect(block.match(/bridge\.rpc\(/g)).toHaveLength(5);
+    expect(block.match(/reads\.push\(bridge\.rpc\(.*\.catch\(ignore\)\);/g)).toHaveLength(5);
+    // Fiche fermée ou autre case entre-temps : rien n'est réaffiché.
+    expect(app).toContain("inspected === null || targetKey(inspected) !== key || inspectRead === key) return;");
   });
 });
 
