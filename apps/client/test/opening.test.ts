@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { CAMERA_ELEVATION, colonyGroups, overlaps, type Rect, START_ZOOM } from "../src/framing";
 import { Opening } from "../src/opening";
 import { PAWN_STRIDE, Renderer } from "../src/render/Renderer";
+import { COMPACT, guideRects, hudRects } from "../src/ui/compact";
 
 type Tiles = readonly (readonly [x: number, z: number])[];
 type Screen = { readonly hud: readonly Rect[]; readonly toast?: Rect; readonly panel?: "reading" | "open"; readonly guide?: boolean };
@@ -58,6 +59,8 @@ function game(width = 390, height = 844, tiles: Tiles = START, back = false) {
       for (const end = now + ms; now < end; now += 100)
         opening.tick(now, panel ?? null, (always) => always || small && (guide || panel) ? { during: toast ? [toast, ...hud] : hud, after: hud } : null, groups);
     },
+    /** Une lecture du HUD par `App.tsx`, sur la page elle-même. */
+    read(panel: "reading" | "open" | null, rects: typeof guideRects = guideRects) { opening.tick(now += 100, panel, rects, groups); },
     /** Colons entiers à l'écran, hors de l'interface. */
     seen({ hud }: Screen) {
       const px = camera.zoom * height / 48;
@@ -178,6 +181,102 @@ describe("appui pendant le chargement", () => {
     expect(block.match(/reads\.push\(bridge\.rpc\(.*\.catch\(ignore\)\);/g)).toHaveLength(5);
     // Fiche fermée ou autre case entre-temps : rien n'est réaffiché.
     expect(app).toContain("inspected === null || targetKey(inspected) !== key || inspectRead === key) return;");
+  });
+});
+
+describe("fiche ouverte et message : la place prêtée n'est pas libre", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** Page réduite à ses rectangles. Un message visible à côté d'une fiche cache `lends`, comme `fieldbook.css`. */
+  function page(boxes: Record<string, Rect>, lends: string) {
+    const element = (name: string) => ({ name, style: { visibility: "" }, getBoundingClientRect: () => boxes[name]! });
+    const all = Object.keys(boxes).map(element), toast = element("toast");
+    const shown = { fiche: false, message: false };
+    const there = () => [...all.filter((e) => shown.fiche || e.name !== "panel"), ...(shown.message ? [toast, element("toasts")] : [])];
+    const find = (text: string) => there().filter((e) => text.split(", ").includes("." + e.name));
+    vi.stubGlobal("window", { innerWidth: 540, matchMedia: (text: string) => ({ matches: text === COMPACT }) });
+    vi.stubGlobal("getComputedStyle", (e: ReturnType<typeof element>) => ({
+      visibility: e.style.visibility || (e.name === lends && shown.fiche && shown.message && toast.style.visibility !== "hidden" ? "hidden" : ""),
+    }));
+    vi.stubGlobal("document", { querySelectorAll: find, querySelector: (text: string) => text.endsWith(".has-panel") ? (shown.fiche ? {} : null) : find(text)[0] ?? null });
+    return { shown, toast, hidden: () => getComputedStyle(all.find((e) => e.name === lends) as unknown as Element).visibility === "hidden" };
+  }
+  /** Fiche [170, 419] : les ressources, à 107 px, sont tout ce qui la sépare de l'en-tête. Interface du dessous relevée sur les captures. */
+  const LOW_PAGE = { "colony-header": box(8, 8, 524, 94), "resource-strip": box(8, 107, 524, 43), panel: box(8, 170, 524, 249), "command-dock": box(8, 435, 524, 58), toast: box(120, 107, 300, 31), toasts: box(8, 107, 524, 60) };
+  const strip = (free: ReturnType<typeof guideRects>) => free && [free.during, free.after].map((part) => part.some((r) => r.y === 107 && r.height === 43));
+
+  it("540 × 501 : un message cache les ressources, la vue n'y va pas, et tout revient après lui", () => {
+    /** Avant le correctif : l'interface telle qu'on la voit, ressources absentes pendant le message. */
+    const visible = () => { const during = hudRects(); return { during, after: during.filter((r) => r !== LOW_PAGE.toast) }; };
+    for (const [name, rects] of [["témoin", visible], ["corrigé", guideRects]] as const) {
+      const { shown, toast, hidden } = page(LOW_PAGE, "resource-strip"), g = game(540, 501);
+      const read = (times: number) => { for (let i = 0; i < times; i++) { hudRects(); g.read(shown.fiche ? "open" : null, rects); } };
+      g.first(); g.down(); g.up();
+      shown.fiche = true;
+      read(3);
+      expect([g.moves(), hidden()], name + ", avant").toEqual([0, false]);
+      const { x, z } = g.target;
+      shown.message = true;
+      read(3);
+      expect(hidden(), name + ", pendant").toBe(true);
+      expect(toast.style.visibility, name + ", message rendu").toBe("");
+      expect(g.moves(), name + ", pendant").toBe(name === "témoin" ? 1 : 0);
+      shown.message = false;
+      read(3);
+      expect(hidden(), name + ", après").toBe(false);
+      if (name === "témoin") { expect(g.seen({ hud: [LOW_PAGE["resource-strip"]] })).toBeLessThan(3); continue; } // les ressources les recouvrent
+      expect([g.moves(), g.target.x, g.target.z], name + ", après").toEqual([0, x, z]);
+      // La croix : le cadrage qui attendait, puis plus rien.
+      shown.fiche = false;
+      g.wait(200, LOW_GUIDE);
+      expect(g.seen(LOW_GUIDE)).toBe(3);
+    }
+  });
+
+  it("les ressources comptent avant, pendant et après, le message seulement pendant", () => {
+    const { shown, toast } = page(LOW_PAGE, "resource-strip");
+    const read = () => { hudRects(); return guideRects()!; };
+    shown.fiche = true;
+    const before = read();
+    shown.message = true;
+    const during = read();
+    expect([strip(before), strip(during)]).toEqual([[true, true], [true, true]]);
+    expect(during.during).toContain(LOW_PAGE.toast);
+    expect(during.after).toEqual(before.after);
+    // Un message qui a cédé (il couvrirait l'en-tête) reste caché, et ne compte pas.
+    const over = page({ ...LOW_PAGE, toast: box(120, 90, 300, 31) }, "resource-strip");
+    Object.assign(over.shown, { fiche: true, message: true });
+    const yielded = read();
+    expect(over.toast.style.visibility).toBe("hidden");
+    expect(yielded.during).toEqual(yielded.after);
+    expect(strip(yielded)).toEqual([true, true]);
+    expect(toast.style.visibility).toBe("");
+  });
+
+  it("390 × 844 : les portraits prêtés comptent, la vue se décale une fois sous la fiche et n'en bouge plus", () => {
+    const PAGE = { "colony-header": box(8, 8, 374, 94), "resource-strip": box(8, 107, 374, 43), "colonist-bar": box(8, 160, 374, 50), panel: box(8, 221, 374, 351), "command-dock": box(8, 778, 374, 58), toast: box(60, 156, 280, 31), toasts: box(8, 155, 374, 62) };
+    const { shown, hidden } = page(PAGE, "colonist-bar"), g = game();
+    const read = (times: number) => { for (let i = 0; i < times; i++) { hudRects(); g.read("open"); } };
+    g.first(); g.down(); g.up();
+    shown.fiche = true;
+    read(3);
+    expect(g.moves()).toBe(1);
+    const { x, z } = g.target;
+    shown.message = true;
+    hudRects();
+    expect(hidden()).toBe(true);
+    expect(guideRects()!.after).toContainEqual(PAGE["colonist-bar"]);
+    read(3);
+    shown.message = false;
+    read(3);
+    expect([g.moves(), g.target.x, g.target.z]).toEqual([1, x, z]);
+    expect(g.seen(FICHE)).toBe(3);
+  });
+
+  it("dans les feuilles de style : c'est bien un message à côté d'un panneau qui cache les ressources", () => {
+    const css = readFileSync(new URL("../src/ui/fieldbook.css", import.meta.url), "utf8");
+    const low = css.slice(css.indexOf("@media (max-width: 560px) and (max-height: 580px) {"));
+    expect(low.slice(0, low.indexOf("\n}"))).toContain('body:has(.has-panel):has(.toast:not([style*="hidden"]), .colony-status > [data-result]) .resource-strip { visibility: hidden; }');
   });
 });
 

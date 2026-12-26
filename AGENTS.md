@@ -251,7 +251,7 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   Un doigt posé sur la salle d'attente du multijoueur ne compte pas.
   Une seule place par état de l'interface : une fiche d'inspection dont des lectures manquent porte `aria-busy`, et la vue l'attend. Ses premières lectures
   s'affichent dès qu'elles ont toutes répondu (`readInspect`), sans attendre la passe du HUD ; une lecture ajoutée à la fiche passe par `reads`. Un message ne
-  compte qu'au premier cadrage. Sous une fiche, tous les colons ou aucun mouvement avant sa fermeture.
+  compte qu'au premier cadrage, et la place qu'il prête à côté d'une fiche n'est jamais libre (`lentRects`). Sous une fiche, tous les colons ou aucun mouvement avant sa fermeture.
 - Partie interrompue reprise : la copie de secours porte la vue du joueur (`Rescue.view`), réécrite au moment où il part (`saveRescueView`), donc sans le
   Worker et jamais sur la copie d'un autre onglet. Elle revient dès la première image. Absente ou hors de la carte (`validView`), `opening.ts` cadre toute
   la colonie sur tous les écrans, en reculant jusqu'au zoom 1, sinon son groupe le plus serré (`colonyGroups`). Une sauvegarde du joueur ne porte pas de vue.

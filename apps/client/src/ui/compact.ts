@@ -383,7 +383,8 @@ const fixedRects = () => rects(".first-steps, .relief-panel, .command-dock, .min
  */
 export function guideRects(always = false): { readonly during: Rect[]; readonly after: Rect[] } | null {
   if (!always && (!query().matches || window.matchMedia(SIDEWAYS).matches || !document.querySelector(GUIDE + ", .has-panel"))) return null;
-  const after = fixedRects();
+  // Une place prêtée par un message n'est pas libre : les ressources y reviennent après sa lecture.
+  const after = lentRects()?.after ?? fixedRects();
   return { during: [...rects(".toast, .notice"), ...after], after };
 }
 

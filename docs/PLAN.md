@@ -670,6 +670,12 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-26 — **Une place prêtée par un message n'est pas libre au départ non
+  plus.** À 540 × 501, une dispute annoncée pendant l'ouverture cachait les
+  ressources à côté de la fiche : la vue y portait les colons, puis les
+  ressources revenaient dessus. Le cadrage de départ compte maintenant
+  l'interface d'après le message, comme « Observer » le raid. Écarté : ignorer
+  toute lecture pendant un message, un cadrage utile aurait attendu sa fin.
 - 2026-12-26 — **La vue ne se place qu'une fois sous une fiche.** À l'ouverture
   d'une partie, un appui faisait partir la vue puis la ramenait. Deux causes : la
   fiche s'affichait d'abord sans « Lieu de rassemblement », dont la réponse
