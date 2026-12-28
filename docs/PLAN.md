@@ -670,6 +670,23 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-28 — **Chaque nom se lit sur son porteur.** Après « Charger », les
+  traits de Louis et de Lisa se croisaient et leurs noms se lisaient inversés.
+  Pendant une leçon à 390 px, le nom de Marie couvrait deux têtes. Deux causes :
+  le placement ne regardait que les cartouches, jamais les traits, et les
+  colons d'une rencontre avaient le droit de couvrir un visage. Les mesures
+  précédentes comptaient les têtes sous un cartouche, sans les traits, et leur
+  essai de la leçon attendait seulement que le nom soit là. Le croisement est
+  ancien : il suffisait d'un colon au milieu exact de l'écran, ou d'une place
+  héritée d'une autre partie. Désormais un trait ne coupe ni un autre trait, ni
+  un cartouche, ni la tête d'un colon, même à une place déjà tenue. Une
+  rencontre garde la priorité, plus le droit de couvrir ; seul le pillard
+  observé le garde, faute de portrait. Un nom resté sans place essaie chacune
+  avant les autres, au plus toutes les 0,6 s, et ne l'obtient que si plus de
+  noms tiennent. Mesuré sur douze graines, à 390 et 1440 px, de trois à trente
+  colons : plus aucun croisement (environ un nom sur deux à 390 px avec trois
+  colons), aucune tête cachée, 37 allers-retours contre 55, et 5 % de noms en
+  moins, surtout dans les foules serrées.
 - 2026-12-28 — **Un nom ne cache plus la tête d'un colon.** À 390 px, le nom
   d'un colon en couvrait un ou deux autres dès l'ouverture, tant que personne
   ne bougeait. La décision du 26 décembre écartait d'éviter tous les corps, de

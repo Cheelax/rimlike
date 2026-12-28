@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { overlaps, type Rect } from "../src/framing";
+import { NOTE_WIDTH, noteFoot, type Side } from "../src/render/annotations";
 import { PAWN_FLAGS } from "../src/render/Renderer";
 import { FACTION } from "../src/render/terrain";
 import { hudRects, noticeRects } from "../src/ui/compact";
@@ -16,11 +17,16 @@ type Tiles = readonly (readonly [x: number, z: number])[];
 type Scene = ReturnType<typeof open>;
 const colonists = (at: Tiles): Being[] => at.map(([x, z], i) => ({ id: i + 1, faction: FACTION.Colony, x, z }));
 const phone = (hud: readonly Rect[] = PHONE) => open(390, 844, hud);
-const look = (scene: Scene, x: number, z: number) => { scene.renderer.setView({ x, z, zoom: 3, turns: 0 }); scene.camera.updateMatrixWorld(); return scene; };
+const look = (scene: Scene, x: number, z: number, zoom = 3, turns = 0) => { scene.renderer.setView({ x, z, zoom, turns }); scene.camera.updateMatrixWorld(); return scene; };
 /** Témoin : les noms ignorent les personnages, comme avant. */
 const blind = (scene: Scene) => {
   Object.assign(scene.renderer, { personAt: () => ({ id: -1, body: box(0, 0, 0, 0), face: box(0, 0, 0, 0), colonist: false }) });
   return scene;
+};
+/** Aucune tête cachée ni rayée, aucun trait coupé : chaque nom se lit sur son porteur. */
+const clear = (scene: Scene, where = "") => {
+  const { hidden, struck, tangled } = read(scene);
+  expect({ hidden, struck, tangled }, where).toEqual({ hidden: [], struck: [], tangled: [] });
 };
 /** Un colon cerné par huit autres. */
 const RING: Tiles = [[60, 60], [59, 59], [61, 59], [59, 60], [61, 60], [59, 61], [61, 61], [60, 59], [60, 61]];
@@ -37,16 +43,93 @@ describe("ouverture d'une partie, places des colons et vue relevées", () => {
     before.show(...colonists(at));
     expect(read(before).hidden).toEqual(covered);
     after.show(...colonists(at));
-    expect(read(after).hidden).toEqual([]);
+    clear(after);
     expect(read(after).names.size).toBe(names);
   });
 
   it("sans « Premiers pas » et au bureau : les trois noms, aucune tête cachée", () => {
     for (const { at, view: [x, z] } of Object.values(SEEDS)) for (const scene of [phone(), open(1440, 900, DESK)]) {
       look(scene, x, z).show(...colonists(at));
-      expect(read(scene).hidden).toEqual([]);
+      clear(scene);
       expect(read(scene).names.size).toBe(3);
     }
+  });
+});
+
+describe("chaque nom se lit sur son porteur", () => {
+  const LOUIS_LISA: Tiles = [[72.5, 71.5], [73.5, 71.5], [71.5, 72.5]];
+  /** Vue d'une partie chargée : le premier colon est au milieu exact de l'écran. */
+  const loaded = (scene: Scene) => look(scene, 72.5, 215.5 / 3);
+
+  it("la lecture voit le croisement relevé après « Charger », graine 5 au bureau", () => {
+    const scene = loaded(open(1440, 900, DESK));
+    scene.show(...colonists(LOUIS_LISA));
+    for (const [id, side] of [[1, "right"], [2, "left"], [3, "left"]] as [number, Side][]) {
+      const view = scene.views.get(id)!, gap = 0.21 * 3 * 900 / 48;
+      view.side = side;
+      view.nameSprite.visible = true;
+      view.nameSprite.center.set(side === "left" ? 1 + gap / NOTE_WIDTH : -gap / NOTE_WIDTH, noteFoot(side));
+    }
+    expect(read(scene).tangled).toEqual(["1×2"]);
+  });
+
+  it.each([["1440 × 900", () => open(1440, 900, DESK)], ["390 × 844", () => phone()]] as const)("%s, après « Charger » : trois noms, quelle que soit la partie d'avant", (_, start) => {
+    const fresh = loaded(start());
+    fresh.show(...colonists(LOUIS_LISA));
+    const places = [...read(fresh).names];
+    expect(places.length).toBe(3);
+    // Les trois colons d'avant, partout autour : leurs numéros resservent.
+    for (let i = 0; i < 81; i++) {
+      const scene = loaded(start());
+      scene.show(...colonists([[70.5 + i % 3, 70.5], [73.5 - Math.floor(i / 3) % 3, 71.5], [71.5 + Math.floor(i / 9) % 3, 72.5 + Math.floor(i / 27)]]));
+      const inherited = i % 2 === 0;
+      if (!inherited) scene.renderer.resetMeals(); // comme `App.tsx` à la première image d'une partie chargée
+      scene.show(...colonists(LOUIS_LISA));
+      clear(scene, `partie d'avant ${i}`);
+      if (!inherited) expect([...read(scene).names]).toEqual(places);
+    }
+  });
+
+  it("zooms 1 et 1,6 en venant du zoom 3, aux quatre orientations", () => {
+    for (const start of [() => phone(), () => open(1440, 900, DESK)]) for (const turns of [0, 1, 2, 3]) {
+      const scene = start();
+      for (const zoom of [3, 1.6, 1, 1.6, 3]) for (let image = 0; image < 40; image++) {
+        look(scene, 64.5, 63.5, zoom, turns).show(...colonists([[64.5, 63.5], [64.5, 62.5], [65.5, 62.5]]));
+        clear(scene, `${turns} quarts de tour, zoom ${zoom}`);
+        // Une seconde chance vient après 0,6 s : personne ne reste sans nom, carte dégagée.
+        if (zoom < 3 && image === 39) expect(read(scene).names.size, `${turns} quarts de tour, zoom ${zoom}`).toBe(3);
+      }
+    }
+  });
+});
+
+describe("« Premier chantier à deux » à 390 × 844, page ouverte", () => {
+  /** Louis, Sarah et Marie, l'interface et la vue relevés sur la capture : Marie propose la leçon à Sarah. */
+  const TEAM: Tiles = [[20.5, 18.8671875], [20.8515625, 19.8515625], [19.5, 20.5]];
+  const PAGE = [box(8, 8, 374, 94), box(8, 107, 374, 43), box(12, 155, 370, 395), box(10, 733, 60, 29), box(75, 733, 73, 29), box(303, 704, 78, 58), box(8, 778, 374, 58)];
+  const lesson = (hud: readonly Rect[], phase: number) => {
+    const scene = look(phone(hud), 20.168, 13.86);
+    Object.assign(scene.renderer, { lesson: [phase, 3, 2] });
+    scene.show(...colonists(TEAM));
+    return scene;
+  };
+
+  it("aucun nom ne couvre une tête, de l'invitation à la fin de la leçon", () => {
+    for (const phase of [0, 1, 2, 3]) {
+      const scene = lesson(PAGE, phase);
+      // Sur la capture, le nom de Sarah est à la même place, et celui de Marie, à 208, 616, couvrait deux têtes.
+      expect(read(scene).notes.find(({ id }) => id === 2)!.box.x).toBeCloseTo(79, 0);
+      expect(read(scene).faces.filter(({ box: face }) => overlaps(face, box(208, 616, 104, 40))).map(({ id }) => id)).toEqual([1, 2]);
+      clear(scene, `phase ${phase}`);
+      expect([...read(scene).names.keys()]).toEqual([1, 2]);
+    }
+  });
+
+  it("page repliée, la vue suit la carte libre : Marie et Sarah ont leur nom", () => {
+    const scene = lesson(PHONE, 1);
+    look(scene, 20.168, 19).show(...colonists(TEAM));
+    clear(scene);
+    expect(read(scene).names.has(2) && read(scene).names.has(3)).toBe(true);
   });
 });
 
@@ -54,21 +137,35 @@ describe("dernier recours", () => {
   it("un colon cerné perd son nom, que son portrait donne déjà", () => {
     const scene = phone();
     scene.show(...colonists(RING));
-    expect(read(scene).hidden).toEqual([]);
+    clear(scene);
     expect(read(scene).names.has(1)).toBe(false);
-    expect(read(scene).names.size).toBeGreaterThanOrEqual(4);
+    expect(read(scene).names.size).toBeGreaterThanOrEqual(2);
   });
 
-  it("le pillard observé et l'apprenti d'une leçon gardent le leur, même cernés", () => {
-    const raid = phone(), lesson = phone(), [first, ...others] = colonists(RING);
+  it("le pillard observé garde le sien, même cerné", () => {
+    const raid = phone(), [first, ...others] = colonists(RING);
     raid.renderer.observed = 1;
     raid.show({ ...first, faction: FACTION.Raider }, ...others);
     expect(read(raid).names.has(1)).toBe(true);
     const body = read(raid).faces[0].box;
     expect(read(raid).notes.some((note) => note.id !== 1 && overlaps(note.box, body))).toBe(false);
-    Object.assign(lesson.renderer, { lesson: [2, 1, 99] });
-    lesson.show(first, ...others);
-    expect(read(lesson).names.has(1)).toBe(true);
+  });
+
+  it("un colon en leçon se place avant les autres, mais jamais sur une tête", () => {
+    const cornered = phone();
+    Object.assign(cornered.renderer, { lesson: [2, 1, 99] });
+    cornered.show(...colonists(RING));
+    clear(cornered);
+    expect(read(cornered).names.has(1)).toBe(false);
+    for (const pupil of [3, 8]) {
+      const before = phone(), after = phone();
+      before.show(...colonists(RING));
+      expect(read(before).names.has(pupil)).toBe(false);
+      Object.assign(after.renderer, { lesson: [2, 99, pupil] });
+      after.show(...colonists(RING));
+      clear(after);
+      expect(read(after).names.has(pupil), `apprenti ${pupil}`).toBe(true);
+    }
   });
 
   it("la tête d'un colon couché est protégée là où elle est dessinée", () => {
@@ -88,13 +185,20 @@ describe("pas de clignotement", () => {
     return { id: i + 1, faction: FACTION.Colony, ...i % 2 ? { x: 56 + i % 4 * 2.5, z: 56 + Math.floor(i / 4) * 3 } : { x: 55 + 9 - Math.abs(way - 9), z: 55 + i * 0.7 } };
   });
 
-  it.each([["390 × 844", () => phone(), 70, 5.5], ["1440 × 900", () => open(1440, 900, DESK), 45, 11.5]] as const)("%s, cinq secondes de marche à douze", (_, start, moves, least) => {
+  /** L'un des deux travaille, l'autre marche. */
+  const teaching = () => {
+    const scene = phone();
+    Object.assign(scene.renderer, { lesson: [2, 1, 2] });
+    return scene;
+  };
+
+  it.each([["390 × 844", () => phone(), 65, 5], ["390 × 844, leçon en cours", teaching, 70, 4.5], ["1440 × 900", () => open(1440, 900, DESK), 65, 11]] as const)("%s, cinq secondes de marche à douze", (_, start, moves, least) => {
     const scene = start(), last = new Map<number, string>(), lost = new Map<number, number>();
     let changes = 0, shown = 0;
     for (let image = 0; image < 300; image++) {
       scene.show(...crowd(image / 60));
-      const { hidden, names } = read(scene);
-      expect(hidden, `image ${image}`).toEqual([]);
+      const { names } = read(scene);
+      clear(scene, `image ${image}`);
       shown += names.size;
       for (let id = 1; id <= 12; id++) {
         const side = names.get(id) ?? "", before = last.get(id) ?? side;

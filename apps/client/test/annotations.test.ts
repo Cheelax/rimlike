@@ -2,11 +2,11 @@ import { readFileSync } from "node:fs";
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { overlaps, type Rect, START_ZOOM } from "../src/framing";
-import { NOTE_HEIGHT, NOTE_WIDTH, placeNote } from "../src/render/annotations";
+import { NOTE_HEIGHT, NOTE_WIDTH, type Placed, placeNote } from "../src/render/annotations";
 import { Renderer } from "../src/render/Renderer";
 
 it("évite les bords et déplace les étiquettes qui se chevauchent", () => {
-  const used: { x: number; y: number }[] = [];
+  const used: Placed[] = [];
   const place = () => placeNote(320, 300, 800, 600, used);
   expect(Array.from({ length: 7 }, place)).toEqual(["left", "right", "leftBelow", "rightBelow", "leftBeside", "rightBeside", null]);
   expect(placeNote(17, 211, 800, 600, [])).toBe("right");
@@ -22,6 +22,21 @@ it("évite les bords et déplace les étiquettes qui se chevauchent", () => {
   expect(placeNote(846, 120, 1440, 900, [])).toBe("rightBelow");
   expect(placeNote(846, 120, 1440, 900, [], 0, [{ x: 872, y: 147, width: 178, height: 36 }])).toBe("leftBelow");
   expect(placeNote(-50, 340, 800, 600, [])).toBeNull();
+});
+
+it("un trait ne coupe ni un autre trait, ni un cartouche, ni la tête d'un colon", () => {
+  const rect = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height });
+  const placed = (box: Rect, line: Placed["line"]) => [{ box, line }];
+  const far = rect(700, 500, 106, 43);
+  // Porteur en 320, 300 : à gauche, son trait va de 317, 297 à 283, 265.
+  expect(placeNote(320, 300, 800, 600, placed(far, [283, 297, 317, 265]))).toBe("right");
+  expect(placeNote(320, 300, 800, 600, placed(far, [250, 297, 270, 280]))).toBe("left");
+  // Sur la place de gauche, le cartouche couvrirait ce trait.
+  expect(placeNote(320, 300, 800, 600, placed(far, [200, 240, 220, 250]))).toBe("right");
+  const face = rect(290, 270, 12, 12), crowd = { people: [{ id: 2, body: rect(0, 0, 0, 0), face, colonist: true }], own: 1 };
+  expect(placeNote(320, 300, 800, 600, [], 0, [], crowd)).toBe("right");
+  // Même une place déjà tenue.
+  expect(placeNote(320, 300, 800, 600, [], 0, [], { ...crowd, kept: "left", hold: true })).toBeNull();
 });
 
 describe("pillard observé à 390 × 844", () => {
@@ -71,16 +86,15 @@ describe("pillard observé à 390 × 844", () => {
 
   it("le nom d'un voisin caché sous « Premiers pas » ne le recouvre plus", () => {
     const raiders: Tiles = [[60, 60], [59, 59]];
-    const before = draw(GUIDE, raiders, null), after = draw(GUIDE, raiders, 1);
-    // Témoin : les deux étiquettes relevées sur la capture, à 191, 515 et 244, 558.
-    expect(before.map(({ note }) => [Math.round(note!.x), Math.round(note!.y)])).toEqual([[244, 558], [191, 515]]);
-    expect(covered(before)).toBe(true);
+    const after = draw(GUIDE, raiders, 1);
+    // Les deux étiquettes relevées sur la capture : celle du voisin, à 191, 515, le recouvrait.
+    expect(overlaps(box(191, 515, 104, 40), after[0].body)).toBe(true);
     expect(covered(after)).toBe(false);
-    expect(after[0]).toEqual(before[0]); // même place, même nom
+    expect([Math.round(after[0].note!.x), Math.round(after[0].note!.y)]).toEqual([244, 558]); // même place, même nom
   });
 
   it("carte dégagée : un nom gênant change de place au lieu de disparaître", () => {
-    const raiders: Tiles = [[60, 60], [59, 59], [61, 61]];
+    const raiders: Tiles = [[60, 60], [58, 59], [58, 62]];
     const before = draw(FREE, raiders, null), after = draw(FREE, raiders, 1);
     expect([covered(before), covered(after)]).toEqual([true, false]);
     expect(after.every(({ note }) => note !== null)).toBe(true);

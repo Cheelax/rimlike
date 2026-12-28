@@ -6,7 +6,7 @@ import groveUrl from "./grove.webp";
 import soilUrl from "./soil.webp";
 import { Portraits, portraitIndex, Structures } from "./illustrations";
 import { bandShift, CAMERA_ELEVATION, drawnBox, freeSpot, MAX_ZOOM, MIN_ZOOM, sharedSpot, sideShift, standsClear, START_ZOOM, zoomAround, type ClearBand, type Group, type Rect, type View } from "../framing";
-import { hatch, NOTE_HEIGHT, NOTE_WIDTH, noteFoot, paintNote, type Person, placeNote, type Side } from "./annotations";
+import { hatch, NOTE_HEIGHT, NOTE_WIDTH, noteFoot, paintNote, type Person, type Placed, placeNote, type Side, SIDES } from "./annotations";
 import { Ground } from "./ground";
 import * as THREE from "three";
 import { MapControls } from "three/addons/controls/MapControls.js";
@@ -1010,8 +1010,12 @@ export class Renderer {
     this.traveler.position.set(data[1] + 0.5, 0, data[2] + 0.5);
   }
 
+  /** Autre partie chargée : ni le repas ni la place d'un nom ne passent au personnage qui porte le même numéro. */
   resetMeals(): void {
-    for (const view of this.pawns.values()) view.gestures?.resetMeal();
+    for (const view of this.pawns.values()) {
+      view.gestures?.resetMeal();
+      view.side = view.lostAt = undefined;
+    }
   }
 
   setLesson(data: readonly number[]): void {
@@ -1303,22 +1307,42 @@ export class Renderer {
 
   /**
    * Place les noms une fois tous les personnages dessinés : d'abord ceux qui comptent, puis ceux dont la place convient
-   * encore, puis les autres. Un nom qui bouge ne prend donc pas la place d'un nom immobile.
+   * encore, puis les autres. Un nom qui bouge ne prend donc pas la place d'un nom immobile. Un nom resté sans place essaie
+   * chaque place avant eux, puis attend `NOTE_RETURN` : ce second placement ne sert que s'il montre plus de noms.
    */
   private placeNotes(notes: readonly Note[], people: readonly Person[], gap: number, pxPerTile: number): void {
     const watched = people.find((p) => p.id === this.observed);
     const beside = watched ? [...this.blocked, watched.body] : this.blocked;
-    const used: { x: number; y: number }[] = [];
-    const place = (n: Note, hold: boolean) => {
-      const side = placeNote(n.x, n.y, this.viewportWidth, this.viewportHeight, used, gap, n.id === this.observed ? this.blocked : beside,
-        { people, own: n.id, kept: n.kept, hold, urgent: n.urgent });
-      if (side) this.showNote(n, side, gap, pxPerTile);
-      else if (n.kept && !hold) n.view.lostAt = this.clock;
-      return side !== null;
+    const ready = (n: Note) => n.kept || this.clock - (n.view.lostAt ?? -Infinity) >= NOTE_RETURN;
+    const layout = (first?: Note, wished?: Side) => {
+      const used: Placed[] = [], sides = new Map<Note, Side>();
+      const place = (n: Note, hold: boolean, kept = n.kept) => {
+        const side = placeNote(n.x, n.y, this.viewportWidth, this.viewportHeight, used, gap, n.id === this.observed ? this.blocked : beside,
+          { people, own: n.id, kept, hold, urgent: n.id === this.observed });
+        if (side) sides.set(n, side);
+        return side !== null;
+      };
+      for (const n of notes) if (n.id === this.observed || n.urgent && ready(n)) place(n, false);
+      if (first) place(first, false, wished);
+      const rest = notes.filter((n) => n !== first && !n.urgent && !(n.kept && place(n, true)));
+      for (const n of rest) if (ready(n)) place(n, false);
+      return sides;
     };
-    for (const n of notes) if (n.urgent) place(n, false);
-    const rest = notes.filter((n) => !n.urgent && !(n.kept && place(n, true)));
-    for (const n of rest) if (n.kept || this.clock - (n.view.lostAt ?? -Infinity) >= NOTE_RETURN) place(n, false);
+    let sides = layout();
+    const missing = notes.find((n) => !n.urgent && !n.kept && !sides.has(n) && ready(n));
+    if (missing) {
+      const before = sides.size;
+      for (let i = 0; i < SIDES.length && sides.size === before; i++) {
+        const other = layout(missing, SIDES[i]);
+        if (other.size > before) sides = other;
+      }
+      if (sides.size === before) missing.view.lostAt = this.clock;
+    }
+    for (const n of notes) {
+      const side = sides.get(n);
+      if (side) this.showNote(n, side, gap, pxPerTile);
+      else if (n.kept) n.view.lostAt = this.clock;
+    }
   }
 
   private showNote({ view, name, caption, lyingDown }: Note, side: Side, gap: number, pxPerTile: number): void {

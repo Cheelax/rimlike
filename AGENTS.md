@@ -267,9 +267,11 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   évitent, sur tous les écrans : feuillets, panneaux, messages, commandes et tout le HUD, élément par
   élément au bureau. Un élément fixe ajouté au HUD s'y ajoute. Le message `.notice` est à part (`noticeRects`) : les étiquettes l'évitent, le cadrage non.
 - Noms sur la carte (`placeNotes`, `annotations.ts::placeNote`) : placés une fois tous les personnages dessinés, à l'une de six places. D'abord sans toucher un corps, sinon
-  sans toucher la tête d'un colon, sinon masqués : le portrait donne déjà le nom. Seuls le pillard observé et les colons d'une leçon, des étoiles ou de la piste gardent
-  le leur dans tous les cas, et se placent en premier. Un nom garde sa place tant qu'elle convient, et ne revient pas avant 0,6 s réelle (`NOTE_RETURN`) : ne pas choisir
-  la place à neuf à chaque image, il clignoterait dans une foule en marche. `hudRects` ne voit pas les noms : juger une tête cachée sur la capture, ou par `test/scene.ts::read`.
+  sans toucher la tête d'un colon, sinon masqués : le portrait donne déjà le nom. Un trait ne coupe ni un autre trait, ni un cartouche, ni la tête
+  d'un colon, même à une place déjà tenue : on lirait le nom du voisin. Les colons d'une leçon, des étoiles ou de la piste se placent en premier, sous ces mêmes règles. Seul le
+  pillard observé, sans portrait, garde son nom dans tous les cas. Un nom garde sa place tant qu'elle convient, et ne revient pas avant 0,6 s réelle (`NOTE_RETURN`) : ne pas choisir
+  la place à neuf à chaque image, il clignoterait dans une foule en marche. Un nom resté sans place essaie alors chacune avant les autres, retenue si plus de noms tiennent.
+  `resetMeals` oublie les places d'une autre partie. `hudRects` ne voit pas les noms : juger une tête cachée ou un trait trompeur sur la capture, ou par `test/scene.ts::read`.
 - `ui/StatusBar.tsx` porte les étiquettes du bas. Sous 760 px la rangée défile : l'urgence
   vitale passe par `alarm`, sa propre ligne, et les autres alertes par `alerts`, en tête.
   Téléphone couché, `alarm` et `held` (`.status-alerts`) passent en haut à droite, au-dessus de
