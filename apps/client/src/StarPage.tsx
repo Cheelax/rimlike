@@ -1,28 +1,42 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
+import { TIP_DROP, tipBelow } from "./framing";
 import type { Renderer } from "./render/Renderer";
 import "./stars.css";
 
 const labels = ["Près du camp", "Horizon dégagé"];
 const seconds = (ticks: number) => (ticks / 60).toFixed(1).replace(".", ",");
 
-export function Marker({ renderer, x, y, label, active, select, lift = 0 }: {
-  renderer: RefObject<Renderer | null>; x: number; y: number; label: string;
-  active: boolean; select: () => void; lift?: number;
-}) {
-  const button = useRef<HTMLButtonElement>(null);
+/** Un lieu ou un colon montré sur la carte. */
+export interface Mark { readonly x: number; readonly y: number; readonly label: string; readonly active: boolean; readonly select: () => void }
+
+/** Un ou deux repères, posés ensemble : si leurs étiquettes se touchent, la plus basse passe sous son point (`tipBelow`). */
+export function Markers({ renderer, marks, lift = 0 }: { renderer: RefObject<Renderer | null>; marks: readonly Mark[]; lift?: number }) {
+  const group = useRef<HTMLDivElement>(null), latest = useRef(marks);
+  latest.current = marks;
   useEffect(() => {
-    let frame = 0;
+    let frame = 0, below = -1;
     const project = () => {
-      if (button.current && renderer.current) {
-        const [u, v] = renderer.current.starPoint(x, y);
-        button.current.style.transform = `translate(${u}px,${v - lift}px) translate(-50%,-100%)`;
+      const view = renderer.current;
+      if (view && group.current) {
+        const buttons = [...group.current.querySelectorAll("button")];
+        const tips = latest.current.map(({ x, y }, i) => {
+          const [u, v] = view.starPoint(x, y);
+          return { u, v, width: buttons[i].offsetWidth, height: buttons[i].offsetHeight };
+        });
+        below = tips.length === 2 ? tipBelow(tips[0], tips[1], below) : -1;
+        tips.forEach(({ u, v }, i) => {
+          buttons[i].toggleAttribute("data-below", i === below);
+          buttons[i].style.transform = i === below ? `translate(${u}px,${v + TIP_DROP}px) translate(-50%)` : `translate(${u}px,${v - lift}px) translate(-50%,-100%)`;
+        });
       }
       frame = requestAnimationFrame(project);
     };
     project();
     return () => cancelAnimationFrame(frame);
-  }, [x, y, renderer, lift]);
-  return <button className="star-marker" ref={button} aria-pressed={active} onClick={select}>✦ {label}</button>;
+  }, [renderer, lift]);
+  return <div ref={group}>
+    {marks.map(({ label, active, select }, i) => <button key={i} className="star-marker" aria-pressed={active} onClick={select}>✦ {label}</button>)}
+  </div>;
 }
 
 function Sky({ renderer }: { renderer: RefObject<Renderer | null> }) {
@@ -65,8 +79,8 @@ export function StarPage({ data, names, result, renderer, sent, order, fold, alb
     renderer.current?.frameOn(x + 1, y + .5, phase ? 3 : 1.65);
   };
   return <>
-    {phase === 0 && sites.map(([x, y], i) => <Marker key={i} renderer={renderer} x={x} y={y}
-      label={labels[i]} active={!sent && preview === i} select={() => pick(i)} />)}
+    {phase === 0 && <Markers renderer={renderer} marks={sites.map(([x, y], i) =>
+      ({ x, y, label: labels[i], active: !sent && preview === i, select: () => pick(i) }))} />}
     {phase === 2 && <Sky renderer={renderer} />}
     <aside className="first-steps beacon-page basket-page star-page" data-open="true" aria-label="La nuit des étoiles filantes">
       <div className="first-steps-heading"><strong>La nuit des étoiles filantes</strong>

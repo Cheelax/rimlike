@@ -372,9 +372,15 @@ export function clearBand(): ClearBand | null {
 const rects = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)]
   .filter((e) => getComputedStyle(e).visibility !== "hidden").map((e) => e.getBoundingClientRect());
 
+/** Portraits au bureau. Trop nombreux, ils défilent : leur barre de défilement tient alors toute la largeur sous eux. */
+const portraits = () => {
+  const bar = document.querySelector(".colonist-bar");
+  return bar && bar.scrollWidth > bar.clientWidth ? ".colonist-bar" : ".colonist-bar > *";
+};
+
 /** L'interface sans ses messages. Petit écran, ces rangées prennent la largeur ; au bureau, la carte se voit entre leurs éléments. */
 const fixedRects = () => rects(".first-steps, .relief-panel, .command-dock, .minimap, .colony-header, .field-compass, " + PANELS + ", "
-  + (query().matches ? ".colony-status, .colony-status > [data-result], .tool-hint, .colonist-bar, .resource-strip" : ".colony-status > *, .colonist-bar > *, .resource-strip > *"));
+  + (query().matches ? ".colony-status, .colony-status > [data-result], .tool-hint, .colonist-bar, .resource-strip" : ".colony-status > *, .resource-strip > *, " + portraits()));
 
 /**
  * Petit écran debout, partie neuve : ce que les colons de départ évitent, messages compris (`during`), puis sans eux
@@ -397,7 +403,7 @@ export function hudRects(): Rect[] {
   const sheets = rects(".first-steps, .relief-panel");
   // Grand écran : les feuilles de style leur donnent une place libre. S'ils en débordent, ils attendent aussi,
   // l'étiquette de raid reste dans la rangée et le Journal garde tout.
-  const desk = compact ? [] : [...sheets, ...rects(PANELS + ", .colony-status > *" + (window.innerWidth < 1200 ? ", .colonist-bar > *" : ""))];
+  const desk = compact ? [] : [...sheets, ...rects(PANELS + ", .colony-status > *, " + portraits())];
   // Téléphone couché, la hauteur manque : un message n'y monte pas non plus sur les colons ou les ressources.
   const above = window.matchMedia(SIDEWAYS).matches ? rects(".resource-strip, .colonist-bar") : [];
   // Petit écran : un message cède toujours devant l'en-tête, qui porte la pause, l'urgence, l'annonce, un chantier, son retour

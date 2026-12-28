@@ -8,6 +8,7 @@
    Fixe : absolu et hors de la vue, il agrandissait la page, qu'un téléphone élargit alors avec toute l'interface. */
 .star-marker { position: fixed; top: 0; left: 0; z-index: 0; pointer-events: auto; border-radius: 12px; background: #152546; color: #ffebaf; border: 1px solid #e8c67e; padding: 5px 10px; box-shadow: 0 0 18px #f4be6580; }
 .star-marker::after { content: ""; display: block; position: absolute; bottom: -7px; left: 50%; width: 10px; height: 10px; background: #ffe5a0; transform: translateX(-50%) rotate(45deg); }
+.star-marker[data-below]::after { top: -7px; bottom: auto; }
 .star-marker[aria-pressed="true"] { background: #ffe5a0; color: #182948; }
 .meteor-sky { pointer-events: none; position: absolute; inset: 0 0 55%; background: linear-gradient(#071534e8, #12285388 55%, transparent); }
 .meteor-sky i { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: white; box-shadow: 0 0 6px #bdeaff; }

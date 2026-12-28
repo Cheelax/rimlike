@@ -149,6 +149,24 @@ export function keepInside(x: number, half: number, width: number): number {
   return x + over(room - x) - over(x - (width - room));
 }
 
+/** Repère d'une rencontre : la pointe de son étiquette, posée au-dessus d'elle, et la taille de celle-ci. */
+export interface Tip { readonly u: number; readonly v: number; readonly width: number; readonly height: number }
+
+/** Haut d'une étiquette posée sous son point : leurs deux pointes ne se couvrent pas. */
+export const TIP_DROP = 20;
+
+/**
+ * Deux étiquettes qui se toucheraient : indice de celle à poser sous son point, -1 si elles tiennent toutes deux au-dessus.
+ * C'est la plus basse, elles ne se croisent donc jamais, même sur un seul point. `before` : réponse précédente, gardée à
+ * 8 px près, sinon deux lieux à la même hauteur échangeraient leurs places pendant un glissement.
+ */
+export function tipBelow(a: Tip, b: Tip, before: number): number {
+  const spare = before < 0 ? 4 : 12;
+  if (Math.abs(a.u - b.u) >= (a.width + b.width) / 2 + spare || Math.abs(a.v - b.v) >= Math.max(a.height, b.height) + spare) return -1;
+  if (Math.abs(a.v - b.v) <= 8) return before < 0 ? 1 : before;
+  return b.v > a.v ? 1 : 0;
+}
+
 /** Zoom qui garde un tracé (couples x, y) autour de sa cible dans `view` cases (vue au zoom 1), sans dépasser `max`. */
 export function zoomAround(x: number, z: number, points: ArrayLike<number>, view: number, max: number): number {
   let radius = 0;

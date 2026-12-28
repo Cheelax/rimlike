@@ -324,8 +324,10 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   (`data-sites="aside"`) si la colonne est libre. Si elle atteint la minicarte, dont la taille suit celle de la carte, la minicarte s'efface (`data-map="under"`). Ne pas la remettre dans le flux de la rangée sans borne. Un nouveau feuillet suit la même règle
   (bloc « Grand écran » de `fieldbook.css`). `data-story="low"` descend le carnet de droite sous
   les portraits quand il les couperait. Sous 1200 px de large, les messages ont une place à eux :
-  entre les feuillets, ou à droite de la rangée. S'ils débordent, `hudRects` les cache et l'alerte
-  de raid reste dans la rangée.
+  entre les feuillets, ou à droite de la rangée. Au-delà, ils sont à droite, sous les portraits et leur barre de
+  défilement (212 px), à côté du panneau ouvert ou, fenêtre basse, de la minicarte. S'ils débordent, `hudRects` les cache
+  et l'alerte de raid reste dans la rangée. Portraits trop nombreux : ils défilent, et `portraits` (`compact.ts`) compte
+  la barre entière au lieu de chaque carte, sinon un nom se pose sous elle.
 - Carnet d'entraide et feu de prairie : un seul état, `aidLeaf` (`App.tsx`), donc un seul ouvert. Les pages de gauche se ferment
   le temps de les lire, et le récit aussi quand ils ont sa colonne (moins de 840 px, téléphone couché). Un panneau qui les toucherait
   (`useCrowded`) les masque sans perdre leur saisie. Leur étiquette les ramène là où elle se voit. Petit écran, le panneau la cache le plus
@@ -378,6 +380,8 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   du HUD a donc un `z-index` d'au moins 1, et le fond d'une alerte est opaque.
   Il est `fixed` : `absolute` et hors de la vue, il agrandit la page malgré `overflow: hidden`, et un téléphone élargit
   alors toute l'interface. Un élément posé d'après la carte est donc fixe, ou borné à la fenêtre comme la note verte (`keepInside`).
+  Deux repères d'une page passent par un seul `Markers` : si leurs étiquettes se touchent, la plus basse se met sous son point
+  (`tipBelow`). Ne pas les écarter de côté : deux lieux voisins, ou un duo réuni, n'en laissent pas la place.
   Le fond de survol des feuillets reste sous `@media (hover: hover)` : au doigt, il colle après l'appui.
 - Phrases de secours : `aidTiming.ts::aidPhrase`. Un prénom n'y suit jamais « de » ni « que »
   (« l'ordre donné à Antoine »), faute d'élision dans le client. En solo sans survivant (`colonyLost`,

@@ -670,6 +670,18 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-29 — **Portraits, messages et repères ne se couvrent plus.** Trois
+  défauts anciens. Au bureau, dès une dizaine de colons, les portraits défilent :
+  leur barre de défilement coupait des noms sur la carte, car seules les cartes
+  étaient évitées. Elle compte maintenant en entier. Les messages couvraient les
+  derniers portraits : ils commencent 120 px plus bas, sous cette barre, quelle
+  que soit la colonie. Écarté : ne les descendre que si les portraits les
+  atteignent, leur place changerait avec un colon de plus ; ou réserver leur
+  largeur, les portraits défileraient plus tôt. Téléphone couché, « Horizon
+  dégagé » couvrait « Près du camp » : si deux étiquettes se touchent, la plus
+  basse passe sous son point, pointe vers le haut. Cela vaut aussi pour les
+  retrouvailles, dont le duo finit côte à côte. Écarté : les écarter de côté, il
+  faut 28 px entre les deux points pour que chaque pointe reste sous la sienne.
 - 2026-12-28 — **Le repère des étoiles n'élargit plus la page.** À l'ouverture
   de « La nuit des étoiles filantes », sur un écran de 390 px en affichage
   mobile, la page passait à 421 px puis à 617 px : vitesses, menu, « Replier »

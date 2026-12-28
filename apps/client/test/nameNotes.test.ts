@@ -226,6 +226,29 @@ describe("pas de clignotement", () => {
   });
 });
 
+describe("grande colonie au bureau", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("aucun nom sous la barre de défilement des portraits, tous restent affichés", () => {
+    const bar = box(16, 135, 1224, 71), cards = Array.from({ length: 13 }, (_, i) => box(17 + 123 * i, 138, 116, 51));
+    const others = DESK.filter((r) => r.y !== 138), twelve = colonists([57, 60, 63].flatMap((z) => [55, 58, 61, 64].map((x) => [x, z] as const)));
+    const under = (hud: readonly Rect[], z: number) => {
+      const scene = look(open(1440, 900, [...others, ...hud]), 60, z);
+      scene.show(...twelve);
+      clear(scene, String(z));
+      return [read(scene).notes.filter((n) => overlaps(n.box, bar)).length, read(scene).names.size];
+    };
+    // Avant : chaque portrait comptait, jamais la barre qui apparaît dessous. Quatre noms y étaient coupés.
+    expect(under(cards, 60.5)).toEqual([4, 12]);
+    vi.stubGlobal("window", { innerWidth: 1440, matchMedia: () => ({ matches: false }) });
+    vi.stubGlobal("getComputedStyle", () => ({ visibility: "visible" }));
+    const find = (s: string) => s.split(", ").flatMap((name) => name === ".colonist-bar" ? [bar] : name === ".colonist-bar > *" ? cards : []);
+    vi.stubGlobal("document", { querySelector: () => ({ scrollWidth: 1600, clientWidth: 1224 }), querySelectorAll: (s: string) => find(s).map((r) => ({ getBoundingClientRect: () => r })) });
+    expect(under(hudRects(), 60.5)).toEqual([0, 12]);
+    for (let z = 59; z <= 66; z += 0.25) expect(under(hudRects(), z)[0], String(z)).toBe(0);
+  });
+});
+
 describe("message « Partie chargée »", () => {
   afterEach(() => vi.unstubAllGlobals());
 

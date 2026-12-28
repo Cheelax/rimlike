@@ -195,10 +195,11 @@ body:has(.command-drawer) .colony-status > .vital:hover { background: #66342e; }
 .minimap { right: 16px; bottom: 96px; z-index: 1; padding: 6px; background: #202721bb; border: 1px solid #71795a55; border-radius: 9px; }
 body:has(.has-panel) .minimap { visibility: hidden; }
 .minimap-canvas { border-color: #81896766; }
-/* Notifications : une colonne à droite, sous l'en-tête, jamais au centre de la vue.
+/* Notifications : une colonne à droite, sous l'en-tête et les portraits, jamais au centre de la vue.
    Un panneau ouvert occupe la droite : la colonne se range à sa gauche. */
 .toasts { top: 92px; right: 16px; left: auto; transform: none; align-items: flex-end; z-index: 7; width: min(340px, calc(100% - 32px)); max-width: none; }
 @media (min-width: 761px) { body:has(.has-panel) .toasts { right: 412px; } }
+@media (min-width: 1432px) and (min-height: 501px) { body:has(.work-panel, .trade-panel, .help-panel) .toasts { right: 712px; width: min(340px, calc(100% - 1112px)); } }
 .toast { max-width: 100%; background: #4c302bef; border-color: #bb765944; line-height: 1.5; text-align: right; }
 .toast-folded { padding: 3px 10px; background: #202721cc; border-color: #64705255; color: var(--ui-muted); font-size: 11px; }
 .banner { bottom: 88px; z-index: 12; }

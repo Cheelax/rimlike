@@ -4,10 +4,12 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ColonistBar } from "../src/ColonistBar";
 import { CHOICE, ENDED, frontSheet, heldSheet, type SheetId } from "../src/encounters";
+import { overlaps, TIP_DROP, tipBelow } from "../src/framing";
 import { StarPage } from "../src/StarPage";
 import { TradePanel } from "../src/TradePanel";
 import { StockPanel } from "../src/ui/StockPanel";
 import { nextPanel, type PanelId } from "../src/ui/navigation";
+import { open } from "./scene";
 import { clearBand, COMPACT, DESK_TAB, deskFoldsFor, deskGuide, dropPointerFocus, dropPressedFocus, fitHud, foldsFor, GUIDE_ROOM, GUIDE_TAB, guideRects, hudRects, keyboardButton, leafUnder, lentRects, LOW, PANEL_ROOM, RECEIPT, revealCell, SHEET_LEAST, SITE_LEAST, siteRoom, titleMedia } from "../src/ui/compact";
 
 /** Faux HUD : une classe et un rectangle par élément. */
@@ -165,12 +167,25 @@ describe("place prêtée par un message, panneau ouvert", () => {
 describe("grand écran : un message ne prend ni texte ni appui", () => {
   it("cède à « Replier », à un panneau, aux étiquettes et, fenêtre étroite, à « Priorités »", () => {
     for (const [name, width, expected] of [["first-steps", 1440, "hidden"], ["journal-panel", 1440, "hidden"],
-      ["colony-status > *", 1440, "hidden"], ["colonist-bar > *", 1000, "hidden"], ["colonist-bar > *", 1440, ""], ["minimap", 1000, ""]] as const) {
+      ["colony-status > *", 1440, "hidden"], ["colonist-bar > *", 1000, "hidden"], ["colonist-bar > *", 1440, "hidden"], ["minimap", 1000, ""]] as const) {
       const toast = hud(false, { [name]: [300, 180, 200, 60], toast: [390, 196, 240, 36] })[1];
       Object.assign(window, { innerWidth: width });
       hudRects();
       expect(toast.style.visibility, name + width).toBe(expected);
     }
+  });
+
+  it("portraits qui défilent : leur barre entière compte, pour les noms comme pour les messages", () => {
+    // 1440 × 900 : barre de 135 à 206 px, défilement compris. Le message est à droite du dernier portrait visible.
+    const read = (scrollWidth: number, top: number) => {
+      const toast = hud(false, { "colonist-bar": [16, 135, 1224, 71], "colonist-bar > *": [17, 138, 115, 51], toast: [1084, top, 340, 36] })[2];
+      Object.assign(window, { innerWidth: 1440 });
+      Object.assign(document, { querySelector: (s: string) => s === ".colonist-bar" ? { scrollWidth, clientWidth: 1224 } : null });
+      return [hudRects().filter((r) => r.x < 1000).map((r) => r.height), toast.style.visibility];
+    };
+    expect(read(1224, 170)).toEqual([[51], ""]);
+    expect(read(1500, 170)).toEqual([[71], "hidden"]);
+    expect(read(1500, 212)).toEqual([[71], ""]);
   });
 });
 
@@ -1030,9 +1045,69 @@ describe("repères d'une rencontre sur la carte", () => {
     // Étoiles, piste et retrouvailles : le même repère, sans copie.
     expect(read("StarPage.tsx").match(/className="star-marker"/g)).toHaveLength(1);
     for (const page of ["StonePage.tsx", "ReunionPage.tsx"]) {
-      expect(read(page), page).toContain("<Marker renderer={renderer}");
+      expect(read(page), page).toContain("<Markers renderer={renderer}");
       expect(read(page), page).not.toContain("star-marker");
     }
+  });
+
+  /** « Près du camp » et « Horizon dégagé », ou deux prénoms, posés comme par `Markers`. */
+  const marks = (scene: ReturnType<typeof open>, at: readonly (readonly [number, number])[], lift: number, before = -1) => {
+    const tips = at.map(([x, y], i) => { const [u, v] = scene.renderer.starPoint(x, y); return { u, v, width: [137, 151][i], height: 33 }; });
+    const below = tipBelow(tips[0], tips[1], before);
+    const place = (flipped: number) => tips.map(({ u, v, width, height }, i) => ({ x: u - width / 2, y: i === flipped ? v + TIP_DROP : v - lift - height, width, height }));
+    return { below, tips, above: place(-1), shown: place(below) };
+  };
+
+  it("deux repères proches se lisent tous les deux, sur chaque écran et chaque orientation", () => {
+    const view = (width: number, height: number, z: number, zoom = 1.65, turns = 0) => {
+      const scene = open(width, height);
+      scene.renderer.setView({ x: 60, z, zoom, turns });
+      scene.camera.updateMatrixWorld();
+      return scene;
+    };
+    const night = [[67, 80], [59, 80]] as const, near = marks(view(844, 390, 80), night, 0), wide = marks(view(390, 844, 80), night, 0);
+    // Capture, téléphone couché : 107 px entre deux lieux dont les étiquettes en demandent 144.
+    expect(Math.round(near.tips[0].u - near.tips[1].u)).toBe(107);
+    expect([overlaps(near.above[0], near.above[1]), near.below, overlaps(near.shown[0], near.shown[1])]).toEqual([true, 1, false]);
+    // Téléphone debout, assez de place : rien ne change.
+    expect(wide.below).toBe(-1);
+    for (const [width, height] of [[390, 844], [844, 390], [667, 390], [1440, 900]]) for (const turns of [0, 1, 2, 3]) for (const [zoom, lift] of [[1.65, 0], [2, 54], [1, 0]]) {
+      const scene = view(width, height, 60, zoom, turns);
+      for (let dx = -8; dx <= 8; dx++) for (let dy = -8; dy <= 8; dy++) {
+        const { below, above, shown } = marks(scene, [[60, 60], [60 + dx, 60 + dy]], lift), where = `${width}×${height}, ${turns}, zoom ${zoom}, écart ${dx} ${dy}`;
+        expect(overlaps(shown[0], shown[1]), where).toBe(false);
+        if (below >= 0) expect(Math.abs(above[0].x + above[0].width / 2 - above[1].x - above[1].width / 2), where).toBeLessThan(148);
+      }
+    }
+  });
+
+  it("ne s'échangent pas quand la carte glisse, ni quand le duo se rejoint", () => {
+    const scene = open(390, 844);
+    const seen = new Set<number>();
+    let before = -1;
+    for (let x = 55; x <= 65; x += 0.13) {
+      scene.renderer.setView({ x, z: 60 + x / 7, zoom: 1.65, turns: 0 });
+      scene.camera.updateMatrixWorld();
+      seen.add(before = marks(scene, [[60, 60], [56, 60]], 0, before).below);
+    }
+    expect([...seen]).toEqual([1]);
+    // Le premier arrive de plus haut, à gauche, jusqu'à la case voisine, un peu plus bas à la fin.
+    const walk: number[] = [];
+    before = -1;
+    for (let step = 0; step <= 60; step++) {
+      const { below, shown } = marks(scene, [[52 + 7 * step / 60, 57 + 3.1 * step / 60], [60, 60]], 54, before);
+      expect(overlaps(shown[0], shown[1]), String(step)).toBe(false);
+      if (below !== before) walk.push(below);
+      before = below;
+    }
+    expect(walk).toEqual([1]);
+  });
+
+  it("sous son point, un repère garde sa pointe vers lui, et ses appuis", () => {
+    const stars = readFileSync(new URL("../src/stars.css", import.meta.url), "utf8"), page = readFileSync(new URL("../src/StarPage.tsx", import.meta.url), "utf8");
+    expect(stars).toContain(".star-marker[data-below]::after { top: -7px; bottom: auto; }");
+    expect(page).toContain('toggleAttribute("data-below", i === below)');
+    expect(page).toContain("translate(${u}px,${v + TIP_DROP}px) translate(-50%)");
   });
 
   it("laissent leurs choix sur la page quand ils sont hors de la vue", () => {
@@ -1284,8 +1359,6 @@ describe("grand écran : aucun élément n'en couvre un autre, aux limites des d
       for (const [i, [a, p]] of names.entries()) {
         expect(p.every(Number.isFinite), `${width}×${height} ${row} ${a}`).toBe(true);
         for (const [b, q] of names.slice(i + 1)) {
-          // Au bureau, les messages commencent au niveau du bas de la boussole.
-          if (a === "messages" && b === "boussole") continue;
           const hit = p[0] < q[2] && q[0] < p[2] && p[1] < q[3] && q[1] < p[3];
           expect(hit, `${width}×${height}, rangée ${row} : ${a} [${p}] et ${b} [${q}]`).toBe(false);
         }
@@ -1330,6 +1403,25 @@ describe("grand écran : aucun élément n'en couvre un autre, aux limites des d
     }
     // Même colonne que le récit : il s'efface, et revient à la fermeture.
     expect(css).toMatch(new RegExp(`@media \\(max-width: ${narrow}px\\), \\(max-height: 500px\\) \\{\\s*body:has\\(\\.aid-panel\\) \\.first-steps\\.traveler \\{ visibility: hidden; \\}`));
+  });
+
+  it("grande colonie : les messages passent sous les portraits et leur barre de défilement, à toutes les largeurs", () => {
+    for (const width of WIDTHS) for (const height of HEIGHTS) for (const row of [48, 101]) for (const open of OPEN) {
+      const { portraits, messages } = layout(width, height, row, open, width - 200).boxes;
+      if (!portraits) continue;
+      // Cartes de 51 px, ou 43 en fenêtre basse, 9 px de marge et 11 px de défilement.
+      const bottom = portraits[1] + (height <= 580 ? 63 : 71);
+      expect(messages[1], `${width}×${height}, rangée ${row}, ${JSON.stringify(open)}`).toBeGreaterThan(bottom);
+    }
+  });
+
+  it("fenêtre basse : les messages restent à droite des chantiers posés à côté d'une page", () => {
+    const [, left, own, rest] = /data-sites="aside"\] \.site-risks \{ position: fixed;[^}]*left: (\d+)px; width: min\((\d+)px, calc\(100% - (\d+)px\)\)/.exec(css)!.map(Number);
+    for (const width of WIDTHS.filter((w) => w >= 1200)) for (const height of HEIGHTS.filter((h) => h <= 760)) {
+      const { messages } = layout(width, height, 48, { page: true }).boxes;
+      expect(messages[0], `${width}×${height}`).toBeGreaterThan(left + Math.min(own, width - rest));
+      expect(messages[2] - messages[0], `${width}×${height}`).toBeGreaterThanOrEqual(240);
+    }
   });
 
   it("« Travail » garde la place de défiler et les messages celle d'être lus", () => {

@@ -268,9 +268,14 @@ body:has(.beacon-page) .first-steps:not(.traveler, .beacon-page) { visibility: h
   .relief-panel { bottom: max(155px, calc(104px + var(--status-height, 47px))); max-height: calc(100dvh - 30px - max(155px, 104px + var(--status-height, 47px))); }
   :root[data-story="low"] .first-steps.traveler { top: var(--page-top); max-height: max(96px, calc(100dvh - var(--page-top) - 119px)); }
   :root[data-fold~="resources"] body:has(.traveler, .has-panel) .field-compass { visibility: hidden; }
-  .toasts { top: 92px; }
-  /* Messages : dans la colonne libre entre la page de gauche et le carnet, sous les portraits. */
-  body:has(.traveler[data-open="true"]) .toasts { top: 196px; right: 342px; width: min(340px, calc(100% - 732px)); }
+  /* Messages : sous les portraits et leur barre de défilement, qui finit à 206 px. */
+  .toasts { top: 212px; }
+  /* Dans la colonne libre entre la page de gauche et le carnet. */
+  body:has(.traveler[data-open="true"]) .toasts { right: 342px; width: min(340px, calc(100% - 732px)); }
+}
+/* Fenêtre basse : à gauche de la minicarte, qui monte à leur hauteur, et à droite des chantiers (`data-sites="aside"`). */
+@media (min-width: 1200px) and (min-height: 501px) and (max-height: 760px) {
+  .toasts { right: 236px; width: min(340px, calc(100% - 955px)); }
 }
 @media (min-width: 1050px) and (min-height: 501px) {
   body:has(.traveler[data-shade][data-open="true"]) .toasts { right: 390px; width: min(340px, calc(100% - 780px)); }

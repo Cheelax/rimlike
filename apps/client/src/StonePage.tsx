@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { Renderer } from "./render/Renderer";
-import { Marker } from "./StarPage";
+import { Markers } from "./StarPage";
 
 const seconds = (ticks: number) => (ticks / 60).toFixed(1).replace(".", ",");
 const points = (value: number) => (value / 10000).toFixed(1).replace(".", ",");
@@ -49,8 +49,8 @@ export function StonePage({ data, notes, renderer, sent, order, fold, album }: {
       <svg aria-hidden="true" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none" }}>
         <polyline ref={line} fill="none" stroke="#ffe59e" strokeWidth="5" strokeDasharray="3 9" strokeLinecap="round" style={{ filter: "drop-shadow(0 1px 2px #312415)" }} />
       </svg>
-      {leg !== 2 && <Marker renderer={renderer} x={(leg === 3 ? hx : x) - .5} y={leg === 3 ? hy : y}
-        label={leg === 3 ? "Retour" : "Terre remuée"} active={relief ? checked : preview} select={focus} />}
+      {leg !== 2 && <Markers renderer={renderer} marks={[{ x: (leg === 3 ? hx : x) - .5, y: leg === 3 ? hy : y,
+        label: leg === 3 ? "Retour" : "Terre remuée", active: relief ? checked : preview, select: focus }]} />}
     </>}
     <aside className="first-steps beacon-page basket-page star-page" data-open="true" aria-label="La pierre du matin">
       <div className="first-steps-heading"><strong>La pierre du matin</strong>
