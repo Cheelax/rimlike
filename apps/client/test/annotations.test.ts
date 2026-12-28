@@ -8,7 +8,7 @@ import { Renderer } from "../src/render/Renderer";
 it("évite les bords et déplace les étiquettes qui se chevauchent", () => {
   const used: { x: number; y: number }[] = [];
   const place = () => placeNote(320, 300, 800, 600, used);
-  expect([place(), place(), place(), place(), place()]).toEqual(["left", "right", "leftBelow", "rightBelow", null]);
+  expect(Array.from({ length: 7 }, place)).toEqual(["left", "right", "leftBelow", "rightBelow", "leftBeside", "rightBeside", null]);
   expect(placeNote(17, 211, 800, 600, [])).toBe("right");
   expect(placeNote(740, 211, 800, 600, [])).toBe("left");
   expect(placeNote(320, 90, 800, 600, [])).toBe("leftBelow");
@@ -31,7 +31,7 @@ describe("pillard observé à 390 × 844", () => {
   const GUIDE = [...FREE, box(8, 221, 299, 265)];
   type Tiles = readonly (readonly [x: number, z: number])[];
 
-  /** Raid dessiné par le vrai `syncPawns`, le premier pillard cadré : corps et étiquette de chacun, en px. */
+  /** Raid dessiné par le vrai `syncPawns`, le premier pillard cadré : corps et étiquette de chacun, en px. Sans `observed`, les noms ignorent les corps : c'est le témoin. */
   function draw(hud: readonly Rect[], raiders: Tiles, observed: number | null, from: Tiles | null = null, alpha = 1) {
     const width = 390, height = 844, px = START_ZOOM * height / 48, target = new THREE.Vector3();
     const camera = new THREE.OrthographicCamera(-24 * width / height, 24 * width / height, 24, -24, 0.1, 2000);
@@ -40,14 +40,14 @@ describe("pillard observé à 390 × 844", () => {
     const pawns = new Map<number, { nameSprite: THREE.Sprite }>(), part = () => new THREE.Object3D();
     const createPawn = () => ({
       group: part(), carry: part(), zz: part(), hpBack: part(), hpFill: part(), club: part(), spear: part(), bow: part(), collar: part(), pack: part(), huntMarker: part(),
-      portrait: new THREE.Sprite(), nameSprite: new THREE.Sprite(), nameMat: new THREE.SpriteMaterial(), bodyMat: new THREE.SpriteMaterial(), hpMat: new THREE.MeshBasicMaterial(),
+      portrait: new THREE.Sprite().translateY(0.86), nameSprite: new THREE.Sprite(), nameMat: new THREE.SpriteMaterial(), bodyMat: new THREE.SpriteMaterial(), hpMat: new THREE.MeshBasicMaterial(),
       baseColor: new THREE.Color(), portraitIndex: 0, nameShown: null, hostile: true, animal: false,
     });
     const view = Object.assign(Object.create(Renderer.prototype), {
       camera, viewportWidth: width, viewportHeight: height, azimuth: 0, targetAzimuth: 0, controls: { target, update: () => {} }, clearBand: () => null, blocked: hud, observed,
       names: { 1: "Grim", 2: "Cole", 3: "Talon" }, nameTexture: () => null, nameTextures: new Map(), notePoint: new THREE.Vector3(), pawns, createPawn, pawnRoot: new THREE.Group(),
       markers: new Map(), markerMaterials: {}, sun: { shadow: {} }, starData: [], lesson: [], portraits: { region: () => null }, weaponByPawn: new Map(), apparelByPawn: new Map(),
-      animalByPawn: new Map(), selectedIds: new Set(), selectionRings: [], workMarks: [], sites: new Set(),
+      animalByPawn: new Map(), clock: 0, ...observed === null && { personAt: () => ({ id: -1, body: box(0, 0, 0, 0), face: box(0, 0, 0, 0), colonist: false }) }, selectedIds: new Set(), selectionRings: [], workMarks: [], sites: new Set(),
     }) as Renderer;
     const buffer = (at: Tiles) => Int32Array.from(at.flatMap(([x, z], i) => [i + 1, x * 256, z * 256, 0, 0, 0, 0, 12, 0, 0, 1, 100]));
     view.focusClear(raiders[0][0], raiders[0][1], hud);
@@ -63,7 +63,7 @@ describe("pillard observé à 390 × 844", () => {
       const [x, z] = from ? [from[i][0] + (toX - from[i][0]) * alpha, from[i][1] + (toZ - from[i][1]) * alpha] : [toX, toZ];
       const [fx, fy] = screen(x, 0, z), [u, v] = screen(x, 0.6, z), sprite = pawns.get(i + 1)!.nameSprite;
       // Le cartouche n'occupe que 104 × 40 px de l'image de l'étiquette, comme `paintNote`.
-      const note = box(u - sprite.center.x * NOTE_WIDTH + (sprite.center.x >= 1 ? 1 : 37), sprite.center.y === 1 ? v + 35 : v - NOTE_HEIGHT, 104, 40);
+      const note = box(u - sprite.center.x * NOTE_WIDTH + (sprite.center.x >= 1 ? 1 : 37), v - (1 - sprite.center.y) * NOTE_HEIGHT + (sprite.center.y === 1 ? 35 : 0), 104, 40);
       return { body: box(fx - 0.39 * px, fy - 0.78 * px, 0.78 * px, 0.86 * px), note: sprite.visible ? note : null };
     });
   }
@@ -84,7 +84,7 @@ describe("pillard observé à 390 × 844", () => {
     const before = draw(FREE, raiders, null), after = draw(FREE, raiders, 1);
     expect([covered(before), covered(after)]).toEqual([true, false]);
     expect(after.every(({ note }) => note !== null)).toBe(true);
-    expect(after.slice(0, 2)).toEqual(before.slice(0, 2));
+    expect(after.map(({ body }) => body)).toEqual(before.map(({ body }) => body)); // la vue n'a pas bougé
   });
 
   it("aucun nom sur lui, où que soit son voisin", () => {

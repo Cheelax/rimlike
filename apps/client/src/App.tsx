@@ -35,7 +35,7 @@ import { AidPanel } from "./AidPanel";
 import { AidUnconfirmed, IN_ROW } from "./AidUnconfirmed";
 import { StoryPage } from "./StoryPage";
 import { awaiting, CHOICE, choiceLeft, choiceWaits, contractDue, ENDED, frontSheet, heldSheet, newsOf, openLeft, rankOf, sentLine, storyRank, type AidAim, type SentChoice, type Sheet, type SheetId } from "./encounters";
-import { clearBand, dropPointerFocus, dropPressedFocus, guideRects, hudRects, keyboardButton, lentRects, revealCell, useCompact, useCrowded, useLow, useRaidTitle, useTall, useTouch } from "./ui/compact";
+import { clearBand, dropPointerFocus, dropPressedFocus, guideRects, hudRects, keyboardButton, lentRects, noticeRects, revealCell, useCompact, useCrowded, useLow, useRaidTitle, useTall, useTouch } from "./ui/compact";
 import { StatusBar } from "./ui/StatusBar";
 import { contractChanged, contractClock, realTime } from "./contractClock";
 import { TravelerPage } from "./TravelerPage";
@@ -2292,7 +2292,8 @@ export function App() {
         const lent = lentRects();
         if (raider) renderer.focusClear(raider.x, raider.y, lent ? [...hud, ...lent.zone, ...lent.after] : hud, lent?.after);
       }
-      renderer.blocked = [...hud, ...noteRect];
+      const taken = [...hud, ...noticeRects()];
+      renderer.blocked = [...taken, ...noteRect];
       renderer.syncPawns(curPawns, prevPawns, alpha, gestureTime);
       renderer.render(dt / 1000);
       const note = supplyRef.current;
@@ -2301,7 +2302,7 @@ export function App() {
         const [u, v] = renderer.starPoint(Number(note.dataset.x) - .5, Number(note.dataset.y));
         const width = note.offsetWidth, height = note.offsetHeight;
         const x = keepInside(u, width / 2, window.innerWidth) - width / 2;
-        const y = noteTop(x, v, width, height, hud);
+        const y = noteTop(x, v, width, height, taken);
         note.style.visibility = y === null ? "hidden" : "";
         if (y !== null) {
           note.style.transform = `translate(${x}px,${y}px)`;

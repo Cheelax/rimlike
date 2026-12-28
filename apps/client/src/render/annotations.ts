@@ -1,31 +1,55 @@
 import * as THREE from "three";
-import { overlaps, type Rect } from "../framing";
+import type { Rect } from "../framing";
 
 export const NOTE_WIDTH = 142;
 export const NOTE_HEIGHT = 75;
-export type Side = "left" | "right" | "leftBelow" | "rightBelow";
+export type Side = "left" | "right" | "leftBelow" | "rightBelow" | "leftBeside" | "rightBeside";
 type Box = { x: number; y: number };
-
-/** Les cartouches gardent une taille écran fixe. Essayer l'autre côté avant
- * de masquer une étiquette en cas de foule ou en bord de carte. `blocked` :
- * éléments de l'interface à ne pas recouvrir. */
-export function placeNote(x: number, y: number, width: number, height: number, used: Box[], gap = 0, blocked: readonly Rect[] = []): Side | null {
-  if (x < 0 || x > width || y < 0 || y > height || used.length >= 32) return null;
-  const preferred = x < width / 2 ? "left" : "right";
-  for (let i = 0; i < 4; i++) {
-    const top = i < 2 ? y - NOTE_HEIGHT : y + 35;
-    if (top < 84 || top + 44 > height - 76) continue;
-    const side = i % 2 === 0 ? preferred : preferred === "left" ? "right" : "left";
-    const start = side === "left" ? x - NOTE_WIDTH - gap : x + 36 + gap;
-    if (start < 8 || start + 106 > width - 8) continue;
-    if (used.some(b => Math.abs(b.x - start) < 109 && Math.abs(b.y - top) < 43)) continue;
-    if (blocked.some(b => overlaps(b, { x: start, y: top, width: 106, height: 43 }))) continue;
-    used.push({ x: start, y: top });
-    if (i < 2) return side;
-    return side === "left" ? "leftBelow" : "rightBelow";
-  }
-  return null;
+/** Un personnage dessiné, corps et tête à l'écran. */
+export interface Person { readonly id: number; readonly body: Rect; readonly face: Rect; readonly colonist: boolean }
+interface Crowd {
+  readonly people: readonly Person[];
+  /** Le porteur : son propre dessin ne gêne pas son nom. */
+  readonly own: number;
+  /** Place du nom à l'image d'avant, gardée tant qu'elle convient. `hold` : elle ou rien, corps dégagés. */
+  readonly kept?: Side;
+  readonly hold?: boolean;
+  /** Pillard observé ou rencontre en cours : ce nom reste, même sur un visage si rien d'autre n'est libre. */
+  readonly urgent?: boolean;
 }
+/** Écart demandé à une place neuve, pas à celle déjà tenue : un voisin qui la frôle ne fait pas aller et venir le nom. */
+const CLEARANCE = 4;
+const near = (a: Rect, b: Rect, by: number) => a.x < b.x + b.width + by && b.x < a.x + a.width + by && a.y < b.y + b.height + by && b.y < a.y + a.height + by;
+
+/** Les cartouches gardent une taille écran fixe. Six places, dessus, dessous
+ * puis à côté : d'abord sans toucher un personnage, sinon sans toucher le
+ * visage d'un colon. Au-delà, l'étiquette est masquée : le portrait donne déjà
+ * le nom. `blocked` : éléments de l'interface à ne pas recouvrir. */
+export function placeNote(x: number, y: number, width: number, height: number, used: Box[], gap = 0, blocked: readonly Rect[] = [],
+  { people, own, kept, hold = false, urgent = false }: Crowd = { people: [], own: 0 }): Side | null {
+  if (x < 0 || x > width || y < 0 || y > height || used.length >= 32) return null;
+  const [first, other] = x < width / 2 ? ["left", "right"] as const : ["right", "left"] as const;
+  const sides: Side[] = hold ? [] : [first, other, `${first}Below`, `${other}Below`, `${first}Beside`, `${other}Beside`];
+  if (kept) sides.unshift(kept);
+  const free = sides.map((side) => ({ side, box: noteBox(x, y, gap, side) })).filter(({ box }) =>
+    box.y >= 84 && box.y + 44 <= height - 76 && box.x >= 8 && box.x + 106 <= width - 8
+    && !used.some((b) => Math.abs(b.x - box.x) < 109 && Math.abs(b.y - box.y) < 43) && !blocked.some((b) => near(b, box, 0)));
+  const clear = (part: "body" | "face") => free.find(({ side, box }) =>
+    !people.some((p) => p.id !== own && (part === "body" || p.colonist) && near(p[part], box, side === kept ? 0 : CLEARANCE)));
+  const found = clear("body") ?? (hold ? undefined : clear("face") ?? (urgent ? free[0] : undefined));
+  if (!found) return null;
+  used.push(found.box);
+  return found.side;
+}
+
+/** Cartouche d'une étiquette à l'écran, ombre comprise. */
+export function noteBox(x: number, y: number, gap: number, side: Side): Rect {
+  return { x: side.startsWith("left") ? x - NOTE_WIDTH - gap : x + 36 + gap,
+    y: side.endsWith("Below") ? y + 35 : side.endsWith("Beside") ? y - 20 : y - NOTE_HEIGHT, width: 106, height: 43 };
+}
+
+/** Hauteur du colon dans l'image de l'étiquette, de bas (0) en haut (1) : le `center` du sprite. */
+export const noteFoot = (side: Side) => side.endsWith("Below") ? 1 : side.endsWith("Beside") ? 1 - 20 / NOTE_HEIGHT : 0;
 
 export function paintNote(name: string, action: string, hostile: boolean, side: Side): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
@@ -34,15 +58,15 @@ export function paintNote(name: string, action: string, hostile: boolean, side: 
   const ctx = canvas.getContext("2d")!;
   ctx.scale(2, 2);
   const left = side.startsWith("left");
-  const below = side.endsWith("Below");
+  const below = side.endsWith("Below"), beside = side.endsWith("Beside");
   const x = left ? 1 : 37;
   const start = left ? NOTE_WIDTH - 3 : 3;
   const end = left ? 105 : 37;
-  const foot = below ? 3 : 72;
+  const foot = beside ? 20 : below ? 3 : 72;
   const ink = hostile ? "#991e18" : "#834018";
   ctx.beginPath();
   ctx.moveTo(start, foot);
-  ctx.lineTo(end, below ? 35 : 40);
+  ctx.lineTo(end, beside ? 20 : below ? 35 : 40);
   ctx.strokeStyle = "#ffefd1";
   ctx.lineWidth = 3.5;
   ctx.stroke();

@@ -416,6 +416,12 @@ export function hudRects(): Rect[] {
 }
 
 /**
+ * Confirmation brève (« Partie chargée ») que les étiquettes de la carte évitent aussi. À part de `hudRects`, qui sert à
+ * cadrer le pillard observé : un message de deux secondes ne doit pas déplacer la vue.
+ */
+export const noticeRects = (): Rect[] => rects(".notice");
+
+/**
  * Petit écran, panneau ouvert : la place qu'un message ne prête que le temps de sa lecture. Sa zone (`zone`) absorbe
  * les appuis, et ce qu'il remplace revient ensuite : `after` est l'interface sans lui. Les messages sont cachés le temps
  * de la lire, sans image entre les deux. À lire après `hudRects`, qui a déjà fait céder ceux qui débordent.

@@ -670,6 +670,15 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-28 — **Un nom ne cache plus la tête d'un colon.** À 390 px, le nom
+  d'un colon en couvrait un ou deux autres dès l'ouverture, tant que personne
+  ne bougeait. La décision du 26 décembre écartait d'éviter tous les corps, de
+  peur de perdre des noms dans une foule. Mesuré : douze colons espacés à 390 px
+  gardent 71 % de leurs noms au lieu de 94, et 99 % au bureau ; douze serrés, 41 %
+  au lieu de 72, mais quatre têtes sur cinq y étaient cachées. Le portrait donne
+  le nom, rien ne remplace le visage. Écarté : choisir la place à neuf à chaque
+  image, les noms sautaient en marche ; deux places de plus sur la tête et sous
+  les pieds, pour 3 à 6 % de noms.
 - 2026-12-26 — **« Charger » montre la colonie.** La vue restait aux
   coordonnées de la partie d'avant : sur une autre carte, le joueur ne voyait
   que de l'eau en plein raid. Une partie chargée se cadre comme une partie

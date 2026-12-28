@@ -6,7 +6,7 @@ import groveUrl from "./grove.webp";
 import soilUrl from "./soil.webp";
 import { Portraits, portraitIndex, Structures } from "./illustrations";
 import { bandShift, CAMERA_ELEVATION, drawnBox, freeSpot, MAX_ZOOM, MIN_ZOOM, sharedSpot, sideShift, standsClear, START_ZOOM, zoomAround, type ClearBand, type Group, type Rect, type View } from "../framing";
-import { hatch, NOTE_HEIGHT, NOTE_WIDTH, paintNote, placeNote, type Side } from "./annotations";
+import { hatch, NOTE_HEIGHT, NOTE_WIDTH, noteFoot, paintNote, type Person, placeNote, type Side } from "./annotations";
 import { Ground } from "./ground";
 import * as THREE from "three";
 import { MapControls } from "three/addons/controls/MapControls.js";
@@ -167,10 +167,23 @@ const VIEW_CORNERS: readonly (readonly [number, number])[] = [
   [1, 1],
 ];
 
+/** Délai avant qu'un nom masqué faute de place revienne, en secondes réelles : sinon il clignote dans une foule en marche. */
+const NOTE_RETURN = 0.6;
+/** Côté de l'image d'une tête, en cases. */
+const HEAD_SIZE = 0.61;
+
+/** Nom à placer, son porteur en `x`, `y` à l'écran. `kept` : sa place à l'image d'avant. */
+interface Note {
+  readonly id: number; readonly view: PawnView; readonly name: string; readonly caption: string; readonly lyingDown: boolean;
+  readonly x: number; readonly y: number; readonly kept?: Side; readonly urgent: boolean;
+}
+
 interface PawnView {
   gestures?: Gestures;
   action?: string;
   side?: Side;
+  /** Instant (`clock`) où son nom a perdu sa place. */
+  lostAt?: number;
   group: THREE.Group;
   carry: THREE.Mesh;
   carryMat: THREE.MeshLambertMaterial;
@@ -1269,16 +1282,59 @@ export class Renderer {
   clearBand: () => ClearBand | null = () => null;
   /** Rectangles de l'interface que les noms des colons évitent. */
   blocked: readonly Rect[] = [];
-  /** Pillard observé, dont les noms des autres évitent aussi le corps. */
+  /** Pillard observé : son nom se place en premier, et ceux des autres évitent son corps en toutes circonstances. */
   observed: number | null = null;
 
-  /** Personnage observé tel que dessiné à l'écran, ou null s'il n'est plus là. */
-  private observedBox(cur: Int32Array, prev: Int32Array | null, alpha: number, pxPerTile: number): Rect | null {
-    const at = this.observed === null ? null : this.prevOf(cur, this.observed);
-    if (!at) return null;
-    const p = this.prevOf(prev, this.observed!) ?? at;
-    const feet = this.notePoint.set(p.x + (at.x - p.x) * alpha, 0, p.z + (at.z - p.z) * alpha).project(this.camera);
-    return drawnBox((feet.x + 1) * this.viewportWidth / 2, (1 - feet.y) * this.viewportHeight / 2 - 0.4 * pxPerTile, pxPerTile, [0, 0]);
+  /** Point de la scène, en pixels CSS. */
+  private toScreen(point: THREE.Vector3): readonly [x: number, y: number] {
+    point.project(this.camera);
+    return [(point.x + 1) * this.viewportWidth / 2, (1 - point.y) * this.viewportHeight / 2];
+  }
+
+  /** Corps et tête d'un personnage tels que dessinés à l'écran. */
+  private personAt(id: number, { group, portrait }: PawnView, colonist: boolean, lyingDown: boolean, pxPerTile: number): Person {
+    // Couché, la tête quitte la verticale des pieds.
+    const [u, v] = this.toScreen(this.notePoint.copy(portrait.position).applyEuler(group.rotation).add(group.position));
+    const size = HEAD_SIZE * pxPerTile, face = { x: u - size / 2, y: v - size / 2, width: size, height: size };
+    if (lyingDown) return { id, body: face, face, colonist };
+    const [x, feet] = this.toScreen(this.notePoint.copy(group.position));
+    return { id, body: drawnBox(x, feet - 0.4 * pxPerTile, pxPerTile, [0, 0]), face, colonist };
+  }
+
+  /**
+   * Place les noms une fois tous les personnages dessinés : d'abord ceux qui comptent, puis ceux dont la place convient
+   * encore, puis les autres. Un nom qui bouge ne prend donc pas la place d'un nom immobile.
+   */
+  private placeNotes(notes: readonly Note[], people: readonly Person[], gap: number, pxPerTile: number): void {
+    const watched = people.find((p) => p.id === this.observed);
+    const beside = watched ? [...this.blocked, watched.body] : this.blocked;
+    const used: { x: number; y: number }[] = [];
+    const place = (n: Note, hold: boolean) => {
+      const side = placeNote(n.x, n.y, this.viewportWidth, this.viewportHeight, used, gap, n.id === this.observed ? this.blocked : beside,
+        { people, own: n.id, kept: n.kept, hold, urgent: n.urgent });
+      if (side) this.showNote(n, side, gap, pxPerTile);
+      else if (n.kept && !hold) n.view.lostAt = this.clock;
+      return side !== null;
+    };
+    for (const n of notes) if (n.urgent) place(n, false);
+    const rest = notes.filter((n) => !n.urgent && !(n.kept && place(n, true)));
+    for (const n of rest) if (n.kept || this.clock - (n.view.lostAt ?? -Infinity) >= NOTE_RETURN) place(n, false);
+  }
+
+  private showNote({ view, name, caption, lyingDown }: Note, side: Side, gap: number, pxPerTile: number): void {
+    const note = view.nameSprite;
+    note.visible = true;
+    note.scale.set(NOTE_WIDTH / pxPerTile, NOTE_HEIGHT / pxPerTile, 1);
+    note.center.set(side.startsWith("left") ? 1 + gap / NOTE_WIDTH : -gap / NOTE_WIDTH, noteFoot(side));
+    if (lyingDown) note.position.set(0.1, 0, 0);
+    else note.position.set(0, 0.6, 0);
+    if (view.nameShown !== name || view.action !== caption || view.side !== side) {
+      view.action = caption;
+      view.side = side;
+      view.nameShown = name;
+      view.nameMat.map = this.nameTexture(name, view.hostile, caption, side);
+      view.nameMat.needsUpdate = true;
+    }
   }
 
   /** Part de la hauteur d'écran offerte à un tracé par la bande libre. */
@@ -1319,13 +1375,12 @@ export class Renderer {
     const count = Math.floor(cur.length / PAWN_STRIDE);
     // Un seul calcul par frame : les étiquettes de nom n'encombrent pas la vue large.
     const showNames = this.camera.zoom >= NAME_LABEL_MIN_ZOOM;
-    const used: { x: number; y: number }[] = [];
+    const notes: Note[] = [], people: Person[] = [];
     let attendants = 0;
     // Pixels par case à l'écran : le repère grossit en dézoomant pour rester visible.
     const pxPerTile = (this.camera.zoom * this.viewportHeight) / VIEW_HEIGHT;
     const markerScale = Math.max(1, MARKER_MIN_PX / (MARKER_RADIUS * pxPerTile));
-    const body = showNames ? this.observedBox(cur, prev, alpha, pxPerTile) : null;
-    const besideObserved = body ? [...this.blocked, body] : this.blocked;
+    const gap = Math.min(0.21 * pxPerTile, 26);
     // Anneaux de sélection : un par id de `selectedIds` encore vivant, repris
     // du pool dans l'ordre où on les croise ; le reste du pool est caché à la
     // fin, sans jamais désallouer (voir `ringAt`).
@@ -1460,32 +1515,16 @@ export class Renderer {
       const swinging = (phase === 2 && teacher === id) || (phase === 3 && pupil === id);
       const gestureJob = leg === 2 ? 3 : watching && !looking ? 0 : inLesson && phase > 0 ? (swinging ? 9 : 0) : cur[o + 7];
       const action = view.gestures?.update(time, gestureJob, fragment ? flags | PAWN_FLAGS.CARRYING : flags, cur[o + 4], view.carry, held) ?? "";
-      const name = this.names[id];
+      const name = this.names[id], kept = view.nameSprite.visible ? view.side : undefined;
       view.nameSprite.visible = false;
+      if (!view.animal) people.push(this.personAt(id, view, faction === FACTION.Colony, lyingDown, pxPerTile));
       if (!view.animal && (showNames || inLesson || watching || seeking) && name) {
-        const point = this.notePoint.set(x, lyingDown ? 0.35 : 0.6, z).project(this.camera);
-        const gap = Math.min(0.21 * pxPerTile, 26);
-        const side = placeNote((point.x + 1) * this.viewportWidth / 2,
-          (1 - point.y) * this.viewportHeight / 2, this.viewportWidth, this.viewportHeight, used, gap, id === this.observed ? this.blocked : besideObserved);
-        if (side) {
-          const caption = seeking ? ["", "Suit la piste", "Fouille la terre", fragment ? "Rapporte le minerai" : "Rentre à vide"][leg]
-            : watching ? (watch === 1 ? "Vers le point de vue" : id === first ? "Scrute le ciel" : "Compte les étoiles") : inLesson && phase > 0
-            ? (id === teacher ? ["", "Guide", "Montre le geste", "Conseille"] : ["", "Rejoint le chantier", "Observe", "Construit"])[phase]
-            : action || JOB_LABELS[cur[o + 7]] || "Au repos";
-          const note = view.nameSprite;
-          note.visible = true;
-          note.scale.set(NOTE_WIDTH / pxPerTile, NOTE_HEIGHT / pxPerTile, 1);
-          note.center.set(side.startsWith("left") ? 1 + gap / NOTE_WIDTH : -gap / NOTE_WIDTH, side.endsWith("Below") ? 1 : 0);
-          if (lyingDown) note.position.set(0.1, 0, 0);
-          else note.position.set(0, 0.6, 0);
-          if (view.nameShown !== name || view.action !== caption || view.side !== side) {
-            view.action = caption;
-            view.side = side;
-            view.nameShown = name;
-            view.nameMat.map = this.nameTexture(name, view.hostile, caption, side);
-            view.nameMat.needsUpdate = true;
-          }
-        }
+        const [u, v] = this.toScreen(this.notePoint.set(x, lyingDown ? 0.35 : 0.6, z));
+        const caption = seeking ? ["", "Suit la piste", "Fouille la terre", fragment ? "Rapporte le minerai" : "Rentre à vide"][leg]
+          : watching ? (watch === 1 ? "Vers le point de vue" : id === first ? "Scrute le ciel" : "Compte les étoiles") : inLesson && phase > 0
+          ? (id === teacher ? ["", "Guide", "Montre le geste", "Conseille"] : ["", "Rejoint le chantier", "Observe", "Construit"])[phase]
+          : action || JOB_LABELS[cur[o + 7]] || "Au repos";
+        notes.push({ id, view, name, caption, lyingDown, x: u, y: v, kept, urgent: id === this.observed || inLesson || watching || seeking });
       }
       // Barre de vie : visible seulement quand le pawn est blessé. Pas pour
       // une bête, dont le plafond de PV dépend de l'espèce (`Species::max_hp`),
@@ -1510,6 +1549,7 @@ export class Renderer {
         ring.position.set(x, 0.03, z);
       }
     }
+    this.placeNotes(notes, people, gap, pxPerTile);
     // Le reste du pool (sélection vidée, ou un id sélectionné disparu) : caché,
     // jamais désalloué (voir `ringAt`).
     for (let i = ringsUsed; i < this.selectionRings.length; i++) this.selectionRings[i].visible = false;
@@ -1575,7 +1615,7 @@ export class Renderer {
     const index = portraitIndex(id, hostile, isTrader);
     const head = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.portraits.region(index), alphaTest: 0.25 }));
     head.position.y = 0.86;
-    head.scale.setScalar(0.61);
+    head.scale.setScalar(HEAD_SIZE);
     head.renderOrder = 2;
     const leather = new Model();
     leather.rod(0, 0.382, 0, 0.201, 0.067, 0x452817);

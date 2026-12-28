@@ -3,48 +3,11 @@
  * à un autre : un pillard était dessiné en cerf, sans nom. Vrai `Renderer`, sans contexte WebGL.
  */
 import { readFileSync } from "node:fs";
-import * as THREE from "three";
+import type * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { START_ZOOM } from "../src/framing";
-import { PAWN_FLAGS, Renderer } from "../src/render/Renderer";
+import { PAWN_FLAGS } from "../src/render/Renderer";
 import { ANIMAL_FLAG, FACTION } from "../src/render/terrain";
-
-interface Being { readonly id: number; readonly faction: number; readonly species?: number; readonly x?: number; readonly z?: number; readonly flags?: number; readonly mark?: number }
-interface View { group: THREE.Group; animal: boolean; hostile: boolean; portraitIndex: number; belt?: THREE.Mesh; baseColor: THREE.Color; bodyMat: THREE.Material; carry: THREE.Mesh; collar: THREE.Mesh; huntMarker: THREE.Mesh; pack: THREE.Mesh; nameSprite: THREE.Sprite }
-
-const pawns = (all: readonly Being[]) => Int32Array.from(all.flatMap(({ id, faction, x = 60, z = 60, flags = 0 }) => [id, x * 256, z * 256, flags, 500, 500, 500, 0, flags & PAWN_FLAGS.CARRYING ? 0 : -1, 1, faction, 1000]));
-const animals = (all: readonly Being[]) => Int32Array.from(all.flatMap(({ id, species, mark = 0 }) => species === undefined ? [] : [id, species, mark]));
-
-function open() {
-  const width = 1440, height = 900, camera = new THREE.OrthographicCamera(-24 * width / height, 24 * width / height, 24, -24, 0.1, 2000);
-  camera.zoom = START_ZOOM;
-  camera.updateProjectionMatrix();
-  const regions = new Map<string, THREE.Texture>(), crate = new THREE.BoxGeometry(), common = new THREE.MeshLambertMaterial();
-  const target = new THREE.Vector3(), root = new THREE.Group(), views = new Map<number, View>(), markers = new Map<number, THREE.Mesh>();
-  const color = () => new THREE.MeshBasicMaterial(), markerMaterials = { colony: color(), raider: color(), trader: color(), animal: color() };
-  const markerGeometry = new THREE.RingGeometry(), rings: THREE.Mesh[] = [];
-  const renderer = Object.assign(Object.create(Renderer.prototype), {
-    camera, viewportWidth: width, viewportHeight: height, azimuth: 0, targetAzimuth: 0, controls: { target, update: () => {} }, clearBand: () => null, blocked: [], observed: null, clock: 0,
-    names: {}, nameTexture: () => null, nameTextures: new Map(), notePoint: new THREE.Vector3(), pawns: views, pawnRoot: root, markers, markerGeometry, markerMaterials,
-    portraits: { region: (index: number, left = false) => {
-      const key = `${index}:${left}`;
-      if (!regions.has(key)) regions.set(key, new THREE.Texture());
-      return regions.get(key)!;
-    } },
-    props: { geometry: () => crate, material: common }, sun: { shadow: {} }, starData: [], lesson: [], weaponByPawn: new Map(), apparelByPawn: new Map(), animalByPawn: new Map(), apparelColor: new THREE.Color(),
-    scene: new THREE.Scene(), selectedIds: new Set(), selectionRings: rings, selectionRingGeometry: new THREE.RingGeometry(), selectionRingMaterial: color(), workMarks: [], sites: new Set(),
-  }) as Renderer;
-  renderer.focusOn(60, 60);
-  camera.updateMatrixWorld();
-  /** Une image, dans l'ordre d'`App.tsx`. */
-  const draw = (cur: Int32Array, fauna: Int32Array, prev: Int32Array | null = null, alpha = 1) => {
-    const wild = new Set(Array.from(fauna).filter((_, i) => i % 3 === 0));
-    renderer.setNames(Object.fromEntries(Array.from(cur).filter((_, i) => i % 12 === 0).map((id) => [id, wild.has(id) ? "" : "N" + id])));
-    renderer.setAnimals(fauna);
-    renderer.syncPawns(cur, prev, alpha, 0);
-  };
-  return { renderer, views, markers, markerMaterials, root, rings, target, crate, common, markerGeometry, draw, show: (...all: Being[]) => draw(pawns(all), animals(all)) };
-}
+import { animals, type Being, open, pawns } from "./scene";
 
 /** Tout ce qui distingue une silhouette d'une autre. */
 function look({ views, markers, markerMaterials }: ReturnType<typeof open>, id: number) {
