@@ -18,10 +18,16 @@ type Scene = ReturnType<typeof open>;
 const colonists = (at: Tiles): Being[] => at.map(([x, z], i) => ({ id: i + 1, faction: FACTION.Colony, x, z }));
 const phone = (hud: readonly Rect[] = PHONE) => open(390, 844, hud);
 const look = (scene: Scene, x: number, z: number, zoom = 3, turns = 0) => { scene.renderer.setView({ x, z, zoom, turns }); scene.camera.updateMatrixWorld(); return scene; };
-/** Témoin : les noms ignorent les personnages, comme avant. */
-const blind = (scene: Scene) => {
-  Object.assign(scene.renderer, { personAt: () => ({ id: -1, body: box(0, 0, 0, 0), face: box(0, 0, 0, 0), colonist: false }) });
-  return scene;
+/** Témoin : les noms remis aux places relevées sur une capture, dans l'ordre des numéros. */
+const as = (scene: Scene, height: number, sides: readonly (Side | null)[]) => {
+  const gap = 0.21 * 3 * height / 48;
+  sides.forEach((side, i) => {
+    const view = scene.views.get(i + 1)!;
+    view.side = side ?? undefined;
+    view.nameSprite.visible = side !== null;
+    if (side) view.nameSprite.center.set(side.startsWith("left") ? 1 + gap / NOTE_WIDTH : -gap / NOTE_WIDTH, noteFoot(side));
+  });
+  return read(scene);
 };
 /** Aucune tête cachée ni rayée, aucun trait coupé : chaque nom se lit sur son porteur. */
 const clear = (scene: Scene, where = "") => {
@@ -33,15 +39,15 @@ const RING: Tiles = [[60, 60], [59, 59], [61, 59], [59, 60], [61, 60], [59, 61],
 
 describe("ouverture d'une partie, places des colons et vue relevées", () => {
   const SEEDS = {
-    2: { at: [[58.5, 58.5], [57.5, 57.5], [58.5, 57.5]], view: [60.1, 54.89], covered: [1], names: 2 },
-    5: { at: [[72.5, 71.5], [73.5, 71.5], [71.5, 72.5]], view: [72.5, 66.47], covered: [1, 2], names: 3 },
+    2: { at: [[58.5, 58.5], [57.5, 57.5], [58.5, 57.5]], view: [60.1, 54.89], old: ["rightBelow", "rightBelow", null], covered: [1], names: 2 },
+    5: { at: [[72.5, 71.5], [73.5, 71.5], [71.5, 72.5]], view: [72.5, 66.47], old: ["right", "left", "right"], covered: [1, 2], names: 3 },
   } as const;
 
   it.each([2, 5] as const)("390 × 844, graine %i : aucune tête cachée, autant de noms", (seed) => {
-    const { at, view: [x, z], covered, names } = SEEDS[seed];
-    const before = look(blind(phone(GUIDE)), x, z), after = look(phone(GUIDE), x, z);
+    const { at, view: [x, z], old, covered, names } = SEEDS[seed];
+    const before = look(phone(GUIDE), x, z), after = look(phone(GUIDE), x, z);
     before.show(...colonists(at));
-    expect(read(before).hidden).toEqual(covered);
+    expect(as(before, 844, old).hidden).toEqual(covered);
     after.show(...colonists(at));
     clear(after);
     expect(read(after).names.size).toBe(names);
@@ -64,13 +70,7 @@ describe("chaque nom se lit sur son porteur", () => {
   it("la lecture voit le croisement relevé après « Charger », graine 5 au bureau", () => {
     const scene = loaded(open(1440, 900, DESK));
     scene.show(...colonists(LOUIS_LISA));
-    for (const [id, side] of [[1, "right"], [2, "left"], [3, "left"]] as [number, Side][]) {
-      const view = scene.views.get(id)!, gap = 0.21 * 3 * 900 / 48;
-      view.side = side;
-      view.nameSprite.visible = true;
-      view.nameSprite.center.set(side === "left" ? 1 + gap / NOTE_WIDTH : -gap / NOTE_WIDTH, noteFoot(side));
-    }
-    expect(read(scene).tangled).toEqual(["1×2"]);
+    expect(as(scene, 900, ["right", "left", "left"]).tangled).toEqual(["1×2"]);
   });
 
   it.each([["1440 × 900", () => open(1440, 900, DESK)], ["390 × 844", () => phone()]] as const)("%s, après « Charger » : trois noms, quelle que soit la partie d'avant", (_, start) => {
