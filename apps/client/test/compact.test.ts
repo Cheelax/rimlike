@@ -4,6 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ColonistBar } from "../src/ColonistBar";
 import { CHOICE, ENDED, frontSheet, heldSheet, type SheetId } from "../src/encounters";
+import { StarPage } from "../src/StarPage";
 import { TradePanel } from "../src/TradePanel";
 import { StockPanel } from "../src/ui/StockPanel";
 import { nextPanel, type PanelId } from "../src/ui/navigation";
@@ -1015,6 +1016,35 @@ describe("repères d'une rencontre sur la carte", () => {
     // Rien ne se devine à travers une alerte, même éteinte.
     expect(styles).toContain(".colony-status .danger { background: #542c28;");
     expect(styles).toContain(".raid-status:disabled:not(:has(.aid-sent)) { filter: brightness(.7); }");
+  });
+
+  it("n'élargissent jamais la page, même quand leur lieu est hors de la vue", () => {
+    const read = (file: string) => readFileSync(new URL("../src/" + file, import.meta.url), "utf8");
+    const stars = read("stars.css"), styles = read("styles.css") + read("ui/colony.css") + read("ui/fieldbook.css");
+    // Un élément fixe ne compte pas dans la largeur de la page, un élément absolu si.
+    expect([...stars.matchAll(/^\.star-marker(?:\[[^\]]*\])? \{([^}]*)\}/gm)].flatMap(([, rule]) => rule.match(/position: \w+/g) ?? [])).toEqual(["position: fixed"]);
+    expect(styles).not.toContain("star-marker");
+    // Même origine que la scène, d'où viennent ses coordonnées.
+    expect(stars).toContain(".star-marker { position: fixed; top: 0; left: 0;");
+    expect(styles).toContain("div.scene { position: fixed; inset: 0;");
+    // Étoiles, piste et retrouvailles : le même repère, sans copie.
+    expect(read("StarPage.tsx").match(/className="star-marker"/g)).toHaveLength(1);
+    for (const page of ["StonePage.tsx", "ReunionPage.tsx"]) {
+      expect(read(page), page).toContain("<Marker renderer={renderer}");
+      expect(read(page), page).not.toContain("star-marker");
+    }
+  });
+
+  it("laissent leurs choix sur la page quand ils sont hors de la vue", () => {
+    const data = [0, 0, 0, 1800, 0, 0, 0, 1, 67, 80, 1, 1, 1, 30, 40, 1, 1, 1];
+    const page = renderToStaticMarkup(createElement(StarPage, { data, names: "Marie et Louis", renderer: { current: null }, order: () => {}, fold: () => {}, album: () => {} }));
+    const leaf = page.slice(page.indexOf("<aside"));
+    expect(page.match(/class="star-marker"/g)).toHaveLength(2);
+    expect(leaf).not.toContain("star-marker");
+    for (const place of ["67, 80", "30, 40"]) expect(leaf).toContain(place);
+    expect(leaf).toContain("Préserver leur repos");
+    // Seul « Observer » attend un lieu, que ces deux boutons choisissent sans le repère.
+    expect(leaf.match(/disabled=""/g)).toHaveLength(1);
   });
 });
 

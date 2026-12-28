@@ -376,6 +376,8 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   l'identifiant à côté d'un nom. Les textes écrits par le moteur gardent le prénom seul.
 - Repère d'une rencontre (`.star-marker`) : niveau 0, au-dessus de la carte et sous toute l'interface. Un élément
   du HUD a donc un `z-index` d'au moins 1, et le fond d'une alerte est opaque.
+  Il est `fixed` : `absolute` et hors de la vue, il agrandit la page malgré `overflow: hidden`, et un téléphone élargit
+  alors toute l'interface. Un élément posé d'après la carte est donc fixe, ou borné à la fenêtre comme la note verte (`keepInside`).
   Le fond de survol des feuillets reste sous `@media (hover: hover)` : au doigt, il colle après l'appui.
 - Phrases de secours : `aidTiming.ts::aidPhrase`. Un prénom n'y suit jamais « de » ni « que »
   (« l'ordre donné à Antoine »), faute d'élision dans le client. En solo sans survivant (`colonyLost`,

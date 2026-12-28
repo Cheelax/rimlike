@@ -670,6 +670,17 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-28 — **Le repère des étoiles n'élargit plus la page.** À l'ouverture
+  de « La nuit des étoiles filantes », sur un écran de 390 px en affichage
+  mobile, la page passait à 421 px puis à 617 px : vitesses, menu, « Replier »
+  et barre du bas étaient coupés ou hors de l'écran jusqu'au choix d'un lieu. Le
+  repère, en `position: absolute`, suit un point de la carte souvent hors de la
+  vue. Il agrandissait la page, le navigateur élargissait la fenêtre, la carte
+  aussi, et le repère partait plus loin. Il est maintenant `fixed`, comme la
+  carte : même place, même appui, sans effet sur la largeur. La piste de la
+  pierre et les retrouvailles, qui ont le même repère, en profitent. Écarté :
+  retenir le repère au bord de l'écran, il montrerait un lieu qui n'y est pas ;
+  le cacher, alors qu'il revient dès qu'on glisse la carte.
 - 2026-12-28 — **Chaque nom se lit sur son porteur.** Après « Charger », les
   traits de Louis et de Lisa se croisaient et leurs noms se lisaient inversés.
   Pendant une leçon à 390 px, le nom de Marie couvrait deux têtes. Deux causes :
