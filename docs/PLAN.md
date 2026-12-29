@@ -670,6 +670,17 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-29 — **Les repères des rencontres évitent l'interface.** Au bout de
+  « Après le combat », Zoe et Victor sont côte à côte juste au-dessus de la barre
+  du bas : le nom de Zoe, posé sous son point pour ne pas toucher celui de
+  Victor, passait derrière cette barre, à 390 px comme à 1440 px. Un repère
+  évite maintenant ce que les noms de la carte évitent déjà, et les bords de
+  l'écran. Dessous reste la première place de la plus basse de deux étiquettes
+  qui se touchent ; si elle est prise, les deux s'empilent au-dessus, dans
+  l'ordre de leurs points et sans couvrir un personnage. Une étiquette seule
+  glisse, s'éloigne ou change de côté de la même façon, dans la limite de 80 px.
+  Écarté : déplacer la vue, qui appartient au joueur ; ou toujours empiler, un
+  des deux noms serait alors loin de son point même en pleine carte.
 - 2026-12-29 — **Portraits, messages et repères ne se couvrent plus.** Trois
   défauts anciens. Au bureau, dès une dizaine de colons, les portraits défilent :
   leur barre de défilement coupait des noms sur la carte, car seules les cartes

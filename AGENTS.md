@@ -380,8 +380,10 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   du HUD a donc un `z-index` d'au moins 1, et le fond d'une alerte est opaque.
   Il est `fixed` : `absolute` et hors de la vue, il agrandit la page malgré `overflow: hidden`, et un téléphone élargit
   alors toute l'interface. Un élément posé d'après la carte est donc fixe, ou borné à la fenêtre comme la note verte (`keepInside`).
-  Deux repères d'une page passent par un seul `Markers` : si leurs étiquettes se touchent, la plus basse se met sous son point
-  (`tipBelow`). Ne pas les écarter de côté : deux lieux voisins, ou un duo réuni, n'en laissent pas la place.
+  Les repères d'une page passent par un seul `Markers`, qui les pose ensemble (`framing.ts::placeTips`) hors de ce que les noms évitent
+  (`Renderer.blocked`) et des bords. Si leurs étiquettes se touchent, la plus basse se met sous son point. Sans place dessous, elles
+  s'empilent au-dessus, dans l'ordre de leurs points. Une étiquette ne s'écarte de côté que tant que sa pointe (`--aim`) reste sur son point,
+  et ne s'éloigne pas de plus de 80 px : au-delà, on ne sait plus à qui elle est. Elle peut donc encore être couverte, en partie ou en entier.
   Le fond de survol des feuillets reste sous `@media (hover: hover)` : au doigt, il colle après l'appui.
 - Phrases de secours : `aidTiming.ts::aidPhrase`. Un prénom n'y suit jamais « de » ni « que »
   (« l'ordre donné à Antoine »), faute d'élision dans le client. En solo sans survivant (`colonyLost`,

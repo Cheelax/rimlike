@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { TIP_DROP, tipBelow } from "./framing";
+import { placeTips, type TipSpots } from "./framing";
 import type { Renderer } from "./render/Renderer";
 import "./stars.css";
 
@@ -9,12 +9,12 @@ const seconds = (ticks: number) => (ticks / 60).toFixed(1).replace(".", ",");
 /** Un lieu ou un colon montré sur la carte. */
 export interface Mark { readonly x: number; readonly y: number; readonly label: string; readonly active: boolean; readonly select: () => void }
 
-/** Un ou deux repères, posés ensemble : si leurs étiquettes se touchent, la plus basse passe sous son point (`tipBelow`). */
+/** Un ou deux repères, posés ensemble, hors de l'interface et des bords (`placeTips`). */
 export function Markers({ renderer, marks, lift = 0 }: { renderer: RefObject<Renderer | null>; marks: readonly Mark[]; lift?: number }) {
   const group = useRef<HTMLDivElement>(null), latest = useRef(marks);
   latest.current = marks;
   useEffect(() => {
-    let frame = 0, below = -1;
+    let frame = 0, last: TipSpots | null = null;
     const project = () => {
       const view = renderer.current;
       if (view && group.current) {
@@ -23,10 +23,11 @@ export function Markers({ renderer, marks, lift = 0 }: { renderer: RefObject<Ren
           const [u, v] = view.starPoint(x, y);
           return { u, v, width: buttons[i].offsetWidth, height: buttons[i].offsetHeight };
         });
-        below = tips.length === 2 ? tipBelow(tips[0], tips[1], below) : -1;
-        tips.forEach(({ u, v }, i) => {
-          buttons[i].toggleAttribute("data-below", i === below);
-          buttons[i].style.transform = i === below ? `translate(${u}px,${v + TIP_DROP}px) translate(-50%)` : `translate(${u}px,${v - lift}px) translate(-50%,-100%)`;
+        last = placeTips(tips, lift, window.innerWidth, window.innerHeight, view.blocked, last);
+        last.spots.forEach(({ x, y, aim, down }, i) => {
+          buttons[i].toggleAttribute("data-below", down);
+          buttons[i].style.transform = `translate(${x}px,${y}px)`;
+          buttons[i].style.setProperty("--aim", aim + "px");
         });
       }
       frame = requestAnimationFrame(project);

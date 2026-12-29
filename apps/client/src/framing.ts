@@ -160,11 +160,101 @@ export const TIP_DROP = 20;
  * C'est la plus basse, elles ne se croisent donc jamais, même sur un seul point. `before` : réponse précédente, gardée à
  * 8 px près, sinon deux lieux à la même hauteur échangeraient leurs places pendant un glissement.
  */
-export function tipBelow(a: Tip, b: Tip, before: number): number {
+function tipBelow(a: Tip, b: Tip, before: number): number {
   const spare = before < 0 ? 4 : 12;
   if (Math.abs(a.u - b.u) >= (a.width + b.width) / 2 + spare || Math.abs(a.v - b.v) >= Math.max(a.height, b.height) + spare) return -1;
   if (Math.abs(a.v - b.v) <= 8) return before < 0 ? 1 : before;
   return b.v > a.v ? 1 : 0;
+}
+
+/** Étiquette posée : son coin haut gauche, l'écart entre son milieu et sa pointe, et son côté du point. */
+export interface TipSpot { readonly x: number; readonly y: number; readonly aim: number; readonly down: boolean }
+
+/** Étiquettes d'une page, et la réponse de `tipBelow` dont elles viennent. `forced` : l'une n'avait de place d'aucun côté. */
+export interface TipSpots { readonly below: number; readonly spots: readonly TipSpot[]; readonly forced?: boolean }
+
+/** De combien une étiquette de repère peut s'éloigner de son point, en px : deux rangées, plus loin on ne la rattache plus. */
+const TIP_SHIFT = 80;
+
+/** De combien la pointe d'une étiquette peut s'écarter de son milieu sans atteindre un coin arrondi. */
+const tipReach = (tip: Tip) => Math.max(0, tip.width / 2 - 14);
+
+/** Étiquette dont le milieu est en `x` et le haut en `y`. */
+function tipAt(tip: Tip, x: number, y: number, down: boolean): TipSpot {
+  const reach = tipReach(tip);
+  return { x: x - tip.width / 2, y, aim: Math.max(-reach, Math.min(reach, tip.u - x)), down };
+}
+
+/** Place habituelle : au-dessus du point ou dessous, au milieu, sauf au bord de l'écran. */
+const usualTip = (tip: Tip, down: boolean, lift: number, width: number) =>
+  tipAt(tip, keepInside(tip.u, tip.width / 2, width), down ? tip.v + TIP_DROP : tip.v - lift - tip.height, down);
+
+/**
+ * La place habituelle, sinon la plus proche du même côté du point qui soit entière à `gap` px de `blocked` : l'étiquette
+ * glisse de côté tant que sa pointe reste sur le point, ou s'en éloigne tout droit. Null sans place.
+ */
+function tipSpot(tip: Tip, down: boolean, lift: number, width: number, height: number, blocked: readonly Rect[], gap: number): TipSpot | null {
+  const start = usualTip(tip, down, lift, width), half = tip.width / 2, mid = start.x + half, usual = start.y, reach = tipReach(tip);
+  const clear = (x: number, y: number) => x - half >= 4 && x + half <= width - 4 && y >= 4 && y + tip.height <= height - 4
+    && !blocked.some((b) => overlaps(b, { x: x - half - gap, y: y - gap, width: tip.width + 2 * gap, height: tip.height + 2 * gap }));
+  if (clear(mid, usual)) return start;
+  const xs = [mid], ys = [usual];
+  for (const b of blocked) {
+    xs.push(b.x - half - gap - 0.01, b.x + b.width + half + gap + 0.01);
+    ys.push(down ? b.y + b.height + gap + 0.01 : b.y - tip.height - gap - 0.01);
+  }
+  let best: TipSpot | null = null, least = Infinity;
+  for (const y of ys) {
+    const away = down ? y - usual : usual - y;
+    if (away < 0 || away > TIP_SHIFT) continue;
+    for (const x of xs) {
+      const far = away + Math.abs(x - mid);
+      if (far < least && (x === mid || Math.abs(x - tip.u) <= reach) && clear(x, y)) { best = tipAt(tip, x, y, down); least = far; }
+    }
+  }
+  return best;
+}
+
+/**
+ * Pose une ou deux étiquettes de repère sans qu'elles se touchent, hors de l'interface (`blocked`) et des bords de l'écran.
+ * Deux voisines : la plus basse sous son point. Sans place dessous (barre du bas), toutes deux au-dessus, la plus basse contre
+ * les personnages ; sans place au-dessus, l'inverse. Aucune ne couvre le point de l'autre. `last` : places de l'image
+ * d'avant ; changer de côté demande 8 px de plus, sinon une étiquette sauterait sous un doigt qui tremble.
+ */
+export function placeTips(tips: readonly Tip[], lift: number, width: number, height: number, blocked: readonly Rect[], last: TipSpots | null): TipSpots {
+  // Au bord de l'écran, elles se rapprochent : leur milieu compte, pas leur point.
+  const [a, b] = tips.map((tip) => ({ ...tip, u: keepInside(tip.u, tip.width / 2, width) }));
+  const below = b ? tipBelow(a, b, last?.below ?? -1) : -1;
+  // Une place forcée n'est pas un choix à garder : elle ferait alterner deux réponses, une image sur deux.
+  const kept = last?.forced ? null : last;
+  const gap = (i: number, down: boolean) => (kept?.spots[i]?.down ?? down) === down ? 4 : 12;
+  const at = (i: number, down: boolean, others: readonly Rect[] = []) => tipSpot(tips[i], down, lift, width, height, [...blocked, ...others], gap(i, down));
+  const usual = (i: number, down: boolean) => usualTip(tips[i], down, lift, width);
+  const box = (i: number, { x, y }: TipSpot): Rect => ({ x, y, width: tips[i].width, height: tips[i].height });
+  if (below < 0) {
+    const spots: TipSpot[] = [];
+    let forced = false;
+    tips.forEach((_, i) => {
+      // La place habituelle de l'autre lui est gardée : il pourrait n'en avoir aucune.
+      const others = tips.flatMap((_, j) => j === i ? [] : [box(j, spots[j] ?? usual(j, false))]);
+      const spot = at(i, false, others) ?? at(i, true, others);
+      forced ||= !spot;
+      spots.push(spot ?? usual(i, false));
+    });
+    return { below, spots, forced };
+  }
+  const above = 1 - below, pair = (low: TipSpot, high: TipSpot) => ({ below, spots: below ? [high, low] : [low, high] });
+  // Ce que montre un repère : le personnage sous l'étiquette, ou le point au sol.
+  const shown = (i: number): Rect => ({ x: tips[i].u - 10, y: tips[i].v - lift + 4, width: 20, height: lift + 12 });
+  const low = at(below, true), high = at(above, false);
+  if (low && high) return pair(low, high);
+  for (const [near, down] of [[below, false], [above, true]] as const) {
+    const first = at(near, down, [shown(1 - near)]), second = first && at(1 - near, down, [box(near, first)]);
+    if (first && second) return near === below ? pair(first, second) : pair(second, first);
+  }
+  // L'autre est hors de l'écran ou caché : celui-ci garde ce qu'il peut.
+  const top = high ?? usual(above, false);
+  return { ...pair(low ?? at(below, false, [box(above, top)]) ?? usual(below, true), top), forced: true };
 }
 
 /** Zoom qui garde un tracé (couples x, y) autour de sa cible dans `view` cases (vue au zoom 1), sans dépasser `max`. */

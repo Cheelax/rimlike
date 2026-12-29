@@ -39,7 +39,7 @@ export function open(width = 1440, height = 900, blocked: readonly Rect[] = []) 
     (renderer as unknown as { clock: number }).clock += 1 / 60;
     renderer.syncPawns(cur, prev, alpha, 0);
   };
-  return { renderer, camera, views, markers, markerMaterials, root, rings, target, crate, common, markerGeometry, draw, show: (...all: Being[]) => draw(pawns(all), animals(all)) };
+  return { width, height, renderer, camera, views, markers, markerMaterials, root, rings, target, crate, common, markerGeometry, draw, show: (...all: Being[]) => draw(pawns(all), animals(all)) };
 }
 
 type Point = readonly [x: number, y: number];
