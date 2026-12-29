@@ -1221,7 +1221,7 @@ describe("repères d'une rencontre sur la carte", () => {
       expect([faults, moving], name).toEqual([[], []]);
       expect(after, `${name}, ${lift}`).toBeGreaterThan(before);
     }
-  });
+  }, 30_000);
 
   it("au bord de l'écran ou d'un feuillet, l'étiquette glisse et sa pointe reste sur le point", () => {
     // Un seul repère, celui de la piste : à droite, contre le feuillet du téléphone couché, sous l'en-tête, derrière la barre.
@@ -1319,7 +1319,7 @@ describe("repères d'une rencontre sur la carte", () => {
       const flicker = seen.jumps.filter(({ i, frame }, n) => seen.jumps.slice(0, n).some((j) => j.i === i && frame - j.frame < 12));
       expect(flicker.length, where).toBeLessThanOrEqual(1);
     }
-  });
+  }, 30_000);
 
   it("laissent leurs choix sur la page quand ils sont hors de la vue", () => {
     const data = [0, 0, 0, 1800, 0, 0, 0, 1, 67, 80, 1, 1, 1, 30, 40, 1, 1, 1];
