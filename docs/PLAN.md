@@ -670,6 +670,15 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-29 — **Aux retrouvailles, chaque étiquette mène à son colon et ne couvre
+  plus un nom.** Les étiquettes « ✦ Victor » et « ✦ Zoe » ignoraient les noms de la
+  carte, et en cachaient un ou son trait à 390 px comme au bureau. Les noms les
+  évitent maintenant, calculées dans la même image, et s'effacent sans place :
+  l'étiquette dit déjà le prénom. Empilées, la pointe de l'une tombait sur
+  l'autre. Elles se placent côte à côte ou en laissant ce passage libre, et un
+  trait relie à son colon celle qui s'est écartée. Elles suivent le colon dessiné,
+  et non sa case, qui avait jusqu'à une case d'écart en marche. Écarté : déplacer
+  la caméra, ou retirer les noms de la carte pendant toute la rencontre.
 - 2026-12-29 — **Les repères des rencontres évitent l'interface.** Au bout de
   « Après le combat », Zoe et Victor sont côte à côte juste au-dessus de la barre
   du bas : le nom de Zoe, posé sous son point pour ne pas toucher celui de

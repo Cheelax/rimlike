@@ -1,7 +1,7 @@
 /** Un nom ne cache pas la tête d'un colon : à 390 px, celui de Mathis en couvrait deux dès l'ouverture d'une partie. */
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { overlaps, type Rect } from "../src/framing";
+import { cross, drawnBox, over, overlaps, placeTips, type Rect, type TipSpots } from "../src/framing";
 import { NOTE_WIDTH, noteFoot, type Side } from "../src/render/annotations";
 import { PAWN_FLAGS } from "../src/render/Renderer";
 import { FACTION } from "../src/render/terrain";
@@ -246,6 +246,69 @@ describe("grande colonie au bureau", () => {
     vi.stubGlobal("document", { querySelector: () => ({ scrollWidth: 1600, clientWidth: 1224 }), querySelectorAll: (s: string) => find(s).map((r) => ({ getBoundingClientRect: () => r })) });
     expect(under(hudRects(), 60.5)).toEqual([0, 12]);
     for (let z = 59; z <= 66; z += 0.25) expect(under(hudRects(), z)[0], String(z)).toBe(0);
+  });
+});
+
+describe("retrouvailles", () => {
+  const screens = { debout: [390, 844, PHONE], bureau: [1440, 900, DESK], couché: [844, 390, [box(8, 8, 828, 50), box(492, 62, 344, 270), box(8, 336, 828, 48)]], étroit: [667, 390, [box(8, 8, 651, 50), box(330, 62, 329, 270), box(8, 336, 651, 48)]] } as const;
+  /** Les étiquettes « ✦ Victor » et « ✦ Zoe », posées comme par `Markers` pendant que le rendu place les noms. */
+  const meet = ({ renderer, width, height }: Scene) => {
+    let last: TipSpots | null = null;
+    return () => {
+      const tile = renderer.tilePx;
+      const tips = [1, 2].map((id, i) => { const [u, v] = renderer.pawnPoint(id)!; return { u, v, width: [81, 67][i], height: 33, shown: drawnBox(u, v - 0.4 * tile, tile, [0, 0]) }; });
+      last = placeTips(tips, 54, width, height, renderer.blocked, last);
+      return last.spots.filter((spot) => spot !== null);
+    };
+  };
+  const covered = (scene: Scene, tips: ReturnType<ReturnType<typeof meet>>) => read(scene).notes.filter(({ box: note, line }) => {
+    const mark = [line[0][0], line[0][1], line[100][0], line[100][1]] as const;
+    return tips.some((tip) => overlaps(tip.box, note) || over(mark, tip.box) || over(tip.line, note) || cross(mark, tip.line));
+  }).length;
+
+  it("aucune étiquette ne couvre un nom ni son trait, en marche comme aux bords, et les noms reviennent après", () => {
+    for (const [name, [width, height, hud]] of Object.entries(screens)) {
+      let before = 0, after = 0, names = 0;
+      for (const zoom of [1.65, 3]) for (const turns of [0, 1, 2, 3]) {
+        const scene = open(width, height, hud), tips = meet(scene);
+        for (let step = 0; step < 60; step++) {
+          // Le duo passe par le milieu et les quatre bords, Victor finit de le rejoindre, un troisième colon est à deux cases.
+          const turn = step / 60 * 2 * Math.PI, left = Math.max(0, 1 - step / 30) * 4, far = zoom > 2 ? 0.5 : 1;
+          look(scene, 60 + 9 * far * Math.cos(turn), 60 + 14 * far * Math.sin(turn), zoom, turns);
+          const all = colonists([[59 - left, 59 - left / 2], [60, 60], [62, 60]]);
+          scene.renderer.tips = () => [];
+          scene.show(...all);
+          // Témoin : les noms placés sans les étiquettes, comme avant.
+          before += covered(scene, tips());
+          scene.renderer.tips = tips;
+          scene.show(...all);
+          after += covered(scene, tips());
+          names += read(scene).names.size;
+        }
+      }
+      expect(before, name).toBeGreaterThan(10);
+      expect(after, name).toBe(0);
+      expect(names, name).toBeGreaterThan(100);
+    }
+    const scene = look(open(...screens.bureau), 60, 60), all = colonists([[59, 59], [60, 60], [62, 60]]);
+    scene.show(...all);
+    const free = read(scene).names.size;
+    scene.renderer.tips = meet(scene);
+    scene.show(...all);
+    scene.renderer.tips = () => [];
+    for (let i = 0; i < 40; i++) scene.show(...all);
+    expect(read(scene).names.size).toBe(free);
+  });
+
+  it("l'étiquette suit le colon là où il est dessiné, entre deux cases", () => {
+    const scene = look(open(...screens.debout), 60, 60);
+    expect(scene.renderer.pawnPoint(1)).toBeUndefined();
+    const at = (x: number) => { scene.show(...colonists([[x, 60]])); return scene.renderer.pawnPoint(1)!; };
+    const [from, half, to] = [at(60), at(60.5), at(61)];
+    expect(half[0]).toBeCloseTo((from[0] + to[0]) / 2, 6);
+    expect(to[0] - from[0]).toBeCloseTo(scene.renderer.tilePx, 6);
+    // Même point que celui de la case, une fois arrivé.
+    expect(to).toEqual(scene.renderer.starPoint(60, 59.5).map((v) => expect.closeTo(v, 6)));
   });
 });
 

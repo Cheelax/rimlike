@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { overlaps, type Rect, START_ZOOM } from "../src/framing";
-import { NOTE_HEIGHT, NOTE_WIDTH, type Placed, placeNote } from "../src/render/annotations";
+import { overlaps, type Placed, type Rect, START_ZOOM } from "../src/framing";
+import { NOTE_HEIGHT, NOTE_WIDTH, placeNote } from "../src/render/annotations";
 import { Renderer } from "../src/render/Renderer";
 
 it("évite les bords et déplace les étiquettes qui se chevauchent", () => {
@@ -37,6 +37,21 @@ it("un trait ne coupe ni un autre trait, ni un cartouche, ni la tête d'un colon
   expect(placeNote(320, 300, 800, 600, [], 0, [], crowd)).toBe("right");
   // Même une place déjà tenue.
   expect(placeNote(320, 300, 800, 600, [], 0, [], { ...crowd, kept: "left", hold: true })).toBeNull();
+});
+
+it("un nom cède sa place, même tenue, à une étiquette de rencontre et à son trait", () => {
+  const rect = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height });
+  const away = rect(700, 500, 60, 33), off = [700, 533, 700, 540] as const;
+  const place = (box: Rect, line: Placed["line"], kept?: "left") => placeNote(320, 300, 800, 600, [], 0, [], { people: [], own: 1, kept, hold: !!kept, tips: [{ box, line }] });
+  // Porteur en 320, 300 : à gauche, cartouche de 179 à 285 en largeur, trait de 317, 297 à 283, 265.
+  expect(place(away, off)).toBe("left");
+  expect(place(rect(200, 200, 60, 40), off)).toBe("right");
+  // Étiquette sur le trait seul, trait de l'étiquette sur le cartouche, puis deux traits qui se coupent.
+  expect(place(rect(292, 270, 16, 14), off)).toBe("right");
+  expect(place(away, [230, 200, 230, 330])).toBe("right");
+  expect(place(away, [283, 297, 317, 270])).toBe("right");
+  expect(place(rect(200, 200, 60, 40), off, "left")).toBeNull();
+  expect(place(away, off, "left")).toBe("left");
 });
 
 describe("pillard observé à 390 × 844", () => {

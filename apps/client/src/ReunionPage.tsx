@@ -8,13 +8,13 @@ export function ReunionPage({ data, notes, renderer, sent, order, fold, album }:
   data: number[]; notes: Record<string, string[]>; renderer: RefObject<Renderer | null>;
   order: (choice: number) => void; fold: () => void; album: () => void;
 }) {
-  const [phase, , , left, elapsed, x, y, mx, my] = data;
+  const [phase, patientId, medicId, left, elapsed, x, y, mx, my] = data;
   const patient = notes.patient?.[0], medic = notes.medic?.[0];
   const focus = (a: number, b: number) => renderer.current?.frameOn(a + .5, b + .5, 2);
   return <>
     {phase < 2 && data.length === 9 && <Markers renderer={renderer} lift={54} marks={[
-      { x: x - .5, y, label: patient, active: true, select: () => focus(x, y) },
-      { x: mx - .5, y: my, label: medic, active: false, select: () => focus(mx, my) },
+      { x: x - .5, y, pawn: patientId, label: patient, active: true, select: () => focus(x, y) },
+      { x: mx - .5, y: my, pawn: medicId, label: medic, active: false, select: () => focus(mx, my) },
     ]} />}
     <aside className="first-steps beacon-page basket-page star-page" data-open="true" aria-label="Après le combat">
       <div className="first-steps-heading"><strong>Après le combat</strong>

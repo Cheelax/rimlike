@@ -1,39 +1,55 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { placeTips, type TipSpots } from "./framing";
+import { drawnBox, placeTips, type TipSpots } from "./framing";
 import type { Renderer } from "./render/Renderer";
 import "./stars.css";
 
 const labels = ["Près du camp", "Horizon dégagé"];
 const seconds = (ticks: number) => (ticks / 60).toFixed(1).replace(".", ",");
 
-/** Un lieu ou un colon montré sur la carte. */
-export interface Mark { readonly x: number; readonly y: number; readonly label: string; readonly active: boolean; readonly select: () => void }
+/** Un lieu ou un colon montré sur la carte. `pawn` : son numéro, l'étiquette le suit là où il est dessiné, pas case par case. */
+export interface Mark { readonly x: number; readonly y: number; readonly pawn?: number; readonly label: string; readonly active: boolean; readonly select: () => void }
 
 /** Un ou deux repères, posés ensemble, hors de l'interface et des bords (`placeTips`). */
 export function Markers({ renderer, marks, lift = 0 }: { renderer: RefObject<Renderer | null>; marks: readonly Mark[]; lift?: number }) {
   const group = useRef<HTMLDivElement>(null), latest = useRef(marks);
   latest.current = marks;
   useEffect(() => {
-    let frame = 0, last: TipSpots | null = null;
+    let frame = 0, last: TipSpots | null = null, sizes: { width: number; height: number }[] = [];
+    const place = () => {
+      const view = renderer.current, marks = latest.current;
+      if (!view || sizes.length !== marks.length) return [];
+      const tile = view.tilePx;
+      const tips = marks.map(({ x, y, pawn }, i) => {
+        const [u, v] = pawn !== undefined && view.pawnPoint(pawn) || view.starPoint(x, y);
+        return { u, v, ...sizes[i], shown: pawn === undefined ? { x: u - 6, y: v - 6, width: 12, height: 12 } : drawnBox(u, v - 0.4 * tile, tile, [0, 0]) };
+      });
+      last = placeTips(tips, lift, window.innerWidth, window.innerHeight, view.blocked, last);
+      return last.spots.filter((spot) => spot !== null);
+    };
     const project = () => {
-      const view = renderer.current;
-      if (view && group.current) {
-        const buttons = [...group.current.querySelectorAll("button")];
-        const tips = latest.current.map(({ x, y }, i) => {
-          const [u, v] = view.starPoint(x, y);
-          return { u, v, width: buttons[i].offsetWidth, height: buttons[i].offsetHeight };
-        });
-        last = placeTips(tips, lift, window.innerWidth, window.innerHeight, view.blocked, last);
-        last.spots.forEach(({ x, y, aim, down }, i) => {
-          buttons[i].toggleAttribute("data-below", down);
-          buttons[i].style.transform = `translate(${x}px,${y}px)`;
-          buttons[i].style.setProperty("--aim", aim + "px");
-        });
-      }
+      const buttons = [...group.current?.querySelectorAll("button") ?? []];
+      sizes = buttons.map(({ offsetWidth: width, offsetHeight: height }) => ({ width, height }));
+      // Le rendu les redemande à chaque image, avant de placer les noms.
+      if (renderer.current) renderer.current.tips = place;
+      place();
+      last?.spots.forEach((spot, i) => {
+        const { style } = buttons[i];
+        style.visibility = spot ? "" : "hidden";
+        if (!spot) return;
+        const { box, aim, down, stem, line: [x, y, toX, toY] } = spot;
+        buttons[i].toggleAttribute("data-below", down);
+        style.transform = `translate(${box.x}px,${box.y}px)`;
+        style.setProperty("--aim", aim + "px");
+        style.setProperty("--stem", (stem ? Math.hypot(toX - x, toY - y) : 0) + "px");
+        style.setProperty("--lean", Math.atan2(x - toX, toY - y) + "rad");
+      });
       frame = requestAnimationFrame(project);
     };
     project();
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(frame);
+      if (renderer.current?.tips === place) renderer.current.tips = () => [];
+    };
   }, [renderer, lift]);
   return <div ref={group}>
     {marks.map(({ label, active, select }, i) => <button key={i} className="star-marker" aria-pressed={active} onClick={select}>✦ {label}</button>)}

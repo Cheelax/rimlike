@@ -271,6 +271,7 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   d'un colon, même à une place déjà tenue : on lirait le nom du voisin. Les colons d'une leçon, des étoiles ou de la piste se placent en premier, sous ces mêmes règles. Seul le
   pillard observé, sans portrait, garde son nom dans tous les cas. Un nom garde sa place tant qu'elle convient, et ne revient pas avant 0,6 s réelle (`NOTE_RETURN`) : ne pas choisir
   la place à neuf à chaque image, il clignoterait dans une foule en marche. Un nom resté sans place essaie alors chacune avant les autres, retenue si plus de noms tiennent.
+  Un nom cède toujours, même à sa place, devant une étiquette de rencontre et son trait (`Renderer.tips`), que rien ne déplace en retour.
   `resetMeals` oublie les places d'une autre partie. `hudRects` ne voit pas les noms : juger une tête cachée ou un trait trompeur sur la capture, ou par `test/scene.ts::read`.
 - `ui/StatusBar.tsx` porte les étiquettes du bas. Sous 760 px la rangée défile : l'urgence
   vitale passe par `alarm`, sa propre ligne, et les autres alertes par `alerts`, en tête.
@@ -382,8 +383,11 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   alors toute l'interface. Un élément posé d'après la carte est donc fixe, ou borné à la fenêtre comme la note verte (`keepInside`).
   Les repères d'une page passent par un seul `Markers`, qui les pose ensemble (`framing.ts::placeTips`) hors de ce que les noms évitent
   (`Renderer.blocked`) et des bords. Si leurs étiquettes se touchent, la plus basse se met sous son point. Sans place dessous, elles
-  s'empilent au-dessus, dans l'ordre de leurs points. Une étiquette ne s'écarte de côté que tant que sa pointe (`--aim`) reste sur son point,
-  et ne s'éloigne pas de plus de 80 px : au-delà, on ne sait plus à qui elle est. Elle peut donc encore être couverte, en partie ou en entier.
+  se mettent toutes deux au-dessus, côte à côte ou l'une plus haut, en laissant libre le passage de l'autre vers son point. Écartée de sa place, une étiquette
+  y est reliée par un trait (`--stem`, `--lean`), qui ne passe ni sur l'autre étiquette ni sur son colon. Elle ne s'éloigne pas de plus de 80 px : au-delà,
+  on ne sait plus à qui elle est. Elle peut donc encore être couverte, ou s'effacer si elle gênerait l'autre, comme quand son point est hors de l'écran.
+  Les places de l'image d'avant sont gardées tant qu'une disposition nettement meilleure n'a pas 8 px de marge : ne pas les choisir à neuf à chaque image.
+  Un repère qui désigne un colon donne son numéro (`Mark.pawn`) : il le suit là où il est dessiné, pas case par case.
   Le fond de survol des feuillets reste sous `@media (hover: hover)` : au doigt, il colle après l'appui.
 - Phrases de secours : `aidTiming.ts::aidPhrase`. Un prénom n'y suit jamais « de » ni « que »
   (« l'ordre donné à Antoine »), faute d'élision dans le client. En solo sans survivant (`colonyLost`,

@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ColonistBar } from "../src/ColonistBar";
 import { CHOICE, ENDED, frontSheet, heldSheet, type SheetId } from "../src/encounters";
-import { overlaps, placeTips, type Rect, type Tip, TIP_DROP, type TipSpots } from "../src/framing";
+import { cross, drawnBox, over, overlaps, placeTips, type Rect, type Tip, TIP_DROP, type TipSpots } from "../src/framing";
 import { StarPage } from "../src/StarPage";
 import { TradePanel } from "../src/TradePanel";
 import { StockPanel } from "../src/ui/StockPanel";
@@ -1052,12 +1052,21 @@ describe("repères d'une rencontre sur la carte", () => {
 
   /** « Près du camp » et « Horizon dégagé », ou deux prénoms, posés comme par `Markers`. */
   const marks = (scene: ReturnType<typeof open>, at: readonly (readonly [number, number])[], lift: number, last: TipSpots | null = null) => {
-    const tips = at.map(([x, y], i) => { const [u, v] = scene.renderer.starPoint(x, y); return { u, v, width: [137, 151][i], height: 33 }; });
+    const tips = at.map(([x, y], i) => { const [u, v] = scene.renderer.starPoint(x, y); return tip(u, v, [137, 151][i], lift && scene.renderer.tilePx); });
     const placed = placeTips(tips, lift, scene.width, scene.height, [], last);
     const above = tips.map(({ u, v, width, height }) => ({ x: u - width / 2, y: v - lift - height, width, height }));
-    return { placed, below: placed.below, tips, above, shown: boxes(tips, placed) };
+    return { placed, below: placed.below, tips, above, shown: boxes(placed) };
   };
-  const boxes = (tips: readonly Tip[], { spots }: TipSpots): Rect[] => spots.map(({ x, y }, i) => ({ x, y, width: tips[i].width, height: tips[i].height }));
+  /** Point, étiquette, et ce qu'elle montre : un colon si `tile` donne la taille d'une case, sinon un lieu. */
+  const tip = (u: number, v: number, width: number, tile = 0): Tip => ({ u, v, width, height: 33, shown: tile ? drawnBox(u, v - 0.4 * tile, tile, [0, 0]) : box(u - 6, v - 6, 12, 12) });
+  /** Cadres posés, hors de tout écran pour une étiquette effacée. */
+  const boxes = ({ spots }: TipSpots): Rect[] => spots.map((spot, i) => spot?.box ?? box(-9999 * (i + 1), 0, 0, 0));
+  const box = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height });
+  /** Ce qui trompe : cadres qui se touchent, trait ou pointe sur l'autre étiquette ou sur ce qu'elle montre, traits croisés. */
+  const wrong = (tips: readonly Tip[], { spots: [a, b] }: TipSpots): string[] => !a || !b ? [] : [
+    overlaps(a.box, b.box) && "cadres", (over(a.line, b.box) || over(b.line, a.box)) && "trait sur l'autre", cross(a.line, b.line) && "traits croisés",
+    (overlaps(a.box, tips[1].shown) || overlaps(b.box, tips[0].shown) || over(a.line, tips[1].shown) || over(b.line, tips[0].shown)) && "colon couvert",
+  ].filter((fault) => fault !== false);
 
   it("deux repères proches se lisent tous les deux, sur chaque écran et chaque orientation", () => {
     const view = (width: number, height: number, z: number, zoom = 1.65, turns = 0) => {
@@ -1116,9 +1125,16 @@ describe("repères d'une rencontre sur la carte", () => {
     expect(page).toContain('setProperty("--aim", aim + "px")');
     expect(stars).toContain("left: calc(50% + var(--aim, 0px));");
     expect(page).toContain("placeTips(tips, lift, window.innerWidth, window.innerHeight, view.blocked, last)");
+    // Écartée de sa place, un trait la relie à ce qu'elle montre, sans prendre l'appui de la carte.
+    expect(stars).toMatch(/\.star-marker::before \{[^}]*pointer-events: none;[^}]*height: var\(--stem, 0px\);[^}]*rotate\(var\(--lean, 0rad\)\)/);
+    expect(page).toContain('setProperty("--stem", (stem ? Math.hypot(toX - x, toY - y) : 0) + "px")');
+    // Le rendu les demande à chaque image avant de placer les noms, et les oublie avec la page.
+    expect(page).toContain("renderer.current.tips = place;");
+    expect(page).toContain("renderer.current.tips = () => [];");
+    const reunion = readFileSync(new URL("../src/ReunionPage.tsx", import.meta.url), "utf8");
+    expect([reunion.includes("pawn: patientId, label: patient"), reunion.includes("pawn: medicId, label: medic")]).toEqual([true, true]);
   });
 
-  const box = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height });
   /** Interface relevée sur les captures, page de rencontre ouverte. Largeur, hauteur, éléments, puis une case en px. */
   const screens: Record<string, readonly [number, number, readonly Rect[], number]> = {
     debout: [390, 844, [box(9, 9, 372, 93), box(9, 107, 372, 43), box(12, 155, 369, 269), box(9, 779, 372, 56), box(304, 705, 78, 57), box(10, 733, 60, 29)], 21],
@@ -1126,46 +1142,77 @@ describe("repères d'une rencontre sur la carte", () => {
     étroit: [667, 390, [box(8, 8, 651, 50), box(330, 62, 329, 270), box(8, 336, 651, 48)], 21],
     bureau: [1440, 900, [box(17, 13, 802, 66), box(17, 89, 662, 32), box(17, 139, 473, 49), box(17, 200, 364, 228), box(1345, 19, 72, 74), box(20, 776, 60, 28), box(286, 828, 868, 57), box(1312, 668, 112, 136)], 45],
   };
-  const tip = (u: number, v: number, width: number): Tip => ({ u, v, width, height: 33 });
   const whole = (b: Rect, [width, height, hud]: typeof screens[string]) =>
     b.x >= 0 && b.y >= 0 && b.x + b.width <= width && b.y + b.height <= height && !hud.some((h) => overlaps(h, b));
 
   it("Zoe et Victor se lisent au-dessus de la barre du bas, qui cachait Zoe sous son point", () => {
     // Points et largeurs des captures, vue par défaut, Victor arrivé à une case de Zoe.
-    for (const [name, victor, zoe] of [["debout", tip(165.5, 798, 81), tip(186.5, 816, 67)], ["bureau", tip(793.5, 759, 81), tip(838.5, 795, 67)]] as const) {
+    for (const [name, victor, zoe] of [["debout", tip(165.5, 798, 81, 21), tip(186.5, 816, 67, 21)], ["bureau", tip(793.5, 759, 81, 45), tip(838.5, 795, 67, 45)]] as const) {
       const [width, height, hud] = screens[name], tips = [victor, zoe];
       const free = placeTips(tips, 54, width, height * 2, [], null);
       // Sans barre ni bord, Zoe resterait dessous : c'est là que la barre la couvrait.
-      expect(free.spots.map((s) => s.down), name).toEqual([false, true]);
-      expect(whole(boxes(tips, free)[1], screens[name]), name).toBe(false);
-      const placed = placeTips(tips, 54, width, height, hud, null), shown = boxes(tips, placed);
-      expect(placed.spots.map((s) => s.down), name).toEqual([false, false]);
+      expect(free.spots.map((s) => s?.down), name).toEqual([false, true]);
+      expect(whole(boxes(free)[1], screens[name]), name).toBe(false);
+      const placed = placeTips(tips, 54, width, height, hud, null), shown = boxes(placed);
+      expect(placed.spots.map((s) => s?.down), name).toEqual([false, false]);
       expect(shown.map((b) => whole(b, screens[name])), name).toEqual([true, true]);
       expect(overlaps(shown[0], shown[1]), name).toBe(false);
-      // Victor, plus haut sur la carte, garde le nom du haut. Celui de Zoe ne couvre pas son corps, et chaque pointe est sur son point.
+      // Victor, plus haut sur la carte, garde le nom du haut. Celui de Zoe ne couvre pas son corps, et chaque pointe est sur son point, à 3 px près.
       expect(shown[0].y, name).toBeLessThan(shown[1].y);
-      expect(overlaps(shown[1], box(victor.u - 10, victor.v - 46, 20, 46)), name).toBe(false);
-      placed.spots.forEach((s, i) => expect(s.x + tips[i].width / 2 + s.aim, name).toBeCloseTo(tips[i].u, 6));
+      expect(wrong(tips, placed), name).toEqual([]);
+      placed.spots.forEach((s, i) => expect(Math.abs(s!.line[2] - tips[i].u), name).toBeLessThan(4));
     }
+  });
+
+  it("empilées, chaque étiquette mène à son colon sans que sa pointe tombe sur l'autre", () => {
+    // Relevés des captures : nom, taille d'une case, Victor, Zoe. Ouverture, « Voir le duo », bords, page dépliée.
+    const pairs = [["debout", 21, 165.5, 798, 186.5, 816], ["debout", 52.75, 169, 554, 221, 597], ["debout", 21, 19, 731, 40, 748], ["debout", 21, 174, 438, 195, 455],
+      ["couché", 24.4, 226, 184, 250, 204], ["couché", 13.4, 226, 184, 239, 195], ["étroit", 24.4, 226, 184, 250, 204],
+      ["bureau", 45, 793.5, 759, 838.5, 795], ["bureau", 56.25, 692, 424, 748, 470], ["bureau", 45, 5, 753, 50, 790]] as const;
+    const old: string[] = [];
+    for (const [name, tile, u, v, toU, toV] of pairs) {
+      const [width, height, hud] = screens[name], tips = [tip(u, v, 81, tile), tip(toU, toV, 67, tile)], placed = placeTips(tips, 54, width, height, hud, null), where = `${name} ${u} ${v}`;
+      expect(boxes(placed).map((b) => whole(b, screens[name])), where).toEqual([true, true]);
+      expect(wrong(tips, placed), where).toEqual([]);
+      // Le trait, ou la pointe, arrive sur la largeur de son colon.
+      placed.spots.forEach((s, i) => expect(Math.abs(s!.line[2] - tips[i].u), where).toBeLessThan(tips[i].shown.width / 2 + 3));
+      // Témoin : toutes deux au-dessus, l'une sur l'autre, la pointe du haut tombait sur celle du bas.
+      if (over([u, toV - 54 - 33 - 4, u, toV - 54 - 33 + 3], box(toU - 33.5, toV - 54 - 33, 67, 33))) old.push(where);
+    }
+    expect(old.length).toBeGreaterThan(5);
+    // Deux points confondus : l'une dessus, l'autre dessous.
+    const one = [tip(300, 180, 81, 24), tip(300, 180, 67, 24)], [width, height, hud] = screens.couché;
+    expect(placeTips(one, 54, width, height, hud, null).spots.map((s) => s?.down)).toEqual([false, true]);
+  });
+
+  it("celle dont le colon est hors de l'écran s'efface devant l'autre", () => {
+    const [width, height, hud] = screens.debout, tips = [tip(-11, 700, 81, 21), tip(10, 717, 67, 21)], { spots: [victor, zoe] } = placeTips(tips, 54, width, height, hud, null);
+    expect(victor).toBeNull();
+    expect(whole(zoe!.box, screens.debout)).toBe(true);
+    // Zoe seule à l'écran : son trait va jusqu'à elle.
+    expect(Math.abs(zoe!.line[2] - 10)).toBeLessThan(11);
   });
 
   it("près de l'interface et des bords, deux étiquettes ne se touchent jamais et ne perdent pas une place visible", () => {
     for (const [name, screen] of Object.entries(screens)) for (const [lift, first, second] of [[54, 81, 67], [54, 130, 67], [0, 137, 151]]) {
       const [width, height, hud, tile] = screen;
-      const touching: string[] = [], moving: string[] = [];
+      const faults: string[] = [], moving: string[] = [];
       let before = 0, after = 0;
-      for (let v = 20; v < height; v += 23) for (let u = 5; u < width; u += 29) for (const dx of [-3, -1, 0, 1, 2, 5]) for (const dy of [-2, -1, 0, 1, 2]) {
-        const tips = [tip(u, v, first), tip(u + dx * tile, v + dy * tile * 0.819, second)], where = `${name}, ${lift}, ${u} ${v}, écart ${dx} ${dy}`;
-        const placed = placeTips(tips, lift, width, height, hud, null), shown = boxes(tips, placed);
-        if (overlaps(shown[0], shown[1])) touching.push(where);
+      for (let v = 20; v < height; v += 71) for (let u = 5; u < width; u += 89) for (const dx of [-3, -1, 0, 1, 2, 5]) for (const dy of [-2, -1, 0, 1, 2]) {
+        const tips = [tip(u, v, first, lift && tile), tip(u + dx * tile, v + dy * tile * 0.819, second, lift && tile)], where = `${name}, ${lift}, ${u} ${v}, écart ${dx} ${dy}`;
+        const placed = placeTips(tips, lift, width, height, hud, null), shown = boxes(placed);
+        // Les deux points sur la même case ne sont pas deux lieux.
+        const bad = dx || dy ? wrong(tips, placed) : [];
+        if (bad.length) faults.push(where + " : " + bad.join(", "));
         // Rien ne bouge tout seul : la même image redonne les mêmes places.
-        if (placeTips(tips, lift, width, height, hud, placed).spots.some(({ x, y }, i) => x !== shown[i].x || y !== shown[i].y)) moving.push(where);
+        const next = placeTips(tips, lift, width, height, hud, placed), after2 = boxes(placeTips(tips, lift, width, height, hud, next));
+        if (boxes(next).some(({ x, y }, i) => x !== after2[i].x || y !== after2[i].y)) moving.push(where);
         // Ce que donnait l'ancienne règle : la plus basse dessous, sans regarder l'interface.
         const old = tips.map((t, i) => box(t.u - t.width / 2, i === placed.below ? t.v + TIP_DROP : t.v - lift - t.height, t.width, t.height));
         before += old.filter((b) => whole(b, screen)).length;
         after += shown.filter((b) => whole(b, screen)).length;
       }
-      expect([touching, moving], name).toEqual([[], []]);
+      expect([faults, moving], name).toEqual([[], []]);
       expect(after, `${name}, ${lift}`).toBeGreaterThan(before);
     }
   });
@@ -1174,13 +1221,13 @@ describe("repères d'une rencontre sur la carte", () => {
     // Un seul repère, celui de la piste : à droite, contre le feuillet du téléphone couché, sous l'en-tête, derrière la barre.
     for (const [name, u, v, down] of [["debout", 365, 600, false], ["debout", 25, 600, false], ["couché", 450, 200, false], ["bureau", 600, 140, true], ["debout", 200, 805, false]] as const) {
       const [width, height, hud] = screens[name], one = [tip(u, v, 130)], { spots: [s] } = placeTips(one, 0, width, height, hud, null), where = `${name} ${u} ${v}`;
-      expect(whole(box(s.x, s.y, 130, 33), screens[name]), where).toBe(true);
-      expect(s.down, where).toBe(down);
-      expect(s.x + 65 + s.aim, where).toBeCloseTo(u, 6);
+      expect(whole(s!.box, screens[name]), where).toBe(true);
+      expect(s!.down, where).toBe(down);
+      expect(Math.abs(s!.line[2] - u), where).toBeLessThan(9);
     }
     // Lieu hors de la vue : l'étiquette sort avec lui, rien ne la retient à l'écran.
     const [width, height, hud] = screens.debout, { spots: [away] } = placeTips([tip(900, 600, 130)], 0, width, height, hud, null);
-    expect(away.x).toBeGreaterThan(width);
+    expect(away!.box.x).toBeGreaterThan(width);
   });
 
   it("au-dessus de la barre, un doigt qui tremble ne fait pas sauter les étiquettes", () => {
@@ -1188,8 +1235,8 @@ describe("repères d'une rencontre sur la carte", () => {
     const sides: string[] = [];
     let last: TipSpots | null = null;
     for (let v = 560; v <= 860; v++) for (const shake of [0, 4, 0]) {
-      last = placeTips([tip(165.5, v + shake, 81), tip(186.5, v + shake + 18, 67)], 54, width, height, hud, last);
-      const side = last.spots.map((s) => (s.down ? "dessous" : "dessus")).join(" ");
+      last = placeTips([tip(165.5, v + shake, 81, 21), tip(186.5, v + shake + 18, 67, 21)], 54, width, height, hud, last);
+      const side = last.spots.map((s) => (s?.down ? "dessous" : "dessus")).join(" ");
       if (side !== sides.at(-1)) sides.push(side);
     }
     expect(sides).toEqual(["dessus dessous", "dessus dessus"]);

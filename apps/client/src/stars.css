@@ -9,6 +9,9 @@
 .star-marker { position: fixed; top: 0; left: 0; z-index: 0; pointer-events: auto; border-radius: 12px; background: #152546; color: #ffebaf; border: 1px solid #e8c67e; padding: 5px 10px; box-shadow: 0 0 18px #f4be6580; }
 .star-marker::after { content: ""; display: block; position: absolute; bottom: -7px; left: calc(50% + var(--aim, 0px)); width: 10px; height: 10px; background: #ffe5a0; transform: translateX(-50%) rotate(45deg); }
 .star-marker[data-below]::after { top: -7px; bottom: auto; }
+/* Étiquette écartée de sa place : un trait la relie à ce qu'elle montre, sans prendre l'appui de la carte. */
+.star-marker::before { content: ""; pointer-events: none; position: absolute; top: 100%; left: calc(50% + var(--aim, 0px)); width: 3px; height: var(--stem, 0px); background: #ffe5a0; box-shadow: 0 0 0 1px #152546; transform-origin: top; transform: translateX(-50%) rotate(var(--lean, 0rad)); }
+.star-marker[data-below]::before { top: 0; }
 .star-marker[aria-pressed="true"] { background: #ffe5a0; color: #182948; }
 .meteor-sky { pointer-events: none; position: absolute; inset: 0 0 55%; background: linear-gradient(#071534e8, #12285388 55%, transparent); }
 .meteor-sky i { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: white; box-shadow: 0 0 6px #bdeaff; }

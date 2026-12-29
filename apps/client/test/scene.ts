@@ -19,7 +19,7 @@ export function open(width = 1440, height = 900, blocked: readonly Rect[] = []) 
   const color = () => new THREE.MeshBasicMaterial(), markerMaterials = { colony: color(), raider: color(), trader: color(), animal: color() };
   const markerGeometry = new THREE.RingGeometry(), rings: THREE.Mesh[] = [];
   const renderer = Object.assign(Object.create(Renderer.prototype), {
-    camera, viewportWidth: width, viewportHeight: height, azimuth: 0, targetAzimuth: 0, controls: { target, update: () => {} }, clearBand: () => null, blocked, observed: null, clock: 0,
+    camera, viewportWidth: width, viewportHeight: height, azimuth: 0, targetAzimuth: 0, controls: { target, update: () => {} }, clearBand: () => null, tips: () => [], blocked, observed: null, clock: 0,
     names: {}, nameTexture: () => null, nameTextures: new Map(), notePoint: new THREE.Vector3(), pawns: views, pawnRoot: root, markers, markerGeometry, markerMaterials,
     portraits: { region: (index: number, left = false) => {
       const key = `${index}:${left}`;

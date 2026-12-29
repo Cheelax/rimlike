@@ -1,13 +1,10 @@
 import * as THREE from "three";
-import type { Rect } from "../framing";
+import { cross, type Line, over, type Placed, type Rect } from "../framing";
 
 export const NOTE_WIDTH = 142;
 export const NOTE_HEIGHT = 75;
 export const SIDES = ["left", "right", "leftBelow", "rightBelow", "leftBeside", "rightBeside"] as const;
 export type Side = typeof SIDES[number];
-type Line = readonly [x: number, y: number, toX: number, toY: number];
-/** Un nom déjà placé : son cartouche et le trait qui le relie à son porteur. */
-export interface Placed { readonly box: Rect; readonly line: Line }
 /** Un personnage dessiné, corps et tête à l'écran. */
 export interface Person { readonly id: number; readonly body: Rect; readonly face: Rect; readonly colonist: boolean }
 interface Crowd {
@@ -19,22 +16,14 @@ interface Crowd {
   readonly hold?: boolean;
   /** Pillard observé, sans portrait à l'écran : son nom reste, même sur un visage si rien d'autre n'est libre. */
   readonly urgent?: boolean;
+  /** Étiquettes de rencontre, qui passent devant les noms. */
+  readonly tips?: readonly Placed[];
 }
 /** Écart demandé à une place neuve, pas à celle déjà tenue : un voisin qui la frôle ne fait pas aller et venir le nom. */
 const CLEARANCE = 4;
 /** Marge de chaque bord entre l'image d'une tête et son dessin, qui en occupe 82 %. */
 const MARGIN = 0.09;
 const near = (a: Rect, b: Rect, by: number) => a.x < b.x + b.width + by && b.x < a.x + a.width + by && a.y < b.y + b.height + by && b.y < a.y + a.height + by;
-/** Deux traits se coupent. */
-const cross = (a: Line, b: Line): boolean => {
-  const turn = ([x, y, toX, toY]: Line, u: number, v: number) => Math.sign((toX - x) * (v - y) - (toY - y) * (u - x));
-  return turn(a, b[0], b[1]) !== turn(a, b[2], b[3]) && turn(b, a[0], a[1]) !== turn(b, a[2], a[3]);
-};
-/** Un trait passe sur un rectangle : il en coupe une diagonale, ou l'un de ses bouts est dedans. */
-const over = (line: Line, { x, y, width, height }: Rect) => {
-  const inside = (u: number, v: number) => u > x && u < x + width && v > y && v < y + height;
-  return inside(line[0], line[1]) || inside(line[2], line[3]) || cross(line, [x, y, x + width, y + height]) || cross(line, [x, y + height, x + width, y]);
-};
 /** Un cartouche sans son ombre. */
 const card = ({ x, y }: Rect): Rect => ({ x: x + 1, y, width: 104, height: 40 });
 const shrink = ({ x, y, width, height }: Rect, by: number): Rect => ({ x: x + by, y: y + by, width: width - 2 * by, height: height - 2 * by });
@@ -43,16 +32,18 @@ const shrink = ({ x, y, width, height }: Rect, by: number): Rect => ({ x: x + by
  * puis à côté : d'abord sans toucher un personnage, sinon sans toucher le
  * visage d'un colon. Un trait ne coupe ni un autre nom, ni son trait, ni un
  * visage : on lirait le nom du voisin. Au-delà, l'étiquette est masquée : le
- * portrait donne déjà le nom. `blocked` : éléments de l'interface à ne pas recouvrir. */
+ * portrait donne déjà le nom. `blocked` : éléments de l'interface à ne pas recouvrir.
+ * `tips` : étiquettes de rencontre, dont ni le cadre ni le trait ne touchent un nom. */
 export function placeNote(x: number, y: number, width: number, height: number, used: Placed[], gap = 0, blocked: readonly Rect[] = [],
-  { people, own, kept, hold = false, urgent = false }: Crowd = { people: [], own: 0 }): Side | null {
+  { people, own, kept, hold = false, urgent = false, tips = [] }: Crowd = { people: [], own: 0 }): Side | null {
   if (x < 0 || x > width || y < 0 || y > height || used.length >= 32) return null;
   const [first, other] = x < width / 2 ? ["left", "right"] as const : ["right", "left"] as const;
   const sides: Side[] = hold ? [] : [first, other, `${first}Below`, `${other}Below`, `${first}Beside`, `${other}Beside`];
   if (kept) sides.unshift(kept);
-  const free = sides.map((side) => ({ side, box: noteBox(x, y, gap, side), line: noteLine(x, y, gap, side) })).filter(({ box }) =>
+  const free = sides.map((side) => ({ side, box: noteBox(x, y, gap, side), line: noteLine(x, y, gap, side) })).filter(({ side, box, line }) =>
     box.y >= 84 && box.y + 44 <= height - 76 && box.x >= 8 && box.x + 106 <= width - 8
-    && !used.some((u) => Math.abs(u.box.x - box.x) < 109 && Math.abs(u.box.y - box.y) < 43) && !blocked.some((b) => near(b, box, 0)));
+    && !used.some((u) => Math.abs(u.box.x - box.x) < 109 && Math.abs(u.box.y - box.y) < 43) && !blocked.some((b) => near(b, box, 0))
+    && !tips.some((t) => near(t.box, box, side === kept ? 0 : CLEARANCE) || over(line, t.box) || over(t.line, card(box)) || cross(line, t.line)));
   const clear = (part: "body" | "face") => free.find(({ side, box, line }) =>
     !used.some((u) => cross(u.line, line) || over(u.line, card(box)) || over(line, card(u.box)))
     && !people.some((p) => p.id !== own && ((part === "body" || p.colonist) && near(p[part], box, side === kept ? 0 : CLEARANCE)

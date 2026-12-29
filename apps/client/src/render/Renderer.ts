@@ -5,8 +5,8 @@ import { stackPlates } from "./stacks";
 import groveUrl from "./grove.webp";
 import soilUrl from "./soil.webp";
 import { Portraits, portraitIndex, Structures } from "./illustrations";
-import { bandShift, CAMERA_ELEVATION, drawnBox, freeSpot, MAX_ZOOM, MIN_ZOOM, sharedSpot, sideShift, standsClear, START_ZOOM, zoomAround, type ClearBand, type Group, type Rect, type View } from "../framing";
-import { hatch, NOTE_HEIGHT, NOTE_WIDTH, noteFoot, paintNote, type Person, type Placed, placeNote, type Side, SIDES } from "./annotations";
+import { bandShift, CAMERA_ELEVATION, drawnBox, freeSpot, MAX_ZOOM, MIN_ZOOM, sharedSpot, sideShift, standsClear, START_ZOOM, zoomAround, type ClearBand, type Group, type Placed, type Rect, type View } from "../framing";
+import { hatch, NOTE_HEIGHT, NOTE_WIDTH, noteFoot, paintNote, type Person, placeNote, type Side, SIDES } from "./annotations";
 import { Ground } from "./ground";
 import * as THREE from "three";
 import { MapControls } from "three/addons/controls/MapControls.js";
@@ -383,6 +383,17 @@ export class Renderer {
   starPoint(x: number, y: number) {
     const p = this.notePoint.set(x + 1, 0.1, y + .5).project(this.camera);
     return [(1 + p.x) * this.viewportWidth / 2, (1 - p.y) * this.viewportHeight / 2];
+  }
+
+  /** Comme `starPoint`, là où ce personnage est dessiné ; undefined s'il ne l'est pas. */
+  pawnPoint(id: number) {
+    const at = this.pawns.get(id)?.group.position;
+    return at && this.starPoint(at.x - 1, at.z - .5);
+  }
+
+  /** Taille d'une case à l'écran, en pixels CSS. */
+  get tilePx(): number {
+    return (this.camera.zoom * this.viewportHeight) / VIEW_HEIGHT;
   }
 
   private lesson: readonly number[] = [];
@@ -1286,6 +1297,8 @@ export class Renderer {
   clearBand: () => ClearBand | null = () => null;
   /** Rectangles de l'interface que les noms des colons évitent. */
   blocked: readonly Rect[] = [];
+  /** Étiquettes de rencontre (`StarPage.tsx::Markers`), placées sur les personnages de l'image en cours. Les noms les évitent. */
+  tips: () => readonly Placed[] = () => [];
   /** Pillard observé : son nom se place en premier, et ceux des autres évitent son corps en toutes circonstances. */
   observed: number | null = null;
 
@@ -1313,12 +1326,13 @@ export class Renderer {
   private placeNotes(notes: readonly Note[], people: readonly Person[], gap: number, pxPerTile: number): void {
     const watched = people.find((p) => p.id === this.observed);
     const beside = watched ? [...this.blocked, watched.body] : this.blocked;
+    const tips = this.tips();
     const ready = (n: Note) => n.kept || this.clock - (n.view.lostAt ?? -Infinity) >= NOTE_RETURN;
     const layout = (first?: Note, wished?: Side) => {
       const used: Placed[] = [], sides = new Map<Note, Side>();
       const place = (n: Note, hold: boolean, kept = n.kept) => {
         const side = placeNote(n.x, n.y, this.viewportWidth, this.viewportHeight, used, gap, n.id === this.observed ? this.blocked : beside,
-          { people, own: n.id, kept, hold, urgent: n.id === this.observed });
+          { people, own: n.id, kept, hold, urgent: n.id === this.observed, tips: n.id === this.observed ? [] : tips });
         if (side) sides.set(n, side);
         return side !== null;
       };
