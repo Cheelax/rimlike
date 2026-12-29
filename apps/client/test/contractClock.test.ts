@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { contractChanged, contractClock } from "../src/contractClock";
+import { contractChanged, contractClock, realTime } from "../src/contractClock";
 
 function page(ticks: number, returned = false) {
   return ["7", "La part du marchand", "", returned ? "Honorer la promesse" : "", "", String(ticks)];
@@ -12,6 +12,13 @@ it.each([
   [864_000, 10, "24 min 0 s"],
 ] as const)("convertit les %i ticks du retour à ×%i une seule fois", (ticks, speed, time) => {
   expect(contractClock(page(ticks), speed, false)).toBe(`Retour dans ${time} à ×${speed}`);
+});
+
+it("donne le délai d'une étiquette en temps réel", () => {
+  // 8,6 s de jeu : un peu plus à ×1, le cinquième à ×5.
+  expect([1, 2, 5].map((speed) => realTime(516, speed))).toEqual(["9 s", "5 s", "2 s"]);
+  expect(realTime(4_200, 1)).toBe("1 min 10 s");
+  expect(realTime(0, 1)).toBe("0 s");
 });
 
 it("distingue le temps pour répondre et le temps à la reprise", () => {

@@ -19,7 +19,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { PROTOCOL_VERSION, encodeMessage, type ServerMessage } from "@rimlike/protocol";
 
 import { startServer, type RunningServer } from "../../server/src/server.js";
-import { LockstepClient, type LockstepError, type LockstepState } from "../src/net/LockstepClient";
+import { LockstepClient, MAX_ROOM_FULL, type LockstepError, type LockstepState } from "../src/net/LockstepClient";
 import type { SimLike } from "../src/net/SimLike";
 import { ReconnectingTransport, type Transport } from "../src/net/Transport";
 import { WsTransport } from "../src/net/WsTransport";
@@ -605,6 +605,41 @@ describe("file de bundles", () => {
     expect(sim.tick()).toBe(3);
   });
 
+  it("rend l'effet d'un ordre de secours à celui qui l'a donné, au bon rang, sans rien renvoyer", async () => {
+    const { transport, client } = await ready();
+    const sim = client.sim as FakeSim & SimLike, seen: string[] = [], asked: number[] = [];
+    // Le premier ordre du pas passe, les suivants sont périmés, comme dans le moteur.
+    sim.changes = () => { asked.push(sim.trace().length); return sim.trace().length === 0; };
+    const mine = bytes(33, 1), late = bytes(33, 2);
+    client.issue(mine, () => seen.push("mine"));
+    client.issue(late, () => seen.push("late"));
+    client.issue(bytes(33, 3)); // sans suivi
+    transport.deliver({ type: "bundle", from: 0, to: 2, ticks: [{ tick: 1, commands: [
+      { player: 1, payload: mine },
+      { player: 2, payload: late },
+      { player: 1, payload: late },
+      { player: 1, payload: mine },
+      { player: 1, payload: bytes(33, 3) },
+    ] }] });
+    client.pump(3);
+    // Les mêmes octets venus de l'autre joueur, ou une seconde fois, ne comptent pas.
+    expect([seen, asked]).toEqual([["mine"], [0, 2]]);
+    expect(sim.trace()).toHaveLength(5);
+    expect(transport.sent.filter((s) => JSON.parse(s).type === "command")).toHaveLength(3);
+  });
+
+  it("oublie les ordres de secours suivis à la reconnexion : ils restent sans preuve", async () => {
+    const { transport, client } = await ready();
+    const seen: string[] = [], payload = bytes(33, 1);
+    client.sim!.changes = () => true;
+    client.issue(payload, () => seen.push("effet"));
+    client.reconnect();
+    transport.deliver({ type: "bundle", from: 0, to: 2, ticks: [{ tick: 1, commands: [{ player: 1, payload }] }] });
+    client.pump(3);
+    expect(seen).toEqual([]);
+    expect(transport.sent.filter((s) => JSON.parse(s).type === "command")).toHaveLength(1);
+  });
+
   it("ne choisit pas entre deux occurrences identiques du même reçu", async () => {
     const { transport, client } = await ready();
     const results: string[] = [];
@@ -1006,8 +1041,90 @@ describe("trader_arrival (docs/protocol.md §13.3)", () => {
   });
 });
 
+describe("join refusé (docs/protocol.md §4)", () => {
+  it("sort de la connexion avec la raison du serveur sur une case libre", async () => {
+    const alice = await join("tile-12", "alice");
+    await waitFor("refus", () => alice.client.state.phase === "closed");
+    expect(alice.client.state.lastError?.code).toBe("not_settled");
+    expect(alice.client.state.lastError?.message).toContain("la case 12 n'est pas colonisée");
+    expect(alice.client.state.playerId).toBeNull();
+    expect(alice.client.state.reconnecting).toBe(false);
+    expect(server.roomCount).toBe(0);
+  });
+
+  const refusal = (code: "room_full" | "server_full"): ServerMessage => ({ type: "error", code, message: "refus" });
+  const client = (transport: FakeTransport): LockstepClient => {
+    const made = new LockstepClient({
+      transport,
+      createSim: (seed) => Promise.resolve(FakeSim.fresh(seed)),
+      restoreSim: (data) => Promise.resolve(FakeSim.fromSnapshot(data)),
+    });
+    made.join("demo", "alice");
+    return made;
+  };
+
+  it("n'insiste qu'auprès d'une salle pleine au retour d'une coupure", () => {
+    const first = new FakeTransport();
+    const alice = client(first);
+    first.deliver(refusal("room_full"));
+    expect(alice.state.phase).toBe("closed");
+
+    const second = new FakeTransport();
+    const bob = client(second);
+    bob.reconnect();
+    second.deliver(refusal("room_full"));
+    expect(bob.state.phase).toBe("connecting");
+    expect(bob.state.reconnecting).toBe(true);
+    second.deliver(refusal("server_full"));
+    expect(bob.state.phase).toBe("closed");
+    expect(bob.state.reconnecting).toBe(false);
+  });
+
+  it("cesse d'insister au trentième refus, sans oublier ni renvoyer l'ordre en suspens", () => {
+    const transport = new FakeTransport();
+    const alice = client(transport);
+    const welcome: ServerMessage = {
+      type: "welcome", protocol: 1, playerId: 1, isHost: true,
+      players: [{ id: 1, name: "alice" }], state: "lobby", tick: 0,
+    };
+    transport.deliver(welcome);
+    alice.issue(Uint8Array.of(0x10));
+    const refuse = (times: number) => {
+      for (let i = 0; i < times; i++) {
+        alice.reconnect();
+        transport.deliver(refusal("room_full"));
+      }
+    };
+    transport.sent.length = 0;
+    refuse(MAX_ROOM_FULL - 1);
+    expect(alice.state.phase).toBe("connecting");
+    // La place se libère : l'erreur s'efface et le compte repart de zéro.
+    transport.deliver(welcome);
+    expect([alice.state.phase, alice.state.lastError, alice.state.lastReconnectUnconfirmed]).toEqual(["lobby", null, 1]);
+
+    alice.issue(Uint8Array.of(0x11));
+    refuse(MAX_ROOM_FULL - 1);
+    expect(alice.state.phase).toBe("connecting");
+    refuse(1);
+    expect([alice.state.phase, alice.state.reconnecting, alice.state.lastError?.code]).toEqual(["closed", false, "room_full"]);
+    expect(alice.state.atRisk).toEqual({ unsent: 0, unanswered: 1, receipts: [] });
+    expect(transport.sent.filter((text) => (JSON.parse(text) as { type: string }).type !== "join")).toHaveLength(1); // 0x11, une fois
+  });
+
+  it("ne ferme pas une salle ouverte pour une erreur ordinaire", () => {
+    const transport = new FakeTransport();
+    const alice = client(transport);
+    transport.deliver({
+      type: "welcome", protocol: 1, playerId: 1, isHost: true,
+      players: [{ id: 1, name: "alice" }], state: "lobby", tick: 0,
+    });
+    transport.deliver({ type: "error", code: "rate_limited", message: "doucement" });
+    expect(alice.state.phase).toBe("lobby");
+  });
+});
+
 describe("reconnexion (docs/protocol.md §4, §8)", () => {
-  async function ready(): Promise<{ transport: FakeTransport; client: LockstepClient; errors: LockstepError[] }> {
+  async function ready(room = "demo"): Promise<{ transport: FakeTransport; client: LockstepClient; errors: LockstepError[] }> {
     const transport = new FakeTransport();
     const errors: LockstepError[] = [];
     const client = new LockstepClient({
@@ -1016,7 +1133,7 @@ describe("reconnexion (docs/protocol.md §4, §8)", () => {
       restoreSim: (data) => Promise.resolve(FakeSim.fromSnapshot(data)),
       onError: (error) => errors.push(error),
     });
-    client.join("demo", "alice");
+    client.join(room, "alice");
     transport.deliver({
       type: "welcome",
       protocol: 1,
@@ -1129,6 +1246,79 @@ describe("reconnexion (docs/protocol.md §4, §8)", () => {
     transport.sent.length = 0;
     client.issue(bytes(0x33));
     expect(transport.sent.length).toBe(1);
+  });
+
+  it("dit ce que la coupure laisse en suspens tant qu'elle dure, puis à l'abandon", async () => {
+    const { transport, client } = await ready();
+    client.issue(bytes(0x10));
+    expect(client.state.atRisk).toBeUndefined();
+    client.reconnect();
+    expect(client.state.atRisk).toEqual({ unsent: 0, unanswered: 1, receipts: [] });
+    client.issue(bytes(0x11));
+    client.reconnect(); // deuxième essai : rien n'est compté deux fois
+    transport.close();
+    expect(client.state.phase).toBe("closed");
+    expect(client.state.atRisk).toEqual({ unsent: 1, unanswered: 1, receipts: [] });
+  });
+
+  it("compte comme non envoyé un ordre donné entre la fermeture et le premier essai", () => {
+    const sockets: FakeTransport[] = [];
+    let retry = () => {};
+    const transport = new ReconnectingTransport({
+      factory: () => { sockets.push(new FakeTransport()); return sockets[sockets.length - 1]; },
+      scheduler: { setTimeout: (cb) => { retry = cb; return 1; }, clearTimeout: () => {} },
+    });
+    const client = new LockstepClient({
+      transport,
+      createSim: (seed) => Promise.resolve(FakeSim.fresh(seed)),
+      restoreSim: (data) => Promise.resolve(FakeSim.fromSnapshot(data)),
+    });
+    transport.onReconnect(() => client.reconnect());
+    client.join("demo", "alice");
+    const welcome: ServerMessage = {
+      type: "welcome", protocol: 1, playerId: 1, isHost: true,
+      players: [{ id: 1, name: "alice" }], state: "lobby", tick: 0,
+    };
+    sockets[0].deliver(welcome);
+    client.issue(bytes(0x10));
+    sockets[0].close();
+    client.issue(bytes(0x11));
+    expect(client.state.atRisk).toEqual({ unsent: 1, unanswered: 1, receipts: [] });
+    retry();
+    sockets[1].deliver(welcome);
+    expect(client.state.atRisk).toBeUndefined();
+    expect([client.state.lastReconnectLostCommands, client.state.lastReconnectUnconfirmed]).toEqual([1, 1]);
+    // Rien n'est rejoué sur la connexion neuve, et le lien redevient utilisable.
+    expect(sockets[1].sent).toHaveLength(1);
+    client.issue(bytes(0x12));
+    expect(sockets[1].sent).toHaveLength(2);
+  });
+
+  it("un reçu relayé après le retour prouve son ordre, sans rien renvoyer", async () => {
+    const { transport, client } = await ready("tile-7");
+    transport.sent.length = 0;
+    client.issue(bytes(0x10));
+    client.issue(bytes(0x11));
+    const [first, second] = transport.sent.map((t) => (JSON.parse(t) as { receipt: string }).receipt);
+    client.reconnect();
+    transport.deliver({
+      type: "welcome", protocol: 1, playerId: 2, isHost: false,
+      players: [{ id: 2, name: "alice" }, { id: 3, name: "bob" }], state: "running", tick: 10,
+    });
+    expect(client.state.atRisk).toBeUndefined();
+    expect(client.state.missingReceipts).toEqual([first, second]);
+    expect(client.state.provenReceipts).toEqual([]);
+
+    const snapshot = FakeSim.fresh(5);
+    snapshot.step(10);
+    transport.deliver({ type: "snapshot", tick: 10, data: snapshot.snapshot() });
+    transport.sent.length = 0;
+    // L'ordre porte l'ancien identifiant du joueur et un tick déjà compris dans le snapshot.
+    transport.deliver({ type: "bundle", from: 8, to: 10, ticks: [
+      { tick: 8, commands: [{ player: 1, payload: bytes(0x10), receipt: first }, { player: 3, payload: bytes(0x20), receipt: "c".repeat(32) }] },
+    ] });
+    expect(client.state.provenReceipts).toEqual([first]);
+    expect(transport.sent).toEqual([]);
   });
 
   it("le retard n'est pas compté pendant la coupure", async () => {

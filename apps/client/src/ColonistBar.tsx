@@ -45,16 +45,19 @@ export interface ColonistBarProps {
   /** Ouvre le panneau Travail (priorités par colon), comme la touche J. */
   readonly onPriorities?: () => void;
   readonly prioritiesOpen?: boolean;
+  /** Écran tactile (`useTouch`) : la touche J n'est pas citée. */
+  readonly touch?: boolean;
 }
 
-export function ColonistBar({ colonists, selection, onSelect, onFocus, onPriorities, prioritiesOpen }: ColonistBarProps) {
+export function ColonistBar({ colonists, selection, onSelect, onFocus, onPriorities, prioritiesOpen, touch = false }: ColonistBarProps) {
   if (colonists.length === 0) return null;
+  const key = touch ? "" : ` · ${KEY.work}`;
   return (
     <div className="colonist-bar">
       {colonists.map((c) => (
         <button
           key={c.id}
-          className={`colonist-badge${selection.includes(c.id) ? " selected" : ""}`}
+          className={`colonist-badge${selection.includes(c.id) ? " selected" : ""}${c.name.includes(" n°") ? " twin" : ""}`}
           aria-pressed={selection.includes(c.id)}
           onClick={(e) => onSelect(c.id, e.shiftKey)}
           onDoubleClick={() => onFocus(c.id)}
@@ -76,8 +79,8 @@ export function ColonistBar({ colonists, selection, onSelect, onFocus, onPriorit
         </button>
       ))}
       {onPriorities && (
-        <button className="colonist-priorities" aria-pressed={prioritiesOpen ?? false} onClick={onPriorities} title={`Priorités de travail de chaque colon · ${KEY.work}`}>
-          Priorités · {KEY.work}
+        <button className="colonist-priorities" aria-pressed={prioritiesOpen ?? false} onClick={onPriorities} title={"Priorités de travail de chaque colon" + key}>
+          Priorités{key}
         </button>
       )}
     </div>

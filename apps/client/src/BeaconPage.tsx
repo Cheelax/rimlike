@@ -19,18 +19,25 @@ interface BeaconProps {
   overview(): void;
   focus(): void;
   close(): void;
+  /** Languette repliée par le joueur. */
+  shut: boolean;
+  fold(shut: boolean): void;
+  /** Fenêtre très basse : replier range la page, son étiquette la rouvre. Ailleurs, elle garde une languette. */
+  away?: () => void;
   route(id: number): Promise<Uint32Array>;
   draw(points: Uint32Array): void;
   order(id: number, job: number, stop: boolean, phase?: number): void;
+  /** Choix déjà parti, en attente du moteur (`encounters.ts::sentLine`). */
+  sent?: string;
 }
 
 export function BeaconPage(props: BeaconProps) {
   return props.data[6] ? <CrossingPage {...props} /> : <LanternPage {...props} />;
 }
 
-function LanternPage({ data, weather, names, read, focus, order, close, route, draw }: BeaconProps) {
+function LanternPage({ data, weather, names, sent, read, focus, order, close, shut, fold, away, route, draw }: BeaconProps) {
   const [phase, , , left, first, second] = data;
-  const [folded, fold] = useState(false);
+  const folded = shut && !away;
   const [selected, select] = useState("");
   const [hover, preview] = useState<number>();
   const path = useRef({ route, draw });
@@ -96,17 +103,17 @@ function LanternPage({ data, weather, names, read, focus, order, close, route, d
   }
   return <aside className="first-steps beacon-page" data-open={!folded} aria-label="La lanterne du col">
     <div className="first-steps-heading"><strong>La lanterne du col{folded && phase < 4 ? " · " + Math.ceil(left / 60) + " s" : ""}</strong>
-      <button onClick={() => fold(!folded)}>{folded ? "Ouvrir" : "Replier"}</button></div>
+      <button onClick={away ?? (() => fold(!folded))}>{folded ? "Ouvrir" : "Replier"}</button></div>
     {!folded && <>
       <h2>{phase < 4 ? Math.ceil(left / 60) + (" s à ×1 " + (rain ? "avant le changement de temps" : "avant le gros de l’orage")) : phase === 4 ? "Un feu au col" : "La lanterne éteinte"}</h2>
       {phase < 4 && <p><b>{rain ? "Pluie · l’orage reste incertain." : "Le tonnerre gronde déjà."}</b></p>}
       <p>{text}</p>
       {choose && <p>Temps estimés. {phase === 0 ? "La marge inclut le temps à réserver à la relève." : "Le volet doit tenir jusqu’à l’arrivée."}</p>}
-      {options}
-      {choose && !options.length && <p>En attente d’un colon disponible…</p>}
+      {sent ? <p className="sent-choice" role="status">{sent}</p> : options}
+      {choose && !sent && !options.length && <p>En attente d’un colon disponible…</p>}
       <div className="first-steps-actions">
         <button onClick={focus}>Voir la balise</button>
-        {phase < 4 ? <button onClick={() => order(0, 0, true)}>{phase ? "Rappeler" : "Décliner"}</button>
+        {phase < 4 ? !sent && <button onClick={() => order(0, 0, true)}>{phase ? "Rappeler" : "Décliner"}</button>
           : <button onClick={close}>Fermer</button>}
       </div>
     </>}
@@ -114,14 +121,14 @@ function LanternPage({ data, weather, names, read, focus, order, close, route, d
 }
 
 function CrossingPage(props: BeaconProps) {
-  const { data, names, order, close, focus } = props;
+  const { data, names, sent, order, close, shut, fold, away, focus } = props;
   const [stage, x, y, left, storm, lead, cause, guide, failure] = data.slice(6);
   const relay = stage === 11;
   const choosing = stage === 1 || relay;
   const activeStage = stage < 6 || relay;
   const reasons = ["", "crise de nerfs", "repas urgent", "alerte au camp", "incendie",
     "chemin coupé", "nouvel ordre", "repos insuffisant", "gardien hors de combat", "délai écoulé", "changement de tâche"];
-  const [folded, fold] = useState(false);
+  const folded = shut && !away;
   const [rows, update] = useState<number[]>([]);
   const latest = useRef(props);
   latest.current = props;
@@ -166,25 +173,25 @@ function CrossingPage(props: BeaconProps) {
     "Le miroir ne brille plus. Lise est partie sans réponse.", "Le passage s’est interrompu. Lise rebrousse chemin."][stage];
   return <aside className="first-steps beacon-page" data-open={!folded} aria-label="Le miroir de Lise">
     <div className="first-steps-heading"><strong>Le miroir de Lise{choosing && " · " + Math.ceil(left / 60) + " s à ×1"}</strong>
-      <button onClick={() => fold(!folded)}>{folded ? "Ouvrir" : "Replier"}</button></div>
+      <button onClick={away ?? (() => fold(!folded))}>{folded ? "Ouvrir" : "Replier"}</button></div>
     {!folded && <>
       {!!cause && <p className="beacon-risk">{guide === 0xffffffff ? "Passage interrompu" : (names[guide] ?? "Le guide") + " a dû renoncer"} · {reasons[cause]}
         {!!failure && <><br />Relais interrompu · {reasons[failure]}</>}</p>}
       {relay ? <>
         <h2>Un dernier signal</h2>
         <p>Lise attend sur le sentier. L’autre gardien doit atteindre le volet avant la fin du délai et dépenser 8 points de repos. Lise finira seule.</p>
-        {options.length ? options : <p>L’autre gardien est indisponible pour le moment.</p>}
+        {sent ? <p className="sent-choice" role="status">{sent}</p> : options.length ? options : <p>L’autre gardien est indisponible pour le moment.</p>}
       </> : stage === 1 ? <>
         <h2>Un éclat à la lisière</h2>
         <p>« J’ai vu votre lampe {storm ? "dans l’orage" : "sous la pluie"}. Par où monter ? »</p>
         <p><b>Signaler</b> depuis le col coûte 8 points de repos. Lise marchera seule.
           <br /><b>Guider</b> mobilise un gardien jusqu’au retour. Une urgence peut interrompre le trajet. Temps de marche estimés à ×1.</p>
-        {options.length ? options : <p>Aucun des deux gardiens disponible pour l’instant.</p>}
+        {sent ? <p className="sent-choice" role="status">{sent}</p> : options.length ? options : <p>Aucun des deux gardiens disponible pour l’instant.</p>}
       </> : <p>{line}</p>}
       <div className="first-steps-actions">
         {activeStage && <button onClick={focus}>Voir Lise ({x}, {y})</button>}
         {activeStage && <button onClick={props.overview}>Sentier</button>}
-        {choosing && <button onClick={() => order(0, 0, true, relay ? 10 : 8)}>{relay ? "Renoncer" : "Refuser"}</button>}
+        {choosing && !sent && <button onClick={() => order(0, 0, true, relay ? 10 : 8)}>{relay ? "Renoncer" : "Refuser"}</button>}
         {!activeStage && <button onClick={close}>Fermer</button>}
       </div>
     </>}

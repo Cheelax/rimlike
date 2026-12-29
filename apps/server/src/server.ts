@@ -1321,7 +1321,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       // comme pour `caravan_depart` (§12.3).
       const reporter = worldKeyOfRoomConnection(connection);
       if (reporter === null) {
-        worldFail(socket, "not_in_world", "envoyer d'abord `world_join` : la réputation appartient à un joueur");
+        worldFail(socket, "not_in_world", "réputation non enregistrée hors du monde partagé");
         return;
       }
       // Anti-spam : un rapport par salle et par `goodwillReportMs`. Les
@@ -1342,7 +1342,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     const name = connection.worldName;
     const key = connection.worldPlayerKey;
     if (name === null || key === null) {
-      worldFail(socket, "not_in_world", "envoyer d'abord `world_join`");
+      worldFail(socket, "not_in_world", "entrez d'abord dans le monde partagé");
       return;
     }
 
@@ -1708,7 +1708,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
           }
           const created = createRoom(message.room);
           if (created === null) {
-            fail(socket, "not_settled", `la salle ${message.room} n'est pas une case colonisée`);
+            fail(socket, "not_settled", `la case ${tileFromRoomName(message.room)} n'est pas colonisée. Choisissez-la sur le globe pour vous y installer`);
             return;
           }
           room = created;

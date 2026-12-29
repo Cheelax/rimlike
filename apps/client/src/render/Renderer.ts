@@ -5,7 +5,8 @@ import { stackPlates } from "./stacks";
 import groveUrl from "./grove.webp";
 import soilUrl from "./soil.webp";
 import { Portraits, portraitIndex, Structures } from "./illustrations";
-import { hatch, NOTE_HEIGHT, NOTE_WIDTH, paintNote, placeNote, type Side } from "./annotations";
+import { bandShift, CAMERA_ELEVATION, drawnBox, freeSpot, MAX_ZOOM, MIN_ZOOM, sharedSpot, sideShift, standsClear, START_ZOOM, zoomAround, type ClearBand, type Group, type Placed, type Rect, type View } from "../framing";
+import { hatch, NOTE_HEIGHT, NOTE_WIDTH, noteFoot, paintNote, type Person, placeNote, type Side, SIDES } from "./annotations";
 import { Ground } from "./ground";
 import * as THREE from "three";
 import { MapControls } from "three/addons/controls/MapControls.js";
@@ -63,6 +64,9 @@ export { PAWN_FLAGS };
 const NAME_LABEL_MIN_ZOOM = 1;
 /** Cases visibles verticalement au zoom 1 (`resize`). */
 const VIEW_HEIGHT = 48;
+/** Place d'un groupe autour de son milieu, en px, avec une marge. */
+const spreadOf = (group: Group, pxPerTile: number) =>
+  [(group.halfX + 0.15) * pxPerTile, (group.halfZ * Math.sin(CAMERA_ELEVATION) + 0.15) * pxPerTile] as const;
 /**
  * Repère au sol sous chaque pawn, coloré par faction : lecture tactique d'un
  * raid même dézoomé. Le colon sélectionné garde en plus son anneau jaune.
@@ -163,10 +167,23 @@ const VIEW_CORNERS: readonly (readonly [number, number])[] = [
   [1, 1],
 ];
 
+/** Délai avant qu'un nom masqué faute de place revienne, en secondes réelles : sinon il clignote dans une foule en marche. */
+const NOTE_RETURN = 0.6;
+/** Côté de l'image d'une tête, en cases. */
+const HEAD_SIZE = 0.61;
+
+/** Nom à placer, son porteur en `x`, `y` à l'écran. `kept` : sa place à l'image d'avant. */
+interface Note {
+  readonly id: number; readonly view: PawnView; readonly name: string; readonly caption: string; readonly lyingDown: boolean;
+  readonly x: number; readonly y: number; readonly kept?: Side; readonly urgent: boolean;
+}
+
 interface PawnView {
   gestures?: Gestures;
   action?: string;
   side?: Side;
+  /** Instant (`clock`) où son nom a perdu sa place. */
+  lostAt?: number;
   group: THREE.Group;
   carry: THREE.Mesh;
   carryMat: THREE.MeshLambertMaterial;
@@ -368,6 +385,17 @@ export class Renderer {
     return [(1 + p.x) * this.viewportWidth / 2, (1 - p.y) * this.viewportHeight / 2];
   }
 
+  /** Comme `starPoint`, là où ce personnage est dessiné ; undefined s'il ne l'est pas. */
+  pawnPoint(id: number) {
+    const at = this.pawns.get(id)?.group.position;
+    return at && this.starPoint(at.x - 1, at.z - .5);
+  }
+
+  /** Taille d'une case à l'écran, en pixels CSS. */
+  get tilePx(): number {
+    return (this.camera.zoom * this.viewportHeight) / VIEW_HEIGHT;
+  }
+
   private lesson: readonly number[] = [];
   /** Nom de chaque pawn vivant, par id (voir `worker/protocol.ts::FrameMessage.names`). */
   private names: Record<number, string> = {};
@@ -423,8 +451,8 @@ export class Renderer {
     this.controls = new MapControls(this.camera, host);
     this.controls.enableRotate = false;
     this.controls.screenSpacePanning = false;
-    this.controls.minZoom = 0.4;
-    this.controls.maxZoom = 8;
+    this.controls.minZoom = MIN_ZOOM;
+    this.controls.maxZoom = MAX_ZOOM;
     this.controls.zoomToCursor = true;
     this.controls.listenToKeyEvents(window); // flèches : déplacement
     this.controls.keyPanSpeed = 24;
@@ -906,7 +934,7 @@ export class Renderer {
     }
     const center = bounds.getCenter(new THREE.Vector3());
     // Garder les deux feuillets latéraux et les barres hors du tracé.
-    const space = Math.max(0.35, Math.min(0.65, (this.viewportWidth - 690) / this.viewportHeight));
+    const space = this.bandSpace() ?? Math.max(0.35, Math.min(0.65, (this.viewportWidth - 690) / this.viewportHeight));
     const diameter = bounds.getSize(new THREE.Vector3()).length() + 3;
     this.frameOn(center.x, center.z, Math.min(3, VIEW_HEIGHT * space / diameter));
   }
@@ -993,8 +1021,12 @@ export class Renderer {
     this.traveler.position.set(data[1] + 0.5, 0, data[2] + 0.5);
   }
 
+  /** Autre partie chargée : ni le repas ni la place d'un nom ne passent au personnage qui porte le même numéro. */
   resetMeals(): void {
-    for (const view of this.pawns.values()) view.gestures?.resetMeal();
+    for (const view of this.pawns.values()) {
+      view.gestures?.resetMeal();
+      view.side = view.lostAt = undefined;
+    }
   }
 
   setLesson(data: readonly number[]): void {
@@ -1140,7 +1172,7 @@ export class Renderer {
   }
 
   private applyCameraOrbit(): void {
-    const elevation = THREE.MathUtils.degToRad(55);
+    const elevation = CAMERA_ELEVATION;
     const dist = 400;
     const t = this.controls.target;
     this.camera.position.set(
@@ -1155,6 +1187,7 @@ export class Renderer {
   /**
    * Glisser gauche : déplacement de la caméra en mode sélection, tracé de
    * rectangle quand un outil est actif. Le glisser droit déplace toujours.
+   * Au doigt, un seul suit la même règle, deux zooment et déplacent.
    */
   setLeftDragPans(pans: boolean): void {
     this.placementActive = !pans;
@@ -1164,6 +1197,7 @@ export class Renderer {
       MIDDLE: THREE.MOUSE.DOLLY,
       RIGHT: THREE.MOUSE.PAN,
     };
+    this.controls.touches = { ONE: pans ? THREE.TOUCH.PAN : null, TWO: THREE.TOUCH.DOLLY_PAN };
   }
 
   /**
@@ -1186,18 +1220,178 @@ export class Renderer {
    * Centre la caméra sur une position du monde (en cases), sans changer le
    * zoom : seul `controls.target` bouge, `applyCameraOrbit` replace la caméra
    * à la même distance et la même orbite. Sert la barre des colons (double
-   * clic sur une pastille, `App.tsx`).
+   * clic sur une pastille, `App.tsx`). Sous ou à côté d'un feuillet de petit
+   * écran, la position tombe au milieu de la carte restée libre.
    */
-  focusOn(x: number, z: number): void {
+  focusOn(x: number, z: number, band = this.clearBand()): void {
+    const pxPerTile = (this.camera.zoom * this.viewportHeight) / VIEW_HEIGHT;
+    const up = bandShift(band, this.viewportHeight, pxPerTile), side = sideShift(band, this.viewportWidth, pxPerTile);
+    const sin = Math.sin(this.targetAzimuth), cos = Math.cos(this.targetAzimuth);
+    this.controls.target.set(x - sin * up + cos * side, 0, z - cos * up - sin * side);
+    this.applyCameraOrbit();
+  }
+
+  /**
+   * Comme `focusOn`, pour un personnage que l'interface (`hud`) ne doit pas couvrir : à sa place habituelle si
+   * elle est libre, sinon à la plus proche. Le milieu du corps est à 0,4 case au-dessus des pieds, tête comprise.
+   * `lasting` : l'interface une fois le message parti. Il y sera entier si possible, et le plus visible d'ici là.
+   */
+  focusClear(x: number, z: number, hud: readonly Rect[], lasting?: readonly Rect[]): void {
+    const pxPerTile = (this.camera.zoom * this.viewportHeight) / VIEW_HEIGHT, body = 0.4 * pxPerTile;
+    const band = this.clearBand();
+    const middle = (band?.[2] ?? this.viewportWidth) / 2, line = (band ? band[0] + band[1] : this.viewportHeight) / 2 - body, half = 0.6 * pxPerTile;
+    const [u, v] = (lasting && sharedSpot(middle, line, half, pxPerTile, this.viewportWidth, this.viewportHeight, hud, lasting))
+      ?? freeSpot(middle, line, half, this.viewportWidth, this.viewportHeight, lasting ?? hud);
+    // Une bande sans hauteur, dont le milieu est ce point.
+    this.focusOn(x, z, [v + body, v + body, 2 * u]);
+  }
+
+  /**
+   * Le premier de `groups` qui tient entier hors de l'interface, au plus près du milieu de l'écran. `during` et `after` :
+   * comme `sharedSpot`. La vue recule si la place manque, jusqu'à `least`. Sans place, elle ne bouge pas.
+   */
+  frameGroup(groups: readonly Group[], during: readonly Rect[], after: readonly Rect[], least = 1.6): void {
+    for (const group of groups) for (const zoom of [START_ZOOM, 2.4, 1.95, 1.6, 1.2, 1]) {
+      if (zoom < least) break;
+      const pxPerTile = zoom * this.viewportHeight / VIEW_HEIGHT, body = 0.4 * pxPerTile;
+      const spot = sharedSpot(this.viewportWidth / 2, this.viewportHeight / 2 - body, 0, pxPerTile, this.viewportWidth, this.viewportHeight, during, after,
+        spreadOf(group, pxPerTile));
+      if (!spot) continue;
+      this.frameOn(group.x, group.z, zoom, [spot[1] + body, spot[1] + body, 2 * spot[0]]);
+      return;
+    }
+  }
+
+  /**
+   * Vrai si le groupe est déjà entier à l'écran, au zoom de départ et hors de l'interface : rien à recadrer.
+   * `zoomed` : le zoom du joueur convient aussi, tant que `frameGroup` ne reculerait pas moins.
+   */
+  shows(group: Group, hud: readonly Rect[], zoomed = false): boolean {
+    const { zoom } = this.camera;
+    if (zoomed ? zoom < 1 : zoom !== START_ZOOM) return false;
+    const pxPerTile = zoom * this.viewportHeight / VIEW_HEIGHT;
+    // L'inverse de `focusOn`.
+    const sin = Math.sin(this.targetAzimuth), cos = Math.cos(this.targetAzimuth);
+    const dx = group.x - this.controls.target.x, dz = group.z - this.controls.target.z;
+    const u = this.viewportWidth / 2 + (cos * dx - sin * dz) * pxPerTile;
+    const v = this.viewportHeight / 2 + (sin * dx + cos * dz) * pxPerTile * Math.sin(CAMERA_ELEVATION);
+    return standsClear(drawnBox(u, v - 0.4 * pxPerTile, pxPerTile, spreadOf(group, pxPerTile)), this.viewportWidth, this.viewportHeight, hud);
+  }
+
+  /** La vue du joueur, à garder avec sa partie. */
+  view(): View {
+    const { x, z } = this.controls.target;
+    return { x, z, zoom: this.camera.zoom, turns: Math.round(this.targetAzimuth / (Math.PI / 2)) };
+  }
+
+  /** Reprend une vue telle quelle, sans tenir compte de l'interface ni tourner à l'écran. */
+  setView({ x, z, zoom, turns }: View): void {
+    this.azimuth = this.targetAzimuth = turns * Math.PI / 2;
+    this.camera.zoom = zoom;
+    this.camera.updateProjectionMatrix();
     this.controls.target.set(x, 0, z);
     this.applyCameraOrbit();
   }
 
+  /** Bande de carte libre, fournie par l'interface ; null : tout l'écran. */
+  clearBand: () => ClearBand | null = () => null;
+  /** Rectangles de l'interface que les noms des colons évitent. */
+  blocked: readonly Rect[] = [];
+  /** Étiquettes de rencontre (`StarPage.tsx::Markers`), placées sur les personnages de l'image en cours. Les noms les évitent. */
+  tips: () => readonly Placed[] = () => [];
+  /** Pillard observé : son nom se place en premier, et ceux des autres évitent son corps en toutes circonstances. */
+  observed: number | null = null;
+
+  /** Point de la scène, en pixels CSS. */
+  private toScreen(point: THREE.Vector3): readonly [x: number, y: number] {
+    point.project(this.camera);
+    return [(point.x + 1) * this.viewportWidth / 2, (1 - point.y) * this.viewportHeight / 2];
+  }
+
+  /** Corps et tête d'un personnage tels que dessinés à l'écran. */
+  private personAt(id: number, { group, portrait }: PawnView, colonist: boolean, lyingDown: boolean, pxPerTile: number): Person {
+    // Couché, la tête quitte la verticale des pieds.
+    const [u, v] = this.toScreen(this.notePoint.copy(portrait.position).applyEuler(group.rotation).add(group.position));
+    const size = HEAD_SIZE * pxPerTile, face = { x: u - size / 2, y: v - size / 2, width: size, height: size };
+    if (lyingDown) return { id, body: face, face, colonist };
+    const [x, feet] = this.toScreen(this.notePoint.copy(group.position));
+    return { id, body: drawnBox(x, feet - 0.4 * pxPerTile, pxPerTile, [0, 0]), face, colonist };
+  }
+
+  /**
+   * Place les noms une fois tous les personnages dessinés : d'abord ceux qui comptent, puis ceux dont la place convient
+   * encore, puis les autres. Un nom qui bouge ne prend donc pas la place d'un nom immobile. Un nom resté sans place essaie
+   * chaque place avant eux, puis attend `NOTE_RETURN` : ce second placement ne sert que s'il montre plus de noms.
+   */
+  private placeNotes(notes: readonly Note[], people: readonly Person[], gap: number, pxPerTile: number): void {
+    const watched = people.find((p) => p.id === this.observed);
+    const beside = watched ? [...this.blocked, watched.body] : this.blocked;
+    const tips = this.tips();
+    const ready = (n: Note) => n.kept || this.clock - (n.view.lostAt ?? -Infinity) >= NOTE_RETURN;
+    const layout = (first?: Note, wished?: Side) => {
+      const used: Placed[] = [], sides = new Map<Note, Side>();
+      const place = (n: Note, hold: boolean, kept = n.kept) => {
+        const side = placeNote(n.x, n.y, this.viewportWidth, this.viewportHeight, used, gap, n.id === this.observed ? this.blocked : beside,
+          { people, own: n.id, kept, hold, urgent: n.id === this.observed, tips: n.id === this.observed ? [] : tips });
+        if (side) sides.set(n, side);
+        return side !== null;
+      };
+      for (const n of notes) if (n.id === this.observed || n.urgent && ready(n)) place(n, false);
+      if (first) place(first, false, wished);
+      const rest = notes.filter((n) => n !== first && !n.urgent && !(n.kept && place(n, true)));
+      for (const n of rest) if (ready(n)) place(n, false);
+      return sides;
+    };
+    let sides = layout();
+    const missing = notes.find((n) => !n.urgent && !n.kept && !sides.has(n) && ready(n));
+    if (missing) {
+      const before = sides.size;
+      for (let i = 0; i < SIDES.length && sides.size === before; i++) {
+        const other = layout(missing, SIDES[i]);
+        if (other.size > before) sides = other;
+      }
+      if (sides.size === before) missing.view.lostAt = this.clock;
+    }
+    for (const n of notes) {
+      const side = sides.get(n);
+      if (side) this.showNote(n, side, gap, pxPerTile);
+      else if (n.kept) n.view.lostAt = this.clock;
+    }
+  }
+
+  private showNote({ view, name, caption, lyingDown }: Note, side: Side, gap: number, pxPerTile: number): void {
+    const note = view.nameSprite;
+    note.visible = true;
+    note.scale.set(NOTE_WIDTH / pxPerTile, NOTE_HEIGHT / pxPerTile, 1);
+    note.center.set(side.startsWith("left") ? 1 + gap / NOTE_WIDTH : -gap / NOTE_WIDTH, noteFoot(side));
+    if (lyingDown) note.position.set(0.1, 0, 0);
+    else note.position.set(0, 0.6, 0);
+    if (view.nameShown !== name || view.action !== caption || view.side !== side) {
+      view.action = caption;
+      view.side = side;
+      view.nameShown = name;
+      view.nameMat.map = this.nameTexture(name, view.hostile, caption, side);
+      view.nameMat.needsUpdate = true;
+    }
+  }
+
+  /** Part de la hauteur d'écran offerte à un tracé par la bande libre. */
+  private bandSpace(): number | null {
+    const band = this.clearBand();
+    return band && Math.min(band[1] - band[0], band[2] ?? this.viewportWidth) / this.viewportHeight;
+  }
+
+  /** Comme `frameOn`, en reculant si le trajet vers la cible ne tient pas dans la vue. */
+  frameSite(x: number, z: number, zoom: number, points: ArrayLike<number>): void {
+    const space = this.bandSpace() ?? Math.min(1, this.viewportWidth / this.viewportHeight);
+    this.frameOn(x, z, zoomAround(x, z, points, space * VIEW_HEIGHT, zoom));
+  }
+
   /** Comme `focusOn`, en imposant le zoom : cadrage à l'ouverture d'une partie. */
-  frameOn(x: number, z: number, zoom: number): void {
+  frameOn(x: number, z: number, zoom: number, band?: ClearBand): void {
     this.camera.zoom = THREE.MathUtils.clamp(zoom, this.controls.minZoom, this.controls.maxZoom);
     this.camera.updateProjectionMatrix();
-    this.focusOn(x, z);
+    this.focusOn(x, z, band);
   }
 
   /**
@@ -1219,11 +1413,12 @@ export class Renderer {
     const count = Math.floor(cur.length / PAWN_STRIDE);
     // Un seul calcul par frame : les étiquettes de nom n'encombrent pas la vue large.
     const showNames = this.camera.zoom >= NAME_LABEL_MIN_ZOOM;
-    const used: { x: number; y: number }[] = [];
+    const notes: Note[] = [], people: Person[] = [];
     let attendants = 0;
     // Pixels par case à l'écran : le repère grossit en dézoomant pour rester visible.
     const pxPerTile = (this.camera.zoom * this.viewportHeight) / VIEW_HEIGHT;
     const markerScale = Math.max(1, MARKER_MIN_PX / (MARKER_RADIUS * pxPerTile));
+    const gap = Math.min(0.21 * pxPerTile, 26);
     // Anneaux de sélection : un par id de `selectedIds` encore vivant, repris
     // du pool dans l'ordre où on les croise ; le reste du pool est caché à la
     // fin, sans jamais désallouer (voir `ringAt`).
@@ -1242,6 +1437,12 @@ export class Renderer {
         z = p.z + (z - p.z) * alpha;
       }
       let view = this.pawns.get(id);
+      // Une autre partie peut donner ce numéro à un autre personnage : l'illustration dit si la silhouette convient encore.
+      if (view && view.portraitIndex !== portraitIndex(id, faction === FACTION.Raider, faction === FACTION.Trader,
+        this.animalByPawn.get(id)?.species ?? (faction === FACTION.Animal ? 0 : undefined))) {
+        this.dropPawn(id, view);
+        view = undefined;
+      }
       if (!view) {
         view = this.createPawn(id, faction);
         this.pawns.set(id, view);
@@ -1352,32 +1553,16 @@ export class Renderer {
       const swinging = (phase === 2 && teacher === id) || (phase === 3 && pupil === id);
       const gestureJob = leg === 2 ? 3 : watching && !looking ? 0 : inLesson && phase > 0 ? (swinging ? 9 : 0) : cur[o + 7];
       const action = view.gestures?.update(time, gestureJob, fragment ? flags | PAWN_FLAGS.CARRYING : flags, cur[o + 4], view.carry, held) ?? "";
-      const name = this.names[id];
+      const name = this.names[id], kept = view.nameSprite.visible ? view.side : undefined;
       view.nameSprite.visible = false;
+      if (!view.animal) people.push(this.personAt(id, view, faction === FACTION.Colony, lyingDown, pxPerTile));
       if (!view.animal && (showNames || inLesson || watching || seeking) && name) {
-        const point = this.notePoint.set(x, lyingDown ? 0.35 : 0.6, z).project(this.camera);
-        const gap = Math.min(0.21 * pxPerTile, 26);
-        const side = placeNote((point.x + 1) * this.viewportWidth / 2,
-          (1 - point.y) * this.viewportHeight / 2, this.viewportWidth, this.viewportHeight, used, gap);
-        if (side) {
-          const caption = seeking ? ["", "Suit la piste", "Fouille la terre", fragment ? "Rapporte le minerai" : "Rentre à vide"][leg]
-            : watching ? (watch === 1 ? "Vers le point de vue" : id === first ? "Scrute le ciel" : "Compte les étoiles") : inLesson && phase > 0
-            ? (id === teacher ? ["", "Guide", "Montre le geste", "Conseille"] : ["", "Rejoint le chantier", "Observe", "Construit"])[phase]
-            : action || JOB_LABELS[cur[o + 7]] || "Au repos";
-          const note = view.nameSprite;
-          note.visible = true;
-          note.scale.set(NOTE_WIDTH / pxPerTile, NOTE_HEIGHT / pxPerTile, 1);
-          note.center.set(side.startsWith("left") ? 1 + gap / NOTE_WIDTH : -gap / NOTE_WIDTH, side.endsWith("Below") ? 1 : 0);
-          if (lyingDown) note.position.set(0.1, 0, 0);
-          else note.position.set(0, 0.6, 0);
-          if (view.nameShown !== name || view.action !== caption || view.side !== side) {
-            view.action = caption;
-            view.side = side;
-            view.nameShown = name;
-            view.nameMat.map = this.nameTexture(name, view.hostile, caption, side);
-            view.nameMat.needsUpdate = true;
-          }
-        }
+        const [u, v] = this.toScreen(this.notePoint.set(x, lyingDown ? 0.35 : 0.6, z));
+        const caption = seeking ? ["", "Suit la piste", "Fouille la terre", fragment ? "Rapporte le minerai" : "Rentre à vide"][leg]
+          : watching ? (watch === 1 ? "Vers le point de vue" : id === first ? "Scrute le ciel" : "Compte les étoiles") : inLesson && phase > 0
+          ? (id === teacher ? ["", "Guide", "Montre le geste", "Conseille"] : ["", "Rejoint le chantier", "Observe", "Construit"])[phase]
+          : action || JOB_LABELS[cur[o + 7]] || "Au repos";
+        notes.push({ id, view, name, caption, lyingDown, x: u, y: v, kept, urgent: id === this.observed || inLesson || watching || seeking });
       }
       // Barre de vie : visible seulement quand le pawn est blessé. Pas pour
       // une bête, dont le plafond de PV dépend de l'espèce (`Species::max_hp`),
@@ -1402,24 +1587,30 @@ export class Renderer {
         ring.position.set(x, 0.03, z);
       }
     }
+    this.placeNotes(notes, people, gap, pxPerTile);
     // Le reste du pool (sélection vidée, ou un id sélectionné disparu) : caché,
     // jamais désalloué (voir `ringAt`).
     for (let i = ringsUsed; i < this.selectionRings.length; i++) this.selectionRings[i].visible = false;
     for (const [id, view] of this.pawns) {
-      if (!seen.has(id)) {
-        this.pawnRoot.remove(view.group);
-        // Géométrie et matériaux du repère sont partagés : retiré, jamais libéré ici.
-        const marker = this.markers.get(id);
-        if (marker) this.pawnRoot.remove(marker);
-        this.markers.delete(id);
-        // Chaque colon a ses propres géométries et matériaux (seules les
-        // textures d'étiquette sont mutualisées, et `disposeTree` n'y touche
-        // pas) : sans ce rendu, les compteurs de `renderer.info.memory`
-        // montent à chaque mort.
-        disposeTree(view.group);
-        this.pawns.delete(id);
-      }
+      if (!seen.has(id)) this.dropPawn(id, view);
     }
+  }
+
+  /** Retire un personnage de la scène et rend ce qui n'est qu'à lui. */
+  private dropPawn(id: number, view: PawnView): void {
+    this.pawnRoot.remove(view.group);
+    // Géométrie et matériaux du repère sont partagés : retiré, jamais libéré ici.
+    const marker = this.markers.get(id);
+    if (marker) this.pawnRoot.remove(marker);
+    this.markers.delete(id);
+    // La charge portée est dessinée avec le catalogue commun, que les autres utilisent encore.
+    view.carry.removeFromParent();
+    // Chaque colon a ses propres géométries et matériaux (seules les
+    // textures d'étiquette sont mutualisées, et `disposeTree` n'y touche
+    // pas) : sans ce rendu, les compteurs de `renderer.info.memory`
+    // montent à chaque mort.
+    disposeTree(view.group);
+    this.pawns.delete(id);
   }
 
   /** Anneau n°`index` du pool de sélection, créé à la demande et ajouté à la scène. */
@@ -1462,7 +1653,7 @@ export class Renderer {
     const index = portraitIndex(id, hostile, isTrader);
     const head = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.portraits.region(index), alphaTest: 0.25 }));
     head.position.y = 0.86;
-    head.scale.setScalar(0.61);
+    head.scale.setScalar(HEAD_SIZE);
     head.renderOrder = 2;
     const leather = new Model();
     leather.rod(0, 0.382, 0, 0.201, 0.067, 0x452817);
@@ -1508,7 +1699,8 @@ export class Renderer {
     const nameMat = new THREE.SpriteMaterial({ transparent: true, depthWrite: false });
     const nameSprite = new THREE.Sprite(nameMat);
     nameMat.depthTest = false;
-    nameSprite.renderOrder = 3;
+    // Au-dessus des trajets et de leurs repères (20 et 21).
+    nameSprite.renderOrder = 22;
     nameSprite.scale.set(1.4, 0.35, 1);
     nameSprite.position.set(0, 1.24, 0);
     nameSprite.visible = false;
@@ -1797,7 +1989,8 @@ export class Renderer {
     const box = new THREE.Box3().setFromObject(this.beaconRoute);
     const centre = box.getCenter(new THREE.Vector3());
     const size = box.getSize(new THREE.Vector3()).length();
-    this.frameOn(centre.x, centre.z, VIEW_HEIGHT / (size + 16));
+    const space = this.bandSpace();
+    this.frameOn(centre.x, centre.z, space ? VIEW_HEIGHT * space / (size + 3) : VIEW_HEIGHT / (size + 16));
   }
 
   setBeaconRoute(points: Uint32Array): void {

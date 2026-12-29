@@ -436,8 +436,16 @@ function handle(message: MainToWorker): void {
         }
         const result = sim ? queueSiteOrder(sim, message.bytes, message.site) : "unknown";
         post({ type: "siteResult", plan: message.site, tick, result });
-      } else if (lockstep) lockstep.issue(message.bytes);
-      else runner?.sim?.applyEncoded(message.bytes);
+      } else {
+        const { bytes, order } = message;
+        const effective = order === undefined ? undefined : () => post({ type: "effective", order });
+        if (lockstep) lockstep.issue(bytes, effective);
+        else {
+          const sim = runner?.sim;
+          if (effective && sim?.changes?.(bytes)) effective();
+          sim?.applyEncoded(bytes);
+        }
+      }
       return;
     case "setPaused":
       runner?.setPaused(message.paused);

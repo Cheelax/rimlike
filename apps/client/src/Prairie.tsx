@@ -39,6 +39,9 @@ function story(s: FireSide) {
 }
 
 export function Prairie({
+  open,
+  hidden,
+  show,
   front,
   tile,
   net,
@@ -53,6 +56,11 @@ export function Prairie({
   fires,
   names,
 }: {
+  /** Tenu par `App` : les pages de gauche et le carnet d'entraide prennent la même place. */
+  open: boolean;
+  /** Un panneau tient sa place : le suivi garde ses réglages et revient ensuite. */
+  hidden?: boolean;
+  show: (open: boolean) => void;
   front: PrairieFront;
   tile: number;
   net: WorldClientState;
@@ -67,7 +75,6 @@ export function Prairie({
   fires: number;
   names: Readonly<Record<number, string>>;
 }) {
-  const [open, show] = useState(false);
   const [chosen, choose] = useState<number>();
   const book = net.aid!;
   const { up, down, wind, day } = front;
@@ -183,7 +190,7 @@ export function Prairie({
   const clock = done && fires && me.fires ? "Suivre les pompiers" : done ? "Récit" : left ? Math.floor(left / 60) + " min " + (left % 60) + " s" : "Passage du front";
   return (
     <>
-      <button className={done && !fires ? "" : "danger raid-status"} aria-expanded={open} onClick={() => show(!open)}>
+      <button className={done && !fires ? "" : "danger raid-status"} aria-expanded={open && !hidden} onClick={() => show(!open || !!hidden)}>
         <strong>Feu de prairie · {clock}</strong>
         {!done && (
           <span>
@@ -192,7 +199,7 @@ export function Prairie({
         )}
       </button>
       {open && (
-        <aside className="first-steps aid-panel prairie" aria-label="Le vent des brandons">
+        <aside hidden={hidden} className={hidden ? undefined : "first-steps aid-panel prairie"} aria-label="Le vent des brandons">
           <button style={{ float: "right" }} onClick={() => show(false)} aria-label="Fermer le récit">
             ×
           </button>
@@ -205,7 +212,7 @@ export function Prairie({
           </p>
           {guards.map(({id, job, hp, distance, phase, blocked, path}) => (
             <section key={"guard-" + id}>
-              <strong>{names[id]} nº {id} · {["En mission", "En repli", "À destination", "Retour bloqué · sur place", "Retour impossible · garde maintenue"][phase]} · {hp} PV</strong>
+              <strong>{names[id]} · {["En mission", "En repli", "À destination", "Retour bloqué · sur place", "Retour impossible · garde maintenue"][phase]} · {hp} PV</strong>
               {distance === 0xffffffff ? "Aucune flamme" : distance === 0 ? "En feu !" : "Feu à " + distance + (distance === 1 ? " case" : " cases")}
               {blocked ? " · trajet menacé ou impraticable" : ""}
               <button onClick={() => { decide(undefined); track(watching === id ? undefined : id); follow(id); }}>
@@ -222,7 +229,7 @@ export function Prairie({
                         const possible = r.ticks !== 0xffffffff;
                         return <div key={i}>
                           <button disabled={!possible} aria-pressed={leg === i} onClick={() => selectLeg(i)}>
-                            {i === 0 ? "Aller actuel" : i === 1 ? "Retour au camp" : names[r.id] + " nº " + r.id + " · " + JOB_LABELS[r.job]}
+                            {i === 0 ? "Aller actuel" : i === 1 ? "Retour au camp" : names[r.id] + " · " + JOB_LABELS[r.job]}
                             {" · "}{!r.ready ? "indisponible" : !possible ? "bloqué" : (r.ticks / 60).toFixed(1) + " s"}
                           </button>
                           {possible && <small>{r.exposed ?
@@ -232,7 +239,7 @@ export function Prairie({
                             send({ type:"aid_order", action:"relief", serial:day, camp:tile, donor:other.tile,
                               count:1, pawn:id, helper:r.id, job:r.job, target:[choice[0],choice[1]] });
                             decide(undefined); track(r.id);
-                          }}>Envoyer {names[r.id]} nº {r.id} en relève</button>}
+                          }}>Envoyer {names[r.id]} en relève</button>}
                         </div>;
                       })}
                       {!routes.slice(2).some(r => r.ticks !== 0xffffffff) && <small>Aucun renfort disponible.</small>}

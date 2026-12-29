@@ -11,7 +11,9 @@
  * 2. `frame.ticksPerDay` vaut 432 000 à l'échelle 30, lu **dans le sim** et
  *    non recopié d'une constante ;
  * 3. le monde n'a plus d'horloge à part : `WorldClock.hourMs` se déduit de
- *    l'échelle, et une caravane arrive à l'heure que cette dérivation prédit.
+ *    l'échelle, et une caravane arrive à l'heure que cette dérivation prédit ;
+ * 4. une colonie quittée cinq heures réelles rouvre depuis son vrai snapshot,
+ *    rattrape son temps gelé et reste jouable à deux.
  *
  * Le WASM est chargé depuis le disque, sans fetch, comme dans
  * `parity.test.ts` : `pnpm build:wasm` doit avoir tourné avant.
@@ -20,7 +22,7 @@ import { readFileSync } from "node:fs";
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { TICKS_PER_DAY, WORLD_DAY_SCALE, worldHourMsFor, type SettledMessage } from "@rimlike/protocol";
+import { TICKS_PER_DAY, WORLD_DAY_SCALE, maxFrozenTicks, worldHourMsFor, type SettledMessage } from "@rimlike/protocol";
 import { findRoute, movementCost, type World } from "@rimlike/world";
 
 import { startServer, type RunningServer } from "../../server/src/server.js";
@@ -29,6 +31,7 @@ import { WorldClient, type WorldError } from "../src/net/WorldClient";
 import { WsTransport } from "../src/net/WsTransport";
 import { fetchWorld } from "../src/net/worldFetch";
 import type { SimHandle as Sim } from "../src/sim/SimHandle";
+import { fastForwardOnReopen } from "../src/worker/fastForward";
 
 /** Globe minuscule : 162 cases, généré en quelques millisecondes. */
 const SUBDIVISIONS = 2;
@@ -39,6 +42,7 @@ const MAP = 32;
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 let SimHandle: typeof import("../src/sim/SimHandle").SimHandle;
+let encodeFastForward: (ticks: number) => Uint8Array;
 let encodeSetDifficulty: (level: number) => Uint8Array;
 let encodeSetResearch: (tech: number) => Uint8Array;
 let server: RunningServer;
@@ -151,7 +155,7 @@ beforeAll(async () => {
   const wasm = await import("../src/wasm/sim.js");
   wasm.initSync({ module: readFileSync(new URL("../src/wasm/sim_bg.wasm", import.meta.url)) });
   ({ SimHandle } = await import("../src/sim/SimHandle"));
-  ({ encodeSetDifficulty, encodeSetResearch } = await import("../src/sim/commands"));
+  ({ encodeFastForward, encodeSetDifficulty, encodeSetResearch } = await import("../src/sim/commands"));
 });
 
 beforeEach(async () => {
@@ -244,6 +248,65 @@ describe("échelle du jour de bout en bout, contre le vrai serveur", () => {
     expect(host.errors).toEqual([]);
     expect(guest.errors).toEqual([]);
   });
+
+  // Cinq heures réelles, puis une absence plus longue que les 60 jours rattrapés.
+  it.each([
+    ["cinq heures réelles", 5 * 3_600_000, 1_080_000],
+    ["plus de soixante jours de jeu", 200 * 3_600_000, maxFrozenTicks(30)],
+  ])("rouvre une colonie quittée %s", async (_label, absenceMs, frozenTicks) => {
+    const { world } = await fetchWorld(server.url);
+    const land = world.tiles.find((tile) => movementCost(tile.biome) !== null)!;
+    const alice = await enterWorld(world, "alice");
+    alice.client.settle(land.id);
+    await waitFor("settled", () => alice.settled.length === 1);
+    const room = alice.settled[0].room;
+
+    const first = await enterRoom(room, "alice");
+    await waitFor("lobby", () => first.client.state.phase === "lobby");
+    first.client.startGame(1, MAP, MAP);
+    await waitFor("sim créé", () => first.sim() !== null);
+    // Décalage entre le tick du sim et celui de la salle : l'avance rapide le creuse.
+    const shift = (peer: typeof first) => Number(peer.sim()!.tick()) - peer.client.tick;
+    const shiftBefore = shift(first);
+    await pumpUntil([first.client], "snapshot conservé", () => server.world.snapshotFor(room) !== undefined);
+    first.client.close();
+    await waitFor("salle fermée", () => server.roomCount === 0);
+    worldNow += absenceMs;
+
+    // Une première réouverture coupée avant l'avance rapide : rien n'est perdu,
+    // la suivante reçoit le même temps gelé.
+    const cut = await enterRoom(room, "alice");
+    await waitFor("sim restauré, puis coupure", () => cut.sim() !== null);
+    expect(cut.client.state.frozenTicks).toBe(frozenTicks);
+    expect(cut.errors).toEqual([]);
+    cut.client.close();
+    await waitFor("salle refermée", () => server.roomCount === 0);
+
+    const host = await enterRoom(room, "alice");
+    await waitFor("sim restauré", () => host.sim() !== null);
+    expect(host.sim()!.dayScale()).toBe(30);
+    expect(host.client.state.frozenTicks).toBe(frozenTicks);
+    // Ce que fait le Worker à l'adoption du sim restauré.
+    const bytes = fastForwardOnReopen(host.client.state.isHost, host.client.consumeFrozenTicks(), encodeFastForward);
+    expect(bytes).not.toBeNull();
+    host.client.issue(bytes!);
+    await pumpUntil([host.client], "temps rattrapé", () => shift(host) !== shiftBefore);
+    expect(shift(host) - shiftBefore).toBe(frozenTicks);
+
+    // Un second joueur rejoint la colonie rouverte, sans temps gelé à rejouer.
+    const guest = await enterRoom(room, "bob");
+    await pumpUntil(
+      [host.client, guest.client],
+      "les deux au même tick",
+      () => guest.sim() !== null && guest.client.tick > 0 && host.client.tick === guest.client.tick,
+    );
+    expect(guest.client.state.frozenTicks).toBe(0);
+    // Le snapshot relayé par l'hôte ne porte pas l'échelle : elle vient de la carte.
+    expect(guest.client.state.dayScale).toBe(30);
+    expect(guest.sim()!.hash()).toBe(host.sim()!.hash());
+    expect(host.errors).toEqual([]);
+    expect(guest.errors).toEqual([]);
+  }, 40_000);
 
   it("livre une caravane à l'heure que la nouvelle horloge prédit", async () => {
     const { world } = await fetchWorld(server.url);

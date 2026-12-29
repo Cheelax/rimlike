@@ -12,7 +12,9 @@ canvas.scene-gl { display: block; width: 100%; height: 100%; }
 
 .panel { position: fixed; top: 12px; right: 12px; width: 240px; padding: 10px 12px; background: rgba(0,0,0,.6); border-radius: 6px; font: 12px/1.5 system-ui, sans-serif; pointer-events: none; }
 .panel-title { font-weight: 600; color: #ffe066; }
-.panel-job { opacity: .85; margin-bottom: 6px; text-transform: capitalize; }
+.panel-job { opacity: .85; margin-bottom: 6px; }
+/* Majuscule au premier mot seulement : « Livre des matériaux », « À terre ». */
+:is(.panel-job, .craft-name, .trade-name, .stock-name)::first-letter { text-transform: uppercase; }
 .panel-weapon { opacity: .8; margin-bottom: 6px; }
 .panel-apparel { opacity: .8; margin-bottom: 6px; }
 .panel-traits { opacity: .8; margin-bottom: 6px; }
@@ -183,7 +185,7 @@ div.globe { position: fixed; inset: 0; touch-action: none; }
 .craft-panel button.wide { width: 100%; font: 12px system-ui, sans-serif; padding: 6px 10px; }
 .craft-list { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .craft-row { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; padding: 3px 6px; background: rgba(255,255,255,.06); border-radius: 5px; }
-.craft-name { text-transform: capitalize; }
+.craft-name { display: inline-block; }
 .craft-target { display: flex; align-items: center; gap: 4px; }
 .craft-target-value { min-width: 1.4em; text-align: center; font-variant-numeric: tabular-nums; }
 
@@ -271,7 +273,7 @@ div.globe { position: fixed; inset: 0; touch-action: none; }
 .trade-list li.selected { background: rgba(255,224,102,.16); border: 1px solid rgba(255,224,102,.5); }
 .trade-list li.empty { opacity: .5; font-style: italic; }
 .trade-list label { display: grid; grid-template-columns: 16px 1fr; gap: 6px; align-items: center; cursor: pointer; }
-.trade-name { display: block; text-transform: capitalize; }
+.trade-name { display: block; }
 .trade-list input[type="number"] { margin-top: 4px; width: 100%; background: rgba(0,0,0,.35); color: #e6e6e6; border: 1px solid rgba(255,255,255,.16); border-radius: 5px; padding: 3px 5px; font: 12px ui-monospace, Menlo, monospace; }
 .trade-list input[type="number"]:focus { outline: none; border-color: #4ad9ff; }
 .trade-balance { padding: 8px 10px; background: rgba(255,255,255,.06); border-radius: 6px; }

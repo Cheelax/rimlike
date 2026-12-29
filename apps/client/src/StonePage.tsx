@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { Renderer } from "./render/Renderer";
-import { Marker } from "./StarPage";
+import { Markers } from "./StarPage";
 
 const seconds = (ticks: number) => (ticks / 60).toFixed(1).replace(".", ",");
 const points = (value: number) => (value / 10000).toFixed(1).replace(".", ",");
 
-export function StonePage({ data, notes, renderer, order, fold, album }: {
+export function StonePage({ data, notes, renderer, sent, order, fold, album }: {
+  /** Choix déjà parti, en attente du moteur (`encounters.ts::sentLine`). */
+  sent?: string;
   data: number[]; notes: Record<string, string[]>; renderer: RefObject<Renderer | null>;
   order: (choice: number) => void; fold: () => void; album: () => void;
 }) {
@@ -47,8 +49,8 @@ export function StonePage({ data, notes, renderer, order, fold, album }: {
       <svg aria-hidden="true" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none" }}>
         <polyline ref={line} fill="none" stroke="#ffe59e" strokeWidth="5" strokeDasharray="3 9" strokeLinecap="round" style={{ filter: "drop-shadow(0 1px 2px #312415)" }} />
       </svg>
-      {leg !== 2 && <Marker renderer={renderer} x={(leg === 3 ? hx : x) - .5} y={leg === 3 ? hy : y}
-        label={leg === 3 ? "Retour" : "Terre remuée"} active={relief ? checked : preview} select={focus} />}
+      {leg !== 2 && <Markers renderer={renderer} marks={[{ x: (leg === 3 ? hx : x) - .5, y: leg === 3 ? hy : y,
+        label: leg === 3 ? "Retour" : "Terre remuée", active: relief ? checked : preview, select: focus }]} />}
     </>}
     <aside className="first-steps beacon-page basket-page star-page" data-open="true" aria-label="La pierre du matin">
       <div className="first-steps-heading"><strong>La pierre du matin</strong>
@@ -65,10 +67,10 @@ export function StonePage({ data, notes, renderer, order, fold, album }: {
             <span>Satiété {points(fed)} % (−{points(mealCost)} pts) · repos {points(rested)} % (−{points(restCost)} pts)</span>
           </button>
           <small>Même piste · {odds} % de chance. Le relais remplace le départ de {name}.</small>
-          <button className="beacon-go" onClick={() => order(3)}>Passer la piste à {other} maintenant</button>
+          {!sent && <button className="beacon-go" onClick={() => order(3)}>Passer la piste à {other} maintenant</button>}
         </> : <p>Relais indisponible · {other} · {causes[blocked]}</p>}
         <small>La piste disparaît dans {Math.ceil(left / 60)} s à ×1.</small>
-        <button className="beacon-go" onClick={() => order(2)}>Annuler le départ</button>
+        {sent ? <p className="sent-choice" role="status">{sent}</p> : <button className="beacon-go" onClick={() => order(2)}>Annuler le départ</button>}
       </> : leg === 0 ? <>
         <p>{name} croit avoir vu tomber une pierre. {data[4] ? "Depuis l’horizon, la trajectoire était nette." : "Près du camp, la lueur brouillait la piste."}</p>
         <button aria-pressed={preview} onClick={focus}>
@@ -82,14 +84,16 @@ export function StonePage({ data, notes, renderer, order, fold, album }: {
         <p>{odds} % de chances de trouver un minerai. Il faudra rentrer puis le ranger.</p>
         <p>{name} · {cause}. Départ dès que possible, sans réveil ni repas réservé, dans les {Math.ceil(windowTicks / 60)} s à ×1.</p>
         <small>Sans réponse dans {Math.ceil(left / 60)} s à ×1, personne ne part.</small>
-        <button className="beacon-go" disabled={!preview} onClick={() => order(1)}>Conserver la piste et envoyer {name}</button>
-        <button onClick={() => order(0)}>Préserver le repos et le travail</button>
+        {sent ? <p className="sent-choice" role="status">{sent}</p> : <>
+          <button className="beacon-go" disabled={!preview} onClick={() => order(1)}>Conserver la piste et envoyer {name}</button>
+          <button onClick={() => order(0)}>Préserver le repos et le travail</button>
+        </>}
       </> : leg < 4 ? <>
         <p>{name} · {leg === 1 ? "Vers la terre remuée" : leg === 2 ? "Fouille sur place" : found ? "Un fragment brillant ! Retour avec le minerai." : "Rien sous la terre. Retour les mains vides."}</p>
         <progress value={elapsed} max={search} />
         <button onClick={focus}>Recentrer la carte ↗</button>
         <p>Une urgence ou un autre ordre peut interrompre le trajet. Seul un retour complet rapporte le minerai.</p>
-        <button onClick={() => order(2)}>Abandonner la sortie</button>
+        {sent ? <p className="sent-choice" role="status">{sent}</p> : <button onClick={() => order(2)}>Abandonner la sortie</button>}
       </> : <>
         <p>{notes.stone?.[0]}</p>
         {leg === 9 && <p>La cible doit rester dégagée. Le trajet est limité à 32 cases par sens et 18 s de marche à ×1.</p>}

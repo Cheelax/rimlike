@@ -13,7 +13,9 @@ const reasons = [
   "Aucun trajet trouvé vers une pile et le lieu du repas.",
 ];
 
-export function HarvestPage({ openAlbum, data, speed, names, memory, focus, answer, fold }: {
+export function HarvestPage({ openAlbum, data, speed, names, memory, sent, focus, answer, fold }: {
+  /** Choix déjà parti, en attente du moteur (`encounters.ts::sentLine`). */
+  sent?: string;
   openAlbum: () => void;
   data: number[];
   speed: number;
@@ -40,8 +42,10 @@ export function HarvestPage({ openAlbum, data, speed, names, memory, focus, answ
         <strong>{free >= cost && left >= reserve ? left + " après partage" : "Réserve insuffisante"} · minimum à garder {reserve}</strong>
       </div>
       <p>{reasons[reason]} {phase === 8 ? "Départ automatique si possible." : "Avec votre accord, le duo partira dès que possible."} Rien de réservé avant le départ.</p>
-      {phase === 0 && <button className="beacon-go" onClick={() => answer(true)}>{ready ? "Partager le repas" : "Partager dès que possible"}</button>}
-      <button onClick={() => answer(false)}>{phase === 8 ? "Annuler le partage" : "Garder les provisions"}</button>
+      {sent ? <p className="sent-choice" role="status">{sent}</p> : <>
+        {phase === 0 && <button className="beacon-go" onClick={() => answer(true)}>{ready ? "Partager le repas" : "Partager dès que possible"}</button>}
+        <button onClick={() => answer(false)}>{phase === 8 ? "Annuler le partage" : "Garder les provisions"}</button>
+      </>}
       <p>Temps pour finir le repas · {remaining} à ×{speed}. {hungry ? "Si la faim persiste, une prochaine récolte pourra relancer l’invitation." : "Sans départ, les provisions restent libres."}</p>
     </> : <p>{phase === 7 ? "La faim a empêché le partage jusqu’au bout. Une prochaine récolte pourra donner lieu à une dernière invitation si personne n’a faim et qu’il reste un légume ou un repas libre par colon après partage."
       : phase === 9 ? "Accord annulé. Les provisions restent à la colonie."

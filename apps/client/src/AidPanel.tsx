@@ -2,7 +2,6 @@ import { JOB_LABELS } from "./render/terrain";
 import { useMemo, useState } from "react";
 import { TICK_RATE, type AidOrder } from "@rimlike/protocol";
 import { findRoute, mountainPass, type Passage, type World } from "@rimlike/world";
-import type { LockstepState } from "./net/LockstepClient";
 import type { WorldClientState } from "./net/WorldClient";
 
 function duration(ms: number) {
@@ -10,8 +9,11 @@ function duration(ms: number) {
   return [s >= 3600 && Math.floor(s / 3600) + " h", s >= 60 && Math.floor(s / 60) % 60 + " min", s % 60 + " s"].filter(Boolean).join(" ");
 }
 
-export function AidPanel({ tile, net, session, globe, contract, status, send, close, compare }: {
-  session: LockstepState | null;
+export function AidPanel({ hidden, tile, net, doubt, globe, contract, status, send, close, compare }: {
+  /** Un panneau tient sa place : le carnet garde sa saisie et revient ensuite. */
+  hidden?: boolean;
+  /** Ordres dont une coupure a emporté la réponse, comme au Journal : effacés sur preuve ou accord. */
+  doubt?: { title: string; text: string };
   compare: (pass: Passage) => void;
   tile: number; net: WorldClientState; globe: World; contract: string[];
   status: number[]; send: (o: AidOrder) => void; close: () => void;
@@ -25,9 +27,6 @@ export function AidPanel({ tile, net, session, globe, contract, status, send, cl
   const donor = others.find(s => s.tile === selected)?.tile ?? others[0]?.tile;
   const entries = useMemo(() => book.entries.filter(e => e.camp === tile || e.donor === tile).reverse()
     .map(e => ({ ...e, route: e.state === "open" ? findRoute(globe, e.donor, e.camp) : null })), [book, globe, tile]);
-  const pending = session?.lastReconnectUnconfirmed ?? 0;
-  const found = session?.missingReceipts?.filter(id => entries.some(e =>
-    (e.camp === tile ? e.campOrders : e.donorOrders)?.includes(id))).length ?? 0;
   const route = useMemo(() => donor === undefined ? null : findRoute(globe, donor, tile), [globe, donor, tile]);
   const now = book.hours + (performance.now() - book.received) / book.hourMs;
   const name = (id: number) => net.settlements.find(s => s.tile === id)?.ownerName + " · case " + id;
@@ -54,15 +53,15 @@ export function AidPanel({ tile, net, session, globe, contract, status, send, cl
       <small>Relais +{duration(book.tickMs)} max · hors validation et fermeture du camp.</small>
     </div>;
   }
-  return <aside className="first-steps aid-panel" aria-label="Carnet d’entraide">
+  // Sans ses classes, la mise en page ne lui réserve plus rien.
+  return <aside hidden={hidden} className={hidden ? undefined : "first-steps aid-panel"} aria-label="Carnet d’entraide">
     <div className="first-steps-heading"><strong>CARNET · ENTRAIDE</strong><button onClick={close}>Fermer</button></div>
     {net.reconnecting || book.persistence === "uncertain" ? <p role="alert">
       Décision incertaine · reprise en attente. Ne répétez pas vos ordres.
     </p> : <>
     {book.persistence === "disk" ? <small>Carnet sauvegardé sur le serveur</small>
       : <small>{book.persistence === "memory" ? "En mémoire seulement · perdu au redémarrage" : "Sauvegarde non vérifiée"}</small>}
-    {pending > 0 && <p role="status">Après la coupure · {found} sur {pending} {pending === 1 ? "ordre retrouvé" : "ordres retrouvés"} dans le journal.
-      {found < pending && " Résultat incertain pour le reste."} Aucun renvoi automatique.</p>}
+    {doubt && <p role="status"><strong>{doubt.title}</strong> · {doubt.text}</p>}
     {book.notice && <p role="status"><strong>{book.notice}</strong></p>}
     <h2>{free} légumes libres</h2>
     <p>Hors réservations · la caisse part sans colon, sans rappel possible.</p>

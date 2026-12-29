@@ -8,7 +8,7 @@ import { Icon } from "./ui/Icon";
  * sim (`crates/sim/src/trade.rs`) est silencieux, d'où la prévalidation ici.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ITEM_NAMES } from "./render/terrain";
 import { tradeBalance, type TradeOffer } from "./trade";
 
@@ -22,9 +22,11 @@ export interface TradePanelProps {
   readonly buyPrices: readonly number[];
   readonly onTrade: (give: number, giveCount: number, take: number, takeCount: number) => void;
   readonly onClose: () => void;
+  /** Raid en cours, dans le titre : le panneau peut cacher son étiquette. */
+  readonly alert?: ReactNode;
 }
 
-export function TradePanel({ traderName, offers, stored, buyPrices, onTrade, onClose }: TradePanelProps) {
+export function TradePanel({ traderName, offers, stored, buyPrices, onTrade, onClose, alert }: TradePanelProps) {
   const [sellKind, setSellKind] = useState<number | null>(null);
   const [sellCount, setSellCount] = useState(0);
   const [giveKind, setGiveKind] = useState<number | null>(null);
@@ -58,7 +60,7 @@ export function TradePanel({ traderName, offers, stored, buyPrices, onTrade, onC
 
   return (
     <div className="trade-panel" onContextMenu={(e) => e.preventDefault()}>
-      <div className="panel-title"><span>Troc · {traderName}</span><button className="panel-close" aria-label="Fermer le troc" onClick={onClose}><Icon name="close" size={18} /></button></div>
+      <div className="panel-title"><span>Troc · {traderName}</span>{alert}<button className="panel-close" aria-label="Fermer le troc" onClick={onClose}><Icon name="close" size={18} /></button></div>
       <div className="trade-columns">
         <div className="trade-col">
           <div className="panel-section">Il vend</div>

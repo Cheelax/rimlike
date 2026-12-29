@@ -1,7 +1,7 @@
 import type { Bundle } from "@rimlike/protocol";
 import type { RestoreSim, SimLike, SiteEffect } from "./SimLike";
 
-function equal(a: Uint8Array, b: Uint8Array): boolean {
+export function equal(a: Uint8Array, b: Uint8Array): boolean {
   return a.length === b.length && a.every((byte, i) => byte === b[i]);
 }
 

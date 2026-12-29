@@ -810,6 +810,53 @@ describe("colonie gelée", () => {
     const back = decodeServerMessage(wire);
     expect(back?.type === "snapshot" ? back.frozenTicks : null).toBe(3000);
   });
+
+  /** Le temps gelé relu après un aller-retour sur le fil, `null` si la trame est refusée. */
+  const reread = (frozenTicks: number, dayScale?: number): number | null | undefined => {
+    const back = decodeServerMessage(encodeMessage({
+      type: "snapshot",
+      tick: 1800,
+      data: new Uint8Array([1, 2, 3]),
+      frozenTicks,
+      ...(dayScale === undefined ? {} : { dayScale }),
+    }));
+    return back?.type === "snapshot" ? back.frozenTicks : null;
+  };
+
+  it("accepte cinq heures réelles d'absence à l'échelle du monde", () => {
+    const hours = (5 * 3_600_000) / worldHourMsFor(30);
+    const frozenTicks = frozenTicksForHours(hours, 30);
+    expect(frozenTicks).toBe(1_080_000);
+    expect(reread(frozenTicks, 30)).toBe(1_080_000);
+    // Le même nombre sans échelle dépasse 60 jours : toujours refusé.
+    expect(reread(frozenTicks)).toBeNull();
+    expect(reread(frozenTicks, 1)).toBeNull();
+  });
+
+  it("borne le temps gelé à 60 jours à l'échelle annoncée, au tick près", () => {
+    for (const [dayScale, limit] of [
+      [undefined, 864_000],
+      [DAY_SCALE_MIN, 864_000],
+      [30, 25_920_000],
+      [DAY_SCALE_MAX, 103_680_000],
+    ] as const) {
+      expect(maxFrozenTicks(dayScale)).toBe(limit);
+      expect(reread(0, dayScale)).toBe(0);
+      expect(reread(limit - 1, dayScale)).toBe(limit - 1);
+      expect(reread(limit, dayScale)).toBe(limit);
+      expect(reread(limit + 1, dayScale)).toBeNull();
+    }
+  });
+
+  it("refuse un temps gelé ou une échelle invalides, quelle que soit l'autre valeur", () => {
+    const frame = { type: "snapshot", tick: 1, data: "AQID" };
+    for (const frozenTicks of [-1, 1.5, "3000", null, Number.NaN, Number.POSITIVE_INFINITY, [3000]]) {
+      expect(validateServerMessage({ ...frame, frozenTicks, dayScale: 30 })).toBeNull();
+    }
+    for (const dayScale of [0, -30, DAY_SCALE_MAX + 1, 1.5, "30", null, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(validateServerMessage({ ...frame, frozenTicks: 3000, dayScale })).toBeNull();
+    }
+  });
 });
 
 describe("climat des colonies", () => {

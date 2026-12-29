@@ -30,3 +30,9 @@ export function nextPanel(current: PanelId | null, panel: PanelId, value: boolea
 export function isTextEntry(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && (target.matches("input, select, textarea") || target.isContentEditable);
 }
+
+/**
+ * Un appui hors du tiroir le ferme. Sur l'urgence, il attend le clic : le tiroir
+ * fermé dès l'appui la remettrait à sa place, et le clic tomberait à côté.
+ */
+export const leavesDrawer = (type: string, inside: boolean, urgent: boolean) => !inside && !(urgent && type === "pointerdown");

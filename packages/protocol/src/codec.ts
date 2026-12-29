@@ -18,12 +18,12 @@ import {
   FACTION_COUNT,
   GOODWILL_MAX,
   GOODWILL_MIN,
-  MAX_FROZEN_TICKS,
   MAX_PENDING_TRADERS,
   NO_PLAYER,
   PROTOCOL_VERSION,
   YEAR_DAYS,
   isDayScale,
+  maxFrozenTicks,
   type Bundle,
   type Caravan,
   type CaravanStatus,
@@ -177,11 +177,12 @@ function isTick(value: unknown): value is number {
 
 /**
  * Temps gelé d'une colonie, en ticks : un entier positif borné à la même
- * limite que le sim (60 jours). Un serveur qui annoncerait plus mentirait sur
- * ce que le sim appliquera — la trame est refusée plutôt que rognée.
+ * limite que le sim, 60 jours **à l'échelle de la salle** (`dayScale`, déjà
+ * validée ; absente, 1). Un serveur qui annoncerait plus mentirait sur ce que
+ * le sim appliquera — la trame est refusée plutôt que rognée.
  */
-function isFrozenTicks(value: unknown): value is number {
-  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= MAX_FROZEN_TICKS;
+function isFrozenTicks(value: unknown, dayScale?: number): value is number {
+  return isInRange(value, 0, maxFrozenTicks(dayScale));
 }
 
 function isInRange(value: unknown, min: number, max: number): value is number {
@@ -856,16 +857,17 @@ export function validateServerMessage(value: unknown): ServerMessage | null {
       if (data === null || !isTick(value.tick)) {
         return null;
       }
-      if (value.frozenTicks !== undefined && !isFrozenTicks(value.frozenTicks)) {
+      // L'échelle d'abord : elle borne `frozenTicks`.
+      if (value.dayScale !== undefined && !isDayScale(value.dayScale)) {
+        return null;
+      }
+      if (value.frozenTicks !== undefined && !isFrozenTicks(value.frozenTicks, value.dayScale)) {
         return null;
       }
       if (value.pendingTraders !== undefined && !isPendingTraders(value.pendingTraders)) {
         return null;
       }
       if (value.biome !== undefined && !isBiome(value.biome)) {
-        return null;
-      }
-      if (value.dayScale !== undefined && !isDayScale(value.dayScale)) {
         return null;
       }
       let restored: GoodwillValues | undefined;

@@ -10,6 +10,8 @@ interface Props {
   biome: string;
   colonists: ColonistBadge[];
   hidden: boolean;
+  folded: boolean;
+  fold(folded: boolean): void;
   resume(): void;
   paused: boolean;
   focus(x: number, y: number): void;
@@ -18,6 +20,8 @@ interface Props {
   draw(points: Uint32Array, split: number): void;
   pick(handler: ((site: Site | null) => void) | null): void;
   order(action: number, pawn: number, site?: Site): void;
+  /** Ordre déjà parti, en attente du moteur (`encounters.ts::sentLine`). */
+  sent?: string;
 }
 
 // Le carnet ne prend ni le pseudo du joueur, ni le nom de la salle, ni l'URL.
@@ -33,9 +37,8 @@ export function leaf(stage: number, biome: string, [scout, healer, partner]: str
 }
 
 export function TravelerPage(props: Props) {
-  const { data, witnesses, biome, paused, hidden, resume, focus } = props;
+  const { data, witnesses, biome, paused, hidden, folded, fold, resume, focus } = props;
   const [stage, x, y, ticks, work, total, helping, cx, cy] = data;
-  const [folded, fold] = useState(false);
   const [copy, setCopy] = useState("");
   const page = leaf(stage, biome, witnesses);
   if (hidden) return null;
@@ -106,13 +109,12 @@ function seconds(ticks: number) {
   return (ticks / 60).toFixed(1).replace(".", ",") + " s";
 }
 
-function AidPlanner({ data, colonists, paused, order, routes, draw, pick, frameRoute }: Props) {
+function AidPlanner({ data, colonists, paused, sent, order, routes, draw, pick, frameRoute }: Props) {
   const [stage, , , , , , , cx, cy] = data;
   const [trail, setTrail] = useState(false);
   const [site, setSite] = useState<Site>();
   const [picking, setPicking] = useState(false);
   const [selected, select] = useState<number>();
-  const [queued, queue] = useState("");
   const [rows, setRows] = useState<Route[]>();
   const action = stage ? 2 : trail ? 1 : 0;
   const { x, y } = site ?? { x: cx, y: cy };
@@ -122,10 +124,6 @@ function AidPlanner({ data, colonists, paused, order, routes, draw, pick, frameR
     setTrail(false);
     setPicking(false);
   };
-
-  useEffect(() => {
-    if (!paused) queue("");
-  }, [paused]);
 
   useEffect(() => {
     if (!picking) return;
@@ -164,11 +162,11 @@ function AidPlanner({ data, colonists, paused, order, routes, draw, pick, frameR
   const who = choices.find((c) => c.pawn.id === (selected ?? fastest?.id));
   const route = who?.route?.care ? who.route : undefined;
   useEffect(() => {
-    if (route && !queued) draw(route.points, route.split);
+    if (route && !sent) draw(route.points, route.split);
     return () => draw(new Uint32Array(), 0);
-  }, [route, queued]);
+  }, [route, sent]);
 
-  if (queued) return <p>{queued}</p>;
+  if (sent) return <p className="sent-choice" role="status">{sent}</p>;
   return <>
     {!stage ? <>
       <div className="aid-modes">
@@ -178,7 +176,7 @@ function AidPlanner({ data, colonists, paused, order, routes, draw, pick, frameR
       {!trail && <>
         <p>{site ? "Soins" : "Camp auto"} ({x}, {y}) · Lit facultatif</p>
         <button onClick={() => setPicking(!picking)}>{picking ? "Annuler le placement" : "Choisir sur la carte"}</button>
-        {picking && <p role="status">Cliquez sur une case libre à 10 cases maximum du centre ou sur un lit accessible. Échap pour revenir.</p>}
+        {picking && <p role="status">Touchez ou cliquez une case libre à 10 cases maximum du centre, ou un lit accessible. « Annuler le placement » ou Échap pour revenir.</p>}
       </>}
     </> : <p><b>Envoyer un renfort</b> · Durée des soins à deux après le trajet</p>}
     <div className="aid-options">
@@ -194,10 +192,7 @@ function AidPlanner({ data, colonists, paused, order, routes, draw, pick, frameR
     {route && who && <>
       {action !== 2 && <b>Fin estimée dans {seconds(route.walk + route.back + route.care)}</b>}
       <p><button onClick={() => frameRoute(route.points)}>Voir le trajet</button> · ×1 · Aller en bleu {seconds(route.walk)}{action === 0 && <> · Retour en jaune {seconds(route.back)}</>}. {who.pawn.job !== "inactif" && who.pawn.name + " quitte sa tâche."}</p>
-      <button className="route aid-send" disabled={picking} onClick={() => {
-        order(action, who.pawn.id, action === 0 ? site : undefined);
-        if (paused) queue("Ordre donné à " + who.pawn.name);
-      }}>Confirmer · {who.pawn.name}{selected === undefined ? " (auto)" : ""}</button>
+      <button className="route aid-send" disabled={picking} onClick={() => order(action, who.pawn.id, action === 0 ? site : undefined)}>Confirmer · {who.pawn.name}{selected === undefined ? " (auto)" : ""}</button>
     </>}
     {(site || selected !== undefined || trail || picking) && <button onClick={cancel}>Annuler les choix</button>}
   </>;

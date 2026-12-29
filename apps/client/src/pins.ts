@@ -1,4 +1,5 @@
 import { restoreFact, type Keepsake } from "./album";
+import { validView, type View } from "./framing";
 
 export const LIMIT = 24;
 const PREFIX = "rimlike.album.v1.";
@@ -65,6 +66,79 @@ export function loadLocal(store: Storage, raw: string) {
     return { data, id: id as string, seed, pins: decodePins(record.pins), warning: "" };
   } catch {
     return { data, seed, pins: [], warning: INVALID };
+  }
+}
+
+const RESCUE = "rimlike.rescue.v1";
+
+export interface Rescue {
+  readonly data: string;
+  readonly pins: Keepsake[];
+  readonly seed: number | null;
+  readonly day: number;
+  /** Vue du joueur sur cette partie. Absente des copies d'avant, ou si elle n'est pas lisible. */
+  readonly view?: View;
+}
+
+/** Copie automatique d'une partie solo jamais enregistrée : sa clé est à elle, la sauvegarde du joueur n'est pas touchée. */
+export function saveRescue(store: Storage, { data, pins, seed, day, view }: Rescue) {
+  store.setItem(RESCUE, JSON.stringify({ data, pins: encode(pins), seed, day, view }));
+}
+
+/** Départ du joueur : sa dernière vue sur la copie `data`, sans attendre le Worker. Celle d'un autre onglet n'est pas touchée. */
+export function saveRescueView(store: Storage, data: string, view: View, size: number) {
+  const copy = readRescue(store, size);
+  if (copy?.data === data) saveRescue(store, { ...copy, view });
+}
+
+export function dropRescue(store: Storage) {
+  store.removeItem(RESCUE);
+}
+
+const full = (error: unknown) =>
+  ["QuotaExceededError", "NS_ERROR_DOM_QUOTA_REACHED"].includes((error as Error | null)?.name ?? "");
+
+/**
+ * Sauvegarde demandée par le joueur : elle rend la copie de secours inutile. Si la place manque,
+ * la copie cède la sienne, et la retrouve telle quelle quand cela ne suffit pas.
+ */
+export function savePlayer(...save: Parameters<typeof saveLocal>) {
+  const [store] = save;
+  let id: string;
+  try {
+    id = saveLocal(...save);
+  } catch (error) {
+    const copy = store.getItem(RESCUE);
+    if (copy === null || !full(error)) throw error;
+    dropRescue(store);
+    try {
+      id = saveLocal(...save);
+    } catch (again) {
+      store.setItem(RESCUE, copy);
+      throw again;
+    }
+  }
+  dropRescue(store);
+  return id;
+}
+
+/** Ce que le joueur peut faire quand l'écriture locale échoue, sans promettre que cela suffira. */
+export function storageAdvice(error: unknown) {
+  const keep = "Gardez cet onglet ouvert, la partie s’arrête avec lui. ";
+  if (full(error)) return "Stockage du site plein, rien n’est effacé. " + keep + "Libérez de la place sur l’appareil, puis réessayez.";
+  if ((error as Error | null)?.name === "SecurityError")
+    return "Le navigateur refuse le stockage à ce site. " + keep + "Autorisez-le avant la prochaine partie.";
+  return keep + "Réessayez par Menu, puis Sauvegarder.";
+}
+
+/** null sans copie, ou si elle est illisible. `size` : côté de la carte, dont une vue ne sort pas. */
+export function readRescue(store: Storage, size: number): Rescue | null {
+  try {
+    const { data, pins, seed, day, view } = JSON.parse(store.getItem(RESCUE) ?? "null");
+    if (typeof data !== "string" || !Number.isSafeInteger(day)) return null;
+    return { data, pins: decodePins(pins), seed: Number.isSafeInteger(seed) ? seed : null, day, view: validView(view, size) };
+  } catch {
+    return null;
   }
 }
 

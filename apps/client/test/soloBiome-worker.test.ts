@@ -112,6 +112,37 @@ describe("biome solo dans le Worker", () => {
     expect(messages.at(-1)).toEqual({ type: "siteResult", plan: 240, tick: 94020, result: "queued" });
   });
 
+  it("chantier : deux appuis en pause font un ordre, un refus laisse réessayer, le second essai s'applique", async () => {
+    const { client } = await start(6);
+    const { encodeSecureBuild } = await import("../src/sim/commands");
+    client.load(readFileSync(new URL("../../../crates/sim/tests/fixtures/bench-v48.bin", import.meta.url)).slice());
+    await vi.advanceTimersByTimeAsync(16);
+    const post = currentSim!.buildPost(240, 3);
+    expect(post[0]).toBe(0);
+    const send = (x: number, y: number) => client.issue(encodeSecureBuild(240, 3, new Uint32Array([0, x, y])), 240, client.scene, "Poste");
+    const results = () => messages.filter((m) => m.type === "siteResult").length;
+    // Poste périmé : le moteur le refusera.
+    send(1, 1);
+    send(1, 1);
+    await vi.advanceTimersByTimeAsync(6000);
+    send(1, 1);
+    expect([currentSim!.pendingLen(), results()]).toEqual([1, 1]);
+    client.setPaused(false);
+    await vi.advanceTimersByTimeAsync(100);
+    client.setPaused(true);
+    expect(client.siteOrder(240)).toBeUndefined();
+    expect(currentSim!.passageRisks()).toContain(240);
+    send(post[1]!, post[2]!);
+    send(post[1]!, post[2]!);
+    expect([currentSim!.pendingLen(), results()]).toEqual([1, 2]);
+    client.setPaused(false);
+    await vi.advanceTimersByTimeAsync(100);
+    // Le constructeur va au poste : le plan n'enferme plus personne.
+    expect(currentSim!.passageRisks()).not.toContain(240);
+    send(post[1]!, post[2]!);
+    expect(results()).toBe(2);
+  });
+
   it("Sauver / Charger retrouve le biome du snapshot, même différent du choix de départ", async () => {
     const { client, factory, create } = await start(6);
     client.save();

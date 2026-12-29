@@ -94,7 +94,7 @@ interface Lobby {
 }
 
 /** Un client en lobby dont la fabrique note les échelles demandées. */
-function lobby(isHost = true): Lobby {
+function lobby(isHost = true, restored: SimLike = new FakeSim()): Lobby {
   const transport = new FakeTransport();
   const built: (number | undefined)[] = [];
   const client = new LockstepClient({
@@ -103,7 +103,7 @@ function lobby(isHost = true): Lobby {
       built.push(dayScale);
       return Promise.resolve(new FakeSim(dayScale));
     },
-    restoreSim: () => Promise.resolve(new FakeSim()),
+    restoreSim: () => Promise.resolve(restored),
   });
   client.join("tile-1732", isHost ? "alice" : "bob");
   transport.deliver({
@@ -202,5 +202,15 @@ describe("snapshot.dayScale : informatif, jamais reconstruit", () => {
     await waitFor("sim restauré", () => state.client.state.tick === 120);
 
     expect(state.client.state.dayScale).toBe(30);
+  });
+
+  it("un rejoignant sans start lit l'échelle dans la carte reçue de l'hôte", async () => {
+    // 1 : une carte d'origine rouverte sur un serveur à l'échelle 30 garde la sienne.
+    for (const scale of [30, 1]) {
+      const state = lobby(false, Object.assign(new FakeSim(), { dayScale: () => scale }));
+      state.transport.deliver({ type: "snapshot", tick: 120, data: new Uint8Array([1]) });
+      await waitFor("sim restauré", () => state.sim() !== null);
+      expect(state.client.state.dayScale).toBe(scale);
+    }
   });
 });

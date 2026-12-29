@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DOCK_GROUPS, filterActions, nextPanel, type DockAction } from "../src/ui/navigation";
+import { DOCK_GROUPS, filterActions, leavesDrawer, nextPanel, type DockAction } from "../src/ui/navigation";
 import { TOOLS } from "../src/tools";
 
 const actions: DockAction[] = [
@@ -9,6 +9,13 @@ const actions: DockAction[] = [
 ];
 
 describe("navigation des commandes", () => {
+  it("ferme le tiroir dès l'appui sur la carte, mais attend le clic sur l'urgence", () => {
+    expect(leavesDrawer("pointerdown", false, false)).toBe(true);
+    // Fermé dès l'appui, le tiroir déplacerait l'urgence et la fiche ne s'ouvrirait pas.
+    expect(leavesDrawer("pointerdown", false, true)).toBe(false);
+    expect(leavesDrawer("click", false, true)).toBe(true);
+    for (const type of ["pointerdown", "click"]) expect(leavesDrawer(type, true, false)).toBe(false);
+  });
   it("rend chaque outil accessible depuis une rubrique, même sans raccourci", () => {
     const reachable = DOCK_GROUPS.flatMap((group) => filterActions(actions, group.id, "")).map((a) => a.id);
     expect(new Set(reachable).size).toBe(actions.length);

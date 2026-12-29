@@ -27,6 +27,7 @@ export interface SimBridgeHandlers {
   readonly onFrame: (message: FrameMessage) => void;
   readonly onNet: (state: LockstepState) => void;
   readonly onSaved: (bytes: Uint8Array) => void;
+  readonly onEffective?: (order: number) => void;
   readonly onSiteResult?: (plan: number, result: SiteResult, action?: string) => void;
   /** `error` non vide si la sauvegarde était illisible : le sim en cours continue. */
   readonly onLoaded: (error?: string) => void;
@@ -66,8 +67,16 @@ export class SimBridge {
   private loading = false;
   private multi = false;
   private sitePending?: string;
+  /** Dernier ordre parti pour un chantier, par numéro de plan. `tick` : celui de sa réponse, absent tant qu'elle manque. */
+  private readonly siteOrders = new Map<number, { readonly action: string; readonly tick?: number }>();
   private generation = 0;
   get scene() { return this.generation; }
+
+  /**
+   * Ordre déjà parti pour ce chantier, que le jeu n'a pas encore joué. Le moteur ne garde que le premier : un second,
+   * même différent, serait refusé. La pause ne le libère donc pas, ni l'effacement du reçu à l'écran.
+   */
+  siteOrder(plan: number): string | undefined { return this.siteOrders.get(plan)?.action; }
 
   constructor(private readonly handlers: SimBridgeHandlers) {
     // `new URL(..., import.meta.url)` : c'est la forme que Vite reconnaît pour
@@ -106,11 +115,17 @@ export class SimBridge {
   issue(bytes: Uint8Array, site?: number, scene = this.scene, action = "Ordre"): void {
     // Un bouton de l’ancienne partie ne doit pas viser un plan de même numéro.
     if (site !== undefined && (this.loading || scene !== this.scene)) return;
-    if (site !== undefined && this.multi) {
-      if (this.sitePending) return;
-      this.sitePending = action;
+    if (site !== undefined) {
+      if (this.siteOrders.has(site) || this.sitePending) return;
+      if (this.multi) this.sitePending = action;
+      this.siteOrders.set(site, { action });
     }
     this.post({ type: "issue", bytes, site }, [bytes.buffer as ArrayBuffer]);
+  }
+
+  /** Ordre de secours : `onEffective(order)` suit si le moteur l'accepte, lui et pas un autre. */
+  issueAid(bytes: Uint8Array, order: number): void {
+    this.post({ type: "issue", bytes, order }, [bytes.buffer as ArrayBuffer]);
   }
 
   setPaused(paused: boolean): void {
@@ -190,6 +205,11 @@ export class SimBridge {
         this.handlers.onFire(message);
         return;
       case "frame":
+        // Un pas joué après la réponse, et le même plan enferme encore quelqu'un : un nouvel ordre a un sens.
+        for (let i = 1; i < message.passageRisks.length; i += 5) {
+          const plan = message.passageRisks[i]!, tick = this.siteOrders.get(plan)?.tick;
+          if (tick !== undefined && message.tick > tick) this.siteOrders.delete(plan);
+        }
         this.handlers.onFrame(message);
         return;
       case "net":
@@ -198,13 +218,22 @@ export class SimBridge {
       case "saved":
         this.handlers.onSaved(message.bytes);
         return;
-      case "siteResult":
+      case "effective":
+        this.handlers.onEffective?.(message.order);
+        return;
+      case "siteResult": {
+        const sent = this.siteOrders.get(message.plan);
+        if (sent && message.result !== "pending") this.siteOrders.set(message.plan, { ...sent, tick: message.tick });
         this.handlers.onSiteResult?.(message.plan, message.result, this.sitePending);
         if (message.result !== "pending") this.sitePending = undefined;
         return;
+      }
       case "loaded":
         this.loading = false;
-        if (message.error === undefined) this.generation++;
+        if (message.error === undefined) {
+          this.generation++;
+          this.siteOrders.clear();
+        }
         this.handlers.onLoaded(message.error);
         return;
       case "error":

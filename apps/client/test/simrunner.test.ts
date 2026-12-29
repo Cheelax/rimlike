@@ -533,6 +533,18 @@ describe("SimRunner en solo", () => {
     expect(shrunk.frame?.names).toEqual({ 2: "pawn2" });
   });
 
+  it("numérote les homonymes seulement, ni un prénom unique ni une bête", () => {
+    const { runner, sim } = soloStarted();
+    const called: Record<number, string> = { 1: "Maxime", 2: "Marie", 5: "Marie", 7: "Cerf", 8: "Cerf" };
+    sim.pawnName = (id) => called[id];
+    sim.animals = () => Int32Array.of(7, 0, 0, 8, 0, 0);
+    sim.pawnIds = [1, 2, 5, 7, 8];
+    expect(runner.advance(100).frame?.names).toEqual({ 1: "Maxime", 2: "Marie n°2", 5: "Marie n°5", 7: "Cerf", 8: "Cerf" });
+    // L'autre partie, le prénom redevient unique et retrouve sa forme courte.
+    sim.pawnIds = [1, 5];
+    expect(runner.advance(200).frame?.names).toEqual({ 1: "Maxime", 5: "Marie" });
+  });
+
   it("ne fait rien tant qu'aucun sim n'est adopté", () => {
     const runner = new SimRunner();
     const out = runner.advance(1000);
