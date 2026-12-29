@@ -74,7 +74,7 @@ describe("pillard observé à 390 × 844", () => {
       baseColor: new THREE.Color(), portraitIndex: 0, nameShown: null, hostile: true, animal: false,
     });
     const view = Object.assign(Object.create(Renderer.prototype), {
-      camera, viewportWidth: width, viewportHeight: height, azimuth: 0, targetAzimuth: 0, controls: { target, update: () => {} }, clearBand: () => null, blocked: hud, observed,
+      camera, viewportWidth: width, viewportHeight: height, azimuth: 0, targetAzimuth: 0, controls: { target, update: () => {} }, clearBand: () => null, tips: () => [], blocked: hud, observed,
       names: { 1: "Grim", 2: "Cole", 3: "Talon" }, nameTexture: () => null, nameTextures: new Map(), notePoint: new THREE.Vector3(), pawns, createPawn, pawnRoot: new THREE.Group(),
       markers: new Map(), markerMaterials: {}, sun: { shadow: {} }, starData: [], lesson: [], portraits: { region: () => null }, weaponByPawn: new Map(), apparelByPawn: new Map(),
       animalByPawn: new Map(), clock: 0, ...observed === null && { personAt: () => ({ id: -1, body: box(0, 0, 0, 0), face: box(0, 0, 0, 0), colonist: false }) }, selectedIds: new Set(), selectionRings: [], workMarks: [], sites: new Set(),
