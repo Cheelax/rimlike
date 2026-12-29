@@ -385,8 +385,10 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   (`Renderer.blocked`) et des bords. Si leurs étiquettes se touchent, la plus basse se met sous son point. Sans place dessous, elles
   se mettent toutes deux au-dessus, côte à côte ou l'une plus haut, en laissant libre le passage de l'autre vers son point. Écartée de sa place, une étiquette
   y est reliée par un trait (`--stem`, `--lean`), qui ne passe ni sur l'autre étiquette ni sur son colon. Elle ne s'éloigne pas de plus de 80 px : au-delà,
-  on ne sait plus à qui elle est. Elle peut donc encore être couverte, ou s'effacer si elle gênerait l'autre, comme quand son point est hors de l'écran.
-  Les places de l'image d'avant sont gardées tant qu'une disposition nettement meilleure n'a pas 8 px de marge : ne pas les choisir à neuf à chaque image.
+  on ne sait plus à qui elle est. Elle est entière ou absente, jamais à moitié sous l'interface, y compris quand son point est caché ou sort de l'écran :
+  elle l'annonce alors au bord, et s'efface d'abord si la place manque pour deux. Entre deux images, une étiquette glisse de 8 px au plus. Elle ne saute que si sa place ne tient plus,
+  de préférence vers une place qui a 8 px de marge (traits compris), ou si une meilleure reste libre 0,6 s réelle (`TIP_REST`). Après un saut, elle ne revient pas avant ce délai :
+  ne pas choisir les places à neuf à chaque image, elles alterneraient pendant une marche.
   Un repère qui désigne un colon donne son numéro (`Mark.pawn`) : il le suit là où il est dessiné, pas case par case.
   Le fond de survol des feuillets reste sous `@media (hover: hover)` : au doigt, il colle après l'appui.
 - Phrases de secours : `aidTiming.ts::aidPhrase`. Un prénom n'y suit jamais « de » ni « que »

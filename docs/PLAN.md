@@ -670,6 +670,19 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-29 — **Une étiquette de rencontre est entière ou absente, et ne saute plus en
+  marche.** À deux joueurs, à 390 px, Zoe était 30 px sous l'écran et son étiquette sous
+  la barre des commandes. À 844 px, pendant que Victor la rejoignait, les étiquettes
+  sautaient treize fois. Une même cause : une étiquette sans place, ou dont le colon
+  sortait de l'écran, reprenait sa place habituelle sans regarder l'interface, et la
+  disposition était choisie par ordre de préférence, sans compter le déplacement. Toutes
+  les dispositions sont maintenant comparées par leur distance, l'absence coûtant le plus,
+  et celle de l'image d'avant glisse tant qu'elle tient. Un saut va vers une place qui a de
+  la marge. Rejouée hors navigateur sur les positions relevées, la même marche donne quatre
+  sauts au lieu de dix, sans étiquette coupée ni visage couvert. Compromis : sans place
+  entière à moins de 80 px de son point, l'étiquette disparaît, et peut attendre 0,6 s
+  avant de revenir. Le téléphone couché avec une page ouverte est le cas le plus serré.
+
 - 2026-12-29 — **Aux retrouvailles, chaque étiquette mène à son colon et ne couvre
   plus un nom.** Les étiquettes « ✦ Victor » et « ✦ Zoe » ignoraient les noms de la
   carte, et en cachaient un ou son trait à 390 px comme au bureau. Les noms les

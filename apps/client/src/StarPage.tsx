@@ -14,16 +14,17 @@ export function Markers({ renderer, marks, lift = 0 }: { renderer: RefObject<Ren
   const group = useRef<HTMLDivElement>(null), latest = useRef(marks);
   latest.current = marks;
   useEffect(() => {
-    let frame = 0, last: TipSpots | null = null, sizes: { width: number; height: number }[] = [];
+    let frame = 0, last: TipSpots | null = null, sizes: { width: number; height: number }[] = [], placed = false;
     const place = () => {
       const view = renderer.current, marks = latest.current;
       if (!view || sizes.length !== marks.length) return [];
+      placed = true;
       const tile = view.tilePx;
       const tips = marks.map(({ x, y, pawn }, i) => {
         const [u, v] = pawn !== undefined && view.pawnPoint(pawn) || view.starPoint(x, y);
         return { u, v, ...sizes[i], shown: pawn === undefined ? { x: u - 6, y: v - 6, width: 12, height: 12 } : drawnBox(u, v - 0.4 * tile, tile, [0, 0]) };
       });
-      last = placeTips(tips, lift, window.innerWidth, window.innerHeight, view.blocked, last);
+      last = placeTips(tips, lift, window.innerWidth, window.innerHeight, view.blocked, last, performance.now());
       return last.spots.filter((spot) => spot !== null);
     };
     const project = () => {
@@ -31,7 +32,8 @@ export function Markers({ renderer, marks, lift = 0 }: { renderer: RefObject<Ren
       sizes = buttons.map(({ offsetWidth: width, offsetHeight: height }) => ({ width, height }));
       // Le rendu les redemande à chaque image, avant de placer les noms.
       if (renderer.current) renderer.current.tips = place;
-      place();
+      if (!placed) place();
+      placed = false;
       last?.spots.forEach((spot, i) => {
         const { style } = buttons[i];
         style.visibility = spot ? "" : "hidden";

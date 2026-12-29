@@ -253,11 +253,11 @@ describe("retrouvailles", () => {
   const screens = { debout: [390, 844, PHONE], bureau: [1440, 900, DESK], couché: [844, 390, [box(8, 8, 828, 50), box(492, 62, 344, 270), box(8, 336, 828, 48)]], étroit: [667, 390, [box(8, 8, 651, 50), box(330, 62, 329, 270), box(8, 336, 651, 48)]] } as const;
   /** Les étiquettes « ✦ Victor » et « ✦ Zoe », posées comme par `Markers` pendant que le rendu place les noms. */
   const meet = ({ renderer, width, height }: Scene) => {
-    let last: TipSpots | null = null;
+    let last: TipSpots | null = null, now = 0;
     return () => {
       const tile = renderer.tilePx;
       const tips = [1, 2].map((id, i) => { const [u, v] = renderer.pawnPoint(id)!; return { u, v, width: [81, 67][i], height: 33, shown: drawnBox(u, v - 0.4 * tile, tile, [0, 0]) }; });
-      last = placeTips(tips, 54, width, height, renderer.blocked, last);
+      last = placeTips(tips, 54, width, height, renderer.blocked, last, now += 16);
       return last.spots.filter((spot) => spot !== null);
     };
   };
@@ -279,10 +279,11 @@ describe("retrouvailles", () => {
           scene.renderer.tips = () => [];
           scene.show(...all);
           // Témoin : les noms placés sans les étiquettes, comme avant.
-          before += covered(scene, tips());
-          scene.renderer.tips = tips;
+          let placed = tips();
+          before += covered(scene, placed);
+          scene.renderer.tips = () => (placed = tips());
           scene.show(...all);
-          after += covered(scene, tips());
+          after += covered(scene, placed);
           names += read(scene).names.size;
         }
       }
