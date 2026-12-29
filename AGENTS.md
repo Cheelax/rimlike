@@ -387,8 +387,10 @@ Contrats ajoutés le 2026-12-21 (Le foulard rouge) :
   y est reliée par un trait (`--stem`, `--lean`), qui ne passe ni sur l'autre étiquette ni sur son colon. Elle ne s'éloigne pas de plus de 80 px : au-delà,
   on ne sait plus à qui elle est. Elle est entière ou absente, jamais à moitié sous l'interface, y compris quand son point est caché ou sort de l'écran :
   elle l'annonce alors au bord, et s'efface d'abord si la place manque pour deux. Entre deux images, une étiquette glisse de 8 px au plus. Elle ne saute que si sa place ne tient plus,
-  de préférence vers une place qui a 8 px de marge (traits compris), ou si une meilleure reste libre 0,6 s réelle (`TIP_REST`). Après un saut, elle ne revient pas avant ce délai :
-  ne pas choisir les places à neuf à chaque image, elles alterneraient pendant une marche.
+  de préférence vers une place qui a 8 px de marge (traits compris), ou si une meilleure reste libre 0,6 s réelle (`TIP_REST`). Après un saut, elle ne revient pas avant ce délai,
+  sauf si la carte ou un colon a bougé de plus de 16 px (`GLIDE`) : ne pas choisir les places à neuf à chaque image, elles alterneraient pendant une marche.
+  Au repos, une étiquette ne manque que si aucune place ne lui convient : à défaut de marge, toutes sont essayées, dix fois par seconde au plus (`TIP_SEARCH`).
+  Des places encore bonnes sont d'abord gardées ensemble : rapprocher l'une de son colon chasserait l'autre.
   Un repère qui désigne un colon donne son numéro (`Mark.pawn`) : il le suit là où il est dessiné, pas case par case.
   Le fond de survol des feuillets reste sous `@media (hover: hover)` : au doigt, il colle après l'appui.
 - Phrases de secours : `aidTiming.ts::aidPhrase`. Un prénom n'y suit jamais « de » ni « que »

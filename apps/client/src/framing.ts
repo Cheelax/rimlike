@@ -180,9 +180,9 @@ export interface TipSpot extends Placed { readonly at: readonly [number, number]
 
 /**
  * Étiquettes d'une page (null : effacée, faute de place). En ms, `since` : depuis quand une meilleure disposition attend ;
- * `moved` : dernier saut.
+ * `moved` et `at` : dernier saut, et où étaient alors les points ; `tried` : dernière recherche complète.
  */
-export interface TipSpots { readonly spots: readonly (TipSpot | null)[]; readonly since: number | null; readonly moved: number }
+export interface TipSpots { readonly spots: readonly (TipSpot | null)[]; readonly since: number | null; readonly moved: number; readonly at: readonly (readonly [number, number])[]; readonly tried: number }
 
 /** De combien une étiquette de repère peut s'éloigner de sa place, et son point de l'écran, en px : plus loin on ne la rattache plus. */
 const TIP_SHIFT = 80;
@@ -190,6 +190,12 @@ const TIP_SHIFT = 80;
 const POINTER = 7;
 /** Au-delà, en px, une étiquette ne glisse plus, elle saute. C'est aussi ce qu'un doigt qui tremble ne doit pas franchir. */
 const JUMP = 8;
+/** Une étiquette manque : le temps entre deux recherches parmi toutes les places, en ms. À chaque image, un téléphone ralentirait. */
+const TIP_SEARCH = 100;
+/** Au-delà, en px, la carte ou le colon a vraiment bougé, ce n'est plus un doigt qui tremble. */
+const GLIDE = 16;
+/** Marge, en px, d'une place prise tout de suite faute de mieux : un doigt qui tremble la garde. */
+const TREMBLE = 4;
 /** Une étiquette bien lisible ne saute vers une meilleure place que si celle-ci reste libre ce temps, en ms : pendant une marche, elle se referme. */
 const TIP_REST = 600;
 
@@ -215,6 +221,9 @@ const apart = ({ box, line }: Placed, others: readonly Placed[], shown: readonly
   !shown.some((r) => overlaps(r, inflate(box, 2 + spare)) || over(line, inflate(r, spare)))
   && !others.some((o) => overlaps(o.box, inflate(box, 4)) || over(line, inflate(o.box, 2 + spare)) || over(o.line, inflate(box, 2 + spare)) || [-spare, 0, spare].some((by) => cross([line[0], line[1], line[2] + by, line[3]], o.line)));
 
+/** Cadre d'un trait. */
+const along = ([x, y, toX, toY]: Line): Rect => ({ x: Math.min(x, toX), y: Math.min(y, toY), width: Math.abs(toX - x), height: Math.abs(toY - y) });
+
 /** Une étiquette saute si elle change de côté, ou bouge à la fois à l'écran et par rapport à son point. */
 const jumps = (a: TipSpot, b: TipSpot) => a.down !== b.down || Math.min(Math.hypot(a.box.x - b.box.x, a.box.y - b.box.y),
   Math.hypot(a.box.x - a.at[0] - b.box.x + b.at[0], a.box.y - a.at[1] - b.box.y + b.at[1])) > JUMP;
@@ -225,7 +234,7 @@ const jumps = (a: TipSpot, b: TipSpot) => a.down !== b.down || Math.min(Math.hyp
  * écartée, va à son point sans passer sur l'autre étiquette. De toutes les dispositions, la moins éloignée des places
  * habituelles : au-dessus des points, la plus basse dessous si elles se touchent. Sans place entière, une étiquette s'efface.
  * `last` : places de l'image d'avant. Elles glissent avec la carte et les colons. Elles ne sautent que si elles ne tiennent
- * plus, ou si une meilleure disposition reste libre avec `JUMP` px de marge pendant `TIP_REST`. `now` : l'heure, en ms.
+ * plus, ou si une meilleure reste libre pendant `TIP_REST`, avec `JUMP` px de marge, ou sans s'il en manque une. `now` : l'heure, en ms.
  */
 export function placeTips(tips: readonly Tip[], lift: number, width: number, height: number, blocked: readonly Rect[], last: TipSpots | null, now: number): TipSpots {
   const usual = tips.map((tip) => tipAt(tip, false, lift, width));
@@ -236,19 +245,27 @@ export function placeTips(tips: readonly Tip[], lift: number, width: number, hei
     !spot ? (outside(tips[i]) > 0 ? 1000 : 2000) : Math.abs(spot.dx) + spot.away + (!spot.down ? 0 : i === low ? 10 : 60);
   const total = (spots: readonly (TipSpot | null)[]) => spots.reduce((sum, spot, i) => sum + price(spot, i), 0);
 
+  /** À 4 px de l'interface et des bords, et `spare` de plus. Un trait trop couché est refusé : on le suivrait mal. */
+  const fits = (spot: TipSpot, others: readonly Placed[], shown: readonly Rect[], spare: number) => {
+    const { box, line: [x, y, toX, toY], down, stem } = spot, room = inflate(box, 4 + spare);
+    return box.x >= 4 && box.x + box.width <= width - 4 && room.y >= 0 && room.y + room.height <= height
+      && !(stem && (down ? y - toY : toY - y) < Math.abs(toX - x) + spare)
+      && !blocked.some((r) => overlaps(r, room)) && apart(spot, others, shown, spare);
+  };
   /**
-   * La place libre la plus proche de l'habituelle, de ce côté du point, à 4 px de l'interface et `spare` de plus. Un trait
-   * trop couché est refusé : on le suivrait mal. `before` : sa place d'avant, dont un saut coûte `fee`, ou est interdit.
+   * La place libre la plus proche de l'habituelle, de ce côté du point. `before` : sa place d'avant, dont un saut coûte `fee`, ou est interdit.
    */
   const nearest = (i: number, down: boolean, others: readonly Placed[], shown: readonly Rect[], spare: number, before?: TipSpot | null, fee = 0): TipSpot | null => {
-    const tip = tips[i], limit = TIP_SHIFT - spare, gap = 4.01 + 1.1 * spare, { box } = tipAt(tip, down, lift, width);
+    const tip = tips[i], limit = TIP_SHIFT - spare, margin = 1.1 * spare, { box } = tipAt(tip, down, lift, width);
     if (outside(tip) > limit) return null;
     const dxs = [0], aways = [0, 20, 40, 60, limit];
     if (before?.down === down) {
       dxs.push(before.dx, before.box.x - box.x);
       aways.push(before.away, down ? before.box.y - box.y : box.y - before.box.y);
     }
-    for (const r of [...blocked, ...shown, ...others.map((o) => o.box)]) {
+    const walls = [...blocked, ...others.map((o) => o.box)];
+    for (const r of [...walls, ...shown, ...others.map((o) => along(o.line))]) {
+      const gap = margin + (walls.includes(r) ? 4.01 : 2.01);
       dxs.push(r.x - box.width - gap - box.x, r.x + r.width + gap - box.x);
       aways.push(down ? r.y + r.height + gap - box.y : box.y + box.height + gap - r.y);
     }
@@ -257,11 +274,7 @@ export function placeTips(tips: readonly Tip[], lift: number, width: number, hei
       const far = away + Math.abs(dx);
       if (away < 0 || away > limit || Math.abs(dx) > limit || far >= least) continue;
       const spot = tipAt(tip, down, lift, width, dx, away), cost = far + (before && jumps(spot, before) ? fee : 0);
-      if (cost >= least) continue;
-      const { box: b, line: [x, y, toX, toY] } = spot, room = inflate(b, 4 + spare);
-      if (b.x < 4 || b.x + b.width > width - 4 || room.y < 0 || room.y + room.height > height) continue;
-      if (spot.stem && (down ? y - toY : toY - y) < Math.abs(toX - x) + spare) continue;
-      if (blocked.some((r) => overlaps(r, room)) || !apart(spot, others, shown, spare)) continue;
+      if (cost >= least || !fits(spot, others, shown, spare)) continue;
       best = spot;
       least = cost;
     }
@@ -270,9 +283,31 @@ export function placeTips(tips: readonly Tip[], lift: number, width: number, hei
   const other = (i: number) => tips.filter((_, j) => j !== i).map((tip) => tip.shown);
   const pair = (i: number, one: TipSpot | null, two: TipSpot | null) => tips.length < 2 ? [one] : i ? [two, one] : [one, two];
 
-  /** Les mêmes places, à `JUMP` px près, l'une puis l'autre ; null si l'une ne tient plus. */
+  /** Toutes les places libres de ce côté du point, tous les 8 px. */
+  const every = (i: number, down: boolean) => {
+    const spots: TipSpot[] = [], tip = tips[i];
+    if (outside(tip) > TIP_SHIFT) return spots;
+    for (let away = 0; away <= TIP_SHIFT; away += 8) for (let dx = -TIP_SHIFT; dx <= TIP_SHIFT; dx += 8) {
+      const spot = tipAt(tip, down, lift, width, dx, away);
+      if (fits(spot, [], other(i), 0)) spots.push(spot);
+    }
+    return spots;
+  };
+
+  /** Les mêmes places, par rapport au point ou à l'écran, ou plus près à `JUMP` px, l'une puis l'autre ; null si l'une ne tient plus. */
   const slide = (from: readonly (TipSpot | null)[]) => {
     let best: (TipSpot | null)[] | null = null;
+    const still = tips.map((tip, i) => {
+      const was = from[i];
+      if (!was) return [null];
+      const { box } = tipAt(tip, was.down, lift, width), dx = was.box.x - box.x, away = was.down ? was.box.y - box.y : box.y - was.box.y;
+      return [[was.dx, was.away], [dx, away]].filter(([x, y]) => Math.abs(x) <= TIP_SHIFT && y >= 0 && y <= TIP_SHIFT)
+        .map(([x, y]) => tipAt(tip, was.down, lift, width, x, y)).filter((spot) => fits(spot, [], other(i), 0));
+    });
+    for (const one of still[0] ?? []) for (const two of still[1] ?? [null]) {
+      const spots = pair(0, one, two);
+      if ((!one || !two || apart(two, [one], [], 0)) && (!best || total(spots) < total(best))) best = spots;
+    }
     for (const i of tips.keys()) {
       const move = (j: number, others: readonly Placed[]) => { const was = from[j]; return was && nearest(j, was.down, others, other(j), 0, was, Infinity); };
       const one = move(i, []), two = tips.length < 2 ? null : move(1 - i, one ? [one] : []);
@@ -282,19 +317,20 @@ export function placeTips(tips: readonly Tip[], lift: number, width: number, hei
     }
     return best;
   };
-  /** La disposition la moins chère, chaque saut depuis `from` coûtant `fee`. */
-  const solve = (spare: number, from: readonly (TipSpot | null)[] | undefined, fee: number) => {
+  /** La disposition la moins chère, chaque saut depuis `from` coûtant `fee`. `all` : essaie toutes les places de la première. */
+  const solve = (spare: number, from: readonly (TipSpot | null)[] | undefined, fee: number, all = false) => {
     let best: (TipSpot | null)[] = tips.map(() => null), least = total(best);
+    // Ce que la première laisse libre à l'autre : le trait qu'elle aurait seule, de côté au bord, et la colonne où s'éloigner.
+    const lanes = tips.map((_, i): Placed[][] => [[], ...[false, true].flatMap((down) => {
+      const alone = nearest(i, down, [], other(i), spare);
+      return alone ? [[{ line: alone.line, box: { x: alone.line[0] - 1, y: down ? alone.line[1] : alone.line[1] - height, width: 2, height } }]] : [];
+    })]);
     const moved = (spot: TipSpot | null, i: number) => { const was = from?.[i]; return spot && was && jumps(spot, was) ? fee : 0; };
-    for (const i of tips.keys()) for (const down of [false, true]) for (const under of [null, false, true]) {
-      const next = tips[1 - i];
-      if (!next && under !== null) continue;
-      // La première laisse à l'autre un passage droit vers son point, d'un côté ou de l'autre.
-      const lane = under === null ? [] : [{ x: next.u - POINTER, y: under ? next.shown.y : -height, width: 2 * POINTER, height: under ? 2 * height : next.shown.y + next.shown.height + height }];
-      const one = nearest(i, down, [], [...other(i), ...lane], spare, from?.[i], fee);
+    const firsts = (i: number, down: boolean) => all ? every(i, down) : (lanes[1 - i] ?? [[]]).map((lane) => nearest(i, down, lane, other(i), spare, from?.[i], fee));
+    for (const i of tips.keys()) for (const down of [false, true]) for (const one of firsts(i, down)) {
       if (!one) continue;
-      for (const side of next ? [false, true] : [false]) {
-        const two = next ? nearest(1 - i, side, [one], other(1 - i), spare, from?.[1 - i], fee) : null, spots = pair(i, one, two);
+      for (const side of tips.length > 1 ? [false, true] : [false]) {
+        const two = tips.length > 1 ? nearest(1 - i, side, [one], other(1 - i), spare, from?.[1 - i], fee) : null, spots = pair(i, one, two);
         const cost = total(spots) + spots.reduce((sum, spot, j) => sum + moved(spot, j), 0);
         if (cost < least) { best = spots; least = cost; }
         if (least <= 10) return best;
@@ -303,21 +339,40 @@ export function placeTips(tips: readonly Tip[], lift: number, width: number, hei
     return best;
   };
 
-  const from = last?.spots.length === tips.length ? last.spots : undefined, kept = from && slide(from), moved = last?.moved ?? -Infinity;
-  // Juste après un saut, ni retour ni place sans marge : une étiquette au bord clignoterait sous un doigt qui tremble.
-  const calm = now - moved >= TIP_REST;
-  if (kept) {
-    const cost = total(kept);
-    if (cost <= 10) return { spots: kept, since: null, moved };
-    const better = solve(JUMP, undefined, 0), gain = cost - total(better);
-    if (gain <= JUMP) return { spots: kept, since: null, moved };
-    const since = last?.since ?? now;
-    // Une étiquette qui retrouve une place n'attend pas.
-    return calm && gain > 500 || now - since >= TIP_REST ? { spots: better, since: null, moved: now } : { spots: kept, since, moved };
+  const from = last?.spots.length === tips.length ? last.spots : undefined;
+  /** Une étiquette manque à un point de l'écran, ou toutes manquent. */
+  const lacks = (spots: readonly (TipSpot | null)[]) => spots.some((spot, i) => !spot && outside(tips[i]) <= 0) || spots.every((spot) => !spot);
+  /** De `best` à une disposition qui montre une étiquette de plus, avec `spare` px de marge ; `all` : quitte à tout essayer. */
+  const squeeze = (best: (TipSpot | null)[], from: readonly (TipSpot | null)[] | undefined, fee: number, spare: number, all = false) => {
+    if (!best.includes(null)) return best;
+    const next = solve(spare, from, fee, all);
+    return total(next) < total(best) - 500 ? next : best;
+  };
+  const tightest = (best: (TipSpot | null)[]) => lacks(best) ? squeeze(squeeze(best, undefined, 0, 0), undefined, 0, 0, true) : squeeze(best, undefined, 0, TREMBLE);
+  const here = tips.map(({ u, v }) => [u, v] as const);
+  if (!last || !from) return { spots: tightest(solve(JUMP, from, 0)), since: null, moved: -Infinity, at: here, tried: now };
+  // Juste après un saut, si rien n'a vraiment bougé, ni retour ni place sans marge : une étiquette au bord clignoterait
+  // sous un doigt qui tremble.
+  const { moved, at } = last, kept = slide(from), calm = now - moved >= TIP_REST || here.some(([u, v], i) => Math.hypot(u - at[i][0], v - at[i][1]) > GLIDE);
+  if (!kept) {
+    // Une place qui a de la marge tiendra plus longtemps.
+    const roomy = solve(JUMP, from, 30);
+    return { spots: calm && lacks(roomy) ? squeeze(roomy, from, 30, TREMBLE) : roomy, since: null, moved: now, at: here, tried: last.tried };
   }
-  // Sauter vers une place qui a de la marge : elle tiendra plus longtemps.
-  const roomy = solve(JUMP, from, 30), close = roomy.includes(null) && calm ? solve(0, from, 30) : roomy;
-  return { spots: total(close) < total(roomy) - 500 ? close : roomy, since: null, moved: from ? now : moved };
+  const cost = total(kept);
+  if (cost <= 10) return { ...last, spots: kept, since: null };
+  const roomy = solve(JUMP, undefined, 0), steady = calm && lacks(kept) ? squeeze(roomy, undefined, 0, TREMBLE) : roomy;
+  // Une étiquette qui retrouve une place avec de la marge n'attend pas. Revenir n'est pas sauter : l'autre n'attendra pas plus.
+  if (calm && cost - total(steady) > 500) {
+    const jumped = kept.some((was, i) => { const spot = steady[i]; return was && !(spot && !jumps(was, spot)); });
+    return jumped ? { ...last, spots: steady, moved: now, at: here } : { ...last, spots: steady };
+  }
+  const missing = kept.includes(null);
+  if (missing && now - last.tried < TIP_SEARCH) return { ...last, spots: kept };
+  const better = missing ? tightest(steady) : roomy, tried = missing ? now : last.tried;
+  if (cost - total(better) <= JUMP) return { spots: kept, since: null, moved, at, tried };
+  const since = last.since ?? now;
+  return now - since >= TIP_REST ? { spots: better, since: null, moved: now, at: here, tried } : { spots: kept, since, moved, at, tried };
 }
 
 /** Zoom qui garde un tracé (couples x, y) autour de sa cible dans `view` cases (vue au zoom 1), sans dépasser `max`. */

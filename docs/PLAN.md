@@ -670,6 +670,18 @@ est un joueur de plus, présent partout.
 
 ## 8. Journal des décisions
 
+- 2026-12-29 — **Une étiquette de rencontre ne disparaît plus tant qu'elle a une place.**
+  Téléphone couché, page des retrouvailles ouverte, onze cibles sur 138 restaient sans
+  étiquette sur la carte libre. Trois causes : au repos, seules les places avec 8 px de
+  marge étaient cherchées ; la première étiquette laissait à l'autre un passage droit, alors
+  que contre la page son trait part de côté ; et deux étiquettes qui tenaient tout juste se
+  chassaient à l'image suivante, l'une se rapprochant de son colon. La recherche suit
+  maintenant le vrai trait, essaie toutes les places quand il en manque une, et garde
+  ensemble celles qui conviennent encore. Rejouées hors navigateur depuis dix états de
+  départ chacune, les 99 vues relevées ne perdent plus aucune étiquette qui tient, et la
+  marche garde quatre sauts. Compromis : pendant un glissement, une étiquette peut encore
+  manquer jusqu'à une demi-seconde, et un nom de la carte cède plus souvent sa place.
+
 - 2026-12-29 — **Une étiquette de rencontre est entière ou absente, et ne saute plus en
   marche.** À deux joueurs, à 390 px, Zoe était 30 px sous l'écran et son étiquette sous
   la barre des commandes. À 844 px, pendant que Victor la rejoignait, les étiquettes

@@ -1186,10 +1186,13 @@ describe("repères d'une rencontre sur la carte", () => {
     expect(placeTips(one, 54, width, height, hud, null, 0).spots.map((s) => s?.down)).toEqual([false, true]);
   });
 
-  it("faute de place pour deux, celle dont le colon est hors de l'écran s'efface devant l'autre", () => {
-    const [width, height, hud] = screens.debout, tips = [tip(-11, 700, 81, 21), tip(10, 717, 67, 21)], { spots: [victor, zoe] } = placeTips(tips, 54, width, height, hud, null, 0);
-    expect(victor).toBeNull();
-    expect(whole(zoe!.box, screens.debout)).toBe(true);
+  it("colon juste hors de l'écran : les deux étiquettes si elles tiennent, sinon celle de l'autre", () => {
+    const [width, height, hud] = screens.debout, tips = [tip(-11, 700, 81, 21), tip(10, 717, 67, 21)], both = placeTips(tips, 54, width, height, hud, null, 0), zoe = both.spots[1];
+    expect(boxes(both).map((b) => whole(b, screens.debout))).toEqual([true, true]);
+    expect(wrong(tips, both)).toEqual([]);
+    // Sans place au-dessus de Zoe, qui garde la sienne.
+    const alone = placeTips(tips, 54, width, height, [...hud, box(0, 430, 390, 190), box(100, 620, 290, 150)], null, 0);
+    expect(alone.spots.map((s) => s !== null)).toEqual([false, true]);
     // Zoe seule à l'écran : son trait va jusqu'à elle.
     expect(Math.abs(zoe!.line[2] - 10)).toBeLessThan(11);
   });
@@ -1320,6 +1323,81 @@ describe("repères d'une rencontre sur la carte", () => {
       expect(flicker.length, where).toBeLessThanOrEqual(1);
     }
   }, 30_000);
+
+  /** Téléphone couché, page des retrouvailles ouverte, Victor à une case de Zoe : la carte libre balayée par 99 vues, 11 sur 9. */
+  const band: typeof screens[string] = [844, 390, [box(8, 8, 828, 46), box(476, 60, 360, 270), box(8, 334, 828, 50), box(8, 60, 459, 44), box(8, 286, 60, 44)], 13.4];
+  const views = Array.from({ length: 99 }, (_, i) => [Math.round(6 + Math.floor(i / 9) * 46.2), Math.round(20 + i % 9 * 38.75)] as const);
+  const duo = (x: number, y: number) => [tip(x - 13, y - 11, 81, 13.4), tip(x, y, 67, 13.4)];
+  /** Un colon que ni l'interface ni le bord ne cachent. */
+  const bare = ({ u, v }: Tip) => u >= 0 && v >= 0 && !band[2].some((r) => u >= r.x && u <= r.x + r.width && v >= r.y && v <= r.y + r.height);
+  const pose = (tips: readonly Tip[], last: TipSpots | null, now: number) => placeTips(tips, 54, 844, 390, band[2], last, now);
+  const cut = (placed: TipSpots) => boxes(placed).some((r) => r.x > -9000 && !whole(r, band));
+
+  it("sur la carte libre, au repos, chaque colon visible a son étiquette, quel que soit le chemin", () => {
+    const missing: string[] = [], faults: string[] = [];
+    let targets = 0, now = 0, last: TipSpots | null = null;
+    for (const [x, y] of views) {
+      const tips = duo(x, y), judge = (placed: TipSpots, start: string) => {
+        tips.forEach((t, i) => { if (bare(t) && !placed.spots[i]) missing.push(`${["Victor", "Zoe"][i]} ${x},${y} depuis ${start}`); });
+        if (cut(placed) || wrong(tips, placed).length) faults.push(`${x},${y} depuis ${start}`);
+      };
+      targets += tips.filter(bare).length;
+      // D'une vue à la suivante, puis 0,9 s d'arrêt, comme sur le relevé.
+      for (let i = 0; i < 54; i++) last = pose(tips, last, now += 1000 / 60);
+      judge(last!, "la vue d'avant");
+      // Puis avec une étiquette, ou les deux, disparue juste avant.
+      const cold = pose(tips, null, 0), [victor, zoe] = cold.spots;
+      judge(cold, "rien");
+      for (const spots of [[null, null], [null, zoe], [victor, null]]) {
+        let next: TipSpots = { ...cold, spots, moved: 0 };
+        for (let t = 50; t <= 900; t += 50) next = pose(tips, next, t);
+        judge(next, spots.map((s) => (s ? "une" : "aucune")).join(" et "));
+      }
+    }
+    // Relevé avant : onze cibles sur 138 sans étiquette.
+    expect([targets, missing, faults]).toEqual([137, [], []]);
+  }, 30_000);
+
+  it("contre la page, deux étiquettes qui tiennent tout juste restent toutes les deux", () => {
+    // Zoe à 8 px de la page. L'une se rapprochait de son colon, l'autre n'avait plus de place à l'image suivante.
+    for (const y of [59, 98, 136, 175, 214, 253, 291, 330]) {
+      const tips = duo(468, y);
+      let last = pose(tips, null, 0);
+      for (let i = 1; i <= 120; i++) {
+        last = pose(tips, last, i * 1000 / 60);
+        expect([last.spots.map((s) => s !== null), cut(last), wrong(tips, last)], `${y}, image ${i}`).toEqual([[true, true], false, []]);
+      }
+    }
+  });
+
+  it("deux lieux l'un sous l'autre, tout juste la place : les deux repères s'affichent, l'un au-dessus de l'autre", () => {
+    const [width, height, hud] = screens.étroit;
+    // Une page sans lieu à montrer ne pose rien, d'une image à l'autre.
+    expect(placeTips([], 0, width, height, hud, placeTips([], 0, width, height, hud, null, 0), 16).spots).toEqual([]);
+    for (const u of [86, 115, 202]) {
+      const tips = [tip(u, 274, 137), tip(u, 294, 151)], placed = placeTips(tips, 0, width, height, hud, null, 0);
+      expect(boxes(placed).map((b) => whole(b, screens.étroit)), String(u)).toEqual([true, true]);
+      expect(wrong(tips, placed), String(u)).toEqual([]);
+    }
+  });
+
+  it("d'une vue à l'autre sur la carte libre, aucune étiquette n'est coupée ni ne manque plus d'une demi-seconde", () => {
+    const faults = new Set<string>(), gone = [0, 0];
+    let longest = 0, last: TipSpots | null = null, now = 0;
+    for (const down of [false, true]) for (let row = 0; row < (down ? 11 : 9); row++) {
+      const [x, y] = views[down ? row * 9 : row];
+      last = null;
+      for (let q = 0; q <= (down ? 310 : 462); q += 3) {
+        const tips = down ? duo(x, 20 + q) : duo(6 + q, y);
+        last = pose(tips, last, now += 1000 / 60);
+        if (cut(last) || wrong(tips, last).length) faults.add(`${down ? "colonne" : "ligne"} ${row}, ${q}`);
+        tips.forEach((t, i) => { gone[i] = bare(t) && !last!.spots[i] ? gone[i] + 1 : 0; longest = Math.max(longest, gone[i]); });
+      }
+    }
+    expect([...faults]).toEqual([]);
+    // Au bord du feuillet, il n'y a pas toujours place pour deux au passage. Relevé avant : environ une seconde.
+    expect(longest).toBeLessThanOrEqual(30);
+  });
 
   it("laissent leurs choix sur la page quand ils sont hors de la vue", () => {
     const data = [0, 0, 0, 1800, 0, 0, 0, 1, 67, 80, 1, 1, 1, 30, 40, 1, 1, 1];

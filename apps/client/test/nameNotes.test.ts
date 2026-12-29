@@ -268,7 +268,7 @@ describe("retrouvailles", () => {
 
   it("aucune étiquette ne couvre un nom ni son trait, en marche comme aux bords, et les noms reviennent après", () => {
     for (const [name, [width, height, hud]] of Object.entries(screens)) {
-      let before = 0, after = 0, names = 0;
+      let before = 0, after = 0, seen = 0, unnamed = 0;
       for (const zoom of [1.65, 3]) for (const turns of [0, 1, 2, 3]) {
         const scene = open(width, height, hud), tips = meet(scene);
         for (let step = 0; step < 60; step++) {
@@ -284,12 +284,19 @@ describe("retrouvailles", () => {
           scene.renderer.tips = () => (placed = tips());
           scene.show(...all);
           after += covered(scene, placed);
-          names += read(scene).names.size;
+          // Victor et Zoe, sur la carte libre, se reconnaissent à leur nom ou à leur étiquette.
+          for (const id of [1, 2]) {
+            const [u, v] = scene.renderer.pawnPoint(id)!;
+            if (u < 0 || v < 0 || u > width || v > height || scene.renderer.blocked.some((r) => overlaps(r, box(u, v, 0, 0)))) continue;
+            seen++;
+            if (!read(scene).names.has(id) && !placed.some(({ at }) => Math.hypot(at[0] - u, at[1] - v) < 1)) unnamed++;
+          }
         }
       }
       expect(before, name).toBeGreaterThan(10);
       expect(after, name).toBe(0);
-      expect(names, name).toBeGreaterThan(100);
+      // La vue bouge ici d'une case par image, bien plus vite qu'en jeu.
+      expect(unnamed / seen, name).toBeLessThan(0.06);
     }
     const scene = look(open(...screens.bureau), 60, 60), all = colonists([[59, 59], [60, 60], [62, 60]]);
     scene.show(...all);
